@@ -1,0 +1,13 @@
+# Working on little-forest
+
+little-forest is a cozy ecosystem game Mick is making for his young daughter: she grows a little forest whose plants
+and animals depend on each other, to learn systems thinking early. The prototype is a browser game; a Samsung Android
+tablet is the later target. It is built by agents for Mick. Its plan lives in the storytree project `little-forest`
+(`.storytree/project.json`), so read the increment you are driving before you start.
+
+- **The player cannot read yet.** Nothing she needs is carried by text: taps, pictures, motion and sound only.
+- **Keep the child's name out of anything public-facing** (repository, page titles, commit messages, art).
+- **Work through without stopping for approval.** The checks, CI and Mick's review of the pull request are the gates.
+  Stop only for a real decision only Mick can make; anything that costs money (a paid asset tool or model) is one.
+- **Land work by a non-draft pull request** on storytree-ai/little-forest. Close the storytree increment when it merges.
+- **Test:** `pnpm test`.
