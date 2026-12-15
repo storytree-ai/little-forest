@@ -1,0 +1,41 @@
+{
+  "about": "The little forest's colours, as sRGB hex. Every corner colour of every asset is one of these, by name; the meadow's greens are the ground's own (packages/look-and-sound/src/meadow-stage.ts), kept equal by a test. Adding a colour is a change to the shared factory, its own increment.",
+  "meadow": ["meadow-1", "meadow-2", "meadow-3", "meadow-4"],
+  "colours": {
+    "meadow-1": "#6fa83a",
+    "meadow-2": "#7fb845",
+    "meadow-3": "#8fc653",
+    "meadow-4": "#a1d264",
+
+    "fawn": "#c8a27c",
+    "cream": "#f3e6d3",
+    "ear-pink": "#f2a7a0",
+    "nose-pink": "#e7848a",
+    "eye-dark": "#332421",
+    "shine": "#ffffff",
+    "cheek-blush": "#f6b8a8",
+
+    "bee-gold": "#f5c43a",
+    "bee-stripe": "#4a3a2e",
+    "wing": "#e8f3f7",
+
+    "spirit-glow": "#fdf6e3",
+    "spirit-leaf": "#8cc46a",
+
+    "stem": "#5d9440",
+    "leaf-deep": "#4f8a3c",
+    "leaf": "#6aa84f",
+    "leaf-light": "#9bcf6a",
+    "petal-pink": "#f4a3b8",
+    "petal-yellow": "#f7d45c",
+    "petal-violet": "#b79be0",
+    "petal-white": "#fbf5ea",
+    "bloom-centre": "#f2b33d",
+    "wilt": "#b59a5a",
+
+    "bark": "#8a6446",
+    "bark-dark": "#6b4a35",
+    "earth": "#9a7652",
+    "stone": "#b9b1a3"
+  }
+}

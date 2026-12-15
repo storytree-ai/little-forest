@@ -27,6 +27,12 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
+      playwright-core:
+        specifier: 1.60.0
+        version: 1.60.0
+      vite:
+        specifier: 8.4.3
+        version: 8.4.3(@types/node@24.19.5)
 
   packages/meadow: {}
 

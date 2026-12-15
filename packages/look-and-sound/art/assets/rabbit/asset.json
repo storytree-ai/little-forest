@@ -1,0 +1,22 @@
+{
+  "id": "rabbit",
+  "kind": "rabbit",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.75,
+    "along": "length"
+  },
+  "triangles": {
+    "default": 1284
+  },
+  "glb": {
+    "file": "rabbit.glb",
+    "sha256": "74788492ab3ad0c858868bad886d2598e21aa027dcec92ad3384ee6bf06560fb"
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py",
+  "maker": "increment_c0d2f980d43c (ported from the art head-to-head, increment_6f64174993cf)",
+  "status": "accepted"
+}

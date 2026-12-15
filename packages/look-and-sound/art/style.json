@@ -1,0 +1,14 @@
+{
+  "about": "The style sheet's numbers (style-sheet.md says them in words). lf_art.py builds to them and check/ holds every committed GLB to them. One unit is one meadow cell.",
+  "facetArea": 0.001,
+  "ceilings": { "animal": 1500, "plant": 400, "tree": 900, "scenery": 900 },
+  "sizes": {
+    "rabbit": { "cells": 0.75, "along": "length" },
+    "bee": { "cells": 0.25, "along": "length" },
+    "forest-spirit": { "cells": 0.7, "along": "height" },
+    "flower": { "cells": 0.4, "along": "height" },
+    "grass-tuft": { "cells": 0.3, "along": "height" },
+    "tree": { "cells": 2.5, "along": "height" }
+  },
+  "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
+}

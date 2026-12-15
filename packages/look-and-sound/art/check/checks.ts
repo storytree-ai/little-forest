@@ -1,0 +1,197 @@
+// The art factory's gate: deterministic checks over each committed GLB and its asset.json, run by `pnpm test` with no
+// Blender (CI has none). Eyes advise; these decide. Each problem starts with its check's name.
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { parseGlb, stateMeshes, type Gltf, type StateMesh } from "./glb.ts";
+
+export type Category = "animal" | "plant" | "tree" | "scenery";
+export type Along = "length" | "width" | "height";
+
+export interface AssetRecord {
+  id: string;
+  kind: string;
+  category: Category;
+  states: string[];
+  size: { cells: number; along: Along; state?: string };
+  triangles: Record<string, number>;
+  glb: { file: string; sha256: string };
+  licence: string;
+  maker: string;
+  status: "draft" | "accepted";
+}
+
+export interface Palette {
+  meadow: string[];
+  colours: Record<string, string>;
+}
+
+export interface Style {
+  facetArea: number;
+  ceilings: Record<Category, number>;
+  sizes: Record<string, { cells: number; along: Along }>;
+  tolerance: { size: number; ground: number; middle: number };
+}
+
+export interface Factory {
+  palette: Palette;
+  style: Style;
+}
+
+export function loadFactory(art: string): Factory {
+  return {
+    palette: JSON.parse(readFileSync(path.join(art, "palette.json"), "utf8")) as Palette,
+    style: JSON.parse(readFileSync(path.join(art, "style.json"), "utf8")) as Style,
+  };
+}
+
+/** Every asset, found by its folder alone (assets/<id>/asset.json), so a new asset edits no shared file. */
+export function findAssets(art: string): { id: string; dir: string }[] {
+  const assets = path.join(art, "assets");
+  if (!existsSync(assets)) return [];
+  return readdirSync(assets, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(assets, entry.name, "asset.json")))
+    .map((entry) => ({ id: entry.name, dir: path.join(assets, entry.name) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+export function triangleCounts(glb: Uint8Array): Record<string, number> {
+  return Object.fromEntries(stateMeshes(parseGlb(glb)).map((state) => [state.name, trianglesOf(state)]));
+}
+
+const AXIS: Record<Along, number> = { length: 0, height: 1, width: 2 };
+
+export function checkAsset(asset: { id: string; record: AssetRecord; glb: Uint8Array }, factory: Factory): string[] {
+  const { id, record, glb } = asset;
+  const { palette, style } = factory;
+  const problems: string[] = [];
+  const problem = (check: string, message: string) => problems.push(`${check}: ${id}: ${message}`);
+
+  // The record.
+  if (record.id !== id) problem("record", `asset.json's id is "${record.id}", not its folder's name`);
+  if (!(record.category in style.ceilings)) problem("record", `category "${record.category}" is not one of ${Object.keys(style.ceilings).join(", ")}`);
+  if (record.status !== "draft" && record.status !== "accepted") problem("record", `status "${record.status}" is neither draft nor accepted`);
+  if (!Array.isArray(record.states) || record.states.length === 0) problem("record", "it names no states");
+  const table = style.sizes[record.kind];
+  if (table !== undefined && (table.cells !== record.size?.cells || table.along !== record.size?.along)) {
+    problem("record", `the style sheet sizes a ${record.kind} at ${table.cells} cells along its ${table.along}, not ${record.size?.cells} along its ${record.size?.along}`);
+  }
+  if (problems.length > 0) return problems;
+
+  if (sha256(glb) !== record.glb.sha256) problem("hash", `${record.glb.file}'s sha256 is ${sha256(glb)}, asset.json says ${record.glb.sha256}`);
+
+  let gltf: Gltf;
+  let states: StateMesh[];
+  try {
+    const parsed = parseGlb(glb);
+    gltf = parsed.json;
+    states = stateMeshes(parsed);
+  } catch (error) {
+    problem("glb", `cannot be read: ${(error as Error).message}`);
+    return problems;
+  }
+
+  // What the GLB holds: named states, one material, corner colours, nothing else.
+  const names = states.map((state) => state.name).sort();
+  if (names.join() !== [...record.states].sort().join()) problem("states", `the GLB's meshes are [${names.join(", ")}], asset.json says [${record.states.join(", ")}]`);
+  if ((gltf.images?.length ?? 0) + (gltf.textures?.length ?? 0) + (gltf.samplers?.length ?? 0) > 0) problem("textures", "it carries textures or images; colour comes from the corners only");
+  const primitives = (gltf.meshes ?? []).flatMap((mesh) => mesh.primitives);
+  if (primitives.some((primitive) => Object.keys(primitive.attributes).some((name) => name.startsWith("TEXCOORD")))) problem("textures", "it carries UVs; colour comes from the corners only");
+  if ((gltf.materials?.length ?? 0) !== 1 || primitives.some((primitive) => primitive.material !== 0)) problem("material", `it has ${gltf.materials?.length ?? 0} materials; one, used by every mesh, is the rule`);
+  if ((gltf.animations?.length ?? 0) + (gltf.skins?.length ?? 0) > 0) problem("motion", "it carries animations or skins; motion is by instance transforms and _SWAY");
+  for (const node of gltf.nodes ?? []) {
+    if (node.translation || node.rotation || node.scale || node.matrix || node.children) problem("states", `node "${node.name}" has a transform or children; the library applies them`);
+  }
+  if (primitives.some((primitive) => primitive.mode !== undefined && primitive.mode !== 4)) problem("states", "a mesh is not drawn as triangles");
+
+  const allowed = Object.entries(palette.colours).map(([name, hex]) => ({ name, rgb: hexToBytes(hex) }));
+  const ceiling = style.ceilings[record.category];
+  for (const state of states) {
+    const triangles = trianglesOf(state);
+    if (record.triangles?.[state.name] !== triangles) problem("triangles", `state ${state.name} has ${triangles} triangles, asset.json says ${record.triangles?.[state.name]}`);
+    if (triangles > ceiling) problem("budget", `state ${state.name} has ${triangles} triangles, over the ${record.category} ceiling of ${ceiling}`);
+
+    if (state.colours.some((colour) => colour === undefined)) {
+      problem("colours", `state ${state.name} has a mesh with no corner colours`);
+      continue;
+    }
+    const strangers = new Set<string>();
+    const used = new Map<string, number[]>();
+    state.colours.forEach((colour, p) => {
+      for (let i = 0; i < colour!.count; i += 1) {
+        const rgb = [0, 1, 2].map((c) => Math.round(linearToSrgb(colour!.get(i, c)) * 255));
+        const match = allowed.find((entry) => entry.rgb.every((value, c) => Math.abs(value - rgb[c]!) <= 1));
+        if (match === undefined) strangers.add(`#${rgb.map((value) => value.toString(16).padStart(2, "0")).join("")}`);
+        else {
+          if (!used.has(match.name)) used.set(match.name, []);
+          used.get(match.name)!.push(p, i);
+        }
+      }
+    });
+    if (strangers.size > 0) problem("palette", `state ${state.name} uses colours not in palette.json: ${[...strangers].slice(0, 5).join(", ")}`);
+
+    const box = bounds(state);
+    if (Math.abs(box.min[1]!) > style.tolerance.ground) problem("grounded", `state ${state.name}'s lowest point is at y = ${box.min[1]!.toFixed(3)}, not on the ground at 0`);
+    for (const c of [0, 2]) {
+      const middle = (box.min[c]! + box.max[c]!) / 2;
+      if (Math.abs(middle) > style.tolerance.middle) problem("middle", `state ${state.name}'s origin is ${middle.toFixed(3)} from its middle along ${c === 0 ? "x" : "z"}`);
+    }
+    if (state.name === (record.size.state ?? record.states[0])) {
+      const measured = box.max[AXIS[record.size.along]]! - box.min[AXIS[record.size.along]]!;
+      if (Math.abs(measured - record.size.cells) > record.size.cells * style.tolerance.size) problem("size", `state ${state.name} is ${measured.toFixed(3)} cells along its ${record.size.along}, not ${record.size.cells}`);
+    }
+
+    // Facing +X: an animal's eyes (each with its shine) sit at its front, either side of its middle.
+    const eyes = used.get("eye-dark");
+    if (record.category === "animal" && (eyes === undefined || !used.has("shine"))) problem("friendly", `state ${state.name} has no eyes with a shine (eye-dark and shine)`);
+    if (eyes !== undefined) {
+      let x = 0;
+      let z = 0;
+      for (let k = 0; k < eyes.length; k += 2) {
+        const position = state.positions[eyes[k]!]!;
+        x += position.get(eyes[k + 1]!, 0);
+        z += position.get(eyes[k + 1]!, 2);
+      }
+      x /= eyes.length / 2;
+      z /= eyes.length / 2;
+      const halfLength = (box.max[0]! - box.min[0]!) / 2;
+      const halfWidth = (box.max[2]! - box.min[2]!) / 2;
+      if (x < halfLength * 0.25 || Math.abs(z) > halfWidth * 0.1) problem("facing", `state ${state.name}'s eyes sit at x ${x.toFixed(3)}, z ${z.toFixed(3)}: it does not face +X`);
+    }
+  }
+  return problems;
+}
+
+function trianglesOf(state: StateMesh): number {
+  return state.triangles.reduce((sum, indices) => sum + indices.length / 3, 0);
+}
+
+function bounds(state: StateMesh): { min: number[]; max: number[] } {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const position of state.positions) {
+    for (let i = 0; i < position.count; i += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const value = position.get(i, c);
+        min[c] = Math.min(min[c]!, value);
+        max[c] = Math.max(max[c]!, value);
+      }
+    }
+  }
+  return { min, max };
+}
+
+function hexToBytes(hex: string): number[] {
+  const value = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+}
+
+// glTF stores corner colours linear; the palette is sRGB.
+function linearToSrgb(value: number): number {
+  return value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
+}
