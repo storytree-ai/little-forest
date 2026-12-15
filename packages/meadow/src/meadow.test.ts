@@ -1,0 +1,158 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { TICK_HZ } from "./clock.ts";
+import { BLOOM, BUD, createMeadow, GRASS_FLOOR, SEEDLING, type Meadow } from "./meadow.ts";
+
+const MINUTE = 60 * TICK_HZ;
+
+function run(meadow: Meadow, ticks: number): void {
+  for (let t = 0; t < ticks; t += 1) meadow.tick();
+}
+
+// A meadow whose every cell has the same water and sun, so a test can name what the ground can hold.
+function evenMeadow(water: number, sun: number, grass: number): Meadow {
+  const meadow = createMeadow({ seed: 1, size: 8 });
+  meadow.water.fill(water);
+  meadow.sun.fill(sun);
+  meadow.grass.fill(grass);
+  return meadow;
+}
+
+test("2.1 grass grows logistically toward its capacity and settles", () => {
+  const meadow = evenMeadow(0.55, 0.6, GRASS_FLOOR);
+  const capacity = meadow.capacity(0);
+  assert.ok(capacity > 0.8, `good water and sun let a cell hold a lush meadow (${capacity})`);
+
+  const trace: number[] = [meadow.grass[0]!];
+  for (let second = 0; second < 120; second += 1) {
+    run(meadow, TICK_HZ);
+    trace.push(meadow.grass[0]!);
+  }
+  const gains = trace.slice(1).map((value, i) => value - trace[i]!);
+  for (const gain of gains) assert.ok(gain >= -1e-9, "it never falls on its way up");
+  const fastest = gains.indexOf(Math.max(...gains));
+  assert.ok(fastest > 0 && fastest < 60, `it speeds up from bare, then slows (fastest in second ${fastest})`);
+  assert.ok(gains.at(-1)! < gains[fastest]! / 20, "it has slowed right down by the end");
+  assert.ok(Math.abs(trace.at(-1)! - capacity) < 0.02, `it settles at its capacity (${trace.at(-1)} vs ${capacity})`);
+  assert.ok(trace[30]! > 0.5, "a bare cell is meadow again within about half a minute");
+
+  const settled = trace.at(-1)!;
+  run(meadow, MINUTE);
+  assert.ok(Math.abs(meadow.grass[0]! - settled) < 0.005, "and holds there");
+
+  const dry = evenMeadow(0.05, 0.6, GRASS_FLOOR);
+  const shaded = evenMeadow(0.55, 0.05, GRASS_FLOOR);
+  assert.ok(dry.capacity(0) < capacity / 2, "dry ground holds less grass");
+  assert.ok(shaded.capacity(0) < capacity / 2, "ground without sun holds less grass");
+  run(dry, 3 * MINUTE);
+  assert.ok(Math.abs(dry.grass[0]! - dry.capacity(0)) < 0.02, "dry ground settles at its lower capacity");
+
+  // Losses run slower than gains, so trouble shows for a while and can be undone.
+  const ticksUntil = (meadow: Meadow, done: (grass: number) => boolean): number => {
+    let ticks = 0;
+    while (!done(meadow.grass[0]!) && ticks < 10 * MINUTE) {
+      meadow.tick();
+      ticks += 1;
+    }
+    return ticks;
+  };
+  const low = dry.capacity(0);
+  const drying = evenMeadow(0.05, 0.6, capacity);
+  const down = ticksUntil(drying, (grass) => grass < low + 0.05);
+  const greening = evenMeadow(0.55, 0.6, low);
+  const up = ticksUntil(greening, (grass) => grass > capacity - 0.05);
+  assert.ok(down < 10 * MINUTE && up < 10 * MINUTE, "both settle");
+  assert.ok(down >= 2 * up, `drying out takes ${down} ticks, greening again ${up}: losses run at least twice as slow`);
+});
+
+test("2.3 grass never falls below its floor, so bare ground regrows", () => {
+  assert.ok(GRASS_FLOOR >= 0.05 && GRASS_FLOOR <= 0.1);
+  const meadow = createMeadow({ seed: 4, size: 8 });
+  meadow.graze(3, 3, 5);
+  assert.equal(meadow.grass[3 * 8 + 3], GRASS_FLOOR, "grazing bare leaves the floor");
+
+  meadow.grass.fill(0);
+  meadow.water.fill(0);
+  meadow.sun.fill(1);
+  run(meadow, MINUTE);
+  for (const grass of meadow.grass) assert.ok(grass >= GRASS_FLOOR, `dried grass keeps its floor (${grass})`);
+
+  meadow.water.fill(0.55);
+  meadow.sun.fill(0.6);
+  run(meadow, MINUTE);
+  for (const grass of meadow.grass) assert.ok(grass > 0.6, `and greens again when the rain comes (${grass})`);
+});
+
+test("2.2 a planted flower grows seedling, bud, bloom in comfortable water and sun, and stalls outside the band", () => {
+  const meadow = evenMeadow(0.55, 0.6, 0.5);
+  const flower = meadow.plant(2.5, 4.5);
+  assert.ok(flower >= 0);
+  assert.equal(meadow.flowerCount, 1);
+  assert.equal(meadow.stage(flower), SEEDLING);
+  const seen = [SEEDLING];
+  for (let t = 0; t < MINUTE; t += 1) {
+    meadow.tick();
+    if (seen.at(-1) !== meadow.stage(flower)) seen.push(meadow.stage(flower));
+  }
+  assert.deepEqual(seen, [SEEDLING, BUD, BLOOM], "seedling, then bud, then bloom, in order");
+
+  for (const [water, sun, why] of [
+    [0.02, 0.6, "too dry"],
+    [0.98, 0.6, "too wet"],
+    [0.55, 0.02, "too dark"],
+    [0.55, 0.99, "too much sun"],
+  ] as const) {
+    const out = evenMeadow(water, sun, 0.5);
+    const stalled = out.plant(2.5, 4.5);
+    run(out, 2 * MINUTE);
+    assert.equal(out.stage(stalled), SEEDLING, `a flower ${why} stalls`);
+    assert.equal(out.flowerGrowth[stalled], 0, `a flower ${why} does not grow at all`);
+  }
+
+  const water = evenMeadow(0.55, 0.6, 0.5);
+  const moved = water.plant(1.5, 1.5);
+  water.water[1 * 8 + 1] = 0.02;
+  run(water, MINUTE);
+  assert.equal(water.stage(moved), SEEDLING, "it is the flower's own cell that counts");
+  water.water[1 * 8 + 1] = 0.55;
+  run(water, MINUTE);
+  assert.equal(water.stage(moved), BLOOM, "a stalled flower grows on once the band comes back");
+});
+
+test("a planted flower is found by its neighbours, and the pool refuses planting when full or off the meadow", () => {
+  const meadow = createMeadow({ seed: 1, size: 8, maxFlowers: 3 });
+  assert.equal(meadow.plant(-1, 2), -1, "off the meadow");
+  assert.equal(meadow.plant(2, 8), -1, "off the meadow");
+  const a = meadow.plant(2, 2);
+  const b = meadow.plant(2.5, 2);
+  const c = meadow.plant(6, 6);
+  assert.equal(meadow.plant(1, 1), -1, "the pool is full");
+  const near: number[] = [];
+  meadow.flowersNear(2.2, 2, 1, (i) => near.push(i));
+  assert.deepEqual(near.sort(), [a, b].sort());
+  assert.notEqual(c, -1);
+});
+
+test("the same seed gives the same forest after N ticks", () => {
+  function grown(seed: number): Meadow {
+    const meadow = createMeadow({ seed });
+    meadow.plant(10.5, 12.5);
+    meadow.plant(20.5, 22.5);
+    meadow.graze(5, 5, 1);
+    run(meadow, MINUTE);
+    return meadow;
+  }
+  const started = performance.now();
+  const a = grown(7);
+  const b = grown(7);
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 1000, `two forests of a minute each ran in ${elapsed.toFixed(0)} ms`);
+  assert.equal(a.ticks, MINUTE);
+  for (const key of ["grass", "water", "sun", "flowerGrowth", "flowerX", "flowerY"] as const) assert.deepEqual(a[key], b[key], `${key} is the same`);
+  assert.notDeepEqual(grown(8).grass, a.grass, "another seed gives another meadow");
+
+  const fresh = createMeadow({ seed: 7 });
+  const spread = new Set(Array.from(fresh.grass, (g) => Math.round(g * 10)));
+  assert.ok(spread.size >= 3, "a new meadow is patchy, not one flat value");
+});

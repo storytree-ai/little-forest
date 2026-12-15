@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 
 import { Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
-import { buildMeadowStage, ELEVATION_DEGREES, GROUND_CELLS, RABBIT_CELLS } from "./meadow-stage.ts";
+import { createMeadow, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+
+import { buildMeadowStage, ELEVATION_DEGREES, GROUND_CELLS, grassColour, RABBIT_CELLS } from "./meadow-stage.ts";
 
 const SCREENS: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
@@ -77,4 +79,37 @@ test("1.3 the grass fills the view at any screen shape, and a rabbit spans about
   const nose = right.multiplyScalar(RABBIT_CELLS).project(stage.camera);
   const pixels = ((nose.x - tail.x) / 2) * 1280;
   assert.ok(pixels >= 60 && pixels <= 80, `a rabbit spans ${pixels.toFixed(1)} CSS px`);
+});
+
+test("the grass field wears its biomass: greener when lush, paler when grazed or dry", () => {
+  const meadow = createMeadow({ seed: 5 });
+  assert.equal(meadow.size, GROUND_CELLS, "a ground cell for every meadow cell");
+  meadow.graze(20, 30, 1);
+  const stage = buildMeadowStage();
+  stage.paintGrass(meadow.grass);
+
+  const colour = stage.ground.geometry.getAttribute("color");
+  for (let j = 0; j < GROUND_CELLS; j += 1) {
+    for (let i = 0; i < GROUND_CELLS; i += 1) {
+      const expected = grassColour(meadow.grass[j * GROUND_CELLS + i]!);
+      const first = (j * GROUND_CELLS + i) * 6;
+      for (let vertex = first; vertex < first + 6; vertex += 1) {
+        const seen = [colour.getX(vertex), colour.getY(vertex), colour.getZ(vertex)];
+        assert.deepEqual(seen, [expected.r, expected.g, expected.b].map((value) => Math.fround(value)), `cell ${i}, ${j}`);
+      }
+    }
+  }
+
+  const levels = Array.from({ length: 21 }, (_, step) => GRASS_FLOOR + ((1 - GRASS_FLOOR) * step) / 20).map(grassColour);
+  // Green's share of the colour, whatever its lightness; and how light it is.
+  const greenness = levels.map((c) => c.g / (c.r + c.g + c.b));
+  const lightness = levels.map((c) => c.r + c.g + c.b);
+  for (let step = 1; step < levels.length; step += 1) {
+    assert.ok(greenness[step]! >= greenness[step - 1]!, "lusher is never less green");
+    assert.ok(lightness[step]! <= lightness[step - 1]!, "lusher is never paler");
+  }
+  assert.ok(greenness.at(-1)! > greenness[0]! + 0.2, "lush is plainly greener than grazed bare");
+  assert.ok(lightness[0]! > lightness.at(-1)! * 1.5, "grazed bare is plainly paler than lush");
+  const bands = new Set(levels.map((c) => c.getHexString()));
+  assert.ok(bands.size >= 4 && bands.size <= 8, `a few banded shades, not a gradient (saw ${bands.size})`);
 });
