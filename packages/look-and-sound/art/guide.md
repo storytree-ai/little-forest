@@ -1,13 +1,17 @@
 # The art factory guide: what an asset session does
 
-You are making **one asset** for the little forest, in its own folder, in one pull request. Everything here runs on
-this machine for free: headless Blender (`blender` on the PATH, or `BLENDER=<path>`) and headless Chrome.
+You are making **one asset** for the little forest, in its own folder, in one pull request, **in both tools**: headless
+Blender and Sculta (ADR-0026: keep both tools for now and make every asset in each, so we learn where each shines,
+above all how well what each makes animates). Everything here runs on this machine for free: Blender (`blender` on
+the PATH, or `BLENDER=<path>`), Sculta 0.4.7 (fetched by `npx`, or `SCULTA=<command>`; GPL-3.0, used only as an
+outside tool, nothing of it ships) and headless Chrome.
 
 ## The rules
 
 - **One asset, never two.** Your increment names it. Do not start another, even a small one.
 - **Write only your own folder**, `art/assets/<id>/`. Never edit another asset's folder or the shared factory
-  (`lf_art.py`, `palette.json`, `style.json`, the style sheet, the renderer, the checks, this guide, the seam). If you
+  (`blender/lf_art.py`, `sculta/lf_art.sculta` and `sculta/lf_art.ts`, `palette.json`, `style.json`, the style
+  sheet, the renderer, the checks, this guide, the seam). If you
   need a change there (a new colour, a library function), finish what you can and record it as a new increment on the
   arc: a shared change is its own increment.
 - **No paid or generative tools, and no bought kits.** Shapes come from named parts in code. Nothing that costs money,
@@ -17,30 +21,49 @@ this machine for free: headless Blender (`blender` on the PATH, or `BLENDER=<pat
 ## The steps
 
 1. **Read** your increment's brief, `style-sheet.md`, and the line-up in `reference/lineup.png` (every accepted asset
-   so far, at true relative scale). The rabbit (`assets/rabbit/`) is the worked example: read its `make.py`.
-2. **Make** `assets/<id>/make.py` on the shared library, from named parts. Never place vertices by hand.
+   so far, each its drawn version, at true relative scale). The rabbit (`assets/rabbit/`) is the worked example and
+   the line-up's reference: read its `make.py` and `make.sculta`.
+2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
+   place vertices by hand.
    - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part, `fuse()`, `fur(...)`,
      `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)` of `finish(...)`.
    - Growth states: one `Model` per state, exported together: `lf.export(path, {"seedling": a.finish(), ...})`.
-   - Colours by palette name only. Sizes from the style sheet's table only.
-   - Write `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `licence`,
-     `maker` naming your increment, `status`), then `pnpm art make <id>`, which writes `<id>.glb` and fills in its
-     hash and triangle counts. Never edit those two by hand.
-3. **Check**: `pnpm art check <id>`. Budget, palette, grounded, middle, size, facing, friendly eyes, one material, no
-   textures, states, hash and triangles. **The checks are the gate**: nothing lands red, and `pnpm test` runs them all.
-4. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: close-up, game scale, silhouette, beside the
-   line-up, and a herd drawn through the game's seam. Open the pictures and look.
+3. **Make it in Sculta**, `assets/<id>/make.sculta`, on the shared library (`sculta/lf_art.sculta`, and
+   `sculta/lf_art.ts`, whose header says what it adds), from the same parts, sizes and colours. Never place vertices
+   by hand.
+   - Each named part (`fur = ...`) is joined from `blob(...)`s (`union([...])`, `remesh(voxel_size=...)`), then
+     `facets()` for a soft shape or `decimate(faces=...)` for a small detail, `flat()`, and `paint("<palette name>")`.
+   - What bends: a `#| sway <parts> <axis> <from> <to>` line. Growth states: `group("<state>")` on each part.
+   - Sculta has no metaballs: each colour is its own shape, overlapping the next. The library fits, grounds and
+     centres it and writes the GLB, as Blender's does.
+4. **In both**: colours by palette name only, sizes from the style sheet's table only. Write
+   `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `drawn`, `versions`,
+   `licence`, `maker` naming your increment, `status`), then `pnpm art make <id>`, which makes both versions,
+   writes `<id>-blender.glb` and `<id>-sculta.glb`, and fills in each one's hash and triangle counts. Never edit
+   those by hand. `pnpm art make <id> sculta` (or `blender`) remakes one.
+5. **Check**: `pnpm art check <id>`, on both versions: budget, palette, grounded, middle, size, facing, friendly eyes,
+   one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
+   and `pnpm test` runs them all.
+6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
+   silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing;
+   both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
+   and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
-   - **At most 3 look passes.** Then stop, even if you would like one more.
+   - **At most 3 look passes per tool.** Then stop, even if you would like one more.
    - Ask: does it read at game scale? Is the silhouette clear? Does it sit with the line-up (size, facets, colours,
      eyes)? Is it friendly?
-5. **Land** one non-draft pull request with your folder only, the renders shown in its body. Set `"status":
+7. **Choose and note.** Set `"drawn"` to the version the game draws: your call, by the style sheet and the line-up,
+   until the consistency pass. Then write each version's `note`, a sentence or three each: `well` (what the tool did
+   well on this asset), `badly` (what it did badly), and `animates` (how well it moves: the hop, squash and
+   stretch, the sway, and what later motion its shape would make easy or hard). Say what you saw, not what you
+   expect; the notes are how Mick learns where each tool shines.
+8. **Land** one non-draft pull request with your folder only, the side-by-side renders shown in its body. Set `"status":
    "accepted"` in your `asset.json`: the game draws accepted assets, and Mick's merge is the acceptance. Leave
    `reference/` alone; the consistency pass renders the line-up again (`pnpm art lineup`).
 
 ## How the game uses it
 
 `src/art-kinds.ts` finds every `assets/*/asset.json` by Vite's glob, so adding your folder is all it takes. A kind
-with an accepted asset is drawn from its GLB, one InstancedMesh per kind and state, in the game's toon material; a
-kind without one keeps its code-drawn placeholder. You never edit the game to land an asset.
+with an accepted asset is drawn from its `drawn` version's GLB, one InstancedMesh per kind and state, in the game's
+toon material; a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset.

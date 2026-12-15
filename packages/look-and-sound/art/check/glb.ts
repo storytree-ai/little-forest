@@ -2,7 +2,10 @@
 // It reads the JSON chunk and gives each accessor as numbers, which is all the checks need.
 
 export interface Gltf {
-  asset?: { generator?: string };
+  asset?: { generator?: string; version?: string };
+  scene?: number;
+  scenes?: { nodes: number[] }[];
+  buffers?: { byteLength: number }[];
   nodes?: { name?: string; mesh?: number; children?: number[]; skin?: number; translation?: number[]; rotation?: number[]; scale?: number[]; matrix?: number[] }[];
   meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
   materials?: unknown[];

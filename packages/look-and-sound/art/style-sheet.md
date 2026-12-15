@@ -1,13 +1,15 @@
 # The little forest's style sheet
 
 Every asset is made to this sheet, so a rabbit, a bee and a tree made in separate sessions look like one family. Its
-numbers live in `style.json` and its colours in `palette.json`; `lf_art.py` builds to them and `check/` holds every
-committed GLB to them in `pnpm test`. It comes from the art factory investigation (storytree `research_a3a974a8fc2b`,
-section 3; ADR-0025).
+numbers live in `style.json` and its colours in `palette.json`; both tools' libraries (`blender/lf_art.py` and
+`sculta/lf_art.ts`) build to them and `check/` holds every committed GLB, each tool's version, to them in `pnpm test`.
+It comes from the art factory investigation (storytree `research_a3a974a8fc2b`, section 3; ADR-0025); every asset is
+made in both tools (ADR-0026).
 
 ## The look
 
-- **Soft, round, picture-book shapes.** Parts fuse into one soft skin (metaballs), never pieces stuck together.
+- **Soft, round, picture-book shapes.** In Blender, parts fuse into one soft skin (metaballs); in Sculta, each
+  colour's parts are joined and remeshed into one soft shape. Never hard pieces stuck together.
 - **Flat faces.** One normal per face: the low-poly look, with a little fur noise to break the outline into tufts.
 - **Colours on the corners, from the palette only.** Every face takes one named colour from `palette.json`, a few per
   asset. A colour not in the palette is an error in the library and a failure in the checks. There are no textures,
@@ -19,7 +21,7 @@ section 3; ADR-0025).
 
 ## Facets, not triangle counts
 
-The library decimates each soft skin to one target facet area, `facetArea` in `style.json` (0.001 square cells, a
+Each library decimates each soft shape to one target facet area, `facetArea` in `style.json` (0.001 square cells, a
 face about 0.045 cells across: the rabbit's), so faces are about one size across the family. Each category has a
 ceiling per state, which the checks enforce:
 

@@ -16,6 +16,9 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** The tools every asset is made in (art/check/checks.ts holds both versions to the same checks). */
+export type ArtTool = "blender" | "sculta";
+
 /** An asset's asset.json, as the art factory's checks hold it. */
 export interface ArtRecord {
   id: string;
@@ -23,8 +26,9 @@ export interface ArtRecord {
   category: string;
   states: string[];
   size: { cells: number; along: string; state?: string };
-  triangles: Record<string, number>;
-  glb: { file: string; sha256: string };
+  /** The version the game draws. */
+  drawn: ArtTool;
+  versions: Record<ArtTool, { glb: { file: string; sha256: string }; triangles: Record<string, number> }>;
   status: "draft" | "accepted";
 }
 
@@ -39,14 +43,15 @@ export interface ArtKinds {
   tick(seconds: number): void;
 }
 
-/** The game's accepted assets, found by Vite's glob over the asset folders and fetched as GLBs. */
+/** The game's accepted assets, each its drawn version, found by Vite's glob over the asset folders and fetched as GLBs. */
 export async function gameArtKinds(): Promise<ArtKinds> {
   return loadArtKinds(await fetchSources(acceptedSources(globRecords(), globGlbs())));
 }
 
-/** Every asset, accepted or draft: for the art factory's own renderer. */
-export async function allArtKinds(): Promise<{ kinds: ArtKinds; records: ArtRecord[] }> {
-  const sources = pairSources(globRecords(), globGlbs());
+/** Every asset, accepted or draft, in one tool's version (each its drawn one if none is named): for the art factory's
+ * own renderer. */
+export async function allArtKinds(tool?: ArtTool): Promise<{ kinds: ArtKinds; records: ArtRecord[] }> {
+  const sources = pairSources(globRecords(), globGlbs(), tool);
   return { kinds: await loadArtKinds(await fetchSources(sources)), records: sources.map((source) => source.record) };
 }
 
@@ -62,16 +67,16 @@ async function fetchSources(sources: { record: ArtRecord; url: string }[]): Prom
   return Promise.all(sources.map(async ({ record, url }) => ({ record, glb: await (await fetch(url)).arrayBuffer() })));
 }
 
-/** Pairs each accepted asset.json with its own GLB's URL, by its folder. */
+/** Pairs each accepted asset.json with its own drawn version's GLB URL, by its folder. */
 export function acceptedSources(records: Record<string, ArtRecord>, glbs: Record<string, string>): { record: ArtRecord; url: string }[] {
   return pairSources(records, glbs).filter((source) => source.record.status === "accepted");
 }
 
-function pairSources(records: Record<string, ArtRecord>, glbs: Record<string, string>): { record: ArtRecord; url: string }[] {
+function pairSources(records: Record<string, ArtRecord>, glbs: Record<string, string>, tool?: ArtTool): { record: ArtRecord; url: string }[] {
   return Object.entries(records)
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([file, record]) => {
-      const url = glbs[`${file.slice(0, file.lastIndexOf("/") + 1)}${record.glb.file}`];
+      const url = glbs[`${file.slice(0, file.lastIndexOf("/") + 1)}${record.versions[tool ?? record.drawn].glb.file}`];
       return url === undefined ? [] : [{ record, url }];
     });
 }

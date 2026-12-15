@@ -9,14 +9,40 @@
     "cells": 0.75,
     "along": "length"
   },
-  "triangles": {
-    "default": 1284
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "rabbit-blender.glb",
+        "sha256": "74788492ab3ad0c858868bad886d2598e21aa027dcec92ad3384ee6bf06560fb"
+      },
+      "triangles": {
+        "default": 1284
+      },
+      "note": {
+        "well": "Metaballs fuse every part into one soft skin with no seams, and the fur noise breaks the outline into small tufts. Faces sized by area land at 1,284 triangles, with room under the animal ceiling.",
+        "badly": "It reads blockier than Sculta's (Mick saw hexagon-like facets across the coat), the cream belly hardly shows because each face takes its nearest part's colour and the fawn body wins most of them, and the tail is half swallowed where the metaballs fuse.",
+        "animates": "Hops, squash and stretch by its instance transform as well as any mesh. Being one skin, the ears' sway bends it smoothly with no gaps. Nothing is a separate piece, though, so later per-part motion (an ear flop, a blink, a turned head) needs weights or a rig on that one skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "rabbit-sculta.glb",
+        "sha256": "953c96dda6e688372d6d6e9c21dda073a044ebd0d90594fa9cfe7652b208ab27"
+      },
+      "triangles": {
+        "default": 1498
+      },
+      "note": {
+        "well": "Mick's pick in the head-to-head: rounder, nicer shapes that look more detailed, and a fluffy cream belly, feet and tail that stand proud of the coat, because each colour is its own remeshed shape. The script reads like the blueprint, runs in about a second and rebuilds byte for byte.",
+        "badly": "No metaballs or smooth union, so the colours are overlapping closed shapes rather than one skin. Faces are spent on surfaces hidden inside the coat, so at the shared facet size it reaches the animal ceiling (1,498 of 1,500, where Blender's needs 1,284). Colour edges fall where shapes cross, not where the script chooses.",
+        "animates": "Hops, squash and stretch by its instance transform just as Blender's does. The coat and the pink ear insides are separate shapes swayed by the same height weight, so they bend together, but a careless weight would part them and show a gap. Its parts stay separate named shapes until the library joins them (eyes, nose, ear insides), so keeping one apart for its own motion later, such as a blink, needs no rig. The ears are fused into the coat, though, so ears that move on their own would need to be made as their own part."
+      }
+    }
   },
-  "glb": {
-    "file": "rabbit.glb",
-    "sha256": "74788492ab3ad0c858868bad886d2598e21aa027dcec92ad3384ee6bf06560fb"
-  },
-  "licence": "Own work, made for little-forest in Blender from make.py",
-  "maker": "increment_c0d2f980d43c (ported from the art head-to-head, increment_6f64174993cf)",
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_c0d2f980d43c (Blender) and increment_ce5d1c1288b3 (Sculta), both ported from the art head-to-head, increment_6f64174993cf",
   "status": "accepted"
 }

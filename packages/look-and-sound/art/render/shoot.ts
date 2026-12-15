@@ -6,7 +6,9 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-const VIEWS = ["close", "game", "silhouette", "lineup", "herd"] as const;
+// Each tool's version alone, then both side by side, then the drawn version beside the line-up.
+const VERSION_VIEWS = ["close", "game", "silhouette", "herd", "hop"] as const;
+const TOOLS = ["blender", "sculta"] as const;
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
@@ -21,7 +23,10 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
   try {
     const shots: { query: string; file: string }[] = request.lineup
       ? [{ query: "view=lineup", file: path.join(art, "reference", "lineup.png") }]
-      : VIEWS.map((view) => ({ query: `view=${view}&id=${request.id}`, file: path.join(art, "assets", request.id!, "renders", `${request.id}-${view}.png`) }));
+      : [
+          ...TOOLS.flatMap((tool) => VERSION_VIEWS.map((view) => ({ query: `view=${view}&id=${request.id}&tool=${tool}`, file: `${request.id}-${tool}-${view}.png` }))),
+          ...["beside-close", "beside-game", "lineup"].map((view) => ({ query: `view=${view}&id=${request.id}`, file: `${request.id}-${view}.png` })),
+        ].map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
     for (const { query, file } of shots) {
       mkdirSync(path.dirname(file), { recursive: true });
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });

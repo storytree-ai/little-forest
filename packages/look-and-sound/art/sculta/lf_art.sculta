@@ -1,0 +1,6 @@
+# The little forest's shared Sculta library: put before every asset's make.sculta by sculta/lf_art.ts, which also
+# reads the words below that are not Sculta's own (paint, facets, the #| sway lines). Sculta 0.4.7, Z-up, +X front.
+
+# A soft ellipsoid part: radii sx, sy, sz, centred at x, y, z. Overlapping blobs are joined and voxel-remeshed into
+# one soft shape (Sculta has no metaballs), e.g. union([...]) | remesh(voxel_size=0.02) | facets() | flat().
+def blob(sx, sy, sz, x, y, z) = sphere(1, segs=24, rings=16) | scale(sx, sy, sz) | move(x, y, z)

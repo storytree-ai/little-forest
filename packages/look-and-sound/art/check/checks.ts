@@ -9,14 +9,27 @@ import { parseGlb, stateMeshes, type Gltf, type StateMesh } from "./glb.ts";
 export type Category = "animal" | "plant" | "tree" | "scenery";
 export type Along = "length" | "width" | "height";
 
+/** Every asset is made in both tools for now (ADR-0026), so their strengths show asset by asset. */
+export const TOOLS = ["blender", "sculta"] as const;
+export type Tool = (typeof TOOLS)[number];
+
+/** One tool's version of an asset: its make script, its GLB, and the asset session's note on how the tool did. */
+export interface Version {
+  make: string;
+  glb: { file: string; sha256: string };
+  triangles: Record<string, number>;
+  note: { well: string; badly: string; animates: string };
+}
+
 export interface AssetRecord {
   id: string;
   kind: string;
   category: Category;
   states: string[];
   size: { cells: number; along: Along; state?: string };
-  triangles: Record<string, number>;
-  glb: { file: string; sha256: string };
+  /** The version the game draws, the asset session's call by the style sheet until the consistency pass. */
+  drawn: Tool;
+  versions: Record<Tool, Version>;
   licence: string;
   maker: string;
   status: "draft" | "accepted";
@@ -66,9 +79,10 @@ export function triangleCounts(glb: Uint8Array): Record<string, number> {
 
 const AXIS: Record<Along, number> = { length: 0, height: 1, width: 2 };
 
-export function checkAsset(asset: { id: string; record: AssetRecord; glb: Uint8Array }, factory: Factory): string[] {
-  const { id, record, glb } = asset;
-  const { palette, style } = factory;
+/** Every check over an asset's record and each tool's GLB (glbs by tool; a missing one is a problem). */
+export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Partial<Record<Tool, Uint8Array>> }, factory: Factory): string[] {
+  const { id, record, glbs } = asset;
+  const { style } = factory;
   const problems: string[] = [];
   const problem = (check: string, message: string) => problems.push(`${check}: ${id}: ${message}`);
 
@@ -81,9 +95,28 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glb: Uint8A
   if (table !== undefined && (table.cells !== record.size?.cells || table.along !== record.size?.along)) {
     problem("record", `the style sheet sizes a ${record.kind} at ${table.cells} cells along its ${table.along}, not ${record.size?.cells} along its ${record.size?.along}`);
   }
+  const versions = record.versions ?? ({} as Partial<AssetRecord["versions"]>);
+  for (const tool of TOOLS) if (versions[tool] === undefined) problem("record", `it has no ${tool} version; every asset is made in both tools`);
+  if (!(TOOLS as readonly string[]).includes(record.drawn)) problem("record", `drawn is "${record.drawn}", not one of ${TOOLS.join(", ")}`);
   if (problems.length > 0) return problems;
 
-  if (sha256(glb) !== record.glb.sha256) problem("hash", `${record.glb.file}'s sha256 is ${sha256(glb)}, asset.json says ${record.glb.sha256}`);
+  for (const tool of TOOLS) problems.push(...checkVersion(`${id} (${tool})`, record, record.versions[tool], glbs[tool], factory));
+  return problems;
+}
+
+function checkVersion(label: string, record: AssetRecord, version: Version, glb: Uint8Array | undefined, factory: Factory): string[] {
+  const { palette, style } = factory;
+  const problems: string[] = [];
+  const problem = (check: string, message: string) => problems.push(`${check}: ${label}: ${message}`);
+
+  for (const part of ["well", "badly", "animates"] as const) {
+    if (typeof version.note?.[part] !== "string" || version.note[part].trim() === "") problem("note", `its note says nothing on ${part === "animates" ? "how it animates" : `what it did ${part}`}`);
+  }
+  if (glb === undefined) {
+    problem("glb", `${version.glb.file} is missing`);
+    return problems;
+  }
+  if (sha256(glb) !== version.glb.sha256) problem("hash", `${version.glb.file}'s sha256 is ${sha256(glb)}, asset.json says ${version.glb.sha256}`);
 
   let gltf: Gltf;
   let states: StateMesh[];
@@ -113,7 +146,7 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glb: Uint8A
   const ceiling = style.ceilings[record.category];
   for (const state of states) {
     const triangles = trianglesOf(state);
-    if (record.triangles?.[state.name] !== triangles) problem("triangles", `state ${state.name} has ${triangles} triangles, asset.json says ${record.triangles?.[state.name]}`);
+    if (version.triangles?.[state.name] !== triangles) problem("triangles", `state ${state.name} has ${triangles} triangles, asset.json says ${version.triangles?.[state.name]}`);
     if (triangles > ceiling) problem("budget", `state ${state.name} has ${triangles} triangles, over the ${record.category} ceiling of ${ceiling}`);
 
     if (state.colours.some((colour) => colour === undefined)) {

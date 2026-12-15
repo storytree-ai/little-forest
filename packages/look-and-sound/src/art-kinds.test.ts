@@ -10,17 +10,20 @@ import { buildMeadowStage } from "./meadow-stage.ts";
 
 const folder = new URL("../art/assets/rabbit/", import.meta.url);
 const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
-const bytes = readFileSync(fileURLToPath(new URL("rabbit.glb", folder)));
-const glb = (): ArrayBuffer => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+const glb = (tool = record.drawn): ArrayBuffer => {
+  const bytes = readFileSync(fileURLToPath(new URL(record.versions[tool].glb.file, folder)));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+};
 const ramp = () => (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
 const placeholder = () => new BoxGeometry(0.5, 0.5, 0.5);
 
-test("a kind with an accepted asset is drawn with its GLB's geometry, instanced, in the game's toon material", async () => {
+test("a kind with an accepted asset is drawn with its drawn version's GLB, instanced, in the game's toon material", async () => {
+  assert.equal(record.drawn, "sculta", "the game draws the Sculta rabbit");
   const kinds = await loadArtKinds([{ record, glb: glb() }]);
   assert.ok(kinds.has("rabbit"));
 
   const geometry = kinds.geometry("rabbit", "default", placeholder);
-  assert.equal(geometry.getAttribute("position").count, record.triangles.default! * 3, "one merged, unindexed geometry of the GLB's triangles");
+  assert.equal(geometry.getAttribute("position").count, record.versions.sculta.triangles.default! * 3, "one merged, unindexed geometry of the GLB's triangles");
   assert.equal(geometry.getAttribute("color").itemSize, 3, "corner colours as rgb");
   assert.ok(geometry.getAttribute("normal") !== undefined);
   assert.equal(geometry.getAttribute("sway").itemSize, 1, "the _SWAY weights ride along");
@@ -36,6 +39,17 @@ test("a kind with an accepted asset is drawn with its GLB's geometry, instanced,
   assert.equal(herd.userData.fromAsset, true);
 });
 
+test("either tool's version reaches the game through the same seam", async () => {
+  for (const tool of ["blender", "sculta"] as const) {
+    const kinds = await loadArtKinds([{ record, glb: glb(tool) }]);
+    const geometry = kinds.geometry("rabbit", "default", placeholder);
+    assert.equal(geometry.getAttribute("position").count, record.versions[tool].triangles.default! * 3, tool);
+    assert.equal(geometry.getAttribute("sway").count, geometry.getAttribute("position").count, `${tool}: a sway weight on every corner`);
+    const sway = geometry.getAttribute("sway").array as Float32Array;
+    assert.ok(sway.some((weight) => weight > 0.5), `${tool}: the ears sway`);
+  }
+});
+
 test("a kind with no asset falls back to its code-drawn placeholder", async () => {
   const kinds = await loadArtKinds([{ record, glb: glb() }]);
   const bee = placeholder();
@@ -47,11 +61,15 @@ test("a kind with no asset falls back to its code-drawn placeholder", async () =
   assert.equal(kinds.geometry("rabbit", "asleep", () => bee), bee, "a state the asset lacks falls back too");
 });
 
-test("only accepted assets reach the game, each paired with its own GLB", () => {
-  const draft: ArtRecord = { ...record, id: "bee", kind: "bee", status: "draft", glb: { ...record.glb, file: "bee.glb" } };
-  const sources = acceptedSources(
-    { "../art/assets/rabbit/asset.json": record, "../art/assets/bee/asset.json": draft },
-    { "../art/assets/rabbit/rabbit.glb": "/assets/rabbit-1a2b.glb", "../art/assets/bee/bee.glb": "/assets/bee-3c4d.glb" },
-  );
-  assert.deepEqual(sources, [{ record, url: "/assets/rabbit-1a2b.glb" }]);
+test("only accepted assets reach the game, each paired with its own drawn version's GLB", () => {
+  const draft: ArtRecord = { ...record, id: "bee", kind: "bee", status: "draft" };
+  const glbs = {
+    "../art/assets/rabbit/rabbit-blender.glb": "/assets/rabbit-blender-1a2b.glb",
+    "../art/assets/rabbit/rabbit-sculta.glb": "/assets/rabbit-sculta-5e6f.glb",
+    "../art/assets/bee/rabbit-sculta.glb": "/assets/bee-3c4d.glb",
+  };
+  const records = { "../art/assets/rabbit/asset.json": record, "../art/assets/bee/asset.json": draft };
+  assert.deepEqual(acceptedSources(records, glbs), [{ record, url: "/assets/rabbit-sculta-5e6f.glb" }]);
+  const blender: ArtRecord = { ...record, drawn: "blender" };
+  assert.deepEqual(acceptedSources({ "../art/assets/rabbit/asset.json": blender }, glbs), [{ record: blender, url: "/assets/rabbit-blender-1a2b.glb" }], "asset.json's drawn says which");
 });

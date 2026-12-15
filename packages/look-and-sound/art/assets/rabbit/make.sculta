@@ -1,0 +1,48 @@
+# The rabbit in Sculta: the line-up's reference (ADR-0026), the version the game draws. Ported onto the library
+# (sculta/lf_art.sculta) from the art head-to-head's Sculta rabbit (increment_6f64174993cf), same parts and colours.
+#   pnpm art make rabbit sculta
+# Overlapping blobs are joined and voxel-remeshed into one soft shape per colour, then decimated to the facet size.
+# Facing +X, sitting on the ground, in modelling units about 0.8 long; the library fits it to 0.75 cells.
+
+_body = blob(0.27, 0.21, 0.21, -0.06, 0, 0.20)
+_haunches = [blob(0.15, 0.09, 0.12, -0.13, 0.12, 0.13), blob(0.15, 0.09, 0.12, -0.13, -0.12, 0.13)]
+_head = blob(0.17, 0.16, 0.15, 0.19, 0, 0.38)
+_ear_l = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(-14, -18, 0) | move(0.12, 0.065, 0.60)
+_ear_r = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(14, -18, 0) | move(0.12, -0.065, 0.60)
+
+# The fawn coat: body, haunches, head and ears as one soft shape.
+fur = union([_body, _head, _ear_l, _ear_r]) | add(_haunches)
+  | remesh(voxel_size=0.02)
+  | facets()
+  | flat()
+  | paint("fawn")
+
+# The cream underneath, standing a little proud of the coat: belly, cheeks, feet and the tail.
+cream = union([
+    blob(0.17, 0.15, 0.14, 0.06, 0, 0.15),
+    blob(0.08, 0.07, 0.065, 0.27, 0.07, 0.34),
+    blob(0.08, 0.07, 0.065, 0.27, -0.07, 0.34),
+    blob(0.08, 0.045, 0.04, 0.16, 0.07, 0.04),
+    blob(0.08, 0.045, 0.04, 0.16, -0.07, 0.04),
+    blob(0.13, 0.055, 0.04, -0.06, 0.15, 0.04),
+    blob(0.13, 0.055, 0.04, -0.06, -0.15, 0.04),
+    blob(0.09, 0.09, 0.09, -0.34, 0, 0.24)])
+  | remesh(voxel_size=0.02)
+  | facets()
+  | flat()
+  | paint("cream")
+
+# Details keep their own small face counts: the pink inside each ear, big dark eyes with a white shine, a pink nose.
+ears_inside = [blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(-14, -18, 0) | move(0.155, 0.065, 0.61),
+               blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(14, -18, 0) | move(0.155, -0.065, 0.61)]
+  | decimate(faces=80) | flat() | paint("ear-pink")
+
+eyes = [blob(0.022, 0.03, 0.036, 0.305, 0.085, 0.415), blob(0.022, 0.03, 0.036, 0.305, -0.085, 0.415)]
+  | decimate(faces=60) | flat() | paint("eye-dark")
+shines = [blob(0.008, 0.009, 0.009, 0.325, 0.088, 0.43), blob(0.008, 0.009, 0.009, 0.325, -0.088, 0.43)]
+  | decimate(faces=30) | flat() | paint("shine")
+nose = blob(0.02, 0.026, 0.018, 0.355, 0, 0.36) | decimate(faces=30) | flat() | paint("nose-pink")
+
+# The ears' tips sway a little (the coat above the head, and the pink inside with it); the body moves only by its
+# instance transform.
+#| sway fur,ears_inside z 0.52 0.78
