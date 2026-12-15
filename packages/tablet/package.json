@@ -9,10 +9,12 @@
   },
   "dependencies": {
     "@little-forest/look-and-sound": "workspace:*",
+    "@little-forest/meadow": "workspace:*",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
+    "playwright": "1.60.0",
     "vite": "8.4.3"
   }
 }

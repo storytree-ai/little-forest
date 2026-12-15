@@ -14,6 +14,8 @@ import {
   Vector3,
 } from "three";
 
+import { GRASS_FLOOR } from "@little-forest/meadow/meadow";
+
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
 // pans or zooms it.
 export const ELEVATION_DEGREES = 50;
@@ -31,18 +33,31 @@ export const GROUND_CELLS = 48;
 const GREENS = ["#6fa83a", "#7fb845", "#8fc653", "#a1d264"].map((hex) => new Color(hex));
 const JITTER = 0.08;
 
+// The grass field's ladder by biomass, from grazed or dried straw to lush green: a few exact shades, so the meadow
+// reads in bands rather than a smooth gradient.
+const GRASS_LADDER = ["#d9cf8f", "#c2c46e", "#a7bf5c", "#8fc653", "#7cbc45", "#6cb33c"].map((hex) => new Color(hex));
+
 export interface MeadowStage {
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
   resize(width: number, height: number): void;
+  // Colours each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it.
+  paintGrass(grass: ArrayLike<number>): void;
+}
+
+// The colour a cell of grass wears: greener when lush, paler when grazed or dry.
+export function grassColour(biomass: number): Color {
+  const level = (biomass - GRASS_FLOOR) / (1 - GRASS_FLOOR);
+  const band = Math.min(GRASS_LADDER.length - 1, Math.max(0, Math.floor(level * GRASS_LADDER.length)));
+  return GRASS_LADDER[band]!;
 }
 
 export function buildMeadowStage(seed = 1): MeadowStage {
   const scene = new Scene();
   scene.background = GREENS[1]!.clone();
 
-  const ground = new Mesh(groundGeometry(seed), new MeshToonMaterial({ vertexColors: true, gradientMap: bands() }));
+  const ground = new Mesh(groundGeometry(seed), bandedMaterial());
   scene.add(ground);
 
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
@@ -70,7 +85,22 @@ export function buildMeadowStage(seed = 1): MeadowStage {
   }
   resize(1280, 800);
 
-  return { scene, camera, ground, resize };
+  function paintGrass(grass: ArrayLike<number>): void {
+    if (grass.length !== GROUND_CELLS * GROUND_CELLS) throw new RangeError(`the meadow has ${grass.length} cells, the ground ${GROUND_CELLS ** 2}`);
+    const colour = ground.geometry.getAttribute("color");
+    for (let cell = 0; cell < grass.length; cell += 1) {
+      const { r, g, b } = grassColour(grass[cell]!);
+      for (let vertex = cell * 6; vertex < cell * 6 + 6; vertex += 1) colour.setXYZ(vertex, r, g, b);
+    }
+    colour.needsUpdate = true;
+  }
+
+  return { scene, camera, ground, resize, paintGrass };
+}
+
+// The flat, banded look everything in the meadow wears: vertex colours under a toon ramp.
+export function bandedMaterial(): MeshToonMaterial {
+  return new MeshToonMaterial({ vertexColors: true, gradientMap: bands() });
 }
 
 // A three-step light ramp for the toon material, so light falls in bands rather than a smooth gradient.

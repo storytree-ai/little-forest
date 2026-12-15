@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./meadow-stage": "./src/meadow-stage.ts"
+    "./meadow-stage": "./src/meadow-stage.ts",
+    "./meadow-plants": "./src/meadow-plants.ts"
   },
   "dependencies": {
+    "@little-forest/meadow": "workspace:*",
     "three": "0.187.0"
   },
   "devDependencies": {

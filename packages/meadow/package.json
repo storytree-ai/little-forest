@@ -1,0 +1,11 @@
+{
+  "name": "@little-forest/meadow",
+  "description": "The living meadow: its simulation, headless and seeded, ticking at a fixed rate (grass, the flowers she plants, and later the animals that come).",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./clock": "./src/clock.ts",
+    "./meadow": "./src/meadow.ts",
+    "./spatial-grid": "./src/spatial-grid.ts"
+  }
+}
