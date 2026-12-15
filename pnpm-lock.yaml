@@ -15,6 +15,22 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/hands:
+    dependencies:
+      '@little-forest/meadow':
+        specifier: workspace:*
+        version: link:../meadow
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@little-forest/look-and-sound':
+        specifier: workspace:*
+        version: link:../look-and-sound
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
+
   packages/look-and-sound:
     dependencies:
       '@little-forest/meadow':
@@ -38,6 +54,9 @@ importers:
 
   packages/tablet:
     dependencies:
+      '@little-forest/hands':
+        specifier: workspace:*
+        version: link:../hands
       '@little-forest/look-and-sound':
         specifier: workspace:*
         version: link:../look-and-sound

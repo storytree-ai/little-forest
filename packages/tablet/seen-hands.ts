@@ -1,0 +1,142 @@
+// Her hands as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, screenshots it,
+// plays a scripted run of touches through Chrome's touch input (a tap, a held tap, a double tap, a drag, a touch on
+// the bottom strip, a second finger while one is down, a tap on something planted, a last tap), screenshots it again,
+// and checks the pictures against the meadow's plant list and the spirit in the game's own state: every touch that
+// should plant did, once, in the cell she touched, and nothing else did; every planted cell shows a seedling; the
+// spirit stands at the last tap.
+//
+//   node packages/tablet/seen-hands.ts [out dir] [chrome path]
+//
+// Writes hands-before.png and hands-after.png, and exits non-zero if a check fails.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { chromium } from "playwright";
+import { Vector3 } from "three";
+import { build, preview } from "vite";
+
+import { createAim } from "@little-forest/hands/aim";
+import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+const WIDTH = 1280;
+const HEIGHT = 800;
+const out = process.argv[2] ?? ".";
+const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const dist = mkdtempSync(path.join(tmpdir(), "little-forest-seen-"));
+await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true } });
+const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
+const url = server.resolvedUrls?.local[0];
+if (url === undefined) throw new Error("the preview server has no address");
+
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+const touch = await page.context().newCDPSession(page);
+await page.goto(`${url}?seed=7&ticks=60`);
+await page.waitForTimeout(1500);
+const before = await page.screenshot();
+
+type Point = { x: number; y: number };
+const fingertip = { radiusX: 6, radiusY: 6 };
+async function touches(type: "touchStart" | "touchMove" | "touchEnd", points: (Point & { id: number })[]): Promise<void> {
+  await touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p) => ({ ...p, ...fingertip })) });
+}
+// A finger down at a point, held, wandering to another, lifted; then time for the spirit to float there.
+async function tap(at: Point, { hold = 80, to = at, settle = 2200 } = {}): Promise<void> {
+  await touches("touchStart", [{ id: 1, ...at }]);
+  await page.waitForTimeout(hold / 2);
+  await touches("touchMove", [{ id: 1, ...to }]);
+  await page.waitForTimeout(hold / 2);
+  await touches("touchEnd", []);
+  await page.waitForTimeout(settle);
+}
+
+const A = { x: 420, y: 300 };
+const B = { x: 860, y: 360 };
+const C = { x: 600, y: 520 };
+const D = { x: 1000, y: 250 };
+const E = { x: 700, y: 190 };
+await tap(A);
+await tap(B, { hold: 2000 });
+await tap(C, { settle: 120 });
+await tap({ x: C.x + 4, y: C.y + 3 });
+await tap({ x: 260, y: 560 }, { to: { x: 420, y: 580 } });
+await tap({ x: 640, y: HEIGHT - 20 });
+await touches("touchStart", [{ id: 1, ...D }]);
+await touches("touchStart", [{ id: 1, ...D }, { id: 2, x: 200, y: 200 }]);
+await page.waitForTimeout(60);
+await touches("touchEnd", [{ id: 1, ...D }]);
+await page.waitForTimeout(60);
+await touches("touchEnd", []);
+await page.waitForTimeout(2200);
+const plantedBeforeA = await page.evaluate(() => (window as unknown as { littleForest: { meadow: { flowerCount: number } } }).littleForest.meadow.flowerCount);
+await tap({ x: A.x + 20, y: A.y - 15 });
+await tap(E);
+await page.waitForTimeout(500);
+const after = await page.screenshot();
+const state = await page.evaluate(() => {
+  const { meadow, spirit } = (window as unknown as { littleForest: { meadow: { flowerCount: number; flowerX: Float32Array; flowerY: Float32Array }; spirit: { x: number; y: number; lift: number } } }).littleForest;
+  return { flowers: Array.from({ length: meadow.flowerCount }, (_, k) => ({ x: meadow.flowerX[k]!, y: meadow.flowerY[k]! })), spirit: { x: spirit.x, y: spirit.y, lift: spirit.lift } };
+});
+
+const decode = (png: Buffer) =>
+  page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
+  }, png.toString("base64"));
+const [was, now] = [await decode(before), await decode(after)];
+await browser.close();
+server.httpServer.close();
+rmSync(dist, { recursive: true, force: true });
+writeFileSync(path.join(out, "hands-before.png"), before);
+writeFileSync(path.join(out, "hands-after.png"), after);
+
+// The same camera and meadow here, to say where each touch lands on the ground and where things show on screen.
+const stage = buildMeadowStage();
+stage.resize(WIDTH, HEIGHT);
+stage.camera.updateMatrixWorld();
+const aim = createAim(stage.camera, createMeadow({ seed: 7 }));
+const ground = (p: Point) => aim(p.x, p.y, WIDTH, HEIGHT)!;
+const screen = (x: number, y: number, lift = 0): Point => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
+};
+// How many pixels changed between the two pictures, and how many are the spirit's pale cream, in a box around a point.
+function around(p: Point, half: number, test: (at: number) => boolean): number {
+  let count = 0;
+  for (let y = Math.round(p.y - half); y <= p.y + half; y += 1) {
+    for (let x = Math.round(p.x - half); x <= p.x + half; x += 1) if (x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT && test((y * WIDTH + x) * 4)) count += 1;
+  }
+  return count;
+}
+const changed = (at: number) => Math.abs(now[at]! - was[at]!) + Math.abs(now[at + 1]! - was[at + 1]!) + Math.abs(now[at + 2]! - was[at + 2]!) > 30;
+const cream = (at: number) => now[at]! > 215 && now[at + 1]! > 200 && now[at + 2]! > 180;
+
+const failures: string[] = [];
+const check = (ok: boolean, said: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${said}`);
+  if (!ok) failures.push(said);
+};
+const expected = [A, B, C, D, E].map(ground);
+check(plantedBeforeA === 4, `the tap, the held tap, the double tap (once) and the first of two fingers planted 4; the drag, the bottom strip and the second finger nothing (${plantedBeforeA})`);
+check(state.flowers.length === 5, `the tap on what she planted planted nothing over it, and the last tap planted: 5 in all (${state.flowers.length})`);
+state.flowers.forEach((flower, k) => {
+  const want = expected[k];
+  check(want !== undefined && Math.floor(flower.x) === Math.floor(want.x) && Math.floor(flower.y) === Math.floor(want.y), `plant ${k + 1} is in the cell its touch landed in (${flower.x.toFixed(2)}, ${flower.y.toFixed(2)})`);
+  const shown = around(screen(flower.x, flower.y, 0.15), 10, changed);
+  check(shown >= 25, `plant ${k + 1}'s cell shows a seedling (${shown} pixels changed there)`);
+});
+const last = expected[4]!;
+check(Math.hypot(state.spirit.x - last.x, state.spirit.y - last.y) < 0.01, `the spirit's position is the last tap's (${state.spirit.x.toFixed(2)}, ${state.spirit.y.toFixed(2)})`);
+const head = around(screen(state.spirit.x, state.spirit.y, state.spirit.lift + 0.46 * 1.3), 18, cream);
+check(head >= 40, `the spirit is drawn standing there (${head} pale pixels of its head)`);
+const start = around(screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2, 0.35 + 0.46 * 1.3), 18, cream);
+check(start < 5, `and no longer where it started (${start})`);
+if (failures.length > 0) process.exit(1);

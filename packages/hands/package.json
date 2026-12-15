@@ -1,0 +1,20 @@
+{
+  "name": "@little-forest/hands",
+  "description": "Her hands: a toddler's touches read forgivingly, the forest spirit that floats to where she taps, and what a tap does there (plant on free ground; make what she planted react, never remove it).",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./taps": "./src/taps.ts",
+    "./spirit": "./src/spirit.ts",
+    "./aim": "./src/aim.ts",
+    "./play": "./src/play.ts"
+  },
+  "dependencies": {
+    "@little-forest/meadow": "workspace:*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@little-forest/look-and-sound": "workspace:*",
+    "@types/three": "0.187.0"
+  }
+}
