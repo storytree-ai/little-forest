@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
+
+import { buildMeadowStage, ELEVATION_DEGREES, GROUND_CELLS, RABBIT_CELLS } from "./meadow-stage.ts";
+
+const SCREENS: ReadonlyArray<readonly [number, number]> = [
+  [1280, 800],
+  [1920, 1200],
+  [1024, 768],
+  [1920, 1080],
+  [2560, 1080],
+  [800, 1280],
+  [768, 1024],
+];
+
+function directionOf(stage: ReturnType<typeof buildMeadowStage>): Vector3 {
+  stage.camera.updateMatrixWorld();
+  return stage.camera.getWorldDirection(new Vector3());
+}
+
+test("1.1 the app module builds a scene with the grass field under the fixed camera", () => {
+  const stage = buildMeadowStage();
+  stage.resize(1280, 800);
+
+  assert.ok(stage.scene.isScene);
+  assert.ok(stage.scene.children.includes(stage.ground), "the ground is in the scene");
+  assert.ok(stage.ground instanceof Mesh);
+  const triangles = stage.ground.geometry.getAttribute("position").count / 3;
+  assert.equal(triangles, GROUND_CELLS * GROUND_CELLS * 2, "two low-poly triangles per cell");
+  assert.ok(stage.ground.geometry.getAttribute("color") !== undefined, "flat colours ride on the vertices");
+  const greens = new Set<string>();
+  const colour = stage.ground.geometry.getAttribute("color");
+  for (let i = 0; i < colour.count; i += 3) greens.add(`${colour.getX(i).toFixed(3)},${colour.getY(i).toFixed(3)},${colour.getZ(i).toFixed(3)}`);
+  assert.ok(greens.size >= 3 && greens.size <= 6, `a few banded greens, not a gradient (saw ${greens.size})`);
+});
+
+test("1.2 the camera is orthographic at about 50 degrees elevation and a fixed azimuth", () => {
+  const stage = buildMeadowStage();
+  assert.ok(stage.camera.isOrthographicCamera);
+  stage.resize(1280, 800);
+  const first = directionOf(stage);
+  const elevation = (Math.asin(-first.y) * 180) / Math.PI;
+  assert.ok(Math.abs(elevation - ELEVATION_DEGREES) < 0.01, `looks down at ${elevation} degrees`);
+  assert.equal(ELEVATION_DEGREES, 50);
+
+  for (const [width, height] of SCREENS) {
+    stage.resize(width, height);
+    const now = directionOf(stage);
+    assert.ok(now.distanceTo(first) < 1e-9, `the camera never turns (${width}x${height})`);
+    assert.equal(stage.camera.zoom, 1, "the camera never zooms");
+  }
+});
+
+test("1.3 the grass fills the view at any screen shape, and a rabbit spans about 60 to 80 CSS px on 1280x800", () => {
+  const stage = buildMeadowStage();
+  const ground = new Plane(new Vector3(0, 1, 0), 0);
+  const raycaster = new Raycaster();
+  const edge = GROUND_CELLS / 2;
+
+  for (const [width, height] of SCREENS) {
+    stage.resize(width, height);
+    stage.camera.updateMatrixWorld();
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) {
+      raycaster.setFromCamera(new Vector2(x, y), stage.camera);
+      const hit = raycaster.ray.intersectPlane(ground, new Vector3());
+      assert.ok(hit !== null, `the corner (${x}, ${y}) of ${width}x${height} looks at the ground`);
+      assert.ok(Math.abs(hit.x) < edge - 1 && Math.abs(hit.z) < edge - 1, `the corner (${x}, ${y}) of ${width}x${height} lands on grass, at ${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}`);
+    }
+  }
+
+  stage.resize(1280, 800);
+  stage.camera.updateMatrixWorld();
+  const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).normalize();
+  const tail = new Vector3(0, 0, 0).project(stage.camera);
+  const nose = right.multiplyScalar(RABBIT_CELLS).project(stage.camera);
+  const pixels = ((nose.x - tail.x) / 2) * 1280;
+  assert.ok(pixels >= 60 && pixels <= 80, `a rabbit spans ${pixels.toFixed(1)} CSS px`);
+});
