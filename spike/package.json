@@ -1,0 +1,10 @@
+{
+  "name": "little-forest-engine-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pixi.js": "8.23.0",
+    "three": "0.187.0",
+    "playwright": "1.60.0"
+  }
+}
