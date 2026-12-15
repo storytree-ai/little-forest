@@ -7,7 +7,8 @@
     "test": "node --test",
     "typecheck": "tsc -p .",
     "build": "pnpm typecheck && pnpm --filter @little-forest/tablet build",
-    "dev": "pnpm --filter @little-forest/tablet dev"
+    "dev": "pnpm --filter @little-forest/tablet dev",
+    "art": "node packages/look-and-sound/art/art.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

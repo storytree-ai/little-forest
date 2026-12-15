@@ -9,7 +9,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 - `packages/meadow`: the living meadow, headless: a seeded, data-oriented simulation ticking at a fixed 10 Hz, in
   which grass regrows toward what water and sun let it hold and the flowers she plants grow from seedling to bloom.
 - `packages/look-and-sound`: how it looks and sounds (the meadow stage under its fixed camera, the grass field
-  coloured by its biomass, and grass tufts and flowers drawn in code, one instanced mesh per kind).
+  coloured by its biomass, and grass tufts and flowers drawn in code, one instanced mesh per kind), and its art factory
+  (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
 - `packages/tablet`: running on her tablet (the toddler-safe page, the game loop that pauses while the page is hidden,
   and its entry, published to GitHub Pages).
 - `hands` and `animals` come with the increments that build them.
