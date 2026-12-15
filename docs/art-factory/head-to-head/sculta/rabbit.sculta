@@ -1,0 +1,42 @@
+# A soft, fluffy low-poly rabbit made headless in Sculta, for the art head-to-head (increment_6f64174993cf).
+# npx -y sculta-3d@0.4.7 eval --strict --scene --out rabbit.glb --render rabbit-sculta-preview.png < rabbit.sculta
+# Sculta has no metaballs, so overlapping spheres are joined and voxel-remeshed into one soft shape, then decimated
+# to a low-poly count; each colour is its own part. The rabbit faces +X, sits on z = 0 and is about 0.75 long.
+
+def blob(sx, sy, sz, x, y, z) = sphere(1, segs=24, rings=16) | scale(sx, sy, sz) | move(x, y, z)
+
+_body = blob(0.27, 0.21, 0.21, -0.06, 0, 0.20)
+_haunches = [blob(0.15, 0.09, 0.12, -0.13, 0.12, 0.13), blob(0.15, 0.09, 0.12, -0.13, -0.12, 0.13)]
+_head = blob(0.17, 0.16, 0.15, 0.19, 0, 0.38)
+_ear_l = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(-14, -18, 0) | move(0.12, 0.065, 0.60)
+_ear_r = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(14, -18, 0) | move(0.12, -0.065, 0.60)
+
+fur = union([_body, _head, _ear_l, _ear_r]) | add(_haunches)
+  | remesh(voxel_size=0.02)
+  | decimate(faces=700)
+  | flat()
+  | vcolor(color=(0.784, 0.635, 0.486))
+
+cream = union([
+    blob(0.17, 0.15, 0.14, 0.06, 0, 0.15),
+    blob(0.08, 0.07, 0.065, 0.27, 0.07, 0.34),
+    blob(0.08, 0.07, 0.065, 0.27, -0.07, 0.34),
+    blob(0.08, 0.045, 0.04, 0.16, 0.07, 0.04),
+    blob(0.08, 0.045, 0.04, 0.16, -0.07, 0.04),
+    blob(0.13, 0.055, 0.04, -0.06, 0.15, 0.04),
+    blob(0.13, 0.055, 0.04, -0.06, -0.15, 0.04),
+    blob(0.09, 0.09, 0.09, -0.34, 0, 0.24)])
+  | remesh(voxel_size=0.02)
+  | decimate(faces=420)
+  | flat()
+  | vcolor(color=(0.953, 0.902, 0.827))
+
+ears_inside = [blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(-14, -18, 0) | move(0.155, 0.065, 0.61),
+               blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(14, -18, 0) | move(0.155, -0.065, 0.61)]
+  | decimate(faces=80) | flat() | vcolor(color=(0.949, 0.655, 0.627))
+
+eyes = [blob(0.022, 0.03, 0.036, 0.305, 0.085, 0.415), blob(0.022, 0.03, 0.036, 0.305, -0.085, 0.415)]
+  | decimate(faces=60) | flat() | vcolor(color=(0.20, 0.14, 0.13))
+shines = [blob(0.008, 0.009, 0.009, 0.325, 0.088, 0.43), blob(0.008, 0.009, 0.009, 0.325, -0.088, 0.43)]
+  | decimate(faces=30) | flat() | vcolor(color=(1, 1, 1))
+nose = blob(0.02, 0.026, 0.018, 0.355, 0, 0.36) | decimate(faces=30) | flat() | vcolor(color=(0.906, 0.518, 0.541))
