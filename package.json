@@ -4,6 +4,13 @@
   "type": "module",
   "packageManager": "pnpm@10.34.7",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "typecheck": "tsc -p .",
+    "build": "pnpm typecheck && pnpm --filter @little-forest/tablet build",
+    "dev": "pnpm --filter @little-forest/tablet dev"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
   }
 }

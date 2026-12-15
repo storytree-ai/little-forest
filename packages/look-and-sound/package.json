@@ -1,0 +1,15 @@
+{
+  "name": "@little-forest/look-and-sound",
+  "description": "How the little forest looks and sounds: the meadow stage under a fixed camera, the things drawn in code, and its sounds.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./meadow-stage": "./src/meadow-stage.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}
