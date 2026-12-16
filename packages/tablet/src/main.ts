@@ -4,10 +4,13 @@ import { createAim } from "@little-forest/hands/aim";
 import { createPlay } from "@little-forest/hands/play";
 import { createSpirit } from "@little-forest/hands/spirit";
 import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
+import { createTray, trayFirst } from "@little-forest/hands/tray";
+import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -17,8 +20,9 @@ import { guardPage } from "./toddler-page.ts";
 guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
-// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers and spirit out, to see
-// the ground's own colours). Otherwise a meadow that lives.
+// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, spirit and tray out, to see
+// the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
+// window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
 const seed = Number(query.get("seed") ?? 1);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
@@ -33,26 +37,60 @@ const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
+const weather = buildWeather(MEADOW_SIZE);
+stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
 const renderer = new WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(1);
 document.body.append(renderer.domElement);
 
-// Her hands: a tap, read forgivingly, sends the spirit floating there to plant, or to make what she planted wiggle.
+// Her hands: a tap, read forgivingly, on the tray chooses seed, rain or sun; on the meadow it sends the spirit floating
+// there to plant (or make what she planted wiggle), to rain or to shine.
 const seconds = (): number => performance.now() / 1000;
 const aim = createAim(stage.camera, meadow);
-const play = createPlay(meadow, spirit, (flower) => plants.wiggle(flower, seconds()), () => (drawn = -1));
-const reader = createTapReader((x, y) => {
-  const target = aim(x, y, window.innerWidth, window.innerHeight);
-  if (target !== undefined) play.tap(target);
-}, window.innerHeight);
+const play = createPlay(
+  meadow,
+  spirit,
+  (flower) => plants.wiggle(flower, seconds()),
+  () => (drawn = -1),
+  (tool, x, y) => {
+    if (tool === "rain") weather.rain(x, y, seconds());
+    else weather.shine(x, y, seconds());
+  },
+);
+const tray = createTray();
+const trayView = mountTray(document.body);
+trayView.visible(!ground);
+const reader = createTapReader(
+  trayFirst(tray, (x, y, tool) => {
+    const target = aim(x, y, window.innerWidth, window.innerHeight);
+    if (target !== undefined) play.tap(target, tool);
+  }),
+  window.innerHeight,
+);
 listenForTaps(renderer.domElement, reader);
 // Coming back to the page, the scene has changed under her finger: a touch in the first moment is a holdover.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") reader.sceneChanged(performance.now());
 });
 // For the picture checks: what the meadow and the spirit hold, to set what is seen against.
-if (still !== undefined) Object.assign(window, { littleForest: { meadow, spirit } });
+if (still !== undefined) {
+  Object.assign(window, {
+    littleForest: {
+      meadow,
+      spirit,
+      tray,
+      advance(ticks: number) {
+        for (let tick = 0; tick < ticks; tick += 1) meadow.tick();
+      },
+      // Hides or shows the tufts, flowers, spirit and tray, to see the ground's own colours.
+      showPlants(shown: boolean) {
+        plants.group.visible = figure.group.visible = shown;
+        trayView.visible(shown);
+      },
+    },
+  });
+}
 
 let drawn = -1;
 let wiggled = false;
@@ -64,9 +102,11 @@ function draw(): void {
   last = now;
   figure.place(spirit.x, spirit.y, spirit.lift, now);
   kinds.tick(now);
+  weather.update(now);
+  trayView.show(tray.tool(performance.now()));
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
-    stage.paintGrass(meadow.grass);
+    stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
     plants.update(meadow, now);
     drawn = meadow.ticks;
   }
@@ -78,6 +118,7 @@ function fit(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
   stage.resize(window.innerWidth, window.innerHeight);
   reader.resize(window.innerHeight);
+  trayView.place(tray.layout(window.innerWidth, window.innerHeight));
   draw();
 }
 

@@ -1,0 +1,37 @@
+# The round tree she plants, in Sculta: the same parts, sizes and colours as make.py. A soft, lumpy round canopy of
+# blobs on a short, thick trunk, as sapling, young and grown, each state its own group.
+#   pnpm art make round-tree sculta
+# Each colour is its own joined, voxel-remeshed shape overlapping the next: the crown leaf green, the lumps round its
+# waist deep green, the cap and the lumps above light green where the sun falls. Modelled in cells at each state's
+# true height (0.6, 1.4, 2.5); the library fits the grown tree to 2.5 cells and scales the others alike.
+
+# A trunk on a little flare of roots, its thickness t and the state's scale s.
+def _trunk(t, s) = [blob(1.35 * t * s, 1.35 * t * s, 0.07 * s, 0, 0, 0.05 * s), blob(t * s, t * s, 0.55 * s, 0, 0, 0.50 * s)]
+# n lumps of radius r, R from the middle, at height z, turned a0 degrees.
+def _ring(n, r, R, z, a0) = [blob(r, r, r, R * cos(a0 + 360 * i / n), R * sin(a0 + 360 * i / n), z) for i in range(n)]
+def _crown(s) = blob(0.70 * s, 0.70 * s, 0.62 * s, 0, 0, 1.66 * s)
+def _waist(n, s) = _ring(n, 0.36 * s, 0.58 * s, 1.42 * s, 20)
+def _top(n, s) = _ring(n, 0.32 * s, 0.40 * s, 1.95 * s, 20 + 180 / n) + [blob(0.36 * s, 0.36 * s, 0.32 * s, 0.04 * s, 0, 2.08 * s)]
+
+# The sapling: 0.6 cells, a slim stem and three lumps.
+trunk_sapling = union(_trunk(0.09, 0.24)) | remesh(voxel_size=0.008) | facets() | flat() | paint("bark") | group("sapling")
+crown_sapling = _crown(0.24) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf") | group("sapling")
+waist_sapling = union(_waist(3, 0.24)) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-deep") | group("sapling")
+top_sapling = union(_top(3, 0.24)) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-light") | group("sapling")
+
+# The young tree: 1.4 cells, four lumps.
+trunk_young = union(_trunk(0.13, 0.56)) | remesh(voxel_size=0.016) | facets() | flat() | paint("bark") | group("young")
+crown_young = _crown(0.56) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf") | group("young")
+waist_young = union(_waist(4, 0.56)) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf-deep") | group("young")
+top_young = union(_top(4, 0.56)) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf-light") | group("young")
+
+# The grown tree: 2.5 cells, five lumps, a stout trunk.
+trunk_grown = union(_trunk(0.17, 1)) | remesh(voxel_size=0.03) | facets() | flat() | paint("bark") | group("grown")
+crown_grown = _crown(1) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf") | group("grown")
+waist_grown = union(_waist(5, 1)) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf-deep") | group("grown")
+top_grown = union(_top(5, 1)) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf-light") | group("grown")
+
+# The canopy sways, most at its top; the trunk stands still.
+#| sway crown_sapling,waist_sapling,top_sapling z 0.24 0.59
+#| sway crown_young,waist_young,top_young z 0.56 1.37
+#| sway crown_grown,waist_grown,top_grown z 1.0 2.45

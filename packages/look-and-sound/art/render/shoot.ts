@@ -6,7 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-import { shotsFor, type Planned } from "./plan.ts";
+import { renderShots } from "./shots.ts";
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
@@ -21,10 +21,7 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
   try {
     const shots: { query: string; file: string }[] = request.lineup
       ? [{ query: "view=lineup", file: path.join(art, "reference", "lineup.png") }]
-      : shotsFor(JSON.parse(readFileSync(path.join(art, "assets", request.id!, "asset.json"), "utf8")) as Planned).map(({ query, file }) => ({
-          query,
-          file: path.join(art, "assets", request.id!, "renders", file),
-        }));
+      : renderShots(request.id!, statesOf(art, request.id!)).map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
     for (const { query, file } of shots) {
       mkdirSync(path.dirname(file), { recursive: true });
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -42,4 +39,8 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
     await browser.close();
     await server.close();
   }
+}
+
+function statesOf(art: string, id: string): string[] {
+  return (JSON.parse(readFileSync(path.join(art, "assets", id, "asset.json"), "utf8")) as { states: string[] }).states;
 }

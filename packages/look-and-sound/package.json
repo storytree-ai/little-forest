@@ -7,7 +7,8 @@
     "./meadow-stage": "./src/meadow-stage.ts",
     "./meadow-plants": "./src/meadow-plants.ts",
     "./art-kinds": "./src/art-kinds.ts",
-    "./forest-spirit": "./src/forest-spirit.ts"
+    "./forest-spirit": "./src/forest-spirit.ts",
+    "./weather": "./src/weather.ts"
   },
   "dependencies": {
     "@little-forest/meadow": "workspace:*",

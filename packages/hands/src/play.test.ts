@@ -10,6 +10,7 @@ import { REACH_PX, createAim } from "./aim.ts";
 import { createPlay } from "./play.ts";
 import { createSpirit } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
+import { createTray, trayFirst, type Tool } from "./tray.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -23,18 +24,26 @@ function hands() {
   stage.camera.updateMatrixWorld();
   const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
   const reacted: number[] = [];
+  const weather: [Tool, number, number][] = [];
   const aim = createAim(stage.camera, meadow);
-  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
-  const reader = createTapReader((x, y) => {
-    const target = aim(x, y, WIDTH, HEIGHT);
-    if (target !== undefined) play.tap(target);
-  }, HEIGHT);
+  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower), undefined, (tool, x, y) => weather.push([tool, x, y]));
+  const tray = createTray();
+  tray.layout(WIDTH, HEIGHT);
+  const reader = createTapReader(
+    trayFirst(tray, (x, y, tool) => {
+      const target = aim(x, y, WIDTH, HEIGHT);
+      if (target !== undefined) play.tap(target, tool);
+    }),
+    HEIGHT,
+  );
   let time = 0;
   let id = 0;
   return {
     meadow,
     spirit,
     reacted,
+    weather,
+    tray,
     aim,
     // A press at (x, y), held, wandering by `wander` px, then lifted; then the spirit is given time to get there.
     tap(x: number, y: number, { hold = 80, wander = 0, settle = 3 } = {}) {
@@ -122,4 +131,47 @@ test("4.1 a tap on what she planted, even a finger's width off, makes it react a
 
   h.tap(flower.x + REACH_PX * 3, flower.y);
   assert.equal(h.meadow.flowerCount, 2, "further off is free ground again");
+});
+
+test("3.2 rain and sun, chosen from the tray, act where the spirit arrives, and plant nothing", () => {
+  const h = hands();
+  const [, rain, sun] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
+  assert.ok(!h.spirit.travelling && h.spirit.x === MEADOW_SIZE / 2, "choosing from the tray does not send the spirit");
+
+  const target = h.aim(500, 300, WIDTH, HEIGHT)!;
+  const cell = Math.floor(target.y) * MEADOW_SIZE + Math.floor(target.x);
+  const before = h.meadow.water[cell]!;
+  h.tap(500, 300, { settle: 0 });
+  assert.equal(h.meadow.water[cell], before, "nothing happens until the spirit gets there");
+  for (let frame = 0; frame < 3 * 60; frame += 1) h.spirit.step(1 / 60);
+  assert.ok(h.meadow.water[cell]! > before, "then rain falls where she tapped");
+  assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
+  assert.deepEqual(h.weather.map(([tool]) => tool), ["rain"]);
+  assert.ok(Math.hypot(h.weather[0]![1] - target.x, h.weather[0]![2] - target.y) < 1e-6, "the rain is drawn where the spirit is");
+
+  h.tap(sun!.x + sun!.width / 2, sun!.y + sun!.height / 2);
+  const wet = h.meadow.water[cell]!;
+  h.tap(500, 300);
+  assert.ok(h.meadow.water[cell]! < wet, "sun dries it again");
+  assert.equal(h.meadow.flowerCount, 0);
+
+  const [seed] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(seed!.x + seed!.width / 2, seed!.y + seed!.height / 2);
+  h.tap(700, 300);
+  assert.equal(h.meadow.flowerCount, 1, "seed plants again");
+});
+
+test("3.2 rain on what she planted waters it and never wiggles, removes or replaces it", () => {
+  const h = hands();
+  h.tap(640, 400);
+  const flower = h.screen(h.meadow.flowerX[0]!, h.meadow.flowerY[0]!);
+  const cell = Math.floor(h.meadow.flowerY[0]!) * MEADOW_SIZE + Math.floor(h.meadow.flowerX[0]!);
+  const [, rain] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
+  const before = h.meadow.water[cell]!;
+  h.tap(flower.x, flower.y);
+  assert.ok(h.meadow.water[cell]! > before, "it is watered");
+  assert.equal(h.meadow.flowerCount, 1);
+  assert.deepEqual(h.reacted, []);
 });

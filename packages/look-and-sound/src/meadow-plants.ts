@@ -1,22 +1,33 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import type { Meadow } from "@little-forest/meadow/meadow";
+import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
 import { bandedMaterial } from "./meadow-stage.ts";
 
-// The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher, and the
-// flowers she plants, sized and coloured by their stage, each in a little mound of dug soil so where she planted shows
-// against the grass from the moment the seed goes in. One instanced mesh per kind, so the whole meadow is three draw
-// calls whatever grows in it.
+// The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher (and sunk
+// under a puddle), and the flowers she plants, sized and coloured by their stage, each in a little mound of dug soil so
+// where she planted shows against the grass from the moment the seed goes in. A plant in trouble leans over and fades
+// into its trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
+// straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per kind, so the whole meadow
+// is four draw calls whatever grows in it.
 
 // A tuft's height in cells, from grazed bare to lush.
 const TUFT_LOW = 0.12;
 const TUFT_HIGH = 0.55;
+// Under a puddle a tuft sinks to a hair, hidden by the water.
+const SUNK = 0.001;
 // A flower's height in cells, and how much of it each stage shows.
 const FLOWER_HEIGHT = 0.8;
 const STAGE_SIZE = [0.6, 0.75, 1] as const;
 // Each stage's tint over the flower's own colours: a green seedling, a pink bud, a white and yellow daisy in bloom.
 const STAGE_TINT = [new Color("#b8ec6a"), new Color("#f2a7c3"), new Color("#ffffff")] as const;
+// Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
+export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#a0402a")] as const;
+// A plant in trouble leans this far at once, and up to DROOP_MOST as its health runs out; it wears its harm's colour
+// fully by FADED health lost.
+const DROOP_FIRST = 0.25;
+const DROOP_MOST = 1.2;
+const FADED = 0.25;
 // A plant she taps wiggles: a quick sway from its root that dies away, in seconds, and how far it leans at first.
 const WIGGLE_SECONDS = 0.8;
 const WIGGLE_LEAN = 0.35;
@@ -27,6 +38,7 @@ export interface MeadowPlants {
   readonly tufts: InstancedMesh;
   readonly flowers: InstancedMesh;
   readonly mounds: InstancedMesh;
+  readonly cracks: InstancedMesh;
   // Draws the meadow as it is, with any wiggles as they stand at this many seconds of real time.
   update(meadow: Meadow, seconds?: number): void;
   // Starts a plant wiggling now: what a tap on something she planted does.
@@ -44,8 +56,10 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
   flowers.count = 0;
   const mounds = new InstancedMesh(moundGeometry(), material, meadow.flowerX.length);
   mounds.count = 0;
+  const cracks = new InstancedMesh(crackGeometry(), material, cells);
+  cracks.count = 0;
   const group = new Group();
-  group.add(tufts, mounds, flowers);
+  group.add(tufts, mounds, flowers, cracks);
 
   // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow.
   const random = mulberry32(size);
@@ -66,14 +80,22 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
   const matrix = new Matrix4();
   const at = new Vector3();
   const scale = new Vector3();
+  const droop = new Quaternion();
+  const tint = new Color();
 
   function update(state: Meadow, seconds = 0): void {
+    let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {
-      const height = TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
+      const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
       tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, scale.set(1, height, 1)));
+      if (state.cracked[cell] !== 1) continue;
+      cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, 0, Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
+      cracked += 1;
     }
     tufts.count = cells;
     tufts.instanceMatrix.needsUpdate = true;
+    cracks.count = cracked;
+    cracks.instanceMatrix.needsUpdate = true;
 
     for (let flower = 0; flower < state.flowerCount; flower += 1) {
       const stage = state.stage(flower);
@@ -81,8 +103,15 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
       at.set(state.flowerX[flower]! - size / 2, 0, state.flowerY[flower]! - size / 2);
       const since = seconds - wiggledAt[flower]!;
       const turn = since >= 0 && since < WIGGLE_SECONDS ? lean.setFromAxisAngle(sideways, WIGGLE_LEAN * (1 - since / WIGGLE_SECONDS) * Math.sin(since * WIGGLE_SPEED)) : still;
-      flowers.setMatrixAt(flower, matrix.compose(at, turn, scale.set(grown, grown, grown)));
-      flowers.setColorAt(flower, STAGE_TINT[stage]);
+      const harm = state.harm(flower);
+      const lost = 1 - state.flowerHealth[flower]!;
+      tint.copy(STAGE_TINT[stage]);
+      if (harm !== HEALTHY) {
+        droop.setFromAxisAngle(sideways, DROOP_FIRST * Math.min(1, lost * 20) + (DROOP_MOST - DROOP_FIRST) * lost).multiply(turn);
+        tint.lerp(HARM_TINT[harm]!, Math.min(1, lost / FADED));
+      }
+      flowers.setMatrixAt(flower, matrix.compose(at, harm === HEALTHY ? turn : droop, scale.set(grown, grown, grown)));
+      flowers.setColorAt(flower, tint);
       mounds.setMatrixAt(flower, matrix.compose(at, still, scale.set(1, 1, 1)));
     }
     flowers.count = state.flowerCount;
@@ -98,6 +127,7 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
     tufts,
     flowers,
     mounds,
+    cracks,
     update,
     wiggle(flower, seconds) {
       wiggledAt[flower] = seconds;
@@ -156,6 +186,28 @@ function moundGeometry(): BufferGeometry {
     shape.triangle(outer(a), inner(a), outer(b), rim);
     shape.triangle(outer(b), inner(a), inner(b), rim);
     shape.triangle([0, 0.15, 0], inner(b), inner(a), crown);
+  }
+  return shape.geometry();
+}
+
+// Dry cracks across a cell of baked ground: a few dark, zigzagging lines lying just on top of it.
+function crackGeometry(): BufferGeometry {
+  const shape = new Shape();
+  const dark = new Color("#8a6a3e");
+  const lines = [
+    [[-0.42, -0.1], [-0.15, 0.05], [0.05, -0.12], [0.3, 0.08], [0.45, 0.02]],
+    [[-0.15, 0.05], [-0.1, 0.3], [0.02, 0.45]],
+    [[0.05, -0.12], [0.12, -0.32], [0.05, -0.45]],
+  ];
+  for (const line of lines) {
+    for (let k = 1; k < line.length; k += 1) {
+      const [ax, az] = line[k - 1]!;
+      const [bx, bz] = line[k]!;
+      const length = Math.hypot(bx! - ax!, bz! - az!);
+      const [nx, nz] = [(-(bz! - az!) / length) * 0.025, ((bx! - ax!) / length) * 0.025];
+      shape.triangle([ax! - nx, 0.1, az! - nz], [ax! + nx, 0.1, az! + nz], [bx! + nx, 0.1, bz! + nz], dark);
+      shape.triangle([ax! - nx, 0.1, az! - nz], [bx! + nx, 0.1, bz! + nz], [bx! - nx, 0.1, bz! - nz], dark);
+    }
   }
   return shape.geometry();
 }

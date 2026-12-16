@@ -1,0 +1,55 @@
+{
+  "id": "forest-edge-gap",
+  "kind": "forest-edge",
+  "category": "scenery",
+  "states": [
+    "gap",
+    "edge",
+    "edge-corner"
+  ],
+  "size": {
+    "cells": 3.4,
+    "along": "width",
+    "state": "gap"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "forest-edge-gap-blender.glb",
+        "sha256": "b16b6066e97282361fd44579dd69470bbabf70bbddd183accbad9c06870bfa35"
+      },
+      "triangles": {
+        "edge": 900,
+        "edge-corner": 900,
+        "gap": 900
+      },
+      "note": {
+        "well": "Metaballs grow the arch out of the two bushes in one smooth curve, the clearer arch of the two at game scale, and the fur noise gives the bushes leafy tufts with no extra parts. Fitting each piece to its own width makes every piece exactly its size.",
+        "badly": "The edge's bushes fuse into one continuous hedge, so a run reads less as separate bushes than Sculta's, and decimating the noisy skin to the 900-face ceiling leaves crumpled, spiky facets. The library's decimate knows only the facet size, so make.py works out the larger facets the ceiling needs from the skin's area itself.",
+        "animates": "The arch and its blossoms carry the sway (1 at the arch's top), the big bushes' tops a little, and every edge and corner vertex none, so tiled ends that overlap a neighbour never move apart. I checked the weights, not the motion. Being one skin, the arch bends the bush tops with it and no gap can open, but later per-part motion, such as a bush rustling as an animal passes, needs weights on that one skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "forest-edge-gap-sculta.glb",
+        "sha256": "32f3aa70dd9c39691b117b395e1fad9b677bce72f0eb8cf6e9465b31bbb63958"
+      },
+      "triangles": {
+        "edge-corner": 898,
+        "edge": 898,
+        "gap": 898
+      },
+      "note": {
+        "well": "Each bush is its own clean round shape, so a run reads as a row of distinct, cosy bushes, closer to the reference rabbit's look. One scale for every state keeps the three pieces in proportion, and facets() brought each piece under the scenery ceiling by itself. It builds in about 7 seconds, Blender in 15.",
+        "badly": "Sculta has no noise, so the bushes' leafiness is a few extra blobs placed by hand, and the arch is a separate tube of clumps laid over the bushes rather than growing out of them. The arch and blossom positions are written out number by number, where make.py works them out from angles. Faces are spent on surfaces hidden inside the overlaps.",
+        "animates": "The arch and its blossoms are separate shapes swayed by one height weight, so they move together; the bushes, edge and corner have no sway, so overlapping tiled ends never part. I checked the weights, not the motion. Because the arch is its own shape, giving it its own motion later (rustling when an animal comes through) needs no rig, but a weight that differs from the bush tops' would show the seam where it sits on them."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_d92fd0944635",
+  "status": "accepted"
+}

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 
 import { InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
-import { createMeadow, BLOOM, BUD, SEEDLING } from "@little-forest/meadow/meadow";
+import { createMeadow, BLOOM, BUD, DROWNING, SEEDLING } from "@little-forest/meadow/meadow";
 
-import { buildMeadowPlants } from "./meadow-plants.ts";
+import { buildMeadowPlants, HARM_TINT } from "./meadow-plants.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
   const matrix = new Matrix4();
@@ -31,7 +31,7 @@ test("2.1 grass tufts and flowers draw as one instanced mesh per kind, showing t
   const plants = buildMeadowPlants(meadow);
   plants.update(meadow);
   const meshes = plants.group.children.filter((child): child is InstancedMesh => child instanceof InstancedMesh);
-  assert.deepEqual(meshes, [plants.tufts, plants.mounds, plants.flowers], "one instanced mesh for tufts, one for the soil she planted in, one for flowers");
+  assert.ok(meshes.length === 4 && [plants.tufts, plants.mounds, plants.flowers, plants.cracks].every((mesh) => meshes.includes(mesh)), "one instanced mesh for tufts, one for the soil she planted in, one for flowers, one for cracked ground");
 
   assert.equal(plants.tufts.count, meadow.grass.length, "a tuft per cell");
   const heights = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y);
@@ -83,4 +83,67 @@ test("4.1 a plant she taps wiggles in place and settles back, never moved or shr
   plants.flowers.getMatrixAt(flower, after);
   assert.ok(after.equals(still), "and settles back as it was");
   assert.equal(meadow.flowerCount, 1);
+});
+
+function lean(mesh: InstancedMesh, index: number): number {
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(index, matrix);
+  const up = new Vector3(0, 1, 0).applyQuaternion(new Quaternion().setFromRotationMatrix(matrix.extractRotation(matrix)));
+  return Math.acos(Math.min(1, up.y));
+}
+
+test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's colour as its health falls", () => {
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.water.fill(0.55);
+  meadow.restWater.fill(0.55);
+  meadow.sun.fill(0.6);
+  const well = meadow.plant(1.5, 1.5);
+  const drowning = meadow.plant(4.5, 4.5);
+  const wilting = meadow.plant(6.5, 6.5);
+  meadow.water[4 * 8 + 4] = 1;
+  meadow.water[6 * 8 + 6] = 0;
+  meadow.restWater[6 * 8 + 6] = 0;
+  for (let t = 0; t < 120; t += 1) meadow.tick();
+  assert.equal(meadow.harm(drowning), DROWNING);
+  const plants = buildMeadowPlants(meadow);
+  plants.update(meadow);
+  const tint = (flower: number) => [plants.flowers.instanceColor!.getX(flower), plants.flowers.instanceColor!.getY(flower), plants.flowers.instanceColor!.getZ(flower)];
+  const leanAt: number[] = [];
+  const fade: number[] = [];
+  for (let t = 0; t < 200; t += 1) {
+    meadow.tick();
+    plants.update(meadow);
+    if (t % 50 === 0) {
+      leanAt.push(lean(plants.flowers, drowning));
+      const [r, g, b] = tint(drowning);
+      fade.push(Math.hypot(r! - HARM_TINT[DROWNING]!.r, g! - HARM_TINT[DROWNING]!.g, b! - HARM_TINT[DROWNING]!.b));
+    }
+  }
+  assert.ok(meadow.flowerHealth[drowning]! < 0.6);
+  assert.ok(lean(plants.flowers, well) < 1e-6, "a healthy plant stands straight");
+  for (let k = 1; k < leanAt.length; k += 1) {
+    assert.ok(leanAt[k]! > leanAt[k - 1]!, `it leans further as its health falls (${leanAt.map((a) => a.toFixed(2))})`);
+    assert.ok(fade[k]! <= fade[k - 1]! + 1e-6, "and wears more of its harm's colour");
+  }
+  assert.ok(lean(plants.flowers, wilting) > 0.3, "a wilting plant leans too");
+  assert.notDeepEqual(tint(wilting), tint(drowning), "drooping in a puddle and wilting in drought look different");
+  assert.notDeepEqual(tint(well), tint(drowning));
+});
+
+test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks", () => {
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.puddle[1 * 8 + 1] = 1;
+  meadow.cracked[5 * 8 + 5] = 1;
+  meadow.cracked[5 * 8 + 6] = 1;
+  const plants = buildMeadowPlants(meadow);
+  plants.update(meadow);
+  assert.ok(placed(plants.tufts, 1 * 8 + 1).scale.y < 0.02, "no grass stands up out of a puddle");
+  assert.ok(placed(plants.tufts, 2 * 8 + 2).scale.y > 0.1);
+  assert.ok(plants.group.children.includes(plants.cracks));
+  assert.equal(plants.cracks.count, 2, "cracks on each cracked cell");
+  const at = placed(plants.cracks, 0).position;
+  assert.ok(Math.abs(at.x - (5.5 - 4)) < 1e-6 && Math.abs(at.z - (5.5 - 4)) < 1e-6);
+  meadow.cracked.fill(0);
+  plants.update(meadow);
+  assert.equal(plants.cracks.count, 0, "and none once it is mended");
 });

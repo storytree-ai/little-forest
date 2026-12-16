@@ -14,6 +14,7 @@ function run(meadow: Meadow, ticks: number): void {
 function evenMeadow(water: number, sun: number, grass: number): Meadow {
   const meadow = createMeadow({ seed: 1, size: 8 });
   meadow.water.fill(water);
+  meadow.restWater.fill(water);
   meadow.sun.fill(sun);
   meadow.grass.fill(grass);
   return meadow;
@@ -98,8 +99,8 @@ test("2.2 a planted flower grows seedling, bud, bloom in comfortable water and s
   assert.deepEqual(seen, [SEEDLING, BUD, BLOOM], "seedling, then bud, then bloom, in order");
 
   for (const [water, sun, why] of [
-    [0.02, 0.6, "too dry"],
-    [0.98, 0.6, "too wet"],
+    [0.2, 0.6, "too dry"],
+    [0.84, 0.6, "too wet"],
     [0.55, 0.02, "too dark"],
     [0.55, 0.99, "too much sun"],
   ] as const) {
@@ -112,10 +113,12 @@ test("2.2 a planted flower grows seedling, bud, bloom in comfortable water and s
 
   const water = evenMeadow(0.55, 0.6, 0.5);
   const moved = water.plant(1.5, 1.5);
-  water.water[1 * 8 + 1] = 0.02;
+  water.water[1 * 8 + 1] = 0.2;
+  water.restWater[1 * 8 + 1] = 0.2;
   run(water, MINUTE);
   assert.equal(water.stage(moved), SEEDLING, "it is the flower's own cell that counts");
   water.water[1 * 8 + 1] = 0.55;
+  water.restWater[1 * 8 + 1] = 0.55;
   run(water, MINUTE);
   assert.equal(water.stage(moved), BLOOM, "a stalled flower grows on once the band comes back");
 });
@@ -149,7 +152,7 @@ test("the same seed gives the same forest after N ticks", () => {
   const elapsed = performance.now() - started;
   assert.ok(elapsed < 1000, `two forests of a minute each ran in ${elapsed.toFixed(0)} ms`);
   assert.equal(a.ticks, MINUTE);
-  for (const key of ["grass", "water", "sun", "flowerGrowth", "flowerX", "flowerY"] as const) assert.deepEqual(a[key], b[key], `${key} is the same`);
+  for (const key of ["grass", "water", "sun", "puddle", "cracked", "flowerGrowth", "flowerHealth", "flowerX", "flowerY"] as const) assert.deepEqual(a[key], b[key], `${key} is the same`);
   assert.notDeepEqual(grown(8).grass, a.grass, "another seed gives another meadow");
 
   const fresh = createMeadow({ seed: 7 });
