@@ -45,9 +45,11 @@ outside tool, nothing of it ships) and headless Chrome.
    one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
    and `pnpm test` runs them all.
 6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
-   silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing;
-   both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
-   and look.
+   silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing (a
+   plant: its sway at full swing one way, at rest and the other way); both versions side by side, close up and at
+   game scale; for an asset with growth states, every state in a row at true relative size, Blender's row above
+   Sculta's, close up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`); and the drawn one beside
+   the line-up. Open the pictures and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.
