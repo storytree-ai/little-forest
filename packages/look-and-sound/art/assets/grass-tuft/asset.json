@@ -1,0 +1,54 @@
+{
+  "id": "grass-tuft",
+  "kind": "grass-tuft",
+  "category": "plant",
+  "states": [
+    "lush",
+    "grazed",
+    "dry"
+  ],
+  "size": {
+    "cells": 0.3,
+    "along": "height"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "grass-tuft-blender.glb",
+        "sha256": "0caa3b1be5efd4ff3cb13056f99ab70df40a5a1837bd3504d0d9955c093f9e2c"
+      },
+      "triangles": {
+        "dry": 68,
+        "grazed": 34,
+        "lush": 86
+      },
+      "note": {
+        "well": "Metaballs fuse the mound and the six blades into one soft skin with no seams, and once the blades were broadened the decimated skin reads as a round, leafy clump in 34 to 86 triangles. Its grazed stubs fuse into a small rosette that still shows at game scale.",
+        "badly": "Decimating a fused skin this far (to the brief's 30 to 80 triangles) is coarse: narrow blades came out as sharp shards, and broad ones melt together so the lush tuft reads more like a little lettuce than grass, its blades lost in one silhouette. Each state is fitted to its own height, so the states' relative sizes are set by hand rather than by the model.",
+        "animates": "The _SWAY weight rises from the mound to each state's own tips, so every state sways to its full swing; because the clump is one skin the blades bend together without gaps, but they cannot move apart. Hundreds sway in step by the shader; individual blades flexing on their own would need each made as its own part."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "grass-tuft-sculta.glb",
+        "sha256": "6d1a481c4d83e9b351c5275028b7038bbf2a0703ee624a4b6e03c5e0306401f3"
+      },
+      "triangles": {
+        "dry": 70,
+        "grazed": 62,
+        "lush": 74
+      },
+      "note": {
+        "well": "Each colour is its own remeshed shape, so the light and deep blades stay separate leaves fanning out of the mound and the lush tuft reads as grass, close up and in a meadow of hundreds, in 62 to 74 triangles. One scale fits every state, so grazed and dry keep their true heights beside lush with nothing set by hand.",
+        "badly": "With about a dozen faces a blade the decimation leaves crystal-like facets close up, and the grazed stubs fold into an odd little hook where two shapes cross. The dry tuft stands as tall as the lush one, since only its lean changed; it is told apart by its colour and its flop.",
+        "animates": "One _SWAY line weights every blade by height from the mound, so the lush tips swing most and the grazed stubs barely move (their tops reach only about a third of the weight), which suits bitten grass. The blades are separate shapes swayed by the same weight, so they bend together without gaps; making a blade its own part would let it flutter alone."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_b286d8e0fd70",
+  "status": "accepted"
+}
