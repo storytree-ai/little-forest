@@ -1,0 +1,13 @@
+{
+  "name": "@little-forest/animals",
+  "description": "The animals that come to the meadow: never placed by her, they arrive through the gap in the forest edge when the meadow suits them, and leave through it, showing why, when it no longer does.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./gap": "./src/gap.ts",
+    "./bees": "./src/bees.ts"
+  },
+  "dependencies": {
+    "@little-forest/meadow": "workspace:*"
+  }
+}

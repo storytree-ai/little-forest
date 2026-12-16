@@ -1,0 +1,65 @@
+{
+  "id": "flower",
+  "kind": "flower",
+  "category": "plant",
+  "states": [
+    "seedling",
+    "bud",
+    "bloom",
+    "bloom-pink",
+    "bloom-violet",
+    "wilt"
+  ],
+  "size": {
+    "cells": 0.4,
+    "along": "height",
+    "state": "bloom"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "flower-blender.glb",
+        "sha256": "df0daf9f1d4d409ce4cd19e15b7dfcf832b7fd8007c9543bf7d0271cef4625aa"
+      },
+      "triangles": {
+        "bloom": 142,
+        "bloom-pink": 142,
+        "bloom-violet": 142,
+        "bud": 70,
+        "seedling": 60,
+        "wilt": 112
+      },
+      "note": {
+        "well": "Metaballs give each state one soft skin from the ground to the petals with no seams, and every state and colourway is one short loop of named parts. The states are light, 60 to 142 triangles, well under the plant ceiling.",
+        "badly": "Petals cannot be both round and apart: at the facet size the eight petals come out pointed, and when they were made broader (look pass 2) the metaballs fused them into one round disc, so the pointed ones were kept. Painting by nearest part ignores a part's tilt, so the centre's colour edge cuts across it in a jagged slash. The wilt's bowed stem is built from tilted blobs and reads lumpy at the bend.",
+        "animates": "The sway, rising from the ground, bends the stem, leaves and head together as one skin; at full swing in the hop render nothing parts. Growing is a swap from one state's mesh to the next, not a morph, since each state is its own skin. Moving the head on its own later (nodding, closing at night) would need weights painted on that one skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "flower-sculta.glb",
+        "sha256": "b77039a87f782b1442a988018e6597c5cc171f05210344ccdd7a8ecb58d43b01"
+      },
+      "triangles": {
+        "bloom": 192,
+        "bud": 94,
+        "bloom-pink": 192,
+        "seedling": 58,
+        "bloom-violet": 192,
+        "wilt": 188
+      },
+      "note": {
+        "well": "Rounder, separate petals and a clean, round centre dome standing proud of them, because each colour is its own remeshed shape: the bloom reads as a daisy best close up and at game scale, so it is the one the game draws. tube() made the stems, and the wilt's bowed stem, smooth arcs from a few points, and def plus a list comprehension made the petal ring and the three colourways a few lines.",
+        "badly": "The overlapping colour shapes spend faces inside one another (192 triangles in bloom against Blender's 142). Small parts need a face count set by hand (the centre's 40), and parts cannot be shared between states, so each colourway repeats its stem, petals and centre lines. The wilt's hanging head reads a little crumpled close up.",
+        "animates": "The same height weight sways the stem, petals and centre together; at full swing in the hop render they stay joined. Stem, petals and centre stay separate named shapes until the library joins them, so a later motion of one part alone (petals closing at night, the head turning to the sun) is easy to keep apart without a rig, but its weights must match where the head meets the stem or a gap would open there. Growing is a swap between states, as in Blender."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_86746349017b",
+  "status": "accepted",
+  "colourways": "Named variants, not instance tints: the bloom comes in three petal colourways from the palette, bloom (petal-white, the daisy), bloom-pink (petal-pink) and bloom-violet (petal-violet), each its own mesh. The seedling and bud are green and the wilt faded, so they serve every colourway. A tint by instance colour would multiply the stem and centre too, so the game picks a bloom state rather than tinting."
+}

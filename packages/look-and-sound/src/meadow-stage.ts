@@ -36,14 +36,18 @@ const JITTER = 0.08;
 // The grass field's ladder by biomass, from grazed or dried straw to lush green: a few exact shades, so the meadow
 // reads in bands rather than a smooth gradient.
 const GRASS_LADDER = ["#d9cf8f", "#c2c46e", "#a7bf5c", "#8fc653", "#7cbc45", "#6cb33c"].map((hex) => new Color(hex));
+// A puddle wears clear water; cracked ground a pale, baked earth, paler than the driest grass.
+export const PUDDLE_COLOUR = new Color("#5fa3d9");
+export const CRACKED_COLOUR = new Color("#efe3b8");
 
 export interface MeadowStage {
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
   resize(width: number, height: number): void;
-  // Colours each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it.
-  paintGrass(grass: ArrayLike<number>): void;
+  // Colours each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it,
+  // and as water where it holds a puddle, as baked earth where its ground is cracked.
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void;
 }
 
 // The colour a cell of grass wears: greener when lush, paler when grazed or dry.
@@ -85,11 +89,11 @@ export function buildMeadowStage(seed = 1): MeadowStage {
   }
   resize(1280, 800);
 
-  function paintGrass(grass: ArrayLike<number>): void {
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void {
     if (grass.length !== GROUND_CELLS * GROUND_CELLS) throw new RangeError(`the meadow has ${grass.length} cells, the ground ${GROUND_CELLS ** 2}`);
     const colour = ground.geometry.getAttribute("color");
     for (let cell = 0; cell < grass.length; cell += 1) {
-      const { r, g, b } = grassColour(grass[cell]!);
+      const { r, g, b } = puddle?.[cell] === 1 ? PUDDLE_COLOUR : cracked?.[cell] === 1 ? CRACKED_COLOUR : grassColour(grass[cell]!);
       for (let vertex = cell * 6; vertex < cell * 6 + 6; vertex += 1) colour.setXYZ(vertex, r, g, b);
     }
     colour.needsUpdate = true;

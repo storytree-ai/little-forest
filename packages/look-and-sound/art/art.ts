@@ -5,8 +5,9 @@
 //                           triangle counts in asset.json
 //   pnpm art check [<id>]   the deterministic checks `pnpm test` runs, on both versions, for one asset or all
 //   pnpm art render <id>    its renders: each version close-up, at game scale, as a silhouette and in a herd in the
-//                           game, and (if it has several states) every growth state in a row beside the rabbit; both
-//                           side by side, close up and at game scale; its drawn version beside the line-up
+//                           game (a plant at meadow density); both side by side, close up and at game scale; with
+//                           growth states, every state of both in rows, close up and at game scale, and every state
+//                           of each in a row beside the rabbit; its drawn version beside the line-up
 //   pnpm art lineup         the line-up of accepted assets, each its drawn version, into reference/
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

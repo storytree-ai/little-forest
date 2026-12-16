@@ -1,0 +1,84 @@
+# The forest edge around the meadow, and the gap animals come and go through, in Sculta: the same three pieces,
+# parts, sizes and colours as make.py.
+#   pnpm art make forest-edge-gap sculta
+#
+#   gap          the opening: two big round bushes and an arch of leafy branches with pink blossoms over a little
+#                earth path, open at ground level about one cell wide. The one place the eye goes to at the edge.
+#   edge         a straight run of dark, soft bushes, laid end to end every 2 cells.
+#   edge-corner  a round clump where two runs meet.
+#
+# Every piece runs along y (the game's z) with its meadow side to +X, in modelling units of cells; the library fits
+# the gap to 3.4 cells wide (its own width in these units) and scales the other two alike. The edge is about 2.2
+# cells wide but tiles every 2: its end bushes overlap the next piece's, so a run shows no seam and keeps one rhythm,
+# a bush every 2/3 of a cell. The gap takes 3 cells of a run, the corner 1.
+# Sculta has no noise, so a few smaller blobs on each bush stand in for make.py's leafy roughness.
+
+# The gap: two big round bushes, brighter than the edge, either side of an opening a cell wide.
+gap_bushes = union([
+    blob(0.6, 0.5, 0.62, 0, 1.05, 0.6), blob(0.4, 0.35, 0.34, 0.15, 1.35, 0.32), blob(0.35, 0.3, 0.4, -0.25, 0.85, 0.4),
+    blob(0.6, 0.5, 0.62, 0, -1.05, 0.6), blob(0.4, 0.35, 0.34, 0.15, -1.35, 0.32), blob(0.35, 0.3, 0.4, -0.25, -0.85, 0.4),
+    blob(0.25, 0.22, 0.2, 0.2, 1.0, 1.05), blob(0.22, 0.2, 0.2, 0.35, 1.3, 0.75), blob(0.22, 0.2, 0.18, -0.2, 1.25, 0.95),
+    blob(0.25, 0.22, 0.2, 0.2, -1.0, 1.05), blob(0.22, 0.2, 0.2, 0.35, -1.3, 0.75), blob(0.22, 0.2, 0.18, -0.2, -1.25, 0.95)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("leaf")
+  | group("gap")
+
+# An arch of leafy branches over the opening, from bush top to bush top (the same seven clumps as make.py's ARCH).
+gap_arch = union([
+    blob(0.24, 0.22, 0.2, 0.05, 0.695, 1.134), blob(0.24, 0.22, 0.2, 0.05, 0.552, 1.303), blob(0.24, 0.22, 0.2, 0.05, 0.304, 1.419),
+    blob(0.24, 0.22, 0.2, 0.05, 0, 1.46),
+    blob(0.24, 0.22, 0.2, 0.05, -0.304, 1.419), blob(0.24, 0.22, 0.2, 0.05, -0.552, 1.303), blob(0.24, 0.22, 0.2, 0.05, -0.695, 1.134)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("leaf-light")
+  | group("gap")
+
+# Pink blossoms on the arch and the bushes, and a little earth path through the opening.
+gap_blossoms = [blob(0.09, 0.09, 0.08, 0.27, 0.552, 1.403), blob(0.09, 0.09, 0.08, 0.27, 0.304, 1.519),
+                blob(0.09, 0.09, 0.08, 0.27, 0, 1.56), blob(0.09, 0.09, 0.08, 0.27, -0.304, 1.519),
+                blob(0.09, 0.09, 0.08, 0.27, -0.552, 1.403), blob(0.09, 0.09, 0.08, 0.45, 0.95, 0.95),
+                blob(0.09, 0.09, 0.08, 0.45, -0.95, 0.95), blob(0.09, 0.09, 0.08, 0.55, 1.25, 0.55),
+                blob(0.09, 0.09, 0.08, 0.55, -1.2, 0.5)]
+  | decimate(faces=180) | flat() | paint("petal-pink") | group("gap")
+gap_path = blob(0.75, 0.42, 0.03, 0.15, 0, 0) | decimate(faces=60) | flat() | paint("earth") | group("gap")
+
+# The edge: a low dark hedge with three bushes a pitch (2/3 of a cell) apart; the outer two overlap the next piece's.
+edge_deep = union([
+    blob(0.42, 1.0, 0.3, 0, 0, 0.3),
+    blob(0.42, 0.42, 0.4, 0, -0.667, 0.52), blob(0.42, 0.42, 0.4, 0, 0.667, 0.52),
+    blob(0.25, 0.25, 0.25, 0.22, -0.333, 0.25), blob(0.25, 0.25, 0.25, 0.22, 0.333, 0.25),
+    blob(0.2, 0.18, 0.16, 0.15, -0.6, 0.85), blob(0.2, 0.18, 0.16, -0.15, 0.72, 0.82)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("leaf-deep")
+  | group("edge")
+# The middle bush, a little taller and a shade lighter, so the run reads as separate bushes.
+edge_middle = union([blob(0.42, 0.42, 0.4, 0, 0, 0.58), blob(0.2, 0.18, 0.16, 0.12, 0.08, 0.92)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("stem")
+  | group("edge")
+
+# The corner: a round clump over four low lobes.
+corner_clump = union([blob(0.45, 0.45, 0.45, 0, 0, 0.58), blob(0.2, 0.18, 0.16, 0.1, 0.1, 0.98)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("stem")
+  | group("edge-corner")
+corner_lobes = union([
+    blob(0.3, 0.3, 0.3, 0.3, 0.3, 0.3), blob(0.3, 0.3, 0.3, 0.3, -0.3, 0.3),
+    blob(0.3, 0.3, 0.3, -0.3, 0.3, 0.3), blob(0.3, 0.3, 0.3, -0.3, -0.3, 0.3)])
+  | remesh(voxel_size=0.035)
+  | facets()
+  | flat()
+  | paint("leaf-deep")
+  | group("edge-corner")
+
+# The arch and its blossoms sway, so the gap moves gently while the edge stands still.
+#| sway gap_arch,gap_blossoms z 0.9 1.5
