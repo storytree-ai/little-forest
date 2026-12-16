@@ -9,40 +9,40 @@
     "cells": 0.7,
     "along": "height"
   },
-  "drawn": "sculta",
+  "drawn": "blender",
   "versions": {
     "blender": {
       "make": "make.py",
       "glb": {
         "file": "forest-spirit-blender.glb",
-        "sha256": "968807f57461e97acdc7fcefa1e2213ece2aed142ca8561419b2db2d837b895a"
+        "sha256": "44ec5d41ce5984566a09fbdaeac1f8da145ac6fdbdcad84bcf7ceb697cb88a49"
       },
       "triangles": {
-        "default": 760
+        "default": 978
       },
       "note": {
-        "well": "Metaballs fuse the head, hood, leaf and robe into one soft skin with no seams, and the arms melt into the robe like a toddler's sleeves. It needs the fewest faces (760 triangles) for the same shape.",
-        "badly": "Each face takes its nearest part's colour, so the line where the cream face meets the pink hood comes out as a ragged zigzag across the cheek, and it took a paint override to get the face out of the hood at all. The leaf fuses into the hood as a stubby bump rather than a clear leaf.",
-        "animates": "It floats and bobs by its instance transform as any mesh does, and being one skin, the hem's and the hood's sway bend it smoothly with no gaps. The leaf, hood and face are all one skin, though, so later per-part motion (the leaf twitching on its own, a head tilt, a blink) needs weights or a rig on that skin."
+        "well": "Metaballs suit a ghost: head, body, skirt, scallops and the trailing tail flow into one soft skin with no neck and no seams, which is exactly what stops it reading as a stacked snowman. The leaf comes out as a clear little sprout and the stubby arms grow out of the sides.",
+        "badly": "The first pass hid everything under the head from the game's high camera, and the second's hem scallops stood apart as five little feet; the scallops only read as a hem once a wide flat skirt joined them. Eyes placed on the head's ellipsoid still stand a little proud of the fused skin, which comes out rounder than its parts.",
+        "animates": "It floats and bobs by its instance transform, and the skirt, scallops and tail carry the sway weight rising toward the ground, so the hem ripples as one skin while the head stays still: a ghostly flutter for free. Per-part motion (a blink, the arms waving as it plants) would need weights on that one skin."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "forest-spirit-sculta.glb",
-        "sha256": "e369670193db15544704e35f5bb29b6188ed484c18436167eb14a70c55883e21"
+        "sha256": "09c43291c24ce470378f1891116fc8542db551a11b6f2f60e088ed2c546922e4"
       },
       "triangles": {
-        "default": 870
+        "default": 910
       },
       "note": {
-        "well": "Each colour is its own remeshed shape, so the pink hood sits over the face with a clean round brim, the leaf stands out as a clear separate sprout, and the face reads more like a child's under a hood. The script reads like the blueprint and rebuilds byte for byte.",
-        "badly": "No smooth union, so the arms are overlapping lumps on the robe rather than grown out of it, and from the game's high camera they hide under the big head. Faces are spent on surfaces hidden inside the hood and robe (870 triangles to Blender's 760).",
-        "animates": "Floats, bobs and sways as Blender's does: the hood and leaf share one height weight and the robe's hem the other, and in the hop render neither parts from its neighbour. Because the leaf, hood, face and robe stay separate named shapes, giving one its own motion later (the leaf waving as it plants, the hood bouncing, a blink of the eyes) needs no rig, only its own transform or weight."
+        "well": "Unioning every lavender blob and remeshing makes one shape, and the scalloped skirt and the tail come out crisp and even. The script reads like the blueprint, part for part with make.py.",
+        "badly": "With no smooth union, the head and body met at a crease that read as a neck (the snowman again) until a blob filled the waist, a part Blender did not need. The leaf decimates to a small nub rather than a leaf, and the remeshed skin is lumpier than Blender's for about the same faces (910 triangles to 978).",
+        "animates": "Floats, bobs and sways as Blender's does: the hem's weight rises toward the ground and the leaf's toward its tip, and in the hop render neither parts from the body. The leaf, eyes and cheeks stay separate named shapes, so a blink or the leaf waving needs no rig, only its own transform."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_2f88bda462bd",
+  "maker": "increment_81b1eb140dfc",
   "status": "accepted"
 }

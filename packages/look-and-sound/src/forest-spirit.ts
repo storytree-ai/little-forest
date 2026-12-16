@@ -18,8 +18,8 @@ import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
 import { coloured } from "./shapes.ts";
 
-// The forest spirit as drawn: a little child-like spirit, a pale round head with a leaf sprouting from it over a soft
-// teardrop body, two dark eyes turned toward the camera, and a shadow on the ground under it so she can see how high
+// The forest spirit as drawn: a little child-like spirit, a little ghost in soft lavender, a round head with a leaf
+// sprouting from it over a soft teardrop body, two dark eyes turned toward the camera, and a shadow on the ground under it so she can see how high
 // it floats. Drawn through the art seam: an accepted "spirit" asset takes over from this code-drawn figure.
 export const SPIRIT_KIND = "spirit";
 
@@ -72,11 +72,11 @@ export function spiritGeometry(): BufferGeometry {
   const face = new Vector3(Math.sin(toward), 0, Math.cos(toward));
   const side = new Vector3(face.z, 0, -face.x);
   const parts = [
-    // A soft teardrop body, wider at the hem, pale mint.
-    coloured(new ConeGeometry(0.17, 0.36, 8, 1).translate(0, 0.18, 0), "#cfeed6"),
-    coloured(new IcosahedronGeometry(0.15, 1).scale(1, 0.6, 1).translate(0, 0.06, 0), "#bfe6c8"),
-    // A round, pale head.
-    coloured(new IcosahedronGeometry(HEAD, 1).translate(0, HEAD_AT, 0), "#fff4e2"),
+    // A soft teardrop body, wider at the hem, lavender.
+    coloured(new ConeGeometry(0.17, 0.36, 8, 1).translate(0, 0.18, 0), "#b79be0"),
+    coloured(new IcosahedronGeometry(0.15, 1).scale(1, 0.6, 1).translate(0, 0.06, 0), "#a98bd6"),
+    // A round head, of a piece with the body.
+    coloured(new IcosahedronGeometry(HEAD, 1).translate(0, HEAD_AT, 0), "#b79be0"),
     // Rosy cheeks and two dark eyes, turned toward the camera.
     ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.065, 0.47, 0.021), "#2b2b33")),
     ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.1, 0.41, 0.024), "#f6b8b0")),
