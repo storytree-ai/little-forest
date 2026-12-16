@@ -46,8 +46,9 @@ outside tool, nothing of it ships) and headless Chrome.
    and `pnpm test` runs them all.
 6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
    silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing;
-   both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
-   and look.
+   for an asset with several states (a flower's seedling, bud, bloom and wilt; a tree's sapling, young and grown),
+   every state in a row at true relative scale beside the rabbit (`<id>-<tool>-growth.png`); both versions side by
+   side, close up and at game scale; and the drawn one beside the line-up. Open the pictures and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.

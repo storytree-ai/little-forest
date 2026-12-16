@@ -9,14 +9,17 @@
 //   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates
 //   view=beside-close both tools' versions side by side, close up (Blender's on the left, Sculta's on the right)
 //   view=beside-game  both tools' versions, a few of each, at game scale (Blender's on the left)
+//   view=growth       every growth state of one version in a row at true relative scale, then the rabbit (its drawn
+//                     version) for scale, on the meadow
 //   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
 //
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Color, Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
+import { Box3, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { buildMeadowStage, CELLS_ACROSS } from "../../src/meadow-stage.ts";
+import { growthRow, rowLayout } from "./views.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -46,8 +49,8 @@ const missing = () => {
 stage.camera.updateMatrixWorld();
 const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).setY(0).normalize();
 const towardViewer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2).setY(0).normalize();
-const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds) => {
-  const herd = from.draw(record.kind, sizeState(record), 1, missing, ramp);
+const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds, state = sizeState(record)) => {
+  const herd = from.draw(record.kind, state, 1, missing, ramp);
   herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1)));
   stage.scene.add(herd);
   return herd;
@@ -107,15 +110,20 @@ if (view === "close" || view === "silhouette") {
   // Accepted assets, then this one if it is not yet accepted, left to right at true relative scale.
   const row = records.filter((record) => record.status === "accepted" && record.id !== id);
   if (subject) row.push(subject);
-  const gap = 0.35;
-  const widths = row.map((record) => Math.max(0.4, record.size.cells));
-  const total = widths.reduce((sum, width) => sum + width, 0) + gap * (row.length - 1);
-  let along = -total / 2;
-  row.forEach((record, i) => {
-    at(record, right.clone().multiplyScalar(along + widths[i]! / 2), QUARTER);
-    along += widths[i]! + gap;
-  });
+  const { middles, total } = rowLayout(row.map((record) => Math.max(0.4, record.size.cells)), 0.35);
+  row.forEach((record, i) => at(record, right.clone().multiplyScalar(middles[i]!), QUARTER));
   const tallest = Math.max(...row.map((record) => record.size.cells));
+  zoomTo(Math.max(3, total * 1.6, tallest * 3), new Vector3(0, tallest * 0.4, 0));
+} else if (view === "growth") {
+  // Each state as made (the GLB holds them at their true sizes), smallest first in the asset's order, then the
+  // reference rabbit in its drawn version. Spaced by each one's measured footprint, since only one state is sized.
+  const drawn = (await allArtKinds()).kinds;
+  const rabbit = records.find((record) => record.id === "rabbit");
+  const row = growthRow(subject!, rabbit).map((thing) => ({ ...thing, from: thing.record === subject ? kinds : drawn }));
+  const boxes = row.map(({ record, state, from }) => new Box3().setFromObject(new Mesh(from.geometry(record.kind, state, missing))));
+  const { middles, total } = rowLayout(boxes.map((box) => Math.max(0.3, box.max.x - box.min.x, box.max.z - box.min.z)), 0.35);
+  row.forEach(({ record, state, from }, i) => at(record, right.clone().multiplyScalar(middles[i]!), QUARTER, from, state));
+  const tallest = Math.max(...boxes.map((box) => box.max.y));
   zoomTo(Math.max(3, total * 1.6, tallest * 3), new Vector3(0, tallest * 0.4, 0));
 } else if (view === "herd") {
   const count = Number(params.get("count") ?? 40);

@@ -1,14 +1,12 @@
 // Screenshots the stage renderer (render.ts) with headless Chrome, served by Vite, at the tablet's 1280x800.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-// Each tool's version alone, then both side by side, then the drawn version beside the line-up.
-const VERSION_VIEWS = ["close", "game", "silhouette", "herd", "hop"] as const;
-const TOOLS = ["blender", "sculta"] as const;
+import { shotsFor } from "./views.ts";
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
@@ -23,10 +21,8 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
   try {
     const shots: { query: string; file: string }[] = request.lineup
       ? [{ query: "view=lineup", file: path.join(art, "reference", "lineup.png") }]
-      : [
-          ...TOOLS.flatMap((tool) => VERSION_VIEWS.map((view) => ({ query: `view=${view}&id=${request.id}&tool=${tool}`, file: `${request.id}-${tool}-${view}.png` }))),
-          ...["beside-close", "beside-game", "lineup"].map((view) => ({ query: `view=${view}&id=${request.id}`, file: `${request.id}-${view}.png` })),
-        ].map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
+      : shotsFor(JSON.parse(readFileSync(path.join(art, "assets", request.id!, "asset.json"), "utf8")) as { id: string; states: string[] })
+          .map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
     for (const { query, file } of shots) {
       mkdirSync(path.dirname(file), { recursive: true });
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
