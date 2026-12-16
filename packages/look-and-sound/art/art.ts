@@ -12,7 +12,7 @@
 //   pnpm art lineup         the line-up of accepted assets in every state, each its drawn version, the small ones
 //                           closer, and an in-game scene mixing them, into reference/
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,8 +56,12 @@ function make(id: string | undefined, only: string | undefined): void {
 const MAKERS: Record<Tool, (script: string, glb: string, record: AssetRecord) => Uint8Array> = {
   blender(script, glb) {
     const blender = process.env.BLENDER ?? "blender";
-    const run = spawnSync(blender, ["-b", "--factory-startup", "--python", script, "--", glb], { encoding: "utf8" });
+    // Blender exits 0 when the script raises unless told otherwise, and the GLB an earlier make left would then pass
+    // for a new one: so ask for a failing exit, and clear the old GLB first.
+    rmSync(glb, { force: true });
+    const run = spawnSync(blender, ["-b", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", glb], { encoding: "utf8" });
     if (run.status !== 0 || run.error) fail(`blender failed:\n${run.error?.message ?? ""}${run.stdout}${run.stderr}`);
+    if (!existsSync(glb)) fail(`blender wrote no ${path.basename(glb)}:\n${run.stdout}${run.stderr}`);
     return new Uint8Array(readFileSync(glb));
   },
   sculta(script, glb, record) {
