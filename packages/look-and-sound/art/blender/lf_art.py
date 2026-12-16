@@ -72,13 +72,15 @@ class Model:
     """One state of one asset: soft parts fused into a skin, details joined on, fitted to its size in cells.
 
     cells and along: the asset's size from the style sheet, e.g. 0.75 along "length" for the rabbit.
-    category: its category in asset.json ("animal", "plant", "tree" or "scenery"), whose ceiling decimate() keeps under.
+    category: its category in asset.json ("animal", "plant", "tree" or "scenery"), whose ceiling decimate() keeps under;
+    by default the one in the asset.json beside the make.py being run.
     resolution: the metaball's polygonisation step, in modelling units (finer than the facet size; it is decimated).
     """
 
-    def __init__(self, name, cells, along, category, resolution=0.018, threshold=0.6):
+    def __init__(self, name, cells, along, category=None, resolution=0.018, threshold=0.6):
+        category = category or lf_facets.script_category()
         if category not in STYLE["ceilings"]:
-            raise ValueError(f"category '{category}' is not one of {', '.join(STYLE['ceilings'])}")
+            raise ValueError(f"Model '{name}': category '{category}' is not one of {', '.join(STYLE['ceilings'])}")
         if not _started:
             start()
         self.name, self.cells, self.along, self.category = name, cells, along, category

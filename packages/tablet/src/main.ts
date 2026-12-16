@@ -1,5 +1,7 @@
 import { type MeshToonMaterial, WebGLRenderer } from "three";
 
+import { createBees } from "@little-forest/animals/bees";
+import { createRabbits } from "@little-forest/animals/rabbits";
 import { createAim } from "@little-forest/hands/aim";
 import { createPlay } from "@little-forest/hands/play";
 import { createSpirit } from "@little-forest/hands/spirit";
@@ -7,9 +9,12 @@ import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
 import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
+import { buildBees } from "@little-forest/look-and-sound/bees";
+import { buildForestEdge } from "@little-forest/look-and-sound/forest-edge";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -20,14 +25,22 @@ import { guardPage } from "./toddler-page.ts";
 guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
-// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, spirit and tray out, to see
-// the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
+// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, spirit
+// and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
 const seed = Number(query.get("seed") ?? 1);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
 
 const meadow = createMeadow({ seed });
+// The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
+const bees = createBees(meadow, { seed });
+const rabbits = createRabbits(meadow, { seed });
+const tick = (): void => {
+  meadow.tick();
+  bees.tick();
+  rabbits.tick();
+};
 const stage = buildMeadowStage();
 const plants = buildMeadowPlants(meadow);
 const ground = query.get("plants") === "0";
@@ -37,6 +50,10 @@ const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
+const forest = buildForestEdge(kinds, ramp, MEADOW_SIZE);
+const flying = buildBees(kinds, ramp, MEADOW_SIZE);
+const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE);
+if (!ground) stage.scene.add(forest.group, hopping.group, flying.group);
 const weather = buildWeather(MEADOW_SIZE);
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
@@ -46,7 +63,9 @@ document.body.append(renderer.domElement);
 
 // Her hands: a tap, read forgivingly, on the tray chooses seed, rain or sun; on the meadow it sends the spirit floating
 // there to plant (or make what she planted wiggle), to rain or to shine.
-const seconds = (): number => performance.now() / 1000;
+// Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
+let frozen: number | undefined;
+const seconds = (): number => frozen ?? performance.now() / 1000;
 const aim = createAim(stage.camera, meadow);
 const play = createPlay(
   meadow,
@@ -78,15 +97,29 @@ if (still !== undefined) {
   Object.assign(window, {
     littleForest: {
       meadow,
+      bees,
+      rabbits,
       spirit,
       tray,
       advance(ticks: number) {
-        for (let tick = 0; tick < ticks; tick += 1) meadow.tick();
+        for (let step = 0; step < ticks; step += 1) tick();
       },
-      // Hides or shows the tufts, flowers, spirit and tray, to see the ground's own colours.
+      // Hides or shows the tufts, flowers, animals, forest edge, spirit and tray, to see the ground's own colours.
       showPlants(shown: boolean) {
-        plants.group.visible = figure.group.visible = shown;
+        plants.group.visible = figure.group.visible = forest.group.visible = flying.group.visible = hopping.group.visible = shown;
         trayView.visible(shown);
+      },
+      // Freezes the drawing's clock (every sway and bob) at its present moment, or lets it run again.
+      freeze(held: boolean) {
+        frozen = held ? performance.now() / 1000 : undefined;
+      },
+      // Hides or shows the bees alone, so a picture with them can be set against the same picture without.
+      showBees(shown: boolean) {
+        flying.group.visible = shown;
+      },
+      // And the rabbits alone.
+      showRabbits(shown: boolean) {
+        hopping.group.visible = shown;
       },
     },
   });
@@ -95,12 +128,15 @@ if (still !== undefined) {
 let drawn = -1;
 let wiggled = false;
 let last: number | undefined;
-function draw(): void {
+function draw(alpha = 1): void {
   const now = seconds();
   // The spirit floats in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   spirit.step(last === undefined ? 0 : Math.min(0.1, now - last));
   last = now;
   figure.place(spirit.x, spirit.y, spirit.lift, now);
+  // Bees glide between the meadow's ticks; a held meadow draws them where they are.
+  flying.place(bees, still === undefined ? alpha : 1, now);
+  hopping.place(rabbits, still === undefined ? alpha : 1, now);
   kinds.tick(now);
   weather.update(now);
   trayView.show(tray.tool(performance.now()));
@@ -123,7 +159,7 @@ function fit(): void {
 }
 
 window.addEventListener("resize", fit);
-if (still !== undefined) for (let tick = 0; tick < still; tick += 1) meadow.tick();
+if (still !== undefined) for (let step = 0; step < still; step += 1) tick();
 startGameLoop(
   {
     get visibilityState() {
@@ -133,7 +169,7 @@ startGameLoop(
     requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
     cancelAnimationFrame: (handle) => window.cancelAnimationFrame(handle),
   },
-  createClock(still === undefined ? meadow.tick : () => {}),
+  createClock(still === undefined ? tick : () => {}),
   draw,
 );
 fit();

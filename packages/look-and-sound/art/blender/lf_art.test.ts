@@ -41,6 +41,16 @@ test("where the facet size and the ceiling disagree, the ceiling wins, less the 
   assert.match(refused.stderr, /leaves nothing of the ceiling/);
 });
 
+test("a Model's category defaults to the asset.json beside the make.py Blender runs, so no make.py names it", () => {
+  const assets = fileURLToPath(new URL("../assets", import.meta.url));
+  const category = (argv: string[]) => python(`lf_facets.script_category(${JSON.stringify(argv)})`);
+  for (const [id, expected] of [["round-tree", "tree"], ["forest-edge-gap", "scenery"], ["bee", "animal"]] as const) {
+    assert.equal(category(["blender", "-b", "--python", path.join(assets, id, "make.py"), "--", "out.glb"]), expected);
+  }
+  assert.equal(category(["blender", "-b"]), null, "no script: no category");
+  assert.equal(category(["blender", "--python", path.join(tmpdir(), "make.py")]), null, "a script outside assets/: none");
+});
+
 test("Blender: a tree-sized shape decimates under the tree ceiling, details and all", { skip: !hasBlender && "no Blender on this machine" }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "lf-art-"));
   const script = path.join(dir, "make.py");
