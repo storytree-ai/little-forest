@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@little-forest/hands": "workspace:*",
     "@little-forest/look-and-sound": "workspace:*",
     "@little-forest/meadow": "workspace:*",
     "three": "0.187.0"
