@@ -1,0 +1,48 @@
+{
+  "id": "boulder",
+  "kind": "boulder",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.5,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "boulder-blender.glb",
+        "sha256": "9d3a80138a3f26623b22f24e618c8002566844971a51da8e5a18e8d31d56b62e"
+      },
+      "triangles": {
+        "default": 78
+      },
+      "note": {
+        "well": "Three metaball parts (a broad body, an off-centre shoulder, a low haunch) fuse into one lopsided stone, and decimating it to seven times the family's facet area leaves 78 triangles of broad planes, close to the kit's smooth boulders. Painting by each face's facing puts the light shade on the few facets that look at the sky, so the lit crown follows the facets and reads as sun on a stone, not a painted cap.",
+        "badly": "The first pass's flat base part fused into a visible ledge, a bread roll on a plate, and the light shade by a lower threshold covered the whole top; both went. Where the decimation puts its facets is not chosen by the script, so the broad planes are wherever it leaves them, and a few thin slivers remain on the sides.",
+        "animates": "A stone does not bend: no sway, every weight 0, one mesh. It moves only by its instance transform; a wobble when a rabbit bumps it, or a roll, would be a whole-body turn and squash, which its round, solid shape takes well."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "boulder-sculta.glb",
+        "sha256": "ad811e9003b6ea355ff76a12388c3c563c76bbb05fa2c86545dc8cb53b0d16d3"
+      },
+      "triangles": {
+        "default": 238
+      },
+      "note": {
+        "well": "The same three blobs joined and remeshed into one stone, decimated to 90 faces, then cut by height with intersect(box(...)) into the light crown, the stone sides and the dark foot: the bands meet exactly on the stone's own surface with no shape stuck on another, which overlapping coloured shapes (the first pass) did badly.",
+        "badly": "Painted by height, not facing, the light crown is a level flat-edged oval, which reads a little like a lid at close range; the box cuts add triangles along each band edge (238 where Blender's needs 78) and small slivers there. The first pass's separate cap and skirt shapes showed as a sticker and a ledge.",
+        "animates": "No sway: a stone stands still, and its three bands are one mesh after the library joins them, so a whole-body wobble or roll by the instance transform keeps them together. A later motion that lifts the light crown on its own (a lid, a hatching stone) would be easy, as the crown is already its own part."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta, in the look of the Stylized Pine Forest Nature Kit's boulders (silhouette and proportion only; nothing of the kit's files)",
+  "maker": "increment_dce108001b11",
+  "status": "accepted"
+}
