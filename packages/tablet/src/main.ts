@@ -20,6 +20,7 @@ import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
+import { buildScenery } from "@little-forest/look-and-sound/scenery";
 import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
@@ -35,8 +36,8 @@ import { guardPage } from "./toddler-page.ts";
 guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
-// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, spirit
-// and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
+// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, scenery,
+// spirit and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
 const seed = Number(query.get("seed") ?? 1);
@@ -69,12 +70,14 @@ const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
 const edge = buildForestEdge(kinds, ramp, MEADOW_SIZE);
+// The still scenery, rocks, logs, pines, ferns and bushes round the glade: set out once, so a start-over keeps it.
+const scenery = buildScenery(kinds, ramp, MEADOW_SIZE);
 const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
 const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(ramp, MEADOW_SIZE);
-if (!ground) stage.scene.add(edge.group, hopping.group, flying.group, emblem.group);
+if (!ground) stage.scene.add(edge.group, scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather(MEADOW_SIZE);
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
@@ -173,9 +176,9 @@ if (still !== undefined) {
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
       },
-      // Hides or shows the tufts, flowers, animals, forest edge, emblem tree, spirit and tray, to see the ground's own colours.
+      // Hides or shows the tufts, flowers, animals, forest edge, scenery, emblem tree, spirit and tray, to see the ground's own colours.
       showPlants(shown: boolean) {
-        plants.group.visible = figure.group.visible = edge.group.visible = flying.group.visible = hopping.group.visible = emblem.group.visible = shown;
+        plants.group.visible = figure.group.visible = edge.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = emblem.group.visible = shown;
         trayView.visible(shown);
       },
       // Freezes the drawing's clock (every sway and bob) at its present moment, or lets it run again.
