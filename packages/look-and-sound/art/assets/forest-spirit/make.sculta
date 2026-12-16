@@ -1,49 +1,47 @@
 # The forest spirit in Sculta: the player's little child-form spirit, who floats to where she taps and acts there.
-# The same parts, sizes and colours as make.py: a big round head in a soft petal hood with a leaf sprouting from it, big eyes with a shine, and a pale
-# glowing robe that tapers to a point below with no legs, so it reads as floating.
+# The same parts, sizes and colours as make.py: a little ghost, a soft lavender shadow, its big round head flowing down
+# into a body with stubby arms that flares into a scalloped skirt with one tail trailing behind, with no legs, so it
+# reads as floating. Big eyes with a shine and rosy cheeks keep it a friendly child; a small leaf keeps it the forest's.
 #   pnpm art make forest-spirit sculta
-# Facing +X, its hem's tip on the ground, in modelling units about 0.7 tall; the library fits it to 0.7 cells.
+# Facing +X, its hem on the ground, in modelling units about 0.7 tall; the library fits it to 0.7 cells.
 
-# The pale glowing robe: body, stubby arms and the hem that tapers away below.
-robe = union([
-    blob(0.06, 0.06, 0.10, -0.01, 0, 0.08),
-    blob(0.14, 0.135, 0.12, -0.01, 0, 0.20),
-    blob(0.045, 0.04, 0.075, 0, 0, 0) | rot(-65, 0, 0) | move(0.04, 0.17, 0.25),
-    blob(0.045, 0.04, 0.075, 0, 0, 0) | rot(65, 0, 0) | move(0.04, -0.17, 0.25)])
+# The ghost: head, body (and, as Sculta has no smooth union, a blob filling the waist between them, so it is one
+# shape with no neck), stubby arms, the flared skirt scalloped all round, and the tail trailing away behind.
+ghost = union([
+    blob(0.175, 0.175, 0.16, 0.0, 0, 0.47),
+    blob(0.15, 0.15, 0.15, -0.01, 0, 0.27),
+    blob(0.165, 0.165, 0.1, -0.005, 0, 0.37),
+    blob(0.04, 0.05, 0.06, 0, 0, 0) | rot(-55, 0, 0) | move(0.03, 0.165, 0.30),
+    blob(0.04, 0.05, 0.06, 0, 0, 0) | rot(55, 0, 0) | move(0.03, -0.165, 0.30),
+    blob(0.17, 0.17, 0.07, -0.02, 0, 0.11),
+    blob(0.05, 0.05, 0.06, 0.130, 0.000, 0.06),
+    blob(0.05, 0.05, 0.06, 0.074, 0.117, 0.06),
+    blob(0.05, 0.05, 0.06, -0.053, 0.146, 0.06),
+    blob(0.05, 0.05, 0.06, -0.155, 0.065, 0.06),
+    blob(0.05, 0.05, 0.06, -0.155, -0.065, 0.06),
+    blob(0.05, 0.05, 0.06, -0.053, -0.146, 0.06),
+    blob(0.05, 0.05, 0.06, 0.074, -0.117, 0.06),
+    blob(0.1, 0.05, 0.05, 0, 0, 0) | rot(0, 25, 0) | move(-0.21, 0, 0.12)])
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
-  | paint("spirit-glow")
+  | paint("petal-violet")
 
-# The round face, showing out of the front of the hood.
-face = blob(0.16, 0.165, 0.15, 0.03, 0, 0.42)
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("cream")
-
-# The soft petal hood over the back and top of the head.
-hood = blob(0.15, 0.17, 0.15, -0.07, 0, 0.47)
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("petal-pink")
-
-# A leaf sprouting from the hood's crown, leaning back.
-leaf = blob(0.065, 0.03, 0.14, 0, 0, 0) | rot(0, -25, 0) | move(-0.08, 0, 0.66)
+# A small leaf at its crown, leaning back.
+leaf = blob(0.05, 0.025, 0.09, 0, 0, 0) | rot(0, -20, 0) | move(-0.03, 0, 0.66)
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
   | paint("spirit-leaf")
 
 # Details keep their own small face counts: big dark eyes with a white shine, rosy cheeks.
-eyes = [blob(0.022, 0.032, 0.042, 0.176, 0.065, 0.43), blob(0.022, 0.032, 0.042, 0.176, -0.065, 0.43)]
+eyes = [blob(0.024, 0.036, 0.048, 0.148, 0.068, 0.48), blob(0.024, 0.036, 0.048, 0.148, -0.068, 0.48)]
   | decimate(faces=60) | flat() | paint("eye-dark")
-shines = [blob(0.008, 0.011, 0.011, 0.195, 0.072, 0.448), blob(0.008, 0.011, 0.011, 0.195, -0.072, 0.448)]
+shines = [blob(0.009, 0.012, 0.012, 0.168, 0.076, 0.5), blob(0.009, 0.012, 0.012, 0.168, -0.076, 0.5)]
   | decimate(faces=30) | flat() | paint("shine")
-cheeks = [blob(0.018, 0.034, 0.026, 0.165, 0.11, 0.375), blob(0.018, 0.034, 0.026, 0.165, -0.11, 0.375)]
+cheeks = [blob(0.018, 0.034, 0.024, 0.138, 0.112, 0.415), blob(0.018, 0.034, 0.024, 0.138, -0.112, 0.415)]
   | decimate(faces=40) | flat() | paint("cheek-blush")
 
-# The hood's crown and its leaf and the tapering hem sway; the rest moves only by its instance transform.
-#| sway hood,leaf z 0.5 0.8
-#| sway robe z 0.14 0
+# The leaf and the skirt and tail sway; the rest moves only by its instance transform.
+#| sway leaf z 0.56 0.73
+#| sway ghost z 0.16 0
