@@ -97,3 +97,26 @@ test("2.3 bees draw through the art seam: the accepted bee asset in both states"
   assert.equal(drawn.flying.userData.fromAsset, true);
   assert.equal(drawn.hungry.geometry, drawn.flying.geometry, "a hungry bee is the same bee, posed and tinted");
 });
+
+// Mick, 2026-12-16: "the bee is too large." Drawn as the game draws it (its geometry under its instance scale), a bee
+// is a little thing beside a bloom (0.4 cells tall) and a rabbit (0.75 long): under a fifth of a cell long.
+test("a bee is drawn small: under a fifth of a cell long, the accepted asset and the code-drawn one alike", async () => {
+  const folder = new URL("../art/assets/bee/", import.meta.url);
+  const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+  const bytes = readFileSync(fileURLToPath(new URL(record.versions[record.drawn].glb.file, folder)));
+  const asset = await loadArtKinds([{ record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
+  for (const kinds of [asset, await loadArtKinds([])]) {
+    const { bees } = threeBees();
+    const drawn = buildBees(kinds, ramp(), 48);
+    drawn.place(bees, 1, 0);
+    const matrix = new Matrix4();
+    drawn.flying.getMatrixAt(0, matrix);
+    const size = new Vector3();
+    matrix.decompose(new Vector3(), new Quaternion(), size);
+    drawn.flying.geometry.computeBoundingBox();
+    const box = drawn.flying.geometry.boundingBox!;
+    const length = (box.max.x - box.min.x) * size.x;
+    assert.ok(length < 0.2, `drawn ${length.toFixed(3)} cells long${drawn.flying.userData.fromAsset ? " (the asset)" : " (drawn in code)"}`);
+    assert.ok(length > 0.12, `still big enough to find (${length.toFixed(3)} cells)`);
+  }
+});

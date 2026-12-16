@@ -177,6 +177,8 @@ check((await bees()).length === 0, `no bee before the blooms have held ${ARRIVE_
 await shoot("before");
 
 await advance(200, "through");
+// A moment on, so the bee is out from under the gap's arch, which hides a bee its own size.
+await advance(10);
 const arriving = await shoot("arriving");
 check(arriving.length === 1, `the first bee comes in through the gap (${arriving.length})`);
 await advance(600);

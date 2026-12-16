@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { TICK_HZ } from "@little-forest/meadow/clock";
+import { COLLAPSE_AFTER, STEADY_ABOVE } from "@little-forest/meadow/health";
+import { createMeadow } from "@little-forest/meadow/meadow";
+
+import { createForest, type Forest } from "./forest.ts";
+
+const SECOND = TICK_HZ;
+const MINUTE = 60 * TICK_HZ;
+
+// A forest she has planted eight flowers in, grown three minutes: bees and rabbits have come and settled.
+function settled(seed: number): Forest {
+  const forest = createForest(seed);
+  const { min } = forest.meadow.glade;
+  for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+  for (let tick = 0; tick < 3 * MINUTE; tick += 1) forest.tick();
+  return forest;
+}
+
+function run(forest: Forest, ticks: number, watch: (tick: number) => void = () => {}): void {
+  for (let tick = 0; tick < ticks; tick += 1) {
+    forest.tick();
+    watch(tick);
+  }
+}
+
+for (const seed of [1, 2, 7]) {
+  test(`4.1 a balanced seeded run reads stable throughout (seed ${seed})`, () => {
+    const forest = createForest(seed);
+    const { min } = forest.meadow.glade;
+    for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+    run(forest, 15 * MINUTE, (tick) => assert.equal(forest.health.wobbling, false, `wobbling at ${tick / SECOND} s (${forest.health.health})`));
+    assert.ok(forest.bees.count > 0 && forest.rabbits.count > 0, "bees and rabbits came");
+    assert.ok(forest.health.health > STEADY_ABOVE + 0.2, `and it reads well (${forest.health.health})`);
+  });
+
+  test(`4.1 an overgrazed run reads wobbling, and stays so while the rabbits are too many (seed ${seed})`, () => {
+    const forest = settled(seed);
+    assert.equal(forest.health.wobbling, false);
+    const rabbits = forest.rabbits.count;
+    // The sun weakens, as too much of her shade would: the same rabbits are too many for the grass.
+    forest.meadow.sun.fill(0.15);
+    let wobbledAt = -1;
+    run(forest, 3 * MINUTE, (tick) => {
+      if (forest.health.wobbling && wobbledAt < 0) wobbledAt = tick;
+    });
+    assert.ok(wobbledAt > 5 * SECOND && wobbledAt < MINUTE, `it wobbles within the minute (${wobbledAt / SECOND} s)`);
+    assert.equal(forest.health.wobbling, true, `still wobbling (${forest.health.health})`);
+    assert.ok(forest.rabbits.count < rabbits, "rabbits left");
+    assert.equal(forest.health.collapsed, false, "grazed thin is not collapsed");
+  });
+
+  test(`4.1 4.2 a drought run reads wobbling within seconds, and collapses only after the meadow has stayed bare and empty (seed ${seed})`, () => {
+    const forest = settled(seed);
+    forest.meadow.water.fill(0);
+    forest.meadow.restWater.fill(0);
+    let wobbledAt = -1;
+    let emptySince = -1;
+    let collapsedAt = -1;
+    run(forest, 4 * MINUTE, (tick) => {
+      if (forest.health.wobbling && wobbledAt < 0) wobbledAt = tick;
+      const reading = forest.health.reading!;
+      const bare = reading.lushness < 0.25 && reading.flowers === reading.harmed && forest.bees.count + forest.rabbits.count === 0;
+      if (!bare) emptySince = -1;
+      else if (emptySince < 0) emptySince = tick;
+      if (forest.health.collapsed && collapsedAt < 0) {
+        collapsedAt = tick;
+        assert.ok(emptySince >= 0 && tick - emptySince + 1 >= COLLAPSE_AFTER * SECOND, `collapsed after ${(tick - emptySince) / SECOND} s bare and empty`);
+      }
+    });
+    assert.ok(wobbledAt > 0 && wobbledAt < 30 * SECOND, `it wobbles within seconds (${wobbledAt / SECOND} s)`);
+    assert.ok(collapsedAt > wobbledAt + 30 * SECOND, `and collapses long after (${collapsedAt / SECOND} s)`);
+    assert.equal(forest.health.dusk, 1, "dusk has fallen");
+  });
+}
+
+test("4.2 a dry spell she mends is not a collapse: the forest wobbles, then steadies", () => {
+  const forest = settled(7);
+  // The ground dries for a while but its water comes back by itself.
+  forest.meadow.water.fill(0.1);
+  let wobbled = false;
+  run(forest, 4 * MINUTE, () => (wobbled ||= forest.health.wobbling));
+  assert.ok(wobbled);
+  assert.equal(forest.health.wobbling, false, `steady again (${forest.health.health})`);
+  assert.equal(forest.health.collapsed, false);
+});
+
+test("4.2 starting over gives a fresh meadow from the next seed: nothing she planted, no animals, calm", () => {
+  const forest = settled(5);
+  forest.meadow.water.fill(0);
+  forest.meadow.restWater.fill(0);
+  run(forest, 4 * MINUTE);
+  assert.equal(forest.health.collapsed, true);
+  forest.restart();
+  const fresh = createMeadow({ seed: 6 });
+  assert.equal(forest.seed, 6);
+  assert.equal(forest.meadow.flowerCount, 0);
+  assert.equal(forest.bees.count, 0);
+  assert.equal(forest.rabbits.count, 0);
+  assert.deepEqual(forest.meadow.grass, fresh.grass);
+  assert.deepEqual(forest.meadow.water, fresh.water);
+  assert.deepEqual(forest.meadow.cracked, fresh.cracked);
+  assert.equal(forest.health.collapsed, false);
+  assert.equal(forest.health.dusk, 0);
+  assert.equal(forest.health.wobbling, false);
+  // And it lives as a fresh forest does: rabbits come again.
+  run(forest, 2 * MINUTE);
+  assert.ok(forest.rabbits.count > 0, "rabbits come again");
+  assert.equal(forest.health.wobbling, false);
+});

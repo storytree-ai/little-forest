@@ -7,8 +7,10 @@
 //   pnpm art render <id>    its renders: each version close-up, at game scale, as a silhouette and in a herd in the
 //                           game (a plant at meadow density); both side by side, close up and at game scale; with
 //                           growth states, every state of both in rows, close up and at game scale, and every state
-//                           of each in a row beside the rabbit; its drawn version beside the line-up
-//   pnpm art lineup         the line-up of accepted assets, each its drawn version, into reference/
+//                           of each in a row beside the rabbit; for modular scenery with a layout, each version
+//                           framing a meadow and in a straight run; its drawn version beside the line-up
+//   pnpm art lineup         the line-up of accepted assets in every state, each its drawn version, the small ones
+//                           closer, and an in-game scene mixing them, into reference/
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

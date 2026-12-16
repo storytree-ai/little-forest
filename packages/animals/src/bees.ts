@@ -56,7 +56,11 @@ export interface Bees {
   readonly target: Int32Array;
   // The healthy blooms in the glade, as last counted.
   readonly blooms: number;
+  // How many are hungry or on their way out, for the forest's health.
+  readonly hungry: number;
   tick(): void;
+  // Starts over for a fresh meadow: every bee gone at once, and the count toward the next drawn afresh from the seed.
+  reset(seed: number): void;
 }
 
 export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees {
@@ -79,7 +83,7 @@ export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees
   const columns = [id, x, y, lastX, lastY, heading, state, target, timer, visited, leg, circleX, circleY, circleTurn];
   const gap = forestGap(meadow.size);
   const { min, max } = meadow.glade;
-  const random = mulberry32(seed);
+  let random = mulberry32(seed);
   let count = 0;
   let nextId = 1;
   let blooms = 0;
@@ -269,7 +273,19 @@ export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees
     get blooms() {
       return blooms;
     },
+    get hungry() {
+      let hungry = 0;
+      for (let bee = 0; bee < count; bee += 1) if (state[bee] === HUNGRY || state[bee] === LEAVING) hungry += 1;
+      return hungry;
+    },
     tick,
+    reset(fresh) {
+      random = mulberry32(fresh);
+      count = 0;
+      blooms = 0;
+      fedTicks = 0;
+      hungryTicks = 0;
+    },
   };
 }
 

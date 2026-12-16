@@ -70,7 +70,11 @@ export interface Rabbits {
   readonly hop: Float32Array;
   // The glade's lushness, as last measured.
   readonly lushness: number;
+  // How many are hungry or on their way out, for the forest's health.
+  readonly hungry: number;
   tick(): void;
+  // Starts over for a fresh meadow: every rabbit gone at once, and the count toward the next drawn afresh from the seed.
+  reset(seed: number): void;
 }
 
 // The glade's lushness: the mean grass over its cells.
@@ -108,7 +112,7 @@ export function createRabbits(meadow: Meadow, { seed = 1 }: RabbitsOptions = {})
   const gap = forestGap(meadow.size);
   const { size } = meadow;
   const { min, max } = meadow.glade;
-  const random = mulberry32(seed);
+  let random = mulberry32(seed);
   let count = 0;
   let nextId = 1;
   let lush = 0;
@@ -301,7 +305,19 @@ export function createRabbits(meadow: Meadow, { seed = 1 }: RabbitsOptions = {})
     get lushness() {
       return lush;
     },
+    get hungry() {
+      let hungry = 0;
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === HUNGRY || state[rabbit] === LEAVING) hungry += 1;
+      return hungry;
+    },
     tick,
+    reset(fresh) {
+      random = mulberry32(fresh);
+      count = 0;
+      lush = 0;
+      fedTicks = 0;
+      hungryTicks = 0;
+    },
   };
 }
 

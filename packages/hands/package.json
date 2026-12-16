@@ -9,7 +9,9 @@
     "./aim": "./src/aim.ts",
     "./play": "./src/play.ts",
     "./tray": "./src/tray.ts",
-    "./tray-view": "./src/tray-view.ts"
+    "./tray-view": "./src/tray-view.ts",
+    "./start-over": "./src/start-over.ts",
+    "./start-over-view": "./src/start-over-view.ts"
   },
   "dependencies": {
     "@little-forest/meadow": "workspace:*",

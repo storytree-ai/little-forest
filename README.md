@@ -14,14 +14,26 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   only once the water is well back, so nothing flickers) if she rains or shines in time. A bloom sets seed and new
   flowers sprout on free, comfortable ground nearby in the glade (the middle of the meadow, ringed by the forest
   edge): slowly on their own, up to four times faster for the bees' visits, the benefit levelling off with more visits,
-  and the glade's room finally holding the spread.
+  and the glade's room finally holding the spread. Its health (`health.ts`) is read from all of it each tick (the
+  glade's grass, the plants wilting or drowning, the blooms for each bee, the grass for each rabbit, the hungry
+  animals), smoothed by a moving average with its trend, and told apart into stable and wobbling with two lines, so
+  noise never reads as wobble. A meadow bare and empty of animals for 20 s has collapsed, and starts over fresh.
 - `packages/look-and-sound`: how it looks and sounds (the meadow stage under its fixed camera, the forest edge of
   bushes round the glade with its gap and round trees beyond, the bees, hovering over the flowers or low, drooping and
   dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and sniffing under an
   empty-bowl thought when hungry, the grass field
   coloured by its biomass, puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
   mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain cloud and the sun, and the
-  forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam), and its art factory
+  forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
+  over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
+  emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,
+  drooping and dropping its leaves as it wobbles); its sound (`sound.ts`: a looped meadow bed of wind in the grass,
+  distant birds and the insects' hum, whose layers thicken as the forest thrives and thin as it wobbles, falling to a
+  faint wind at dusk; bees buzzing and rabbits munching while they are in view, panned to their side of the screen; a
+  rabbit's thump as it comes in and as it goes hungry; soft rain, a warm bell for the sun, and a gentle chime for
+  planting; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
+  low through a soft limiter; every file CC0, listed with its source, author and licence in `sounds/manifest.json` and
+  made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
 - `packages/tablet`: running on her tablet (the toddler-safe page, the game loop that pauses while the page is hidden,
   and its entry, published to GitHub Pages).
@@ -30,7 +42,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   what she planted, and the forest spirit that floats to the tap and plants on free ground, or makes what she planted
   wiggle. A picture-only tray of seed, rain and sun sits flush against the right edge (buttons about 2.5 cm); a tool
   she chooses rains or shines where the spirit lands, and goes back to seed after 10 s idle. No tap ever removes or
-  replaces anything.
+  replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
+  of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge. Bees come
   once about six flowers have bloomed for a few seconds, more while there are four blooms for each, up to eight; they
   work from bloom to bloom, so flowers spread faster where they are. When blooms fall below two for each bee for a
@@ -73,3 +86,19 @@ frozen frame without them (each rabbit where the animal arrays put it, a thought
 none over a well one), and each picture's ground against the meadow's grass array, cell by cell. From the game's state
 it checks no rabbit came before the meadow held lush, the meadow fell under the leaving line with too many, and each
 rabbit came in by the gap, was hungry before it left, and went out by it.
+
+`node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
+minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it
+collapses and dusk falls, and then taps the seed in a hand. Each picture's emblem tree, set against the same frozen
+frame without it, is as green or yellow as its pose for the health reading says, and thinner when wobbling; the light,
+read off the forest edge's bushes, is as warm and bright as the mood for each reading says, in order. From the game's
+state it checks the stable run never wobbled, the others did, the collapse came only after 20 s bare and empty, and
+starting over gave a fresh, calm meadow.
+
+`node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
+user gesture, checks no audio runs before her first touch nor on its press, only from its release, then grows the
+stable, overgrazed and drought runs of seen-health on to collapse, and in each records a clip of the whole mix
+(`sound-*.webm`) and measures each layer as it plays. Each layer is checked against the health reading of the moment:
+heard just when the ambience for that health says, quieter between runs as their health says, the bed thicker when
+stable than wobbling; bees and rabbits heard while in view and silent once gone; and the audio context suspended while
+the page is hidden.

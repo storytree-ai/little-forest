@@ -159,3 +159,28 @@ test("the same seed gives the same forest after N ticks", () => {
   const spread = new Set(Array.from(fresh.grass, (g) => Math.round(g * 10)));
   assert.ok(spread.size >= 3, "a new meadow is patchy, not one flat value");
 });
+
+test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it is given, with nothing she planted left", () => {
+  const meadow = createMeadow({ seed: 4 });
+  const { min } = meadow.glade;
+  meadow.plant(min + 2, min + 2);
+  meadow.rain(min + 3, min + 3);
+  meadow.shine(min + 6, min + 6);
+  meadow.water.fill(0, 0, 400);
+  run(meadow, MINUTE);
+  assert.ok(meadow.flowerCount > 0);
+  meadow.reset(11);
+  const fresh = createMeadow({ seed: 11 });
+  assert.equal(meadow.flowerCount, 0);
+  assert.equal(meadow.ticks, 0);
+  for (const column of ["grass", "water", "sun", "restWater", "warmth", "puddle", "cracked"] as const) assert.deepEqual(meadow[column], fresh[column], column);
+  // And it lives on just as the fresh one does, down to where its seeds land.
+  for (const m of [meadow, fresh]) {
+    m.plant(min + 4, min + 4);
+    m.flowerGrowth[0] = 1;
+    run(m, 5 * MINUTE);
+  }
+  assert.ok(meadow.flowerCount > 1, "its flower seeded");
+  assert.deepEqual(meadow.flowerX.slice(0, meadow.flowerCount), fresh.flowerX.slice(0, fresh.flowerCount));
+  assert.deepEqual(meadow.grass, fresh.grass);
+});

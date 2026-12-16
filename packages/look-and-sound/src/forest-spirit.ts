@@ -27,7 +27,7 @@ export const SPIRIT_KIND = "spirit";
 const BOB = 0.04;
 const BOB_SPEED = 2.2;
 // Drawn a little larger than its figure, so she finds it at a glance: about a cell tall.
-const SPIRIT_SCALE = 1.3;
+export const SPIRIT_SCALE = 1.3;
 // Its head's radius and height, in cells.
 const HEAD = 0.17;
 const HEAD_AT = 0.46;

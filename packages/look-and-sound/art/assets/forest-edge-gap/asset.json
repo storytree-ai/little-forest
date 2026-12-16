@@ -12,6 +12,16 @@
     "along": "width",
     "state": "gap"
   },
+  "layout": {
+    "pitch": {
+      "gap": 3,
+      "edge": 2,
+      "edge-corner": 1
+    },
+    "run": "edge",
+    "corner": "edge-corner",
+    "opening": "gap"
+  },
   "drawn": "sculta",
   "versions": {
     "blender": {

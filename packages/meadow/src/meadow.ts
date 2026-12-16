@@ -133,6 +133,8 @@ export interface Meadow {
   readonly glade: { min: number; max: number };
   readonly ticks: number;
   tick(): void;
+  // Starts over: a fresh meadow from this seed, as createMeadow makes one, with nothing she planted left.
+  reset(seed: number): void;
   // What a cell's water and sun let its grass grow to.
   capacity(cell: number): number;
   // Eats grass from the cell at (x, y), never below the floor.
@@ -175,21 +177,30 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   let flowerCount = 0;
   let ticks = 0;
 
+  let random = mulberry32(seed);
+  reset(seed);
+
   // A fresh meadow is patchy: soft waves of wetter and drier, sunnier and shadier ground, the grass part-grown in
-  // each, all drawn from the seed.
-  const random = mulberry32(seed);
-  const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
-  const wave = (x: number, y: number, a: number, b: number, c: number): number =>
-    (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const cell = y * size + x;
-      water[cell] = 0.5 + 0.25 * wave(x, y, 0, 1, 2) + (random() - 0.5) * 0.04;
-      restWater[cell] = water[cell]!;
-      sun[cell] = 0.6 + 0.2 * wave(x, y, 3, 4, 5) + (random() - 0.5) * 0.04;
-      const grown = 0.55 + 0.4 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
-      grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
+  // each, all drawn from the seed. Nothing grows in it yet: no flower, no warmth, no puddle or cracked ground.
+  function reset(fresh: number): void {
+    random = mulberry32(fresh);
+    const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
+    const wave = (x: number, y: number, a: number, b: number, c: number): number =>
+      (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const cell = y * size + x;
+        water[cell] = 0.5 + 0.25 * wave(x, y, 0, 1, 2) + (random() - 0.5) * 0.04;
+        restWater[cell] = water[cell]!;
+        sun[cell] = 0.6 + 0.2 * wave(x, y, 3, 4, 5) + (random() - 0.5) * 0.04;
+        const grown = 0.55 + 0.4 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
+        grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
+      }
     }
+    for (const column of [warmth, puddle, cracked, wetFor, dryFor]) column.fill(0);
+    flowerCount = 0;
+    ticks = 0;
+    flowers.rebuild(0, flowerX, flowerY);
   }
 
   function capacity(cell: number): number {
@@ -328,6 +339,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       return ticks;
     },
     tick,
+    reset,
     capacity,
     graze(x, y, amount) {
       if (!onMeadow(x, y)) return;

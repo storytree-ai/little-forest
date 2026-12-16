@@ -1,6 +1,6 @@
 # The bee in Sculta, from the same parts, sizes and colours as make.py, on the library (sculta/lf_art.sculta).
 #   pnpm art make bee sculta
-# Facing +X, in modelling units about 0.8 long; the library fits it to 0.25 cells.
+# Facing +X, in modelling units about 0.8 long; the library fits it to 0.18 cells.
 
 # The gold of it: a plump body and a big round head as one soft shape.
 gold = union([blob(0.30, 0.25, 0.25, -0.08, 0, 0.27), blob(0.19, 0.19, 0.18, 0.23, 0, 0.31)])
