@@ -40,6 +40,8 @@ export type BeeState = typeof ARRIVING | typeof FORAGING | typeof HUNGRY | typeo
 
 export interface BeesOptions {
   seed?: number;
+  // The most bees the pool holds: BEES_MOST in the game, more for the performance harness's crowd.
+  most?: number;
 }
 
 export interface Bees {
@@ -58,28 +60,33 @@ export interface Bees {
   readonly blooms: number;
   // How many are hungry or on their way out, for the forest's health.
   readonly hungry: number;
+  // The most bees the pool holds.
+  readonly most: number;
   tick(): void;
   // Starts over for a fresh meadow: every bee gone at once, and the count toward the next drawn afresh from the seed.
   reset(seed: number): void;
+  // For the performance harness only, never her play: a bee already in the glade at (x, y), foraging. Its index, or -1
+  // if the pool is full.
+  crowdIn(x: number, y: number): number;
 }
 
-export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees {
-  const id = new Int32Array(BEES_MOST);
-  const x = new Float32Array(BEES_MOST);
-  const y = new Float32Array(BEES_MOST);
-  const lastX = new Float32Array(BEES_MOST);
-  const lastY = new Float32Array(BEES_MOST);
-  const heading = new Float32Array(BEES_MOST);
-  const state = new Uint8Array(BEES_MOST);
-  const target = new Int32Array(BEES_MOST);
+export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesOptions = {}): Bees {
+  const id = new Int32Array(most);
+  const x = new Float32Array(most);
+  const y = new Float32Array(most);
+  const lastX = new Float32Array(most);
+  const lastY = new Float32Array(most);
+  const heading = new Float32Array(most);
+  const state = new Uint8Array(most);
+  const target = new Int32Array(most);
   // A foraging bee's time hovering at its bloom, or a hungry bee's time left; the flower it last visited; the leg of
   // its way out (0 to the gap, 1 beyond it); the spot a hungry bee circles and how far round it is.
-  const timer = new Float32Array(BEES_MOST);
-  const visited = new Int32Array(BEES_MOST);
-  const leg = new Uint8Array(BEES_MOST);
-  const circleX = new Float32Array(BEES_MOST);
-  const circleY = new Float32Array(BEES_MOST);
-  const circleTurn = new Float32Array(BEES_MOST);
+  const timer = new Float32Array(most);
+  const visited = new Int32Array(most);
+  const leg = new Uint8Array(most);
+  const circleX = new Float32Array(most);
+  const circleY = new Float32Array(most);
+  const circleTurn = new Float32Array(most);
   const columns = [id, x, y, lastX, lastY, heading, state, target, timer, visited, leg, circleX, circleY, circleTurn];
   const gap = forestGap(meadow.size);
   const { min, max } = meadow.glade;
@@ -146,18 +153,23 @@ export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees
   }
 
   function arrive(): void {
+    enter(gap.outsideX, gap.outsideY, ARRIVING);
+  }
+
+  function enter(at: number, on: number, as: BeeState): number {
     const bee = count;
     count += 1;
     id[bee] = nextId;
     nextId += 1;
-    x[bee] = lastX[bee] = gap.outsideX;
-    y[bee] = lastY[bee] = gap.outsideY;
+    x[bee] = lastX[bee] = at;
+    y[bee] = lastY[bee] = on;
     heading[bee] = 0;
-    state[bee] = ARRIVING;
+    state[bee] = as;
     target[bee] = -1;
     timer[bee] = 0;
     visited[bee] = -1;
     leg[bee] = 0;
+    return bee;
   }
 
   function goHungry(bee: number): void {
@@ -191,7 +203,7 @@ export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees
     let staying = 0;
     for (let bee = 0; bee < count; bee += 1) if (state[bee] !== LEAVING) staying += 1;
 
-    fedTicks = blooms >= ARRIVE_BLOOMS && blooms >= BLOOMS_PER_BEE * (staying + 1) && count < BEES_MOST ? fedTicks + 1 : 0;
+    fedTicks = blooms >= ARRIVE_BLOOMS && blooms >= BLOOMS_PER_BEE * (staying + 1) && count < most ? fedTicks + 1 : 0;
     if (fedTicks >= ARRIVE_AFTER * TICK_HZ) {
       fedTicks = 0;
       arrive();
@@ -278,7 +290,9 @@ export function createBees(meadow: Meadow, { seed = 1 }: BeesOptions = {}): Bees
       for (let bee = 0; bee < count; bee += 1) if (state[bee] === HUNGRY || state[bee] === LEAVING) hungry += 1;
       return hungry;
     },
+    most,
     tick,
+    crowdIn: (at, on) => (count < most ? enter(at, on, FORAGING) : -1),
     reset(fresh) {
       random = mulberry32(fresh);
       count = 0;

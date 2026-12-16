@@ -1,0 +1,200 @@
+[
+  {
+    "animals": 50,
+    "plants": 300,
+    "throttle": 1,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 21
+    },
+    "after": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 101
+    },
+    "reading": {
+      "frames": 479,
+      "fps": 60.00250532381275,
+      "p50": 16.699999999999818,
+      "p95": 16.700000000000728,
+      "p99": 16.800000000000182,
+      "over": 0,
+      "workMean": 0.7162839246443269,
+      "workP95": 1.2000000476837158,
+      "ticksPerSecond": 10.021295252411315
+    }
+  },
+  {
+    "animals": 100,
+    "plants": 600,
+    "throttle": 1,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 20
+    },
+    "after": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 100
+    },
+    "reading": {
+      "frames": 480,
+      "fps": 60.002250084377835,
+      "p50": 16.699999999999818,
+      "p95": 16.799999999999272,
+      "p99": 16.800000000000182,
+      "over": 0,
+      "workMean": 0.6725000011424224,
+      "workP95": 1.300000011920929,
+      "ticksPerSecond": 10.000375014062971
+    }
+  },
+  {
+    "animals": 50,
+    "plants": 300,
+    "throttle": 4,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 22
+    },
+    "after": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 102
+    },
+    "reading": {
+      "frames": 479,
+      "fps": 60.001753704700874,
+      "p50": 16.699999999999818,
+      "p95": 16.799999999999272,
+      "p99": 16.800000000000182,
+      "over": 0,
+      "workMean": 2.4588726511330097,
+      "workP95": 4.900000035762787,
+      "ticksPerSecond": 10.021169721035637
+    }
+  },
+  {
+    "animals": 100,
+    "plants": 600,
+    "throttle": 4,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 22
+    },
+    "after": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 102
+    },
+    "reading": {
+      "frames": 480,
+      "fps": 60.00225008437786,
+      "p50": 16.699999999999818,
+      "p95": 16.799999999999272,
+      "p99": 16.80000000000109,
+      "over": 0,
+      "workMean": 2.3362499992052714,
+      "workP95": 4.800000011920929,
+      "ticksPerSecond": 10.000375014062978
+    }
+  },
+  {
+    "animals": 50,
+    "plants": 300,
+    "throttle": 6,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 22
+    },
+    "after": {
+      "bees": 25,
+      "rabbits": 25,
+      "plants": 300,
+      "ticks": 102
+    },
+    "reading": {
+      "frames": 480,
+      "fps": 60.001500037500584,
+      "p50": 16.699999999999818,
+      "p95": 16.799999999999272,
+      "p99": 16.800000000000182,
+      "over": 0,
+      "workMean": 1.8970833337555328,
+      "workP95": 4.199999988079071,
+      "ticksPerSecond": 10.000250006250097
+    }
+  },
+  {
+    "animals": 100,
+    "plants": 600,
+    "throttle": 6,
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)",
+    "pixels": [
+      1280,
+      800
+    ],
+    "before": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 23
+    },
+    "after": {
+      "bees": 50,
+      "rabbits": 50,
+      "plants": 600,
+      "ticks": 103
+    },
+    "reading": {
+      "frames": 480,
+      "fps": 60.001500037500605,
+      "p50": 16.699999999999818,
+      "p95": 16.700000000000728,
+      "p99": 16.800000000000182,
+      "over": 0,
+      "workMean": 2.7735416664431494,
+      "workP95": 6.100000023841858,
+      "ticksPerSecond": 10.000250006250102
+    }
+  }
+]

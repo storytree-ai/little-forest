@@ -57,14 +57,15 @@ export interface DrawnRabbits {
   place(rabbits: Rabbits, alpha: number, seconds: number): void;
 }
 
-export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number): DrawnRabbits {
-  const grazing = kinds.draw(RABBIT_KIND, "default", RABBITS_MOST, rabbitGeometry, ramp);
-  const hungry = kinds.draw(RABBIT_KIND, "hungry", RABBITS_MOST, () => grazing.geometry, ramp);
-  const thoughts = kinds.draw(THOUGHT_KIND, "default", RABBITS_MOST, thoughtGeometry, ramp);
+// Room for the game's most rabbits, or for `most` (the performance harness's crowd).
+export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = RABBITS_MOST): DrawnRabbits {
+  const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
+  const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
+  const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.24, 14).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
-    RABBITS_MOST,
+    most,
   );
   for (const mesh of [grazing, hungry, thoughts, shadows]) {
     mesh.count = 0;
