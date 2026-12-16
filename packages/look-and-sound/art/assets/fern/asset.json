@@ -1,0 +1,48 @@
+{
+  "id": "fern",
+  "kind": "fern",
+  "category": "plant",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.45,
+    "along": "height"
+  },
+  "drawn": "blender",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "fern-blender.glb",
+        "sha256": "dd0e274ff8791438fb340cba0c470bbcfc933d67e1f2d103eadc97987b590f0b"
+      },
+      "triangles": {
+        "default": 400
+      },
+      "note": {
+        "well": "Three metaball pieces per frond, each spanning its stretch of the arc, fuse into six broad leaves that rise from one crown and arch out, and the leaf-light tips melt into their fronds, so each reads as one leaf with a pale point. In a herd at meadow density it reads as dark star-shaped rosettes, nothing like the upright pale grass tuft, at 400 triangles.",
+        "badly": "The plant ceiling of 400 triangles is tight for six leaves: the faces come out large and each frond is a few broad facets, and the upright fronds' broad middles on narrower bases read a little like clubs from some sides. The first pass, thin pieces set by place along the arc, left gaps and the decimation broke it into scattered chunks.",
+        "animates": "The _SWAY weight rises with the distance out from the crown, so every frond tip swings most and the crown stays put; in the sway render the rosette ripples as one soft skin with no gaps. As one fused skin the fronds bend together; a frond curling or lifting on its own would need it made as its own part."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "fern-sculta.glb",
+        "sha256": "e23750b8016eb2152d1f5d867ae224a58495220d50a645691dfacd67a6a1f88c"
+      },
+      "triangles": {
+        "default": 396
+      },
+      "note": {
+        "well": "The same chord pieces, joined and remeshed per colour, give crisp leaf shapes with clean colour borders: the leaf and leaf-deep fronds alternate clearly and each long frond keeps its broad middle. It needed no hand fitting, and the four sway lines (one each way along x and y) give a weight rising to the tips without any radial word in the library.",
+        "badly": "Each colour being its own shape, the leaf-light tips are separate pieces that only just overlap their fronds, so close up and in the herd they read as loose pale chunks lying beside the leaves rather than their tips. Fronds meeting thinly at the crown first made a self-intersecting surface; starting them further out under a bigger crown fixed it.",
+        "animates": "The sway lines take a corner's largest weight, so it is square rather than round, but the tips still swing most and the crown stays still; the tips and fronds move by the same weight, so they stay together. Its separate tip shapes would make a tip-only flutter easy to add as a moving part later."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta, in the look of the Stylized Pine Forest Nature Kit's ferns (silhouette and proportion only; nothing of the kit's files)",
+  "maker": "increment_1b42ea24f22a",
+  "status": "accepted"
+}
