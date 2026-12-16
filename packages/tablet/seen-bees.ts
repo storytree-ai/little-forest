@@ -72,7 +72,8 @@ async function advance(ticks: number, until?: string): Promise<void> {
       for (let t = 0; t < n; t += 1) {
         advance(1);
         steps.push(Array.from({ length: bees.count }, (_, k) => ({ id: bees.id[k]!, x: bees.x[k]!, y: bees.y[k]! })));
-        if (stop === "through" && Array.from({ length: bees.count }, (_, k) => bees.x[k]!).some((x) => Math.abs(x - gapX) < 0.4)) break;
+        // Just through: a cell inside the gap's line, out from under its arch, which would hide a bee hovering there.
+        if (stop === "through" && Array.from({ length: bees.count }, (_, k) => bees.x[k]!).some((x) => x > gapX + 1)) break;
       }
       return steps;
     },
