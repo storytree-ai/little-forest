@@ -1,0 +1,55 @@
+{
+  "id": "pine",
+  "kind": "pine",
+  "category": "tree",
+  "states": [
+    "sapling",
+    "young",
+    "grown"
+  ],
+  "size": {
+    "cells": 2.6,
+    "along": "height",
+    "state": "grown"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "pine-blender.glb",
+        "sha256": "6e145500bbe770ff6837713f35612f4719cf467a4f84b08ce0016dc488523057"
+      },
+      "triangles": {
+        "grown": 660,
+        "sapling": 470,
+        "young": 660
+      },
+      "note": {
+        "well": "Metaballs fuse the trunk, four flat skirts, their shoulders and the tip into one soft skin with no seams, and painting each face by its facing puts leaf-deep on the tiers' tops and the tip lit, the rest pine green. It is cheap: 660 triangles for the grown and young pine, 470 for the sapling, well under the tree ceiling.",
+        "badly": "Fusing fills the notches between tiers, so at game scale the cone reads smoother and less tiered than Sculta's, and the sapling's two tiers melt into one round lump. Lit tops by facing come out as scattered facets rather than a clean ring on each tier. The first pass's low, thick skirts hid the trunk under a beehive; raising and thinning them fixed it.",
+        "animates": "The sway rises by height on one skin, so the tiers bend smoothly from the still trunk with no gaps, and a growth pop by the instance's scale moves it as one piece. One skin means a tier cannot bob on its own without weights painted per tier."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "pine-sculta.glb",
+        "sha256": "a26b7bfe22c4f89764b48772cd2d26a0b535085141596058bf4d915fde19dda2"
+      },
+      "triangles": {
+        "grown": 898,
+        "sapling": 866,
+        "young": 898
+      },
+      "note": {
+        "well": "Each colour its own remeshed shape: the tiers' pine green with a flatter leaf-deep cap rising just through each tier's top, so every tier shows a clean lighter ring and a deep notch under it, the picture-book stacked cone of 0.2's conifer, lit tip and all. It reads as tiers at game scale and in the line-up, so it is the drawn version.",
+        "badly": "Overlapping shapes spend faces on hidden insides: 898 triangles for the grown pine and 866 for the little sapling, at the ceiling, so its faces are larger. Moving the tip into the lit-caps shape made Sculta's decimation fold the tiers through themselves (a self-intersection error); a second, slightly larger lit tip over the green one got round it. Voxel sizes were picked by hand per state.",
+        "animates": "Tiers and caps share one height weight, so they bend together and the hop render opens no gap at the game's small sway. Since the caps are their own shape until the library joins them, a later rustle of the tiers' tops, or a tier bobbing alone, needs only its own part, no rig."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_89822fd4254b",
+  "status": "accepted"
+}
