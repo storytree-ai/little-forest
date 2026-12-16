@@ -1,22 +1,27 @@
 // The stage renderer: draws an asset through the game's own seam (src/art-kinds.ts) on the game's real meadow stage,
 // under its fixed camera, toon bands and lights. pnpm art render|lineup screenshot it; any Vite server rooted at
-// packages/look-and-sound shows it live at /art/render/index.html?view=<view>&id=<id>.
+// packages/look-and-sound shows it live at /art/render/index.html?view=<view>&id=<id>&tool=<blender|sculta>.
 //
 //   view=close        one, close up (2.2 cells across the screen)
 //   view=game         a few, at game scale (the game's 14 cells across)
 //   view=silhouette   one, close up, flat black on white: does the shape read without its colours?
-//   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
 //   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms
+//   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates
+//   view=beside-close both tools' versions side by side, close up (Blender's on the left, Sculta's on the right)
+//   view=beside-game  both tools' versions, a few of each, at game scale (Blender's on the left)
+//   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
 //
+// &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
 import { Color, Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
 
-import { allArtKinds, type ArtRecord } from "../../src/art-kinds.ts";
+import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { buildMeadowStage, CELLS_ACROSS } from "../../src/meadow-stage.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
 const id = params.get("id");
+const tool = (params.get("tool") ?? undefined) as ArtTool | undefined;
 const frozen = params.has("t") ? Number(params.get("t")) : undefined;
 
 const stage = buildMeadowStage(1);
@@ -27,7 +32,10 @@ document.body.appendChild(renderer.domElement);
 stage.resize(innerWidth, innerHeight);
 const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
 
-const { kinds, records } = await allArtKinds();
+const { kinds, records } = await allArtKinds(view === "lineup" ? undefined : tool);
+const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-")
+  ? { blender: (await allArtKinds("blender")).kinds, sculta: (await allArtKinds("sculta")).kinds }
+  : undefined;
 const subject = records.find((record) => record.id === id);
 if (id !== null && subject === undefined) throw new Error(`no asset ${id}`);
 const sizeState = (record: ArtRecord) => record.size.state ?? record.states[0]!;
@@ -38,8 +46,8 @@ const missing = () => {
 stage.camera.updateMatrixWorld();
 const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).setY(0).normalize();
 const towardViewer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2).setY(0).normalize();
-const at = (record: ArtRecord, position: Vector3, turn: number) => {
-  const herd = kinds.draw(record.kind, sizeState(record), 1, missing, ramp);
+const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds) => {
+  const herd = from.draw(record.kind, sizeState(record), 1, missing, ramp);
   herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1)));
   stage.scene.add(herd);
   return herd;
@@ -68,6 +76,33 @@ if (view === "close" || view === "silhouette") {
   }
 } else if (view === "game") {
   for (const [x, z, turn] of [[0, 0, 0.3], [-2.2, 1.4, 2.2], [2.1, -1.2, -0.8], [1.2, 2.3, 1.2]] as const) at(subject!, new Vector3(x, 0, z), turn);
+} else if (view === "beside-close") {
+  const apart = subject!.size.cells * 0.75;
+  at(subject!, right.clone().multiplyScalar(-apart), QUARTER, byTool!.blender);
+  at(subject!, right.clone().multiplyScalar(apart), QUARTER, byTool!.sculta);
+  zoomTo(Math.max(2.6, subject!.size.cells * 4.2), new Vector3(0, subject!.size.along === "height" ? subject!.size.cells / 2 : subject!.size.cells * 0.45, 0));
+} else if (view === "beside-game") {
+  for (const [side, from] of [[-1, byTool!.blender], [1, byTool!.sculta]] as const) {
+    for (const [x, z, turn] of [[1.6, 0, 0.3], [2.6, 1.4, 2.2], [3.4, -1.2, -0.8], [2.4, 2.3, 1.2]] as const) {
+      at(subject!, right.clone().multiplyScalar(x * side).addScaledVector(towardViewer, z), turn, from);
+    }
+  }
+} else if (view === "hop") {
+  // Rest, lifting off, the top of the hop (stretched), landing (squashed), and rest again, left to right; the ears at
+  // full sway.
+  const moments = [1.5, 0.06, 0.27, 0.65, 0.9];
+  const apart = subject!.size.cells * 1.25;
+  moments.forEach((cycle, i) => {
+    const herd = at(subject!, new Vector3(), QUARTER);
+    const pose = hop(cycle);
+    herd.setMatrixAt(0, new Matrix4().compose(
+      right.clone().multiplyScalar((i - (moments.length - 1) / 2) * apart).setY(pose.height),
+      new Quaternion().setFromEuler(new Euler(0, QUARTER, 0)),
+      pose.scale,
+    ));
+  });
+  zoomTo(subject!.size.cells * 7.5, new Vector3(0, subject!.size.cells * 0.5, 0));
+  animate = () => kinds.tick(Math.PI / 2 / 1.8);
 } else if (view === "lineup") {
   // Accepted assets, then this one if it is not yet accepted, left to right at true relative scale.
   const row = records.filter((record) => record.status === "accepted" && record.id !== id);
@@ -97,26 +132,19 @@ if (view === "close" || view === "silhouette") {
   const hops = subject!.category === "animal";
   const matrix = new Matrix4();
   const turn = new Quaternion();
-  const scale = new Vector3();
   const position = new Vector3();
   animate = (seconds) => {
     things.forEach((thing, i) => {
-      // A hop is a third of a cell long and a quarter of a second in the air, then a rest; squash on landing,
-      // stretch in the air. All by the instance's transform: the mesh itself never changes.
       const cycle = (seconds * 1.4 + thing.phase) % 2;
-      const air = hops && cycle < 0.55 ? cycle / 0.55 : -1;
-      const height = air >= 0 ? Math.sin(air * Math.PI) * 0.16 : 0;
-      const squash = air < 0 && cycle < 0.75 ? Math.sin(((cycle - 0.55) / 0.2) * Math.PI) * 0.14 : 0;
-      const stretch = air >= 0 ? Math.sin(air * Math.PI) * 0.08 : 0;
-      const travelled = hops ? (Math.floor((seconds * 1.4 + thing.phase) / 2) + Math.min(1, Math.max(0, air))) * 0.3 : 0;
+      const pose = hops ? hop(cycle) : { height: 0, scale: new Vector3(1, 1, 1), air: -1 };
+      const travelled = hops ? (Math.floor((seconds * 1.4 + thing.phase) / 2) + Math.min(1, Math.max(0, pose.air))) * 0.3 : 0;
       const heading = thing.heading + Math.sin(travelled * 0.7) * 0.6;
       position.copy(right).multiplyScalar(thing.x).addScaledVector(towardViewer, thing.z);
       position.x += Math.cos(heading) * (travelled % 3);
       position.z -= Math.sin(heading) * (travelled % 3);
-      position.y = height;
+      position.y = pose.height;
       turn.setFromEuler(new Euler(0, heading, 0));
-      scale.set(1 + squash * 0.5, 1 - squash + stretch, 1 + squash * 0.5);
-      herd.setMatrixAt(i, matrix.compose(position, turn, scale));
+      herd.setMatrixAt(i, matrix.compose(position, turn, pose.scale));
     });
     herd.instanceMatrix.needsUpdate = true;
     kinds.tick(seconds);
@@ -133,6 +161,16 @@ renderer.setAnimationLoop(() => {
   frames += 1;
   if (frames === 10) document.title = `ready ${view} ${id ?? ""}`;
 });
+
+// A hop, cycle 0 to 2: a third of a cell long and a quarter of a second in the air, then a rest; squash on landing,
+// stretch in the air. All by the instance's transform: the mesh itself never changes.
+function hop(cycle: number): { height: number; scale: Vector3; air: number } {
+  const air = cycle < 0.55 ? cycle / 0.55 : -1;
+  const height = air >= 0 ? Math.sin(air * Math.PI) * 0.16 : 0;
+  const squash = air < 0 && cycle < 0.75 ? Math.sin(((cycle - 0.55) / 0.2) * Math.PI) * 0.14 : 0;
+  const stretch = air >= 0 ? Math.sin(air * Math.PI) * 0.08 : 0;
+  return { height, scale: new Vector3(1 + squash * 0.5, 1 - squash + stretch, 1 + squash * 0.5), air };
+}
 
 function seeded(seed: number): () => number {
   let state = seed >>> 0;
