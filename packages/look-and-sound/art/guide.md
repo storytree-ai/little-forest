@@ -25,7 +25,8 @@ outside tool, nothing of it ships) and headless Chrome.
    the line-up's reference: read its `make.py` and `make.sculta`.
 2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
    place vertices by hand.
-   - `lf.Model(<id>, category=<category>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part,
+   - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])` (its category, for its ceiling, is read from the `asset.json`
+     beside the `make.py`; pass `category=` to name another), then `part(...)` for each soft part,
      `fuse()`, `fur(...)`, `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)`
      of `finish(...)`.
    - `decimate()` keeps the skin under the category's ceiling, leaving room for a face's details (two eyes, their
