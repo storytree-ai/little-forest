@@ -1,0 +1,55 @@
+{
+  "id": "round-tree",
+  "kind": "tree",
+  "category": "tree",
+  "states": [
+    "sapling",
+    "young",
+    "grown"
+  ],
+  "size": {
+    "cells": 2.5,
+    "along": "height",
+    "state": "grown"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "round-tree-blender.glb",
+        "sha256": "bd3dc4425104cc48266bcb035084b0caf0d06cd54b8739035a89879c7cb1c373"
+      },
+      "triangles": {
+        "grown": 870,
+        "sapling": 498,
+        "young": 870
+      },
+      "note": {
+        "well": "Metaballs fuse the trunk, crown and lumps into one soft skin, with no seam where the trunk meets the canopy. Painted by height in make.py, the canopy comes out in clean picture-book bands (deep underneath, leaf in the middle, light on top), and the sapling needs only 498 triangles.",
+        "badly": "Painted by nearest part, as the library does, the canopy was flecked with light and mid green where the fused lumps meet, so make.py paints by height instead. Fusing softens the lumps into one dome, so they barely show, and the light top is a big flat cap. The library's decimate() aims at the facet size only, not the tree ceiling, so make.py works out its own facet area to stay under 900.",
+        "animates": "The canopy's sway, by height on one skin, bends it smoothly from a still trunk with no gaps, and a growth pop by the instance's scale moves it as one piece. Nothing is a separate piece, though, so a single lump bobbing or leaves rustling on their own would need weights painted per lump on that one skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "round-tree-sculta.glb",
+        "sha256": "65482a52aed2baf3b9ecc29a46b41b00900611908182d4cee92f4b4e78032c18"
+      },
+      "triangles": {
+        "grown": 896,
+        "sapling": 732,
+        "young": 894
+      },
+      "note": {
+        "well": "Each colour is its own remeshed shape, so the lumps stand proud as round blobs in three greens, deep round the waist and light on top. That is the brief's lumpy canopy of fused blobs, and it sits with the rabbit. A def with a list comprehension makes each ring of lumps in one line, the three states take about 5 seconds, and the library's facets() gave way at the tree ceiling by itself.",
+        "badly": "Overlapping shapes spend faces on surfaces hidden inside the crown: 732 triangles for the sapling, where Blender's needs 498, and the grown tree hits the ceiling at 896 of 900, so its faces are larger. The voxel size had to be picked by hand for each state's size, and colour edges fall where shapes cross, not where the script chooses.",
+        "animates": "The crown, waist lumps and top lumps are separate shapes, all swayed by the same height weight, so they bend together, and in the hop render no gap opens at the game's small sway. A weight that differed between them would part them. Because the lumps are their own parts until the library joins them, a later motion that bobs the lumps or shakes the top on its own needs no rig, only its own part."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_6251acdeb98e",
+  "status": "accepted"
+}
