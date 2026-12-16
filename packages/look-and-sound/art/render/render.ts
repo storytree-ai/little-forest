@@ -5,7 +5,9 @@
 //   view=close        one, close up (2.2 cells across the screen)
 //   view=game         a few, at game scale (the game's 14 cells across)
 //   view=silhouette   one, close up, flat black on white: does the shape read without its colours?
-//   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms
+//   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms: a plant
+//                     at meadow density (a tuft per cell, as the meadow plants them, 400), an animal scattered (40);
+//                     &spread=meadow|scatter and &count=<n> ask for another
 //   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates; a plant,
 //                     which does not hop, at its sway's full swing one way, at rest and full swing the other way
 //   view=beside-close both tools' versions side by side, close up (Blender's on the left, Sculta's on the right)
@@ -16,12 +18,13 @@
 //   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
 //
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
+// &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
 import { Box3, BufferAttribute, Color, Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { rowAlong } from "./shots.ts";
+import { herdOf, meadowSpread, rowAlong, seeded, type Spread } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -44,6 +47,9 @@ const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-")
 const subject = records.find((record) => record.id === id);
 if (id !== null && subject === undefined) throw new Error(`no asset ${id}`);
 const sizeState = (record: ArtRecord) => record.size.state ?? record.states[0]!;
+const asked = params.get("state");
+if (asked !== null && subject !== undefined && !subject.states.includes(asked)) throw new Error(`${id} has no state ${asked}`);
+const shown = (record: ArtRecord) => (asked !== null && record === subject ? asked : sizeState(record));
 const missing = () => {
   throw new Error("no placeholder in the art renderer: every asset drawn here has a GLB");
 };
@@ -52,7 +58,7 @@ stage.camera.updateMatrixWorld();
 const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).setY(0).normalize();
 const towardViewer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2).setY(0).normalize();
 const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds) => {
-  const herd = from.draw(record.kind, sizeState(record), 1, missing, ramp);
+  const herd = from.draw(record.kind, shown(record), 1, missing, ramp);
   herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1)));
   stage.scene.add(herd);
   return herd;
@@ -129,7 +135,7 @@ if (view === "close" || view === "silhouette") {
   // A plant does not hop: full swing one way, at rest, full swing the other way, left to right. Each is its own mesh
   // with its one instance at the mesh's origin, so all three sway in the same phase, and the sway weights are turned
   // round (or stilled) instead.
-  const geometry = kinds.geometry(subject!.kind, sizeState(subject!), missing);
+  const geometry = kinds.geometry(subject!.kind, shown(subject!), missing);
   const weights = geometry.getAttribute("sway").array as Float32Array;
   const apart = Math.max(0.5, subject!.size.cells * 1.2);
   [-1, 0, 1].forEach((swing, i) => {
@@ -171,17 +177,22 @@ if (view === "close" || view === "silhouette") {
   const tallest = Math.max(...row.map((record) => record.size.cells));
   zoomTo(Math.max(3, total * 1.6, tallest * 3), new Vector3(0, tallest * 0.4, 0));
 } else if (view === "herd") {
-  const count = Number(params.get("count") ?? 40);
-  const herd = kinds.draw(subject!.kind, sizeState(subject!), count, missing, ramp);
+  const { spread, count } = herdOf(subject!, {
+    spread: (params.get("spread") ?? undefined) as Spread | undefined,
+    count: params.has("count") ? Number(params.get("count")) : undefined,
+  });
+  const herd = kinds.draw(subject!.kind, shown(subject!), count, missing, ramp);
   stage.scene.add(herd);
   const random = seeded(7);
-  const things = Array.from({ length: count }, () => ({
-    x: (random() - 0.5) * 11,
-    z: (random() - 0.5) * 7,
-    heading: random() * Math.PI * 2,
-    phase: random() * 10,
-  }));
-  // Spread over the screen's shape rather than a square: x along the screen, z towards the viewer.
+  // Scattered over the screen's shape rather than a square (x along the screen, z towards the viewer), or one in every
+  // cell of the meadow's own grid.
+  const things = spread === "meadow"
+    ? meadowSpread(count).map(({ x, z, turn }) => ({ at: new Vector3(x, 0, z), heading: turn, phase: random() * 10 }))
+    : Array.from({ length: count }, () => ({
+        at: right.clone().multiplyScalar((random() - 0.5) * 11).addScaledVector(towardViewer, (random() - 0.5) * 7),
+        heading: random() * Math.PI * 2,
+        phase: random() * 10,
+      }));
   const hops = subject!.category === "animal";
   const matrix = new Matrix4();
   const turn = new Quaternion();
@@ -192,7 +203,7 @@ if (view === "close" || view === "silhouette") {
       const pose = hops ? hop(cycle) : { height: 0, scale: new Vector3(1, 1, 1), air: -1 };
       const travelled = hops ? (Math.floor((seconds * 1.4 + thing.phase) / 2) + Math.min(1, Math.max(0, pose.air))) * 0.3 : 0;
       const heading = thing.heading + Math.sin(travelled * 0.7) * 0.6;
-      position.copy(right).multiplyScalar(thing.x).addScaledVector(towardViewer, thing.z);
+      position.copy(thing.at);
       position.x += Math.cos(heading) * (travelled % 3);
       position.z -= Math.sin(heading) * (travelled % 3);
       position.y = pose.height;
@@ -223,15 +234,4 @@ function hop(cycle: number): { height: number; scale: Vector3; air: number } {
   const squash = air < 0 && cycle < 0.75 ? Math.sin(((cycle - 0.55) / 0.2) * Math.PI) * 0.14 : 0;
   const stretch = air >= 0 ? Math.sin(air * Math.PI) * 0.08 : 0;
   return { height, scale: new Vector3(1 + squash * 0.5, 1 - squash + stretch, 1 + squash * 0.5), air };
-}
-
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

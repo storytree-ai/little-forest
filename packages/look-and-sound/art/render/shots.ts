@@ -1,5 +1,5 @@
-// What pnpm art render shoots for an asset, and how a view lays a row out: the stage renderer's plain arithmetic, which
-// the tests can hold without a browser.
+// What pnpm art render shoots for an asset, how a view lays a row out and how a herd is spread: the stage renderer's
+// plain arithmetic, which the tests can hold without a browser.
 
 // Each tool's version alone, then both side by side, then, for an asset with growth states, every state of both, then
 // the drawn version beside the line-up.
@@ -25,4 +25,36 @@ export function rowAlong(widths: number[], gap: number): { centres: number[]; to
     return centre;
   });
   return { centres, total };
+}
+
+export type Spread = "meadow" | "scatter";
+
+/** How a herd is spread and how many: a plant at meadow density, one in every cell of 20 by 20 as the meadow plants
+ * its grass; an animal scattered, 40 of them. Either may be asked for (&spread, &count). */
+export function herdOf(record: { category: string }, asked: { spread?: Spread; count?: number } = {}): { spread: Spread; count: number } {
+  const spread = asked.spread ?? (record.category === "animal" ? "scatter" : "meadow");
+  return { spread, count: asked.count ?? (spread === "meadow" ? 400 : 40) };
+}
+
+/** One spot in each cell of the smallest square around the middle that holds count, row by row, each nudged within
+ * its cell and turned, as src/meadow-plants.ts stands a tuft in every cell. The same spots every time. */
+export function meadowSpread(count: number): { x: number; z: number; turn: number }[] {
+  const size = Math.ceil(Math.sqrt(count));
+  const random = seeded(size);
+  return Array.from({ length: count }, (_, cell) => ({
+    x: (cell % size) + 0.2 + random() * 0.6 - size / 2,
+    z: Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2,
+    turn: random() * Math.PI * 2,
+  }));
+}
+
+export function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
