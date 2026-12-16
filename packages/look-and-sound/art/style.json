@@ -8,7 +8,27 @@
     "spirit": { "cells": 0.7, "along": "height" },
     "flower": { "cells": 0.4, "along": "height" },
     "grass-tuft": { "cells": 0.3, "along": "height" },
-    "tree": { "cells": 2.5, "along": "height" }
+    "tree": { "cells": 2.5, "along": "height" },
+    "boulder": { "cells": 0.5, "along": "length" },
+    "stone-heap": { "cells": 0.8, "along": "length" },
+    "pine": { "cells": 2.6, "along": "height" },
+    "log": { "cells": 1.0, "along": "length" },
+    "fern": { "cells": 0.45, "along": "height" },
+    "bush": { "cells": 0.7, "along": "height" }
+  },
+  "categories": {
+    "rabbit": "animal",
+    "bee": "animal",
+    "spirit": "animal",
+    "flower": "plant",
+    "grass-tuft": "plant",
+    "tree": "tree",
+    "boulder": "scenery",
+    "stone-heap": "scenery",
+    "pine": "tree",
+    "log": "scenery",
+    "fern": "plant",
+    "bush": "scenery"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }
