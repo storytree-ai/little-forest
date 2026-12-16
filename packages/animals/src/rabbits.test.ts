@@ -314,3 +314,46 @@ test("3.3 a hungry rabbit whose meadow comes back grazes again", () => {
   run(meadow, rabbits, 2 * SECOND, () => {}, 0.9);
   assert.equal(rabbits.state[0], GRAZING, "it eats again rather than leaving");
 });
+
+test("4.1 the rabbits say how many of them are hungry or leaving, for the forest's health", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 7 });
+  run(meadow, rabbits, MINUTE, () => {}, 0.9);
+  assert.equal(rabbits.hungry, 0, "well fed, none");
+  let most = 0;
+  run(
+    meadow,
+    rabbits,
+    2 * MINUTE,
+    () => {
+      let hungry = 0;
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) if (rabbits.state[rabbit] === HUNGRY || rabbits.state[rabbit] === LEAVING) hungry += 1;
+      assert.equal(rabbits.hungry, hungry);
+      most = Math.max(most, hungry);
+    },
+    0.2,
+  );
+  assert.ok(most > 0, "some went hungry");
+});
+
+test("4.2 rabbits start over with a fresh meadow: none left, and they come again as they first did", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 7 });
+  run(meadow, rabbits, MINUTE, () => {}, 0.9);
+  assert.ok(rabbits.count > 0);
+  rabbits.reset(4);
+  assert.equal(rabbits.count, 0);
+  assert.equal(rabbits.hungry, 0);
+  const again = lushMeadow();
+  const fresh = createRabbits(again, { seed: 4 });
+  holdGrass(meadow, 0.9);
+  holdGrass(again, 0.9);
+  const trail = (m: Meadow, r: Rabbits): string[] => {
+    const seen: string[] = [];
+    run(m, r, 30 * SECOND, () => seen.push(Array.from({ length: r.count }, (_, k) => `${r.id[k]}:${r.x[k]!.toFixed(3)},${r.y[k]!.toFixed(3)}`).join(" ")), 0.9);
+    return seen;
+  };
+  const after = trail(meadow, rabbits);
+  assert.ok(after.some((step) => step !== ""), "rabbits came again");
+  assert.deepEqual(after.map((step) => step.replace(/\d+:/g, "")), trail(again, fresh).map((step) => step.replace(/\d+:/g, "")), "just as fresh rabbits would");
+});

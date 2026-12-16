@@ -252,3 +252,42 @@ test("2.3 a hungry bee whose blooms come back forages again", () => {
   run(meadow, bees, 2 * SECOND);
   assert.equal(bees.state[0], FORAGING, "it eats again rather than leaving");
 });
+
+test("4.1 the bees say how many of them are hungry or leaving, for the forest's health", () => {
+  const meadow = meadowWith(12);
+  meadow.sun.fill(0.1);
+  const bees = createBees(meadow, { seed: 6 });
+  run(meadow, bees, MINUTE);
+  assert.equal(bees.hungry, 0, "well fed, none");
+  loseBlooms(meadow);
+  let most = 0;
+  run(meadow, bees, 2 * MINUTE, () => {
+    let hungry = 0;
+    for (let bee = 0; bee < bees.count; bee += 1) if (bees.state[bee] === HUNGRY || bees.state[bee] === LEAVING) hungry += 1;
+    assert.equal(bees.hungry, hungry);
+    most = Math.max(most, hungry);
+  });
+  assert.ok(most > 0, "some went hungry");
+});
+
+test("4.2 bees start over with a fresh meadow: none left, and they come again as they first did", () => {
+  const meadow = meadowWith(12);
+  const bees = createBees(meadow, { seed: 6 });
+  run(meadow, bees, MINUTE);
+  assert.ok(bees.count > 0);
+  const fresh = createBees(meadowWith(12), { seed: 9 });
+  bees.reset(9);
+  assert.equal(bees.count, 0);
+  assert.equal(bees.hungry, 0);
+  const again = meadowWith(12);
+  // The same meadow as the fresh bees', now under the reset ones: they come at the same moments.
+  meadow.flowerGrowth.fill(1);
+  const cameAt = (b: Bees, m: Meadow): number => {
+    let at = -1;
+    run(m, b, 20 * SECOND, (tick) => {
+      if (b.count > 0 && at < 0) at = tick;
+    });
+    return at;
+  };
+  assert.equal(cameAt(bees, meadow), cameAt(fresh, again));
+});
