@@ -24,3 +24,9 @@ jobs:
       - run: "corepack enable"
       - run: "pnpm install --frozen-lockfile"
       - run: "pnpm test && pnpm build"
+  verify:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: "test \"${{ needs.test.result }}\" = success"
