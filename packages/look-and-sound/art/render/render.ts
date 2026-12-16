@@ -6,17 +6,22 @@
 //   view=game         a few, at game scale (the game's 14 cells across)
 //   view=silhouette   one, close up, flat black on white: does the shape read without its colours?
 //   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms
-//   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates
+//   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates; a plant,
+//                     which does not hop, at its sway's full swing one way, at rest and full swing the other way
 //   view=beside-close both tools' versions side by side, close up (Blender's on the left, Sculta's on the right)
 //   view=beside-game  both tools' versions, a few of each, at game scale (Blender's on the left)
+//   view=states-close every growth state of one asset in a row at true relative size, close up, each tool's version
+//                     its own row (Blender's above, Sculta's below)
+//   view=states-game  the same rows at game scale
 //   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
 //
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Color, Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
+import { Box3, BufferAttribute, Color, Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
-import { buildMeadowStage, CELLS_ACROSS } from "../../src/meadow-stage.ts";
+import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
+import { rowAlong } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -33,7 +38,7 @@ stage.resize(innerWidth, innerHeight);
 const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
 
 const { kinds, records } = await allArtKinds(view === "lineup" ? undefined : tool);
-const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-")
+const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-") || view.startsWith("states-")
   ? { blender: (await allArtKinds("blender")).kinds, sculta: (await allArtKinds("sculta")).kinds }
   : undefined;
 const subject = records.find((record) => record.id === id);
@@ -87,6 +92,54 @@ if (view === "close" || view === "silhouette") {
       at(subject!, right.clone().multiplyScalar(x * side).addScaledVector(towardViewer, z), turn, from);
     }
   }
+} else if (view === "states-close" || view === "states-game") {
+  // Each state in asset.json's order, left to right, in columns as wide as the state's wider version; Blender's row
+  // stands far enough behind Sculta's that it shows whole above it.
+  const states = subject!.states;
+  const boxes = (["blender", "sculta"] as const).map((tool) =>
+    states.map((state) => new Box3().setFromBufferAttribute(byTool![tool].geometry(subject!.kind, state, missing).getAttribute("position") as BufferAttribute)),
+  );
+  const footprint = (box: Box3) => Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+  const widths = states.map((_, i) => Math.max(...boxes.map((row) => footprint(row[i]!))));
+  const tallest = Math.max(...boxes.flat().map((box) => box.max.y));
+  const deepest = Math.max(...widths);
+  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
+  const behind = tallest / Math.tan(elevation) + deepest + Math.max(0.1, tallest * 0.3);
+  const { centres, total } = rowAlong(widths, Math.max(0.15, deepest * 0.6));
+  for (const [depth, from] of [[-behind / 2, byTool!.blender], [behind / 2, byTool!.sculta]] as const) {
+    states.forEach((state, i) => {
+      const herd = from.draw(subject!.kind, state, 1, missing, ramp);
+      herd.setMatrixAt(0, new Matrix4().compose(
+        right.clone().multiplyScalar(centres[i]!).addScaledVector(towardViewer, depth),
+        new Quaternion().setFromEuler(new Euler(0, QUARTER, 0)),
+        new Vector3(1, 1, 1),
+      ));
+      stage.scene.add(herd);
+    });
+  }
+  if (view === "states-close") {
+    const high = behind * Math.sin(elevation) + tallest * Math.cos(elevation) + deepest * Math.sin(elevation);
+    zoomTo(Math.max(2.2, total * 1.2, high * (innerWidth / innerHeight) * 1.25), new Vector3(0, tallest / 2, 0));
+  }
+  animate = () => {
+    byTool!.blender.tick(Math.PI / 2 / 1.8);
+    byTool!.sculta.tick(Math.PI / 2 / 1.8);
+  };
+} else if (view === "hop" && subject!.category !== "animal") {
+  // A plant does not hop: full swing one way, at rest, full swing the other way, left to right. Each is its own mesh
+  // with its one instance at the mesh's origin, so all three sway in the same phase, and the sway weights are turned
+  // round (or stilled) instead.
+  const geometry = kinds.geometry(subject!.kind, sizeState(subject!), missing);
+  const weights = geometry.getAttribute("sway").array as Float32Array;
+  const apart = Math.max(0.5, subject!.size.cells * 1.2);
+  [-1, 0, 1].forEach((swing, i) => {
+    const herd = at(subject!, new Vector3(), QUARTER);
+    herd.geometry = geometry.clone();
+    herd.geometry.setAttribute("sway", new BufferAttribute(weights.map((weight) => weight * swing), 1));
+    herd.position.copy(right).multiplyScalar((i - 1) * apart);
+  });
+  zoomTo(Math.max(2.2, subject!.size.cells * 4.5), new Vector3(0, subject!.size.along === "height" ? subject!.size.cells / 2 : subject!.size.cells * 0.45, 0));
+  animate = () => kinds.tick(Math.PI / 2 / 1.8);
 } else if (view === "hop") {
   // Rest, lifting off, the top of the hop (stretched), landing (squashed), and rest again, left to right; the ears at
   // full sway.
