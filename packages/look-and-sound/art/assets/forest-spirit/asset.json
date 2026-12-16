@@ -1,0 +1,48 @@
+{
+  "id": "forest-spirit",
+  "kind": "spirit",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.7,
+    "along": "height"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "forest-spirit-blender.glb",
+        "sha256": "968807f57461e97acdc7fcefa1e2213ece2aed142ca8561419b2db2d837b895a"
+      },
+      "triangles": {
+        "default": 760
+      },
+      "note": {
+        "well": "Metaballs fuse the head, hood, leaf and robe into one soft skin with no seams, and the arms melt into the robe like a toddler's sleeves. It needs the fewest faces (760 triangles) for the same shape.",
+        "badly": "Each face takes its nearest part's colour, so the line where the cream face meets the pink hood comes out as a ragged zigzag across the cheek, and it took a paint override to get the face out of the hood at all. The leaf fuses into the hood as a stubby bump rather than a clear leaf.",
+        "animates": "It floats and bobs by its instance transform as any mesh does, and being one skin, the hem's and the hood's sway bend it smoothly with no gaps. The leaf, hood and face are all one skin, though, so later per-part motion (the leaf twitching on its own, a head tilt, a blink) needs weights or a rig on that skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "forest-spirit-sculta.glb",
+        "sha256": "e369670193db15544704e35f5bb29b6188ed484c18436167eb14a70c55883e21"
+      },
+      "triangles": {
+        "default": 870
+      },
+      "note": {
+        "well": "Each colour is its own remeshed shape, so the pink hood sits over the face with a clean round brim, the leaf stands out as a clear separate sprout, and the face reads more like a child's under a hood. The script reads like the blueprint and rebuilds byte for byte.",
+        "badly": "No smooth union, so the arms are overlapping lumps on the robe rather than grown out of it, and from the game's high camera they hide under the big head. Faces are spent on surfaces hidden inside the hood and robe (870 triangles to Blender's 760).",
+        "animates": "Floats, bobs and sways as Blender's does: the hood and leaf share one height weight and the robe's hem the other, and in the hop render neither parts from its neighbour. Because the leaf, hood, face and robe stay separate named shapes, giving one its own motion later (the leaf waving as it plants, the hood bouncing, a blink of the eyes) needs no rig, only its own transform or weight."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_2f88bda462bd",
+  "status": "accepted"
+}
