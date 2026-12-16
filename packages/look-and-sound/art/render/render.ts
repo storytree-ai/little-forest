@@ -5,7 +5,9 @@
 //   view=close        one, close up (2.2 cells across the screen)
 //   view=game         a few, at game scale (the game's 14 cells across)
 //   view=silhouette   one, close up, flat black on white: does the shape read without its colours?
-//   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms
+//   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms: a plant
+//                     at meadow density (a tuft per cell, as the meadow plants them, 400), an animal scattered (40);
+//                     &spread=meadow|scatter and &count=<n> ask for another
 //   view=hop          one animal at five moments of a hop, close up, its sway at full swing: how it animates; a plant,
 //                     which does not hop, at its sway's full swing one way, at rest and full swing the other way
 //   view=beside-close both tools' versions side by side, close up (Blender's on the left, Sculta's on the right)
@@ -13,20 +15,26 @@
 //   view=states-close every growth state of one asset in a row at true relative size, close up, each tool's version
 //                     its own row (Blender's above, Sculta's below)
 //   view=states-game  the same rows at game scale
+//   view=growth       every growth state of one version in a row at true relative scale, then the rabbit (its drawn
+//                     version) for scale, on the meadow
 //   view=lineup       every accepted asset (and this one) in each of its states at true relative scale, on the meadow:
 //                     animals and plants in front, trees and the forest edge behind
 //   view=lineup-close the animals and plants of the line-up alone, nearer
 //   view=scene        an in-game scene at game scale: the forest edge and its gap, trees, and the research pass's
 //                     counts of animals and plants (shots.ts's SCENE_COUNTS), all in their drawn versions
+//   view=frame        modular scenery (an asset.json with a layout): a meadow framed by its pieces, the opening at the
+//                     back, two rabbits by it, at game scale, the way the eye meets the edge
+//   view=run          modular scenery: one straight run, run, run, opening, run, run, closer, to look for seams
 //
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
+// &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Box3, BufferAttribute, CircleGeometry, Color, Euler, Mesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
+import { Box3, BufferAttribute, CircleGeometry, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { SPIRIT_SCALE } from "../../src/forest-spirit.ts";
 import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { rowAlong, SCENE_COUNTS } from "./shots.ts";
+import { framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Layout, type Piece, type Spread } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -49,6 +57,9 @@ const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-")
 const subject = records.find((record) => record.id === id);
 if (id !== null && subject === undefined) throw new Error(`no asset ${id}`);
 const sizeState = (record: ArtRecord) => record.size.state ?? record.states[0]!;
+const asked = params.get("state");
+if (asked !== null && subject !== undefined && !subject.states.includes(asked)) throw new Error(`${id} has no state ${asked}`);
+const shown = (record: ArtRecord) => (asked !== null && record === subject ? asked : sizeState(record));
 const missing = () => {
   throw new Error("no placeholder in the art renderer: every asset drawn here has a GLB");
 };
@@ -56,8 +67,8 @@ const missing = () => {
 stage.camera.updateMatrixWorld();
 const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).setY(0).normalize();
 const towardViewer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2).setY(0).normalize();
-const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds) => {
-  const herd = from.draw(record.kind, sizeState(record), 1, missing, ramp);
+const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds, state = shown(record)) => {
+  const herd = from.draw(record.kind, state, 1, missing, ramp);
   herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1)));
   stage.scene.add(herd);
   return herd;
@@ -134,7 +145,7 @@ if (view === "close" || view === "silhouette") {
   // A plant does not hop: full swing one way, at rest, full swing the other way, left to right. Each is its own mesh
   // with its one instance at the mesh's origin, so all three sway in the same phase, and the sway weights are turned
   // round (or stilled) instead.
-  const geometry = kinds.geometry(subject!.kind, sizeState(subject!), missing);
+  const geometry = kinds.geometry(subject!.kind, shown(subject!), missing);
   const weights = geometry.getAttribute("sway").array as Float32Array;
   const apart = Math.max(0.5, subject!.size.cells * 1.2);
   [-1, 0, 1].forEach((swing, i) => {
@@ -211,7 +222,7 @@ if (view === "close" || view === "silhouette") {
   const turned = (x: number, y: number, z: number, turn: number, scale = new Vector3(1, 1, 1)) =>
     new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, turn, 0)), scale);
   // The meadow's back corner at (-5, -5), shifted towards the viewer so it shows at the top of the screen. Edge pieces
-  // run along their z with their meadow side to +X (forest-edge-gap/frame says how they tile).
+  // run along their z with their meadow side to +X (its asset.json's layout says how they tile).
   const shift = new Vector3(1.6, 0, 1.6);
   const pieces: Record<string, Matrix4[]> = { edge: [], "edge-corner": [], gap: [] };
   const pitch: Record<string, number> = { edge: 2, "edge-corner": 1, gap: 3 };
@@ -266,18 +277,67 @@ if (view === "close" || view === "silhouette") {
   shadow.scale.setScalar(1 / 1.35);
   stage.scene.add(shadow);
   animate = () => kinds.tick(Math.PI / 2 / 1.8);
+} else if (view === "frame" || view === "run") {
+  const layout = (subject as ArtRecord & { layout?: Layout }).layout;
+  if (layout === undefined) throw new Error(`${id} declares no layout in its asset.json`);
+  let pieces: Piece[];
+  let shift = new Vector3();
+  if (view === "frame") {
+    pieces = framePieces(layout);
+    // The frame sits a little towards the viewer, so its far corner shows at the top of the screen.
+    shift = new Vector3(0.7, 0, 0.7);
+    const rabbitTool = records.find((record) => record.kind === "rabbit")?.drawn;
+    if (rabbitTool !== undefined) {
+      // Two rabbits coming in through the opening, for scale.
+      const rabbits = (await allArtKinds(rabbitTool)).kinds;
+      const inside = Math.min(...pieces.map((piece) => piece.x)) + 0.9;
+      const herd = rabbits.draw("rabbit", "default", 2, missing, ramp);
+      [[inside, 0.2, 0.2], [inside + 1.1, -0.7, -0.4]].forEach(([x, z, turn], i) => {
+        herd.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 0, z).add(shift), new Quaternion().setFromEuler(new Euler(0, turn!, 0)), new Vector3(1, 1, 1)));
+      });
+      stage.scene.add(herd);
+    }
+  } else {
+    const run = runPieces(layout);
+    pieces = run.pieces;
+    zoomTo(run.total * 0.82);
+  }
+  // One InstancedMesh per state, as the game draws them.
+  for (const state of new Set(pieces.map((piece) => piece.state))) {
+    const mine = pieces.filter((piece) => piece.state === state);
+    const mesh = kinds.draw(subject!.kind, state, mine.length, missing, ramp);
+    mine.forEach(({ x, z, turn }, i) => mesh.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 0, z).add(shift), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1))));
+    stage.scene.add(mesh);
+  }
+  animate = (seconds) => kinds.tick(seconds);
+} else if (view === "growth") {
+  // Each state as made (the GLB holds them at their true sizes), smallest first in the asset's order, then the
+  // reference rabbit in its drawn version. Spaced by each one's measured footprint, since only one state is sized.
+  const drawn = (await allArtKinds()).kinds;
+  const rabbit = records.find((record) => record.id === "rabbit");
+  const row = growthRow(subject!, rabbit).map((thing) => ({ ...thing, from: thing.record === subject ? kinds : drawn }));
+  const boxes = row.map(({ record, state, from }) => new Box3().setFromObject(new Mesh(from.geometry(record.kind, state, missing))));
+  const { centres, total } = rowAlong(boxes.map((box) => Math.max(0.3, box.max.x - box.min.x, box.max.z - box.min.z)), 0.35);
+  row.forEach(({ record, state, from }, i) => at(record, right.clone().multiplyScalar(centres[i]!), QUARTER, from, state));
+  const tallest = Math.max(...boxes.map((box) => box.max.y));
+  zoomTo(Math.max(3, total * 1.6, tallest * 3), new Vector3(0, tallest * 0.4, 0));
 } else if (view === "herd") {
-  const count = Number(params.get("count") ?? 40);
-  const herd = kinds.draw(subject!.kind, sizeState(subject!), count, missing, ramp);
+  const { spread, count } = herdOf(subject!, {
+    spread: (params.get("spread") ?? undefined) as Spread | undefined,
+    count: params.has("count") ? Number(params.get("count")) : undefined,
+  });
+  const herd = kinds.draw(subject!.kind, shown(subject!), count, missing, ramp);
   stage.scene.add(herd);
   const random = seeded(7);
-  const things = Array.from({ length: count }, () => ({
-    x: (random() - 0.5) * 11,
-    z: (random() - 0.5) * 7,
-    heading: random() * Math.PI * 2,
-    phase: random() * 10,
-  }));
-  // Spread over the screen's shape rather than a square: x along the screen, z towards the viewer.
+  // Scattered over the screen's shape rather than a square (x along the screen, z towards the viewer), or one in every
+  // cell of the meadow's own grid.
+  const things = spread === "meadow"
+    ? meadowSpread(count).map(({ x, z, turn }) => ({ at: new Vector3(x, 0, z), heading: turn, phase: random() * 10 }))
+    : Array.from({ length: count }, () => ({
+        at: right.clone().multiplyScalar((random() - 0.5) * 11).addScaledVector(towardViewer, (random() - 0.5) * 7),
+        heading: random() * Math.PI * 2,
+        phase: random() * 10,
+      }));
   const hops = subject!.category === "animal";
   const matrix = new Matrix4();
   const turn = new Quaternion();
@@ -288,7 +348,7 @@ if (view === "close" || view === "silhouette") {
       const pose = hops ? hop(cycle) : { height: 0, scale: new Vector3(1, 1, 1), air: -1 };
       const travelled = hops ? (Math.floor((seconds * 1.4 + thing.phase) / 2) + Math.min(1, Math.max(0, pose.air))) * 0.3 : 0;
       const heading = thing.heading + Math.sin(travelled * 0.7) * 0.6;
-      position.copy(right).multiplyScalar(thing.x).addScaledVector(towardViewer, thing.z);
+      position.copy(thing.at);
       position.x += Math.cos(heading) * (travelled % 3);
       position.z -= Math.sin(heading) * (travelled % 3);
       position.y = pose.height;
@@ -319,15 +379,4 @@ function hop(cycle: number): { height: number; scale: Vector3; air: number } {
   const squash = air < 0 && cycle < 0.75 ? Math.sin(((cycle - 0.55) / 0.2) * Math.PI) * 0.14 : 0;
   const stretch = air >= 0 ? Math.sin(air * Math.PI) * 0.08 : 0;
   return { height, scale: new Vector3(1 + squash * 0.5, 1 - squash + stretch, 1 + squash * 0.5), air };
-}
-
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

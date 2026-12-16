@@ -15,6 +15,12 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/animals:
+    dependencies:
+      '@little-forest/meadow':
+        specifier: workspace:*
+        version: link:../meadow
+
   packages/hands:
     dependencies:
       '@little-forest/meadow':
@@ -33,6 +39,9 @@ importers:
 
   packages/look-and-sound:
     dependencies:
+      '@little-forest/animals':
+        specifier: workspace:*
+        version: link:../animals
       '@little-forest/meadow':
         specifier: workspace:*
         version: link:../meadow
@@ -54,6 +63,9 @@ importers:
 
   packages/tablet:
     dependencies:
+      '@little-forest/animals':
+        specifier: workspace:*
+        version: link:../animals
       '@little-forest/hands':
         specifier: workspace:*
         version: link:../hands

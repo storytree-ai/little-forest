@@ -8,9 +8,15 @@
     "./meadow-plants": "./src/meadow-plants.ts",
     "./art-kinds": "./src/art-kinds.ts",
     "./forest-spirit": "./src/forest-spirit.ts",
-    "./weather": "./src/weather.ts"
+    "./weather": "./src/weather.ts",
+    "./bees": "./src/bees.ts",
+    "./rabbits": "./src/rabbits.ts",
+    "./forest-edge": "./src/forest-edge.ts",
+    "./forest-mood": "./src/forest-mood.ts",
+    "./emblem-tree": "./src/emblem-tree.ts"
   },
   "dependencies": {
+    "@little-forest/animals": "workspace:*",
     "@little-forest/meadow": "workspace:*",
     "three": "0.187.0"
   },
