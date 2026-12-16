@@ -93,3 +93,22 @@ test("2.2 a sprout only takes on comfortable ground: never in a puddle or on cra
   run(meadow, 3 * MINUTE, 1);
   assert.equal(meadow.flowerCount, 4, "nothing sprouts in water too wet for flowers");
 });
+
+test("2.2 the flowers she plants are sown by her; the ones they seed are not, even after a death reorders the pool", () => {
+  const meadow = blooming();
+  run(meadow, 4 * MINUTE);
+  assert.ok(meadow.flowerCount > 4, "some have sprouted");
+  for (let flower = 0; flower < meadow.flowerCount; flower += 1) assert.equal(meadow.flowerSown[flower], flower < 4 ? 1 : 0, `flower ${flower}`);
+
+  // The first of hers wilts to death on cracked ground, and the last sprout takes its place in the pool: it is still not hers.
+  const sprouts = meadow.flowerCount - 4;
+  const cell = Math.floor(meadow.flowerY[0]!) * meadow.size + Math.floor(meadow.flowerX[0]!);
+  meadow.water[cell] = 0.1;
+  meadow.cracked[cell] = 1;
+  meadow.flowerHealth[0] = 1e-6;
+  meadow.tick();
+  let sown = 0;
+  for (let flower = 0; flower < meadow.flowerCount; flower += 1) sown += meadow.flowerSown[flower]!;
+  assert.equal(sown, 3, "three of hers are left");
+  assert.equal(meadow.flowerCount - sown, sprouts, "and every sprout, none of them hers");
+});

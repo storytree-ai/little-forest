@@ -2,7 +2,7 @@ import { TICK_SECONDS } from "./clock.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 
 // The living meadow, headless: a square of cells, each with its grass, soil water and sunlight, and a pool of the
-// flowers she plants and the ones they seed, each with its health. A bloom sets seed, faster the more bees visit it,
+// flowers she plants and the ones they seed, each with its health and whether she sowed it. A bloom sets seed, faster the more bees visit it,
 // and its seed sprouts on free, comfortable ground nearby in the glade. Her rain and sun move the water; too much or too little of it, held for a
 // while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
 // read every cell. It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
@@ -126,6 +126,8 @@ export interface Meadow {
   // Each flower's recent bee visits, fading, and its progress toward setting its next seed (0..1).
   readonly flowerPollen: Float32Array;
   readonly flowerSeed: Float32Array;
+  // 1 for a flower she sowed with plant(), 0 for one sprouted from another's seed.
+  readonly flowerSown: Uint8Array;
   readonly flowerCount: number;
   // Where flowers spread: cells from min to max on both axes.
   readonly glade: { min: number; max: number };
@@ -167,6 +169,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const flowerHarm = new Uint8Array(maxFlowers);
   const flowerPollen = new Float32Array(maxFlowers);
   const flowerSeed = new Float32Array(maxFlowers);
+  const flowerSown = new Uint8Array(maxFlowers);
   const bounds = glade(size);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
@@ -248,7 +251,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     for (let flower = flowerCount - 1; flower >= 0; flower -= 1) {
       if (flowerHealth[flower]! > 0) continue;
       flowerCount -= 1;
-      for (const column of [flowerX, flowerY, flowerGrowth, flowerHealth, flowerHarm, flowerPollen, flowerSeed]) column[flower] = column[flowerCount]!;
+      for (const column of [flowerX, flowerY, flowerGrowth, flowerHealth, flowerHarm, flowerPollen, flowerSeed, flowerSown]) column[flower] = column[flowerCount]!;
       removed = true;
     }
     if (removed) flowers.rebuild(flowerCount, flowerX, flowerY);
@@ -277,10 +280,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1) return;
     let crowded = false;
     flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
-    if (!crowded) add(x, y);
+    if (!crowded) add(x, y, 0);
   }
 
-  function add(x: number, y: number): number {
+  function add(x: number, y: number, sown: number): number {
     if (!onMeadow(x, y) || flowerCount === maxFlowers) return -1;
     const flower = flowerCount;
     flowerX[flower] = x;
@@ -290,6 +293,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     flowerHarm[flower] = HEALTHY;
     flowerPollen[flower] = 0;
     flowerSeed[flower] = 0;
+    flowerSown[flower] = sown;
     flowerCount += 1;
     flowers.rebuild(flowerCount, flowerX, flowerY);
     return flower;
@@ -315,6 +319,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     flowerHealth,
     flowerPollen,
     flowerSeed,
+    flowerSown,
     glade: bounds,
     get flowerCount() {
       return flowerCount;
@@ -329,7 +334,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const cell = cellAt(x, y);
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - amount);
     },
-    plant: add,
+    plant: (x, y) => add(x, y, 1),
     stage,
     harm: (flower) => flowerHarm[flower] as Harm,
     pollinate(flower) {
