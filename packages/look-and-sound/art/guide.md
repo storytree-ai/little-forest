@@ -45,8 +45,10 @@ outside tool, nothing of it ships) and headless Chrome.
    one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
    and `pnpm test` runs them all.
 6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
-   silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing;
-   both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
+   silhouette, in a herd drawn through the game's seam (a plant at meadow density, one in every cell as the meadow
+   plants its grass; an animal scattered), and at five moments of a hop with its sway at full swing; for an asset
+   with more than one state, each version's states side by side, close up (`states-close`) and at game scale
+   (`states-game`), left to right in `asset.json`'s order; both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
    and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
