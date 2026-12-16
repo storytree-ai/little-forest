@@ -107,8 +107,9 @@ test("a colour not in the palette fails, in either tool's version", () => {
 });
 
 test("an asset over its category's triangle ceiling fails", () => {
+  // A kind the style sheet does not categorise, so the record check lets the plant ceiling through to the budget.
   const { record, glbs } = rabbit();
-  for (const tool of TOOLS) failsWith({ record: { ...record, category: "plant" }, glbs }, "budget", tool);
+  for (const tool of TOOLS) failsWith({ record: { ...record, kind: "hare", category: "plant" }, glbs }, "budget", tool);
 });
 
 test("a floating asset fails", () => {
@@ -226,6 +227,73 @@ test("the palette's meadow greens are the meadow stage's own", () => {
 
 test("the style sheet sizes the forest spirit under the kind the game draws it by, so the record check binds it", () => {
   assert.deepEqual(factory.style.sizes[SPIRIT_KIND], { cells: 0.7, along: "height" });
+});
+
+// The six rebuilds in storytree 0.2's look (research_9f587d24a9db, ADR-0029): their sizes and categories are set
+// before any of them is made, so no asset session edits the shared files.
+const REBUILDS = { boulder: "scenery", "stone-heap": "scenery", pine: "tree", log: "scenery", fern: "plant", bush: "scenery" } as const;
+
+test("the style sheet sizes and categorises the six 0.2-look rebuilds, and the line-up holds", () => {
+  for (const [kind, category] of Object.entries(REBUILDS)) {
+    assert.ok(factory.style.sizes[kind] !== undefined, `${kind} has a size`);
+    assert.equal(factory.style.categories[kind], category, kind);
+  }
+  const { sizes } = factory.style;
+  assert.ok(sizes.pine!.cells > sizes.tree!.cells, "the pine stands a little taller than the round tree");
+  assert.ok(sizes.boulder!.cells < sizes.rabbit!.cells * 2, "a boulder is well under two rabbits long");
+  assert.ok(sizes.boulder!.cells < sizes["stone-heap"]!.cells, "a heap of stones is bigger than one boulder");
+});
+
+test("the style sheet's table says every size in style.json", () => {
+  const sheet = readFileSync(path.join(art, "style-sheet.md"), "utf8");
+  for (const [kind, { cells, along }] of Object.entries(factory.style.sizes)) {
+    const row = sheet.split("\n").find((line) => line.startsWith(`| ${kind} `) || line.startsWith(`| ${kind.replace("-", " ")} `));
+    assert.ok(row !== undefined, `the table has a row for ${kind}`);
+    assert.match(row!, new RegExp(`\\| ${cells} \\| ${along} `), `${kind}: ${row}`);
+    const category = factory.style.categories[kind];
+    if (category !== undefined) assert.match(row!, new RegExp(`\\| \`${category}\` \\|`), `${kind}: ${row}`);
+  }
+});
+
+test("an asset whose category is not its kind's in the style sheet fails", () => {
+  const { record, glbs } = rabbit();
+  const problems = checkAsset({ id: "rabbit", record: { ...record, category: "scenery" }, glbs }, factory);
+  assert.ok(problems.some((problem) => problem.startsWith("record:") && problem.includes("animal")), problems.join(" | "));
+});
+
+const hsl = (hex: string) => {
+  const colour = { h: 0, s: 0, l: 0 };
+  new Color(hex).getHSL(colour);
+  return colour;
+};
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+
+test("a rock has warm stones for its light and shadow, never a cool grey", () => {
+  const { colours } = factory.palette;
+  const stones = ["stone-light", "stone", "stone-dark"].map((name) => colours[name]!);
+  for (const stone of stones) {
+    const [r, g, b] = rgb(stone);
+    assert.ok(r > g && g > b, `${stone} is warm: red over green over blue`);
+  }
+  const light = stones.map((stone) => hsl(stone).l);
+  assert.ok(light[0]! > light[1]! && light[1]! > light[2]!, `light, stone and shadow in that order: ${light.join(", ")}`);
+});
+
+test("the pine's green is deeper and a little bluer than leaf-deep, still a green beside the meadow's", () => {
+  const { colours } = factory.palette;
+  const pine = hsl(colours.pine!);
+  const deep = hsl(colours["leaf-deep"]!);
+  assert.ok(pine.l < deep.l, "deeper");
+  assert.ok(pine.h > deep.h, "bluer");
+  assert.ok(pine.h < 140 / 360, "still a green, not a teal");
+  assert.ok(colours["cut-wood"] !== undefined, "a log's cut end has its light wood");
+});
+
+test("no two palette colours are close enough for the checks to mistake one for the other", () => {
+  const entries = Object.entries(factory.palette.colours).map(([name, hex]) => [name, rgb(hex)] as const);
+  for (const [i, [a, x]] of entries.entries()) {
+    for (const [b, y] of entries.slice(i + 1)) assert.ok(x.some((value, c) => Math.abs(value - y[c]!) > 2), `${a} and ${b}`);
+  }
 });
 
 test("a layout must name the asset's own states and give each a pitch", () => {

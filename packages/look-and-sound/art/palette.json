@@ -24,6 +24,7 @@
 
     "stem": "#5d9440",
     "leaf-deep": "#4f8a3c",
+    "pine": "#3f7247",
     "leaf": "#6aa84f",
     "leaf-light": "#9bcf6a",
     "petal-pink": "#f4a3b8",
@@ -35,7 +36,10 @@
 
     "bark": "#8a6446",
     "bark-dark": "#6b4a35",
+    "cut-wood": "#dfc08f",
     "earth": "#9a7652",
-    "stone": "#b9b1a3"
+    "stone-light": "#cabd9d",
+    "stone": "#b9b1a3",
+    "stone-dark": "#a29a8c"
   }
 }

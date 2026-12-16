@@ -51,6 +51,8 @@ export interface Style {
   facetArea: number;
   ceilings: Record<Category, number>;
   sizes: Record<string, { cells: number; along: Along }>;
+  /** Each kind's category, so its ceiling is set before anyone models it. */
+  categories: Record<string, Category>;
   tolerance: { size: number; ground: number; middle: number };
 }
 
@@ -109,6 +111,8 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   if (table !== undefined && (table.cells !== record.size?.cells || table.along !== record.size?.along)) {
     problem("record", `the style sheet sizes a ${record.kind} at ${table.cells} cells along its ${table.along}, not ${record.size?.cells} along its ${record.size?.along}`);
   }
+  const category = style.categories[record.kind];
+  if (category !== undefined && category !== record.category) problem("record", `the style sheet makes a ${record.kind} ${category}, not ${record.category}`);
   const versions = record.versions ?? ({} as Partial<AssetRecord["versions"]>);
   for (const tool of TOOLS) if (versions[tool] === undefined) problem("record", `it has no ${tool} version; every asset is made in both tools`);
   if (!(TOOLS as readonly string[]).includes(record.drawn)) problem("record", `drawn is "${record.drawn}", not one of ${TOOLS.join(", ")}`);

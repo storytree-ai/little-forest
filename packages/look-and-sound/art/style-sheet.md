@@ -54,18 +54,33 @@ larger faces still read as the same family; the consistency pass judges it.
 - **Size from the table**, in `style.json`, so relative scale is set before anyone models. The size state (the first,
   unless `asset.json` names another) measures this, within 5%:
 
-| Kind | Cells | Measured along |
-|---|---|---|
-| rabbit | 0.75 | length (x) |
-| bee | 0.18 | length (x) |
-| spirit (the forest spirit) | 0.7 | height (y) |
-| flower (in bloom) | 0.4 | height (y) |
-| grass tuft | 0.3 | height (y) |
-| tree (grown) | 2.5 | height (y) |
+| Kind | Cells | Measured along | Category |
+|---|---|---|---|
+| rabbit | 0.75 | length (x) | `animal` |
+| bee | 0.18 | length (x) | `animal` |
+| spirit (the forest spirit) | 0.7 | height (y) | `animal` |
+| flower (in bloom) | 0.4 | height (y) | `plant` |
+| grass tuft | 0.3 | height (y) | `plant` |
+| tree (grown) | 2.5 | height (y) | `tree` |
+| boulder | 0.5 | length (x) | `scenery` |
+| stone heap | 0.8 | length (x) | `scenery` |
+| pine (grown) | 2.6 | height (y) | `tree` |
+| log (fallen) | 1 | length (x) | `scenery` |
+| fern | 0.45 | height (y) | `plant` |
+| bush (leafy) | 0.7 | height (y) | `scenery` |
 
 The rabbit, bee, flower and tree come from the investigation; the spirit and the grass tuft are this factory's first
 guesses, for their sessions to try against the line-up. The bee was 0.25 until Mick found it too large beside the
 flowers and the rabbit (2026-12-16); at 0.18 it is about a bloom's head, and the game draws it at that size.
+
+A kind's category (`categories` in `style.json`) sets its ceiling, and the record check holds an asset.json to it.
+
+The last six are storytree 0.2's nature look rebuilt in this factory (storytree `research_9f587d24a9db`, ADR-0029),
+starting guesses for each asset session to try against the line-up. The pine stands a little taller and narrower than
+the round tree, with the same three growth states (`sapling`, `young`, `grown`; sized by `grown`). The boulder is well
+under two rabbits long, the stone heap a few stones together, a little bigger. The fern is a low rosette that sways.
+The bush is scenery, not a plant: a leafy mound 0.7 cells tall has far more surface than 400 faces of the family's size,
+so under the plant ceiling its faces would come out too big to sit with the round tree's crown.
 
 ## Motion and growth
 
@@ -81,4 +96,6 @@ flowers and the rabbit (2026-12-16); at 0.18 it is about a bloom's head, and the
 `palette.json` names every colour an asset may use. The four `meadow-*` greens are the meadow stage's own ground
 greens (`src/meadow-stage.ts`; a test keeps them equal), so plants can sit in the grass. The rest were chosen for the
 planned assets, warm and a little soft: the rabbit's fawn and cream, the bee's gold and stripe, petals, leaves, bark,
-earth and stone. Adding a colour is a change to the shared factory and its own increment, never part of an asset's.
+earth and stone. A rock takes three warm stones, `stone-light`, `stone` and `stone-dark`, for its lit and shadowed
+faces (0.2's warm stones; never a cool grey); the pine its own `pine`, deeper and a little bluer than `leaf-deep`; a
+fallen log's cut end `cut-wood`. Adding a colour is a change to the shared factory and its own increment, never part of an asset's.

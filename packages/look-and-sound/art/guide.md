@@ -14,8 +14,13 @@ outside tool, nothing of it ships) and headless Chrome.
   sheet, the renderer, the checks, this guide, the seam). If you
   need a change there (a new colour, a library function), finish what you can and record it as a new increment on the
   arc: a shared change is its own increment.
-- **No paid or generative tools, and no bought kits.** Shapes come from named parts in code. Nothing that costs money,
-  no image or 3D generators, and never storytree 0.2's purchased forest kit or anything made from it.
+- **No paid or generative tools, and no bought kits' files.** Shapes come from named parts in code. Nothing that costs
+  money and no image or 3D generators. A bought kit's files (its .blend, .fbx, models, textures, or a render or tracing
+  of them) are never opened, converted, used or committed (ADR-0027). A rebuild in a kit's look (the six rebuilt in the
+  look of storytree 0.2's pine kit: ADR-0029, `docs/art-factory/reuse-0.2/`) may look at the kit's contact sheet in
+  storytree's library for silhouette and proportion (`storytree media get research_9f587d24a9db
+  pine-kit-contact-sheet.png --out <a folder outside the repository>`), and builds its shape from named parts like any
+  other asset. The checks still refuse a texture, a UV or an image in any GLB.
 - **Keep the child's name out of everything**, file names and colours included.
 
 ## The steps
