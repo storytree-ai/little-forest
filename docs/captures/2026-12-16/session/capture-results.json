@@ -1,0 +1,1130 @@
+{
+  "desktop": {
+    "checks": [
+      {
+        "point": 9,
+        "ok": true,
+        "said": "no sound before her first tap"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit is on its way, floating, before it plants (2.38 of 3.54 cells to go, 0 planted)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "eight taps planted eight seedlings (8)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "each in the cell its tap landed in"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit stands at the last tap (27.50, 24.50)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "no movement controls: arrow keys, WASD and space move nothing"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "nothing on the page to steer by: the only controls are the tray's three pictures (3)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "her first tap's release started the sound"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "after 32 mashed taps, 7 drags on her plants, all eight stand (8)"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "each where she planted it, whole"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "the glade's grass grew in 45 s (mean 0.52 to 0.67)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "8 of them are in bloom"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "a bee came, 45.1 s in"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "it came from beyond the forest, through the gap (17.16, 25.00)"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "a rabbit came"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "it came from beyond the forest, through the same gap (17.15, 25.00)"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "the game's meadow is the seeded one: 23 flowers there, 23 headlessly"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "9 rabbits, 6 munching"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the audio context runs and the sounds are loaded (running)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the ambience plays: wind 0.60, birds 1.00, insects 1.00"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the animals are heard: bees 1.00, munching 1.00"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "an animal shows its hunger (1)"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "1 left, each hungry first"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "each went out through the gap (rabbit 1 at 17.07, 25.00)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "the settled meadow reads stable (health 0.98)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden, the sound is suspended"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it runs"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose rain and it rained: water there 0.52 to 0.64"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much rain: 0 puddle cells, and a seedling drowning in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much sun: 0 cracked cells, and a seedling wilting in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "the drowned and the dried are gone (2 to 2)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "the live meadow ticks (20 ticks in 2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden 3 s, it does not tick (38 then 38)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it makes nothing up (2 ticks in its first 0.2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "and goes on ticking (20 ticks in 2 s)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the crowd holds 50 animals and 300 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300 on the desktop: 60.0 fps, p95 16.8 ms, work 0.5 ms, 10.0 ticks/s (60 fps wanted)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the meadow ticks at its own 10 Hz (10.0)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the crowd holds 100 animals and 600 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600 on the desktop: 60.0 fps, p95 16.7 ms, work 0.9 ms, 10.0 ticks/s (60 fps wanted)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the meadow ticks at its own 10 Hz (10.0)"
+      }
+    ],
+    "shots": [
+      "desktop-00-open.png",
+      "desktop-01-floating.png",
+      "desktop-01-planted.png",
+      "desktop-07-barrage.png",
+      "desktop-03-grown.png",
+      "desktop-04-bee-arriving.png",
+      "desktop-05-rabbit-arriving.png",
+      "desktop-05-grazing.png",
+      "desktop-06-hungry.png",
+      "desktop-06-leaving.png",
+      "desktop-10-wobbling.png",
+      "desktop-10-stable-beside-wobbling.png",
+      "desktop-02-rain.png",
+      "desktop-02-sun.png",
+      "desktop-02-flood-and-drought.png",
+      "desktop-02-after.png",
+      "desktop-08-shown-again.png",
+      "desktop-11-crowd-50-300.png",
+      "desktop-11-crowd-100-600.png",
+      "desktop-session.webm"
+    ],
+    "errors": [
+      "seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first."
+    ],
+    "readings": {
+      "growth": {
+        "grassBefore": 0.5181191918253899,
+        "grassAfter": 0.6745672488212585,
+        "growth": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "blooms": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "settled": {
+        "ticks": 3000,
+        "flowers": 23,
+        "flowersWithoutBees": 13,
+        "bees": 5,
+        "rabbits": 9,
+        "glade": 0.5993637380003929,
+        "gladeWithoutRabbits": 0.933272842168808
+      },
+      "sound": {
+        "state": "running",
+        "levels": {
+          "master": 0.5,
+          "ambience": {
+            "wind": 0.6,
+            "birds": 1,
+            "insects": 1
+          },
+          "bees": {
+            "gain": 1,
+            "pan": 0.14816417764947548
+          },
+          "munching": {
+            "gain": 1,
+            "pan": -0.022271945757182485
+          }
+        }
+      },
+      "health": {
+        "stable": {
+          "health": 0.9784672631978576,
+          "wobbling": false
+        },
+        "hungry": {
+          "wobbling": true,
+          "health": 0.5069639096049778,
+          "hungry": 1
+        },
+        "after": {
+          "wobbling": true,
+          "health": 0.42943676396308006
+        }
+      },
+      "weather": {
+        "rainChosen": "rain",
+        "wetBefore": 0.5247153043746948,
+        "wetAfter": 0.6413424611091614,
+        "sunChosen": "rain",
+        "dryBefore": 0.5830414295196533,
+        "dryAfter": 0.5830414295196533,
+        "puddles": 0,
+        "cracked": 0,
+        "harms": [
+          0,
+          0
+        ],
+        "flowers": 2,
+        "after": 2
+      },
+      "pause": {
+        "t0": 18,
+        "t1": 38,
+        "t2": 38,
+        "t3": 38,
+        "t4": 40,
+        "t5": 60
+      },
+      "crowd 50:300": {
+        "frames": 359,
+        "fps": 60.002339924119376,
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999272,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 0.5334261823497443,
+        "workP95": 0.9000000357627869,
+        "ticksPerSecond": 10.02824622687232,
+        "bees": 25,
+        "rabbits": 25,
+        "plants": 300,
+        "ticks": 79
+      },
+      "crowd 100:600": {
+        "frames": 359,
+        "fps": 60.002339924119404,
+        "p50": 16.699999999999818,
+        "p95": 16.700000000000728,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 0.9231197755980957,
+        "workP95": 2.099999964237213,
+        "ticksPerSecond": 10.028246226872325,
+        "bees": 50,
+        "rabbits": 50,
+        "plants": 600,
+        "ticks": 79
+      }
+    }
+  },
+  "tablet-4x": {
+    "checks": [
+      {
+        "point": 9,
+        "ok": true,
+        "said": "no sound before her first tap"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit is on its way, floating, before it plants (0.61 of 3.54 cells to go, 0 planted)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "eight taps planted eight seedlings (8)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "each in the cell its tap landed in"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit stands at the last tap (27.50, 24.50)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "no movement controls: arrow keys, WASD and space move nothing"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "nothing on the page to steer by: the only controls are the tray's three pictures (3)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "her first tap's release started the sound"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "after 32 mashed taps, 7 drags, 8 palms and 8 two-finger touches on her plants, all eight stand (8)"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "each where she planted it, whole"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "the glade's grass grew in 45 s (mean 0.52 to 0.67)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "8 of them are in bloom"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "a bee came, 45.1 s in"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "it came from beyond the forest, through the gap (17.16, 25.00)"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "a rabbit came"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "it came from beyond the forest, through the same gap (17.15, 25.00)"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "the game's meadow is the seeded one: 23 flowers there, 23 headlessly"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "9 rabbits, 6 munching"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the audio context runs and the sounds are loaded (running)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the ambience plays: wind 0.60, birds 1.00, insects 1.00"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the animals are heard: bees 1.00, munching 1.00"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "an animal shows its hunger (1)"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "1 left, each hungry first"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "each went out through the gap (rabbit 1 at 17.07, 25.00)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "the settled meadow reads stable (health 0.98)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden, the sound is suspended"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it runs"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose rain and it rained: water there 0.52 to 0.64"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much rain: 0 puddle cells, and a seedling drowning in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much sun: 0 cracked cells, and a seedling wilting in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "the drowned and the dried are gone (2 to 2)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "the live meadow ticks (20 ticks in 2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden 3 s, it does not tick (38 then 38)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it makes nothing up (2 ticks in its first 0.2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "and goes on ticking (20 ticks in 2 s)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the crowd holds 50 animals and 300 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300 at 4x: 60.0 fps, p95 16.8 ms, work 2.4 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the meadow ticks at its own 10 Hz (10.0)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the crowd holds 100 animals and 600 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600 at 4x: 60.0 fps, p95 16.8 ms, work 2.4 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the meadow ticks at its own 10 Hz (10.0)"
+      }
+    ],
+    "shots": [
+      "tablet-4x-00-open.png",
+      "tablet-4x-01-floating.png",
+      "tablet-4x-01-planted.png",
+      "tablet-4x-07-barrage.png",
+      "tablet-4x-03-grown.png",
+      "tablet-4x-04-bee-arriving.png",
+      "tablet-4x-05-rabbit-arriving.png",
+      "tablet-4x-05-grazing.png",
+      "tablet-4x-06-hungry.png",
+      "tablet-4x-06-leaving.png",
+      "tablet-4x-10-wobbling.png",
+      "tablet-4x-10-stable-beside-wobbling.png",
+      "tablet-4x-02-rain.png",
+      "tablet-4x-02-sun.png",
+      "tablet-4x-02-flood-and-drought.png",
+      "tablet-4x-02-after.png",
+      "tablet-4x-08-shown-again.png",
+      "tablet-4x-11-crowd-50-300.png",
+      "tablet-4x-11-crowd-100-600.png",
+      "tablet-4x-session.webm"
+    ],
+    "errors": [
+      "seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first."
+    ],
+    "readings": {
+      "growth": {
+        "grassBefore": 0.5181191918253899,
+        "grassAfter": 0.6745672488212585,
+        "growth": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "blooms": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "settled": {
+        "ticks": 3000,
+        "flowers": 23,
+        "flowersWithoutBees": 13,
+        "bees": 5,
+        "rabbits": 9,
+        "glade": 0.5993637380003929,
+        "gladeWithoutRabbits": 0.933272842168808
+      },
+      "sound": {
+        "state": "running",
+        "levels": {
+          "master": 0.5,
+          "ambience": {
+            "wind": 0.6,
+            "birds": 1,
+            "insects": 1
+          },
+          "bees": {
+            "gain": 1,
+            "pan": 0.14816417764947548
+          },
+          "munching": {
+            "gain": 1,
+            "pan": -0.022271945757182485
+          }
+        }
+      },
+      "health": {
+        "stable": {
+          "health": 0.9784672631978576,
+          "wobbling": false
+        },
+        "hungry": {
+          "wobbling": true,
+          "health": 0.5069639096049778,
+          "hungry": 1
+        },
+        "after": {
+          "wobbling": true,
+          "health": 0.42943676396308006
+        }
+      },
+      "weather": {
+        "rainChosen": "rain",
+        "wetBefore": 0.5247153043746948,
+        "wetAfter": 0.6413424611091614,
+        "sunChosen": "rain",
+        "dryBefore": 0.5830414295196533,
+        "dryAfter": 0.5830414295196533,
+        "puddles": 0,
+        "cracked": 0,
+        "harms": [
+          0,
+          0
+        ],
+        "flowers": 2,
+        "after": 2
+      },
+      "pause": {
+        "t0": 18,
+        "t1": 38,
+        "t2": 38,
+        "t3": 38,
+        "t4": 40,
+        "t5": 60
+      },
+      "crowd 50:300": {
+        "frames": 359,
+        "fps": 60.00133707714914,
+        "p50": 16.699999999999818,
+        "p95": 16.800000000000182,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 2.40696378703901,
+        "workP95": 4.200000047683716,
+        "ticksPerSecond": 10.028078620136347,
+        "bees": 25,
+        "rabbits": 25,
+        "plants": 300,
+        "ticks": 78
+      },
+      "crowd 100:600": {
+        "frames": 359,
+        "fps": 60.00233992411941,
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999727,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 2.4256267416444,
+        "workP95": 4.699999988079071,
+        "ticksPerSecond": 10.028246226872325,
+        "bees": 50,
+        "rabbits": 50,
+        "plants": 600,
+        "ticks": 78
+      }
+    }
+  },
+  "tablet-6x": {
+    "checks": [
+      {
+        "point": 9,
+        "ok": true,
+        "said": "no sound before her first tap"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit is on its way, floating, before it plants (0.13 of 3.54 cells to go, 0 planted)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "eight taps planted eight seedlings (8)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "each in the cell its tap landed in"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "the spirit stands at the last tap (27.50, 24.50)"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "no movement controls: arrow keys, WASD and space move nothing"
+      },
+      {
+        "point": 1,
+        "ok": true,
+        "said": "nothing on the page to steer by: the only controls are the tray's three pictures (3)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "her first tap's release started the sound"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "after 32 mashed taps, 7 drags, 8 palms and 8 two-finger touches on her plants, all eight stand (8)"
+      },
+      {
+        "point": 7,
+        "ok": true,
+        "said": "each where she planted it, whole"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "the glade's grass grew in 45 s (mean 0.52 to 0.67)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)"
+      },
+      {
+        "point": 3,
+        "ok": true,
+        "said": "8 of them are in bloom"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "a bee came, 45.1 s in"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "it came from beyond the forest, through the gap (17.16, 25.00)"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "a rabbit came"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "it came from beyond the forest, through the same gap (17.15, 25.00)"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "the game's meadow is the seeded one: 23 flowers there, 23 headlessly"
+      },
+      {
+        "point": 4,
+        "ok": true,
+        "said": "with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "9 rabbits, 6 munching"
+      },
+      {
+        "point": 5,
+        "ok": true,
+        "said": "they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the audio context runs and the sounds are loaded (running)"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the ambience plays: wind 0.60, birds 1.00, insects 1.00"
+      },
+      {
+        "point": 9,
+        "ok": true,
+        "said": "the animals are heard: bees 1.00, munching 1.00"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "an animal shows its hunger (1)"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "1 left, each hungry first"
+      },
+      {
+        "point": 6,
+        "ok": true,
+        "said": "each went out through the gap (rabbit 1 at 17.07, 25.00)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "the settled meadow reads stable (health 0.98)"
+      },
+      {
+        "point": 10,
+        "ok": true,
+        "said": "under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden, the sound is suspended"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it runs"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose rain and it rained: water there 0.52 to 0.64"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much rain: 0 puddle cells, and a seedling drowning in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "too much sun: 0 cracked cells, and a seedling wilting in one"
+      },
+      {
+        "point": 2,
+        "ok": false,
+        "said": "the drowned and the dried are gone (2 to 2)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "the live meadow ticks (20 ticks in 2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "hidden 3 s, it does not tick (36 then 36)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "shown again, it makes nothing up (3 ticks in its first 0.2 s)"
+      },
+      {
+        "point": 8,
+        "ok": true,
+        "said": "and goes on ticking (20 ticks in 2 s)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the crowd holds 50 animals and 300 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300 at 6x: 60.0 fps, p95 16.7 ms, work 3.2 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "50:300: the meadow ticks at its own 10 Hz (10.0)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the crowd holds 100 animals and 600 plants"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600 at 6x: 60.0 fps, p95 16.8 ms, work 2.5 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)"
+      },
+      {
+        "point": 11,
+        "ok": true,
+        "said": "100:600: the meadow ticks at its own 10 Hz (10.0)"
+      }
+    ],
+    "shots": [
+      "tablet-6x-11-crowd-50-300.png",
+      "tablet-6x-11-crowd-100-600.png"
+    ],
+    "errors": [
+      "seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first."
+    ],
+    "readings": {
+      "growth": {
+        "grassBefore": 0.5181191918253899,
+        "grassAfter": 0.6745672488212585,
+        "growth": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "blooms": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "settled": {
+        "ticks": 3000,
+        "flowers": 23,
+        "flowersWithoutBees": 13,
+        "bees": 5,
+        "rabbits": 9,
+        "glade": 0.5993637380003929,
+        "gladeWithoutRabbits": 0.933272842168808
+      },
+      "sound": {
+        "state": "running",
+        "levels": {
+          "master": 0.5,
+          "ambience": {
+            "wind": 0.6,
+            "birds": 1,
+            "insects": 1
+          },
+          "bees": {
+            "gain": 1,
+            "pan": 0.14816417764947548
+          },
+          "munching": {
+            "gain": 1,
+            "pan": -0.022271945757182485
+          }
+        }
+      },
+      "health": {
+        "stable": {
+          "health": 0.9784672631978576,
+          "wobbling": false
+        },
+        "hungry": {
+          "wobbling": true,
+          "health": 0.5069639096049778,
+          "hungry": 1
+        },
+        "after": {
+          "wobbling": true,
+          "health": 0.42943676396308006
+        }
+      },
+      "weather": {
+        "rainChosen": "rain",
+        "wetBefore": 0.5247153043746948,
+        "wetAfter": 0.6413424611091614,
+        "sunChosen": "rain",
+        "dryBefore": 0.5830414295196533,
+        "dryAfter": 0.5830414295196533,
+        "puddles": 0,
+        "cracked": 0,
+        "harms": [
+          0,
+          0
+        ],
+        "flowers": 2,
+        "after": 2
+      },
+      "pause": {
+        "t0": 16,
+        "t1": 36,
+        "t2": 36,
+        "t3": 36,
+        "t4": 39,
+        "t5": 59
+      },
+      "crowd 50:300": {
+        "frames": 359,
+        "fps": 60.00233992411939,
+        "p50": 16.699999999999818,
+        "p95": 16.700000000000728,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 3.2493036188455013,
+        "workP95": 5.800000011920929,
+        "ticksPerSecond": 10.028246226872321,
+        "bees": 25,
+        "rabbits": 25,
+        "plants": 300,
+        "ticks": 77
+      },
+      "crowd 100:600": {
+        "frames": 359,
+        "fps": 60.00233992411945,
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999727,
+        "p99": 16.800000000000182,
+        "over": 0,
+        "workMean": 2.5214484682654272,
+        "workP95": 6,
+        "ticksPerSecond": 10.028246226872332,
+        "bees": 50,
+        "rabbits": 50,
+        "plants": 600,
+        "ticks": 77
+      }
+    }
+  }
+}

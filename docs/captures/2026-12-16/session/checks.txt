@@ -1,0 +1,159 @@
+ok   [desktop] 9: no sound before her first tap
+ok   [desktop] 1: the spirit is on its way, floating, before it plants (2.38 of 3.54 cells to go, 0 planted)
+ok   [desktop] 1: eight taps planted eight seedlings (8)
+ok   [desktop] 1: each in the cell its tap landed in
+ok   [desktop] 1: the spirit stands at the last tap (27.50, 24.50)
+ok   [desktop] 1: no movement controls: arrow keys, WASD and space move nothing
+ok   [desktop] 1: nothing on the page to steer by: the only controls are the tray's three pictures (3)
+ok   [desktop] 9: her first tap's release started the sound
+ok   [desktop] 7: after 32 mashed taps, 7 drags on her plants, all eight stand (8)
+ok   [desktop] 7: each where she planted it, whole
+ok   [desktop] 3: the glade's grass grew in 45 s (mean 0.52 to 0.67)
+ok   [desktop] 3: every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+ok   [desktop] 3: 8 of them are in bloom
+ok   [desktop] 4: a bee came, 45.1 s in
+ok   [desktop] 4: it came from beyond the forest, through the gap (17.16, 25.00)
+ok   [desktop] 5: a rabbit came
+ok   [desktop] 5: it came from beyond the forest, through the same gap (17.15, 25.00)
+ok   [desktop] 4: the game's meadow is the seeded one: 23 flowers there, 23 headlessly
+ok   [desktop] 4: with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees
+ok   [desktop] 5: 9 rabbits, 6 munching
+ok   [desktop] 5: they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits
+ok   [desktop] 9: the audio context runs and the sounds are loaded (running)
+ok   [desktop] 9: the ambience plays: wind 0.60, birds 1.00, insects 1.00
+ok   [desktop] 9: the animals are heard: bees 1.00, munching 1.00
+ok   [desktop] 6: an animal shows its hunger (1)
+ok   [desktop] 6: 1 left, each hungry first
+ok   [desktop] 6: each went out through the gap (rabbit 1 at 17.07, 25.00)
+ok   [desktop] 10: the settled meadow reads stable (health 0.98)
+ok   [desktop] 10: under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)
+ok   [desktop] 8: hidden, the sound is suspended
+ok   [desktop] 8: shown again, it runs
+FAIL [desktop] 2: she chose rain and it rained: water there 0.52 to 0.64
+FAIL [desktop] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+FAIL [desktop] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+FAIL [desktop] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+FAIL [desktop] 2: the drowned and the dried are gone (2 to 2)
+ok   [desktop] 8: the live meadow ticks (20 ticks in 2 s)
+ok   [desktop] 8: hidden 3 s, it does not tick (38 then 38)
+ok   [desktop] 8: shown again, it makes nothing up (2 ticks in its first 0.2 s)
+ok   [desktop] 8: and goes on ticking (20 ticks in 2 s)
+ok   [desktop] 11: 50:300: the crowd holds 50 animals and 300 plants
+ok   [desktop] 11: 50:300 on the desktop: 60.0 fps, p95 16.8 ms, work 0.5 ms, 10.0 ticks/s (60 fps wanted)
+ok   [desktop] 11: 50:300: the meadow ticks at its own 10 Hz (10.0)
+ok   [desktop] 11: 100:600: the crowd holds 100 animals and 600 plants
+ok   [desktop] 11: 100:600 on the desktop: 60.0 fps, p95 16.7 ms, work 0.9 ms, 10.0 ticks/s (60 fps wanted)
+ok   [desktop] 11: 100:600: the meadow ticks at its own 10 Hz (10.0)
+ok   [tablet-4x] 9: no sound before her first tap
+ok   [tablet-4x] 1: the spirit is on its way, floating, before it plants (0.61 of 3.54 cells to go, 0 planted)
+ok   [tablet-4x] 1: eight taps planted eight seedlings (8)
+ok   [tablet-4x] 1: each in the cell its tap landed in
+ok   [tablet-4x] 1: the spirit stands at the last tap (27.50, 24.50)
+ok   [tablet-4x] 1: no movement controls: arrow keys, WASD and space move nothing
+ok   [tablet-4x] 1: nothing on the page to steer by: the only controls are the tray's three pictures (3)
+ok   [tablet-4x] 9: her first tap's release started the sound
+ok   [tablet-4x] 7: after 32 mashed taps, 7 drags, 8 palms and 8 two-finger touches on her plants, all eight stand (8)
+ok   [tablet-4x] 7: each where she planted it, whole
+ok   [tablet-4x] 3: the glade's grass grew in 45 s (mean 0.52 to 0.67)
+ok   [tablet-4x] 3: every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+ok   [tablet-4x] 3: 8 of them are in bloom
+ok   [tablet-4x] 4: a bee came, 45.1 s in
+ok   [tablet-4x] 4: it came from beyond the forest, through the gap (17.16, 25.00)
+ok   [tablet-4x] 5: a rabbit came
+ok   [tablet-4x] 5: it came from beyond the forest, through the same gap (17.15, 25.00)
+ok   [tablet-4x] 4: the game's meadow is the seeded one: 23 flowers there, 23 headlessly
+ok   [tablet-4x] 4: with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees
+ok   [tablet-4x] 5: 9 rabbits, 6 munching
+ok   [tablet-4x] 5: they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits
+ok   [tablet-4x] 9: the audio context runs and the sounds are loaded (running)
+ok   [tablet-4x] 9: the ambience plays: wind 0.60, birds 1.00, insects 1.00
+ok   [tablet-4x] 9: the animals are heard: bees 1.00, munching 1.00
+ok   [tablet-4x] 6: an animal shows its hunger (1)
+ok   [tablet-4x] 6: 1 left, each hungry first
+ok   [tablet-4x] 6: each went out through the gap (rabbit 1 at 17.07, 25.00)
+ok   [tablet-4x] 10: the settled meadow reads stable (health 0.98)
+ok   [tablet-4x] 10: under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)
+ok   [tablet-4x] 8: hidden, the sound is suspended
+ok   [tablet-4x] 8: shown again, it runs
+FAIL [tablet-4x] 2: she chose rain and it rained: water there 0.52 to 0.64
+FAIL [tablet-4x] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+FAIL [tablet-4x] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+FAIL [tablet-4x] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+FAIL [tablet-4x] 2: the drowned and the dried are gone (2 to 2)
+ok   [tablet-4x] 8: the live meadow ticks (20 ticks in 2 s)
+ok   [tablet-4x] 8: hidden 3 s, it does not tick (38 then 38)
+ok   [tablet-4x] 8: shown again, it makes nothing up (2 ticks in its first 0.2 s)
+ok   [tablet-4x] 8: and goes on ticking (20 ticks in 2 s)
+ok   [tablet-4x] 11: 50:300: the crowd holds 50 animals and 300 plants
+ok   [tablet-4x] 11: 50:300 at 4x: 60.0 fps, p95 16.8 ms, work 2.4 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)
+ok   [tablet-4x] 11: 50:300: the meadow ticks at its own 10 Hz (10.0)
+ok   [tablet-4x] 11: 100:600: the crowd holds 100 animals and 600 plants
+ok   [tablet-4x] 11: 100:600 at 4x: 60.0 fps, p95 16.8 ms, work 2.4 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)
+ok   [tablet-4x] 11: 100:600: the meadow ticks at its own 10 Hz (10.0)
+ok   [tablet-6x] 9: no sound before her first tap
+ok   [tablet-6x] 1: the spirit is on its way, floating, before it plants (0.13 of 3.54 cells to go, 0 planted)
+ok   [tablet-6x] 1: eight taps planted eight seedlings (8)
+ok   [tablet-6x] 1: each in the cell its tap landed in
+ok   [tablet-6x] 1: the spirit stands at the last tap (27.50, 24.50)
+ok   [tablet-6x] 1: no movement controls: arrow keys, WASD and space move nothing
+ok   [tablet-6x] 1: nothing on the page to steer by: the only controls are the tray's three pictures (3)
+ok   [tablet-6x] 9: her first tap's release started the sound
+ok   [tablet-6x] 7: after 32 mashed taps, 7 drags, 8 palms and 8 two-finger touches on her plants, all eight stand (8)
+ok   [tablet-6x] 7: each where she planted it, whole
+ok   [tablet-6x] 3: the glade's grass grew in 45 s (mean 0.52 to 0.67)
+ok   [tablet-6x] 3: every flower she planted grew (1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+ok   [tablet-6x] 3: 8 of them are in bloom
+ok   [tablet-6x] 4: a bee came, 45.1 s in
+ok   [tablet-6x] 4: it came from beyond the forest, through the gap (17.16, 25.00)
+ok   [tablet-6x] 5: a rabbit came
+ok   [tablet-6x] 5: it came from beyond the forest, through the same gap (17.15, 25.00)
+ok   [tablet-6x] 4: the game's meadow is the seeded one: 23 flowers there, 23 headlessly
+ok   [tablet-6x] 4: with its 5 bees the flowers spread faster: 23 flowers at 300 s against 13 with no bees
+ok   [tablet-6x] 5: 9 rabbits, 6 munching
+ok   [tablet-6x] 5: they eat the grass: the glade's grass 0.60 against 0.93 with no rabbits
+ok   [tablet-6x] 9: the audio context runs and the sounds are loaded (running)
+ok   [tablet-6x] 9: the ambience plays: wind 0.60, birds 1.00, insects 1.00
+ok   [tablet-6x] 9: the animals are heard: bees 1.00, munching 1.00
+ok   [tablet-6x] 6: an animal shows its hunger (1)
+ok   [tablet-6x] 6: 1 left, each hungry first
+ok   [tablet-6x] 6: each went out through the gap (rabbit 1 at 17.07, 25.00)
+ok   [tablet-6x] 10: the settled meadow reads stable (health 0.98)
+ok   [tablet-6x] 10: under the weak sun it reads wobbling (health 0.51 hungry, 0.43 after)
+ok   [tablet-6x] 8: hidden, the sound is suspended
+ok   [tablet-6x] 8: shown again, it runs
+FAIL [tablet-6x] 2: she chose rain and it rained: water there 0.52 to 0.64
+FAIL [tablet-6x] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+FAIL [tablet-6x] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+FAIL [tablet-6x] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+FAIL [tablet-6x] 2: the drowned and the dried are gone (2 to 2)
+ok   [tablet-6x] 8: the live meadow ticks (20 ticks in 2 s)
+ok   [tablet-6x] 8: hidden 3 s, it does not tick (36 then 36)
+ok   [tablet-6x] 8: shown again, it makes nothing up (3 ticks in its first 0.2 s)
+ok   [tablet-6x] 8: and goes on ticking (20 ticks in 2 s)
+ok   [tablet-6x] 11: 50:300: the crowd holds 50 animals and 300 plants
+ok   [tablet-6x] 11: 50:300 at 6x: 60.0 fps, p95 16.7 ms, work 3.2 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)
+ok   [tablet-6x] 11: 50:300: the meadow ticks at its own 10 Hz (10.0)
+ok   [tablet-6x] 11: 100:600: the crowd holds 100 animals and 600 plants
+ok   [tablet-6x] 11: 100:600 at 6x: 60.0 fps, p95 16.8 ms, work 2.5 ms, 10.0 ticks/s (budget p95 <= 33.4 ms, >= 30 fps)
+ok   [tablet-6x] 11: 100:600: the meadow ticks at its own 10 Hz (10.0)
+page error [desktop] seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first.
+page error [tablet-4x] seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first.
+page error [tablet-6x] seed=7&ticks=60: Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first.
+
+15 checks failed:
+[desktop] 2: she chose rain and it rained: water there 0.52 to 0.64
+[desktop] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+[desktop] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+[desktop] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+[desktop] 2: the drowned and the dried are gone (2 to 2)
+[tablet-4x] 2: she chose rain and it rained: water there 0.52 to 0.64
+[tablet-4x] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+[tablet-4x] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+[tablet-4x] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+[tablet-4x] 2: the drowned and the dried are gone (2 to 2)
+[tablet-6x] 2: she chose rain and it rained: water there 0.52 to 0.64
+[tablet-6x] 2: she chose sun and it shone: water there 0.58 to 0.58 (the tray showed rain)
+[tablet-6x] 2: too much rain: 0 puddle cells, and a seedling drowning in one
+[tablet-6x] 2: too much sun: 0 cracked cells, and a seedling wilting in one
+[tablet-6x] 2: the drowned and the dried are gone (2 to 2)
+exit 1

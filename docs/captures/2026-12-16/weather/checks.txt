@@ -1,0 +1,20 @@
+ok   five seedlings planted (5)
+ok   the tray shows rain chosen
+FAIL the tray shows sun chosen
+FAIL left idle, the tray is back to seed
+FAIL the flood made puddles (0 cells) and the drought cracked ground (0 cells)
+ok   every puddle stands on high water (above 0.75; it forms above 0.85)
+ok   every crack on low water (below 0.25; it forms below 0.15)
+FAIL every puddle cell on screen shows water (0 of 0 points)
+FAIL every cracked cell on screen shows baked earth (0 of 0 points)
+ok   no other cell shows either (0 of 304 points)
+ok   plant 1 (health 1.00, harm 0) is healthy and shows neither harm (0, 0 pixels)
+ok   plant 2 (health 1.00, harm 0) is healthy and shows neither harm (0, 0 pixels)
+ok   plant 3 (health 1.00, harm 0) is healthy and shows neither harm (0, 0 pixels)
+ok   plant 4 (health 1.00, harm 0) is healthy and shows neither harm (0, 0 pixels)
+ok   plant 5 (health 1.00, harm 0) is healthy and shows neither harm (0, 0 pixels)
+FAIL the flood drowns 0 and the drought wilts 0
+ok   at the end they are gone and the rest stand (5)
+ok   the ones left are healthy
+ok   and nothing of the drowned or dried still shows
+exit 1

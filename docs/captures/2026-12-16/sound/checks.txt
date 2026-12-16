@@ -1,0 +1,36 @@
+ok   before any touch, no audio context is made
+ok   the press of her first touch does not unlock it
+ok   its release does: the audio context runs (running)
+     stable: health 0.98, 3 bees, 9 rabbits (9 munching); heard wind -37 dB, birds -35 dB, insects -33 dB, bees -35 dB, munch -32 dB
+ok   the stable run reads stable (0.98)
+ok   stable: the wind is heard, as the ambience for health 0.98 says
+ok   stable: the birds is heard, as the ambience for health 0.98 says
+ok   stable: the insects is heard, as the ambience for health 0.98 says
+ok   stable: the 3 bees in view are heard buzzing
+ok   stable: the 9 munching rabbits are heard
+     overgrazed: health 0.42 wobbling, 3 bees, 7 rabbits (2 munching); heard wind -37 dB, birds -57 dB, insects -91 dB, bees -35 dB, munch -34 dB
+ok   the overgrazed run reads wobbling (0.42)
+ok   overgrazed: the wind is heard, as the ambience for health 0.42 says
+ok   overgrazed: the birds is heard, as the ambience for health 0.42 says
+ok   overgrazed: the insects is silent, as the ambience for health 0.42 says
+ok   the birds is quieter in the overgrazed run than in the stable run, as their health says
+ok   the insects is quieter in the overgrazed run than in the stable run, as their health says
+ok   the bed is thicker in the stable run (3 layers) than in the overgrazed run (2)
+     drought: health 0.31 wobbling, 2 bees, 8 rabbits (0 munching); heard wind -38 dB, birds -98 dB, insects -91 dB, bees -37 dB, munch silent
+ok   the drought reads wobbling (0.31)
+ok   drought: the wind is heard, as the ambience for health 0.31 says
+ok   drought: the birds is silent, as the ambience for health 0.31 says
+ok   drought: the insects is silent, as the ambience for health 0.31 says
+ok   the birds is quieter in the drought than in the stable run, as their health says
+ok   the insects is quieter in the drought than in the stable run, as their health says
+ok   the bed is thicker in the stable run (3 layers) than in the drought (1)
+     collapsed: health 0.02 wobbling dusk 1.00, 0 bees, 0 rabbits (0 munching); heard wind -46 dB, birds silent, insects silent, bees silent, munch silent
+ok   the meadow has collapsed and dusk has fallen
+ok   collapsed: the wind is heard, as the ambience for health 0.02 says
+ok   collapsed: the birds is silent, as the ambience for health 0.02 says
+ok   collapsed: the insects is silent, as the ambience for health 0.02 says
+ok   the wind is quieter in the collapse than in the drought, as their health says
+ok   with every animal gone, no buzz and no munching
+ok   while the page is hidden the audio context is suspended
+ok   on return it runs again
+exit 0
