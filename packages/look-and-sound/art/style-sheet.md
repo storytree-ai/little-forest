@@ -57,7 +57,7 @@ in shape so their larger faces still read as the same family; the consistency pa
 |---|---|---|
 | rabbit | 0.75 | length (x) |
 | bee | 0.25 | length (x) |
-| forest spirit | 0.7 | height (y) |
+| spirit (the forest spirit) | 0.7 | height (y) |
 | flower (in bloom) | 0.4 | height (y) |
 | grass tuft | 0.3 | height (y) |
 | tree (grown) | 2.5 | height (y) |
