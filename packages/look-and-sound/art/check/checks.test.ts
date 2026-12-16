@@ -227,3 +227,16 @@ test("the palette's meadow greens are the meadow stage's own", () => {
 test("the style sheet sizes the forest spirit under the kind the game draws it by, so the record check binds it", () => {
   assert.deepEqual(factory.style.sizes[SPIRIT_KIND], { cells: 0.7, along: "height" });
 });
+
+test("a layout must name the asset's own states and give each a pitch", () => {
+  const edge = path.join(art, "assets", "forest-edge-gap");
+  const record = JSON.parse(readFileSync(path.join(edge, "asset.json"), "utf8")) as AssetRecord;
+  const glbs = Object.fromEntries(TOOLS.map((tool) => [tool, new Uint8Array(readFileSync(path.join(edge, record.versions[tool].glb.file)))]));
+  assert.ok(record.layout !== undefined, "the forest edge declares its layout");
+  const fails = (layout: unknown) =>
+    assert.ok(checkAsset({ id: "forest-edge-gap", record: { ...record, layout } as AssetRecord, glbs }, factory).some((problem) => problem.startsWith("layout:")), JSON.stringify(layout));
+  fails({ ...record.layout, run: "hedge" });
+  fails({ ...record.layout, pitch: { ...record.layout!.pitch, gap: 0 } });
+  const { corner: _, ...cornerless } = record.layout!;
+  fails(cornerless);
+});
