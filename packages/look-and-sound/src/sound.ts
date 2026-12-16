@@ -220,8 +220,17 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     set("munch", levels.munching.gain, VOICE_SECONDS, levels.munching.pan);
   }
 
-  // A one-shot at a place across the screen, at a rate (pitch), lasting its whole length or the seconds given.
+  // A one-shot at a place across the screen, at a rate (pitch), lasting its whole length or the seconds given. It is
+  // called from inside the game's frame, so a sound the audio refuses is left out, never thrown: a sound fault must
+  // never freeze her forest.
   function once(part: SoundPart, pan = 0, rate = 1, level = 1, seconds?: number): void {
+    try {
+      play(part, pan, rate, level, seconds);
+    } catch {
+      // Left out; the game goes on.
+    }
+  }
+  function play(part: SoundPart, pan: number, rate: number, level: number, seconds?: number): void {
     if (context === undefined || bus === undefined || isHidden) return;
     const buffer = buffers.get(part);
     if (buffer === undefined) return;
@@ -239,10 +248,11 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
       gain.gain.setTargetAtTime(level * MIX[part], now, 0.25);
       gain.gain.setTargetAtTime(0, now + seconds - 0.4, 0.3);
       source.loop = true;
-      source.stop?.(now + seconds + 1.5);
     }
     source.connect(gain).connect(panner).connect(bus);
     source.start(now);
+    // Only once started: Web Audio refuses a stop before a start.
+    if (seconds !== undefined) source.stop?.(now + seconds + 1.5);
   }
 
   return {
