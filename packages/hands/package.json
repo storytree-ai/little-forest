@@ -7,7 +7,9 @@
     "./taps": "./src/taps.ts",
     "./spirit": "./src/spirit.ts",
     "./aim": "./src/aim.ts",
-    "./play": "./src/play.ts"
+    "./play": "./src/play.ts",
+    "./tray": "./src/tray.ts",
+    "./tray-view": "./src/tray-view.ts"
   },
   "dependencies": {
     "@little-forest/meadow": "workspace:*",
