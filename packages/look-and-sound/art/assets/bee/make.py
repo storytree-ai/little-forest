@@ -1,4 +1,4 @@
-# The bee: a round, fuzzy, friendly bee, small beside the rabbit (0.25 cells long), that comes once flowers bloom.
+# The bee: a round, fuzzy, friendly bee, small beside the rabbit (0.18 cells long), that comes once flowers bloom.
 #   pnpm art make bee blender
 import os
 import sys
@@ -8,7 +8,7 @@ import lf_art as lf  # noqa: E402
 
 bee = lf.Model("bee", **lf.STYLE["sizes"]["bee"])
 
-# Facing +X, in modelling units about 0.8 long; the library fits it to 0.25 cells. A plump body and a big round head.
+# Facing +X, in modelling units about 0.8 long; the library fits it to 0.18 cells. A plump body and a big round head.
 bee.part("body", (-0.08, 0, 0.27), (0.30, 0.25, 0.25), "bee-gold")
 bee.part("head", (0.23, 0, 0.31), (0.19, 0.19, 0.18), "bee-gold")
 bee.fuse()

@@ -57,14 +57,15 @@ larger faces still read as the same family; the consistency pass judges it.
 | Kind | Cells | Measured along |
 |---|---|---|
 | rabbit | 0.75 | length (x) |
-| bee | 0.25 | length (x) |
+| bee | 0.18 | length (x) |
 | spirit (the forest spirit) | 0.7 | height (y) |
 | flower (in bloom) | 0.4 | height (y) |
 | grass tuft | 0.3 | height (y) |
 | tree (grown) | 2.5 | height (y) |
 
 The rabbit, bee, flower and tree come from the investigation; the spirit and the grass tuft are this factory's first
-guesses, for their sessions to try against the line-up.
+guesses, for their sessions to try against the line-up. The bee was 0.25 until Mick found it too large beside the
+flowers and the rabbit (2026-12-16); at 0.18 it is about a bloom's head, and the game draws it at that size.
 
 ## Motion and growth
 
