@@ -1,0 +1,48 @@
+# The pine, in Sculta: the same parts, sizes and colours as make.py. A friendly picture-book pine, soft rounded tiers
+# stacked into a cone on a short trunk, as sapling, young and grown, each state its own group. Never spiky needles.
+#   pnpm art make pine sculta
+# Each colour is its own joined, voxel-remeshed shape overlapping the next: the tiers deep pine green, and on each a
+# flatter cap of leaf-deep that rises just through its top, so the tiers are lighter where they face the sky, and the
+# tip all leaf-deep, as 0.2's conifer's lighter top.
+# Modelled in cells at the grown pine's scale times s (0.346, 0.665, 1, each state's true height); the library fits
+# the grown pine to 2.6 cells and scales the others alike.
+
+# A trunk on a little flare of roots, its thickness t and the state's scale s.
+def _trunk(t, s) = [blob(1.25 * t * s, 1.25 * t * s, 0.06 * s, 0, 0, 0.05 * s), blob(t * s, t * s, 0.50 * s, 0, 0, 0.48 * s)]
+# One tier at height z reaching out r, thickness h: a wide flat skirt and a rounded shoulder above it.
+def _tier(z, r, h, s) = [blob(r * s, r * s, h * s, 0, 0, z * s), blob(0.55 * r * s, 0.55 * r * s, 0.14 * s, 0, 0, (z + 0.13) * s)]
+# Its lit cap: flatter and a little narrower, rising just through the skirt's top round the shoulder.
+def _cap(z, r, h, s) = blob(0.86 * r * s, 0.86 * r * s, 0.9 * h * s, 0, 0, (z + 0.04) * s)
+# The grown pine's four tiers, bottom to top, as make.py's TIERS: each tier with its cap.
+def _t1(s) = _tier(0.86, 0.54, 0.12, s)
+def _t2(s) = _tier(1.26, 0.44, 0.11, s)
+def _t3(s) = _tier(1.62, 0.35, 0.10, s)
+def _t4(s) = _tier(1.95, 0.25, 0.09, s)
+def _c1(s) = _cap(0.86, 0.54, 0.12, s)
+def _c2(s) = _cap(1.26, 0.44, 0.11, s)
+def _c3(s) = _cap(1.62, 0.35, 0.10, s)
+def _c4(s) = _cap(1.95, 0.25, 0.09, s)
+# The small round point above the last tier, at z.
+def _tip(z, s) = blob(0.11 * s, 0.11 * s, 0.22 * s, 0, 0, (z + 0.32) * s)
+# The same point lit, a little larger, over it.
+def _lit_tip(z, s) = blob(0.12 * s, 0.12 * s, 0.23 * s, 0, 0, (z + 0.33) * s)
+
+# The sapling: 0.65 cells, a slim stem and two tiers.
+trunk_sapling = union(_trunk(0.07, 0.346)) | remesh(voxel_size=0.010) | facets() | flat() | paint("bark") | group("sapling")
+tiers_sapling = union(_t1(0.346) + _t2(0.346) + [_tip(1.26, 0.346)]) | remesh(voxel_size=0.016) | facets() | flat() | paint("pine") | group("sapling")
+caps_sapling = union([_lit_tip(1.26, 0.346), _c1(0.346), _c2(0.346)]) | remesh(voxel_size=0.016) | facets() | flat() | paint("leaf-deep") | group("sapling")
+
+# The young pine: 1.5 cells, three tiers.
+trunk_young = union(_trunk(0.10, 0.665)) | remesh(voxel_size=0.018) | facets() | flat() | paint("bark") | group("young")
+tiers_young = union(_t1(0.665) + _t2(0.665) + _t3(0.665) + [_tip(1.62, 0.665)]) | remesh(voxel_size=0.025) | facets() | flat() | paint("pine") | group("young")
+caps_young = union([_lit_tip(1.62, 0.665), _c1(0.665), _c2(0.665), _c3(0.665)]) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf-deep") | group("young")
+
+# The grown pine: 2.6 cells, four tiers, a stout trunk.
+trunk_grown = union(_trunk(0.12, 1)) | remesh(voxel_size=0.03) | facets() | flat() | paint("bark") | group("grown")
+tiers_grown = union(_t1(1) + _t2(1) + _t3(1) + _t4(1) + [_tip(1.95, 1)]) | remesh(voxel_size=0.04) | facets() | flat() | paint("pine") | group("grown")
+caps_grown = union([_lit_tip(1.95, 1), _c1(1), _c2(1), _c3(1), _c4(1)]) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf-deep") | group("grown")
+
+# The tiers sway, more the higher they are; the trunk stands still.
+#| sway tiers_sapling,caps_sapling z 0.26 0.62
+#| sway tiers_young,caps_young z 0.49 1.44
+#| sway tiers_grown,caps_grown z 0.74 2.49
