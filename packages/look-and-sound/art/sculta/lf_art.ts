@@ -14,14 +14,15 @@
 // Each named part (a name = ... not starting with _) is one part. A part with no group(...) is in state "default";
 // group("bloom") puts it in state bloom. The finish then joins each state's parts into one mesh, fits the size state
 // to its cells (scaling every state alike), stands each state on y = 0 with its origin under its middle, gives every
-// face its own flat normal, and writes one material and nothing else.
+// face its own flat normal, and writes one material and nothing else. A part asset.json names in "parts" (a bee's
+// wings) stays its own mesh, "<state>-<part>", moved with its state's body but never grounded or centred on its own.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AssetRecord, Factory } from "../check/checks.ts";
+import { partMesh, type AssetRecord, type Factory } from "../check/checks.ts";
 import { accessor, parseGlb, writeGlb, type Glb, type Gltf } from "../check/glb.ts";
 
 export const SCULTA_VERSION = "0.4.7";
@@ -141,6 +142,8 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
   for (const sway of sways) {
     for (const name of sway.parts) if (!parts.some((part) => part.name === name)) throw new Error(`#| sway names no part "${name}"`);
   }
+  const moving = record.parts ?? [];
+  for (const name of moving) if (!parts.some((part) => part.name === name)) throw new Error(`asset.json names a part "${name}" the script does not make`);
   const palette = Object.values(factory.palette.colours).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
   const json: Gltf & Required<Pick<Gltf, "scenes" | "buffers">> = {
@@ -168,11 +171,16 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
 
   for (const state of states) {
     const inState = parts.filter((part) => part.state === state);
+    // The body is every part not named as moving; each moving part is its own mesh, in the body's frame.
+    const meshes = [
+      { name: state, parts: inState.filter((part) => !moving.includes(part.name)) },
+      ...moving.map((name) => ({ name: partMesh(state, name), parts: inState.filter((part) => part.name === name) })).filter((mesh) => mesh.parts.length > 0),
+    ];
     const positions = new Float32Array(inState.reduce((sum, part) => sum + part.positions.length, 0));
     const colours = new Uint16Array((positions.length / 3) * 4);
     const sway = new Float32Array(positions.length / 3);
     let corner = 0;
-    for (const part of inState) {
+    for (const part of meshes.flatMap((mesh) => mesh.parts)) {
       const weighting = sways.filter((entry) => entry.parts.includes(part.name));
       for (let i = 0; i < part.positions.length / 3; i += 1, corner += 1) {
         const p = part.positions.slice(i * 3, i * 3 + 3);
@@ -187,7 +195,7 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
         colours[corner * 4 + 3] = 65535;
       }
     }
-    // Stand it on the ground with its origin under its middle.
+    // Stand it, with its moving parts, on the ground with its origin under its middle.
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < positions.length; i += 1) {
@@ -196,20 +204,24 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
     }
     const shift = [-(low[0]! + high[0]!) / 2, -low[1]!, -(low[2]! + high[2]!) / 2];
     for (let i = 0; i < positions.length; i += 1) positions[i] = positions[i]! + shift[i % 3]!;
-    const normals = flatNormals(positions);
 
-    const count = positions.length / 3;
-    const min = [0, 1, 2].map((c) => Math.min(...positions.filter((_, i) => i % 3 === c)));
-    const max = [0, 1, 2].map((c) => Math.max(...positions.filter((_, i) => i % 3 === c)));
-    const attributes = {
-      POSITION: add(positions, 5126, "VEC3", count, { min, max }),
-      NORMAL: add(normals, 5126, "VEC3", count),
-      COLOR_0: add(colours, 5123, "VEC4", count, { normalized: true }),
-      _SWAY: add(sway, 5126, "SCALAR", count),
-    };
-    json.meshes!.push({ name: state, primitives: [{ attributes, material: 0, mode: 4 }] });
-    json.nodes!.push({ name: state, mesh: json.meshes!.length - 1 });
-    json.scenes[0]!.nodes.push(json.nodes!.length - 1);
+    let from = 0;
+    for (const mesh of meshes) {
+      const corners = mesh.parts.reduce((sum, part) => sum + part.positions.length / 3, 0);
+      const own = positions.slice(from * 3, (from + corners) * 3);
+      const min = [0, 1, 2].map((c) => Math.min(...own.filter((_, i) => i % 3 === c)));
+      const max = [0, 1, 2].map((c) => Math.max(...own.filter((_, i) => i % 3 === c)));
+      const attributes = {
+        POSITION: add(own, 5126, "VEC3", corners, { min, max }),
+        NORMAL: add(flatNormals(own), 5126, "VEC3", corners),
+        COLOR_0: add(colours.slice(from * 4, (from + corners) * 4), 5123, "VEC4", corners, { normalized: true }),
+        _SWAY: add(sway.slice(from, from + corners), 5126, "SCALAR", corners),
+      };
+      json.meshes!.push({ name: mesh.name, primitives: [{ attributes, material: 0, mode: 4 }] });
+      json.nodes!.push({ name: mesh.name, mesh: json.meshes!.length - 1 });
+      json.scenes[0]!.nodes.push(json.nodes!.length - 1);
+      from += corners;
+    }
   }
 
   const bin = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0));

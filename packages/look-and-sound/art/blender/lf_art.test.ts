@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadFactory, triangleCounts } from "../check/checks.ts";
+import { parseGlb, stateMeshes } from "../check/glb.ts";
 
 const blenderDir = fileURLToPath(new URL(".", import.meta.url));
 const factory = loadFactory(fileURLToPath(new URL("..", import.meta.url)));
@@ -78,4 +79,38 @@ test("Blender: a tree-sized shape decimates under the tree ceiling, details and 
   const triangles = triangleCounts(new Uint8Array(readFileSync(glb))).default!;
   assert.ok(triangles <= factory.style.ceilings.tree, `${triangles} triangles, over the tree ceiling of ${factory.style.ceilings.tree}`);
   assert.ok(triangles > factory.style.ceilings.tree / 2, `${triangles} triangles: the ceiling is a budget to use, not to undershoot`);
+});
+
+test("Blender: a moving part's details are their own mesh, placed where they sit on the body", { skip: !hasBlender && "no Blender on this machine" }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "lf-art-"));
+  const script = path.join(dir, "make.py");
+  const glb = path.join(dir, "bug.glb");
+  writeFileSync(
+    script,
+    [
+      "import sys",
+      `sys.path.insert(0, ${JSON.stringify(blenderDir)})`,
+      "import lf_art as lf",
+      'bug = lf.Model("bug", 0.5, "length", category="animal")',
+      'bug.part("body", (0, 0, 0.3), (0.5, 0.3, 0.3), "bee-gold")',
+      "bug.fuse()",
+      "bug.decimate()",
+      "for side in (1, -1):",
+      '    bug.detail("eye", (0.48, 0.1 * side, 0.4), (0.03, 0.04, 0.05), "eye-dark")',
+      '    bug.detail("shine", (0.5, 0.1 * side, 0.42), (0.01, 0.01, 0.01), "shine", subdivisions=1)',
+      '    bug.detail("wing", (0, 0.15 * side, 0.75), (0.15, 0.03, 0.2), "wing", part="wings")',
+      "bug.paint()",
+      'lf.export(lf.out_path("bug.glb"), {"default": bug.finish()})',
+    ].join("\n"),
+  );
+  const run = spawnSync(blender, ["-b", "--factory-startup", "--python", script, "--", glb], { encoding: "utf8" });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  const meshes = stateMeshes(parseGlb(new Uint8Array(readFileSync(glb))));
+  assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["default", "default-wings"]);
+  const heights = (name: string) => {
+    const position = meshes.find((mesh) => mesh.name === name)!.positions[0]!;
+    return Array.from({ length: position.count }, (_, i) => position.get(i, 1));
+  };
+  assert.ok(Math.abs(Math.min(...heights("default"))) < 0.002, "the body stands on the ground");
+  assert.ok(Math.min(...heights("default-wings")) > Math.max(...heights("default")) * 0.6, "the wings sit up on its back, not grounded on their own");
 });

@@ -50,7 +50,8 @@ export interface DrawnBees {
 // Room for the game's most bees, or for `most` (the performance harness's crowd).
 export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = BEES_MOST): DrawnBees {
   const flying = kinds.draw(BEE_KIND, "default", most, beeGeometry, ramp);
-  const hungry = kinds.draw(BEE_KIND, "hungry", most, () => flying.geometry, ramp);
+  // A hungry bee is the same bee, wings and all, unless its asset draws a hungry state of its own.
+  const hungry = kinds.draw(BEE_KIND, kinds.has(BEE_KIND, "hungry") ? "hungry" : "default", most, () => flying.geometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.06, 12).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),

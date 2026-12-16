@@ -96,6 +96,7 @@ test("2.3 bees draw through the art seam: the accepted bee asset in both states"
   const drawn = buildBees(kinds, ramp(), 48);
   assert.equal(drawn.flying.userData.fromAsset, true);
   assert.equal(drawn.hungry.geometry, drawn.flying.geometry, "a hungry bee is the same bee, posed and tinted");
+  assert.ok(drawn.flying.userData.parts.wings && drawn.hungry.userData.parts.wings, "with its wings, well or hungry");
 });
 
 // Mick, 2026-12-16: "the bee is too large." Drawn as the game draws it (its geometry under its instance scale), a bee

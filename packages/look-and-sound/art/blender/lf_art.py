@@ -6,7 +6,9 @@
 # ceiling, to the ceiling, leaving room for details: lf_facets.py), small details (eyes, shines, noses) are
 # joined on, every face is painted from the palette by the part it lies on, and one export call writes the GLB with
 # the factory's fixed glTF settings. The library fits the model to its size in cells, stands it on y = 0 with its
-# origin under its middle, so an asset cannot float or come out the wrong size.
+# origin under its middle, so an asset cannot float or come out the wrong size. A detail given a moving part's name
+# (detail(..., part="wings"), the name listed in asset.json's "parts") stays out of the body: it is exported as its own
+# mesh, "<state>-<part>", fitted, grounded and centred together with its body, never on its own.
 #
 # Blender is Z-up and glTF is Y-up: Blender's +X is the game's +X (the way an asset faces), Blender's +Z is the game's
 # up. Parts are given in Blender's axes, in any convenient modelling units; the library scales them to cells.
@@ -90,6 +92,7 @@ class Model:
         self.meta.threshold = threshold
         self.parts = []
         self.details = []
+        self.moving = {}
         self.skin = None
         self.scale = 1.0
         self.shift = Vector((0, 0, 0))
@@ -140,14 +143,18 @@ class Model:
         mesh = self.skin.data
         area = sum(polygon.area for polygon in mesh.polygons)
         triangles = sum(len(polygon.vertices) - 2 for polygon in mesh.polygons)
-        room += sum(len(shape.data.polygons) for shape, _ in self.details)
+        room += sum(len(shape.data.polygons) for shape, _ in self._all_details())
         modifier = self.skin.modifiers.new("facets", "DECIMATE")
         modifier.ratio = lf_facets.decimate_ratio(area, triangles, facet_area, STYLE["ceilings"][self.category], room)
         select_only(self.skin)
         bpy.ops.object.modifier_apply(modifier="facets")
 
-    def detail(self, name, centre, radii, paint, subdivisions=2):
-        """A small separate shape (an eye, its shine, a nose), joined on so the asset stays one mesh."""
+    def detail(self, name, centre, radii, paint, subdivisions=2, part=None):
+        """A small separate shape (an eye, its shine, a nose), joined on so the asset stays one mesh.
+
+        part: the name of a moving part (asset.json's "parts", e.g. "wings") this shape belongs to instead: the shapes
+        of one part are joined into their own mesh, placed where they sit on the body, so the game can move them.
+        """
         colour(paint)
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=1, location=centre, calc_uvs=False)
         shape = bpy.context.active_object
@@ -155,7 +162,13 @@ class Model:
         shape.scale = radii
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         shape.data.transform(self._transform())
-        self.details.append((shape, paint))
+        if part is None:
+            self.details.append((shape, paint))
+        else:
+            self.moving.setdefault(part, []).append((shape, paint))
+
+    def _all_details(self):
+        return self.details + [detail for shapes in self.moving.values() for detail in shapes]
 
     # Paint and finish ----------------------------------------------------------------------------------------------
 
@@ -178,7 +191,7 @@ class Model:
             rgb = colour(name)
             for loop in polygon.loop_indices:
                 layer.data[loop].color_srgb = (*rgb, 1.0)
-        for shape, paint in self.details:
+        for shape, paint in self._all_details():
             detail_layer = shape.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
             rgb = colour(paint)
             for loop in detail_layer.data:
@@ -189,47 +202,51 @@ class Model:
 
         sway(part, point) returns a vertex's sway weight, 0 (still) to 1 (sways most), point in modelling units.
         Animals move by their instance transforms; sway is for what bends: stems, grass, leaves, ears.
+        Each moving part's shapes are joined into a mesh of their own, fitted with the body (lf.export names them).
         """
-        select_only(self.skin)
-        for shape, _ in self.details:
-            shape.select_set(True)
-        bpy.ops.object.join()
-        model = self.skin
-        model.name = self.name
-        model.data.name = self.name
+        model = _join(self.skin, [shape for shape, _ in self.details], self.name)
+        moving = {name: _join(shapes[0][0], [shape for shape, _ in shapes[1:]], f"{self.name}-{name}") for name, shapes in self.moving.items()}
+        meshes = [model, *moving.values()]
 
-        weights = model.data.attributes.new("_SWAY", "FLOAT", "POINT")
-        for vertex in model.data.vertices:
-            at = self._modelling(vertex.co)
-            weights.data[vertex.index].value = max(0.0, min(1.0, sway(self.nearest(at), at))) if sway else 0.0
+        for obj in meshes:
+            weights = obj.data.attributes.new("_SWAY", "FLOAT", "POINT")
+            for vertex in obj.data.vertices:
+                at = self._modelling(vertex.co)
+                weights.data[vertex.index].value = max(0.0, min(1.0, sway(self.nearest(at), at))) if sway else 0.0
 
-        bm = bmesh.new()
-        bm.from_mesh(model.data)
-        bmesh.ops.triangulate(bm, faces=bm.faces)
-        bm.to_mesh(model.data)
-        bm.free()
-        for polygon in model.data.polygons:
-            polygon.use_smooth = False
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            bmesh.ops.triangulate(bm, faces=bm.faces)
+            bm.to_mesh(obj.data)
+            bm.free()
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = False
         ceiling = STYLE["ceilings"][self.category]
-        if len(model.data.polygons) > ceiling:
+        triangles = sum(len(obj.data.polygons) for obj in meshes)
+        if triangles > ceiling:
             raise ValueError(
-                f"{self.name} has {len(model.data.polygons)} triangles, over the {self.category} ceiling of {ceiling}: "
+                f"{self.name} has {triangles} triangles, over the {self.category} ceiling of {ceiling}: "
                 "give decimate() more room for its details, or make the details simpler"
             )
-        self._fit(model)
+        self._fit(model, list(moving.values()))
+        _MOVING[model.as_pointer()] = moving
         return model
 
     # Fitting -------------------------------------------------------------------------------------------------------
 
-    def _fit(self, obj):
-        """Scale the mesh so it measures cells along its axis, then stand it on z = 0 with its origin under its middle."""
-        points = [vertex.co for vertex in obj.data.vertices]
+    def _fit(self, obj, parts=()):
+        """Scale the mesh so it measures cells along its axis, then stand it on z = 0 with its origin under its middle.
+
+        parts: its moving parts' meshes, measured and moved with it, so they keep their place on the body.
+        """
+        points = [vertex.co for each in (obj, *parts) for vertex in each.data.vertices]
         low = Vector(min(p[i] for p in points) for i in range(3))
         high = Vector(max(p[i] for p in points) for i in range(3))
         factor = self.cells / (high - low)[AXES[self.along]]
         middle = (low + high) / 2
         shift = Vector((-middle.x * factor, -middle.y * factor, -low.z * factor))
-        obj.data.transform(_scale_shift(factor, shift))
+        for each in (obj, *parts):
+            each.data.transform(_scale_shift(factor, shift))
         # Remember the whole mapping from modelling units, so later details and part lookups land in the same place.
         self.shift = self.shift * factor + shift
         self.scale *= factor
@@ -245,6 +262,22 @@ def _scale_shift(factor, shift):
     return Matrix.Translation(shift) @ Matrix.Scale(factor, 4)
 
 
+# Each finished body's moving parts by name, so lf.export can write them beside their state.
+_MOVING = {}
+
+
+def _join(target, shapes, name):
+    """Join shapes into target, and name the result."""
+    select_only(target)
+    for shape in shapes:
+        shape.select_set(True)
+    if shapes:
+        bpy.ops.object.join()
+    target.name = name
+    target.data.name = name
+    return target
+
+
 def select_only(obj):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -254,11 +287,18 @@ def select_only(obj):
 def export(path, states):
     """Write the GLB: one named mesh per growth state (states is {name: object}), one material, no textures.
 
+    Each state's moving parts are written beside it as their own named meshes, "<state>-<part>" (asset.json's parts).
     The settings are fixed so every asset is exported alike: Y up, flat normals, corner colours as COLOR_0, the
     _SWAY weights as a custom attribute, no UVs, no animation, no skins, and nothing but the states.
     """
     material = bpy.data.materials.new("little-forest")
     bpy.ops.object.select_all(action="DESELECT")
+    meshes = {}
+    for state, obj in states.items():
+        meshes[state] = obj
+        for part, moving in _MOVING.get(obj.as_pointer(), {}).items():
+            meshes[f"{state}-{part}"] = moving
+    states = meshes
     for name, obj in states.items():
         obj.name = name
         obj.data.name = name
