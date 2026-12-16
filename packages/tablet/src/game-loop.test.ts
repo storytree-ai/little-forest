@@ -94,3 +94,21 @@ test("a page that starts hidden waits to be shown, and hiding twice is harmless"
   page.runFrames(1);
   assert.ok(Math.abs(ticks - TICK_HZ) <= 1, `one loop runs, not two (${ticks} ticks in a second)`);
 });
+
+test("2.2 the sound is suspended with the simulation while the page is hidden, and resumes on return", () => {
+  const page = fakePage();
+  const told: boolean[] = [];
+  startGameLoop(page, createClock(() => {}), () => {}, (hidden) => told.push(hidden));
+  page.hide();
+  assert.deepEqual(told, [true]);
+  page.show();
+  assert.deepEqual(told, [true, false]);
+});
+
+test("2.2 a page that starts hidden tells the sound so at once", () => {
+  const page = fakePage();
+  page.visibilityState = "hidden";
+  const told: boolean[] = [];
+  startGameLoop(page, createClock(() => {}), () => {}, (hidden) => told.push(hidden));
+  assert.deepEqual(told, [true]);
+});

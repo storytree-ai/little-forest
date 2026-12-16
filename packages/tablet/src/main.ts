@@ -1,4 +1,7 @@
-import { type MeshToonMaterial, WebGLRenderer } from "three";
+import { type MeshToonMaterial, Vector3, WebGLRenderer } from "three";
+
+import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
+import { HUNGRY as HUNGRY_RABBIT } from "@little-forest/animals/rabbits";
 
 import { createAim } from "@little-forest/hands/aim";
 import { createPlay } from "@little-forest/hands/play";
@@ -17,6 +20,7 @@ import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
+import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -62,6 +66,21 @@ const renderer = new WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(1);
 document.body.append(renderer.domElement);
 
+// The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with
+// the meadow while the page is hidden. Each animal is heard from its side of the screen while it is in view.
+const sound = createSoundscape(() => new AudioContext(), fetchGameSound);
+listenForUnlock(window, sound);
+const viewed = new Vector3();
+const view = (x: number, y: number): { x: number; y: number } => {
+  viewed.set(x - MEADOW_SIZE / 2, 0.3, y - MEADOW_SIZE / 2).project(stage.camera);
+  return { x: viewed.x, y: viewed.y };
+};
+// A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
+const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
+// A rabbit thumps as it comes in by the gap, and as it goes hungry.
+const thumps = createCues(HUNGRY_RABBIT);
+let heardTick = -1;
+
 // Her hands: a tap, read forgivingly, on the tray chooses seed, rain or sun; on the meadow it sends the spirit floating
 // there to plant (or make what she planted wiggle), to rain or to shine.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
@@ -71,11 +90,22 @@ const aim = createAim(stage.camera, meadow);
 const play = createPlay(
   meadow,
   spirit,
-  (flower) => plants.wiggle(flower, seconds()),
-  () => (drawn = -1),
+  (flower) => {
+    plants.wiggle(flower, seconds());
+    sound.wiggle(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
+  },
+  (flower) => {
+    drawn = -1;
+    sound.plant(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
+  },
   (tool, x, y) => {
-    if (tool === "rain") weather.rain(x, y, seconds());
-    else weather.shine(x, y, seconds());
+    if (tool === "rain") {
+      weather.rain(x, y, seconds());
+      sound.rain(view(x, y).x);
+    } else {
+      weather.shine(x, y, seconds());
+      sound.sun(view(x, y).x);
+    }
   },
 );
 const tray = createTray();
@@ -123,6 +153,7 @@ if (still !== undefined) {
       restart,
       spirit,
       tray,
+      sound,
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
       },
@@ -167,8 +198,23 @@ function draw(alpha = 1): void {
   weather.update(now);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
-  applyMood(stage.scene, forestMood(shown, Math.max(health.dusk, 1 - dawn)));
+  const dusk = Math.max(health.dusk, 1 - dawn);
+  applyMood(stage.scene, forestMood(shown, dusk));
   emblem.update(shown, now);
+  // The sound follows the same reading: the bed as thick as the forest's health, the animals in view.
+  sound.hear({
+    health: shown,
+    dusk,
+    bees: heardAnimals(bees.count, bees.x, bees.y, view, buzz),
+    munching: heardAnimals(rabbits.count, rabbits.x, rabbits.y, view, (rabbit) => rabbits.munching[rabbit]!),
+  });
+  if (heardTick !== meadow.ticks) {
+    heardTick = meadow.ticks;
+    for (const rabbit of thumps(rabbits.count, rabbits.id, rabbits.state)) {
+      const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
+      if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.thump(at.x);
+    }
+  }
   startOver.show(resting());
   trayView.show(tray.tool(performance.now()));
   const wiggling = plants.wiggling(now);
@@ -203,6 +249,7 @@ startGameLoop(
   },
   createClock(still === undefined ? tick : () => {}),
   draw,
+  (hidden) => sound.hidden(hidden),
 );
 fit();
 reader.sceneChanged(performance.now());

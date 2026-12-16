@@ -27,7 +27,13 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
   over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
   emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,
-  drooping and dropping its leaves as it wobbles), and its art factory
+  drooping and dropping its leaves as it wobbles); its sound (`sound.ts`: a looped meadow bed of wind in the grass,
+  distant birds and the insects' hum, whose layers thicken as the forest thrives and thin as it wobbles, falling to a
+  faint wind at dusk; bees buzzing and rabbits munching while they are in view, panned to their side of the screen; a
+  rabbit's thump as it comes in and as it goes hungry; soft rain, a warm bell for the sun, and a gentle chime for
+  planting; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
+  low through a soft limiter; every file CC0, listed with its source, author and licence in `sounds/manifest.json` and
+  made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
 - `packages/tablet`: running on her tablet (the toddler-safe page, the game loop that pauses while the page is hidden,
   and its entry, published to GitHub Pages).
@@ -88,3 +94,11 @@ frame without it, is as green or yellow as its pose for the health reading says,
 read off the forest edge's bushes, is as warm and bright as the mood for each reading says, in order. From the game's
 state it checks the stable run never wobbled, the others did, the collapse came only after 20 s bare and empty, and
 starting over gave a fresh, calm meadow.
+
+`node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
+user gesture, checks no audio runs before her first touch nor on its press, only from its release, then grows the
+stable, overgrazed and drought runs of seen-health on to collapse, and in each records a clip of the whole mix
+(`sound-*.webm`) and measures each layer as it plays. Each layer is checked against the health reading of the moment:
+heard just when the ambience for that health says, quieter between runs as their health says, the bed thicker when
+stable than wobbling; bees and rabbits heard while in view and silent once gone; and the audio context suspended while
+the page is hidden.
