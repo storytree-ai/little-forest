@@ -1,0 +1,48 @@
+{
+  "id": "log",
+  "kind": "log",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 1,
+    "along": "length"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "log-blender.glb",
+        "sha256": "8720a26b3e5d684bd2b662a7ea9d4e0e1f6c684ae20fc499a7118e052bc62ddb"
+      },
+      "triangles": {
+        "default": 660
+      },
+      "note": {
+        "well": "Five overlapping metaball lengths fuse into one soft trunk of 660 triangles with straight sides, and the fur roughs it just enough to read as bark; painting by place gives the near end a dark hollow and the root end a light face with a ring, and at game scale the dark hollow shows as a clear dot, so it reads as a log.",
+        "badly": "Metaballs cannot be cut flat: the ends are domes, so the light cut faces are thin crescents from the side and it looks a little like a sausage. Flat stiff end parts (the third pass) flared the ends into a bone instead, so that went back. The grooves, painted by angle face by face, come out as ragged patches on the large facets rather than clean lines.",
+        "animates": "A fallen log does not bend: no sway, every weight 0, one mesh. It moves only by its instance transform; a whole-body roll or a little bump when a rabbit hops on it works, and its round skin would roll well about x."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "log-sculta.glb",
+        "sha256": "c5bf4be839fe185457b187c006a5a391054df1d7cf31bb67b81922651769d88b"
+      },
+      "triangles": {
+        "default": 900
+      },
+      "note": {
+        "well": "Soft blobs remeshed into one trunk and cut square by a box give crisp flat ends and straight sides, closest to the kit's logs; each colour as its own shape gives clean light end discs set a little in from the rim, a ring on the root end, a hollow bored into the near end with a dark lining, and grooves that read as long stripes. At game scale its ringed ends read best of the two.",
+        "badly": "It uses all 900 triangles of the scenery ceiling against Blender's 660. Blobs set too far apart (the second pass) left a lumpy, waisted trunk, and grooves sunk too deep vanished; the grooves that show now stand a hair proud, making small notches on the top edge of the silhouette, and the hollow is shallow, more a dark ring than a hole, at most angles.",
+        "animates": "No sway: a log stands still, and the library joins its shapes into one mesh, so a whole-body roll or bump keeps them together. As the end discs and hollow are their own shapes, something peeping out of the hollow later (a moving part) would be easy to add."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta, in the look of the Stylized Pine Forest Nature Kit's fallen hollow logs (silhouette and proportion only; nothing of the kit's files)",
+  "maker": "increment_1a0726be6696",
+  "status": "accepted"
+}
