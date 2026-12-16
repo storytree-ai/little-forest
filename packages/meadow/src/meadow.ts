@@ -2,7 +2,8 @@ import { TICK_SECONDS } from "./clock.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 
 // The living meadow, headless: a square of cells, each with its grass, soil water and sunlight, and a pool of the
-// flowers she plants, each with its health. Her rain and sun move the water; too much or too little of it, held for a
+// flowers she plants and the ones they seed, each with its health. A bloom sets seed, faster the more bees visit it,
+// and its seed sprouts on free, comfortable ground nearby in the glade. Her rain and sun move the water; too much or too little of it, held for a
 // while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
 // read every cell. It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -64,6 +65,33 @@ export const CRACK_AFTER = 6;
 export const HEALTH_LOSS = 1 / 30;
 export const HEALTH_GAIN = 1 / 10;
 
+// The glade: the middle of the meadow, ringed by the forest edge, GLADE_HALF cells either side of its middle. Flowers
+// spread only inside it.
+export const GLADE_HALF = 5;
+// A bloom sets seed at SEED_RATE a second on its own, and up to 1 + POLLINATION_MOST times that as bees visit it: the
+// benefit saturates with its recent visits, 1 + b*V/(V + h) (Holland and DeAngelis), so the loop climbs then levels.
+// A visit counts 1, fading at POLLEN_FADE a second.
+export const SEED_RATE = 1 / 150;
+export const POLLINATION_MOST = 3;
+export const POLLINATION_HALF = 0.5;
+export const POLLEN_FADE = 1 / 30;
+// A set seed lands SPROUT_NEAR to SPROUT_FAR cells from its flower, and takes only on comfortable ground in the glade
+// with no flower within SPROUT_SPACING: the glade's room is what finally holds the spread.
+export const SPROUT_NEAR = 0.8;
+export const SPROUT_FAR = 2;
+export const SPROUT_SPACING = 1.1;
+
+// How much faster a bloom with this many recent visits sets seed.
+export function pollinationBoost(visits: number): number {
+  return 1 + (POLLINATION_MOST * visits) / (visits + POLLINATION_HALF);
+}
+
+// The glade of a meadow this many cells a side: a square of cells from min to max on both axes.
+export function glade(size: number): { min: number; max: number } {
+  const half = Math.min(GLADE_HALF, size / 2);
+  return { min: size / 2 - half, max: size / 2 + half };
+}
+
 // What is harming a plant, or last harmed it while it is still recovering.
 export const HEALTHY = 0;
 export const DROWNING = 1;
@@ -95,7 +123,12 @@ export interface Meadow {
   readonly flowerGrowth: Float32Array;
   // 1 is healthy; a plant at none has died and is gone from the pool (the last plant takes its index).
   readonly flowerHealth: Float32Array;
+  // Each flower's recent bee visits, fading, and its progress toward setting its next seed (0..1).
+  readonly flowerPollen: Float32Array;
+  readonly flowerSeed: Float32Array;
   readonly flowerCount: number;
+  // Where flowers spread: cells from min to max on both axes.
+  readonly glade: { min: number; max: number };
   readonly ticks: number;
   tick(): void;
   // What a cell's water and sun let its grass grow to.
@@ -108,6 +141,8 @@ export interface Meadow {
   // What is harming the flower, or last harmed it while it recovers; HEALTHY at full health.
   harm(flower: number): Harm;
   // Rain falls on a disc around (x, y); sun shines on one, drying and warming it.
+  // A bee visits the flower.
+  pollinate(flower: number): void;
   rain(x: number, y: number): void;
   shine(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
@@ -130,6 +165,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const flowerGrowth = new Float32Array(maxFlowers);
   const flowerHealth = new Float32Array(maxFlowers);
   const flowerHarm = new Uint8Array(maxFlowers);
+  const flowerPollen = new Float32Array(maxFlowers);
+  const flowerSeed = new Float32Array(maxFlowers);
+  const bounds = glade(size);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
   let ticks = 0;
@@ -192,13 +230,25 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
         flowerHealth[flower] = Math.min(1, flowerHealth[flower]! + HEALTH_GAIN * TICK_SECONDS);
         if (flowerHealth[flower] === 1) flowerHarm[flower] = HEALTHY;
       }
+      flowerPollen[flower] = flowerPollen[flower]! * (1 - POLLEN_FADE * TICK_SECONDS);
+    }
+    // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
+    const blooms = flowerCount;
+    for (let flower = 0; flower < blooms; flower += 1) {
+      if (stage(flower) !== BLOOM || harmed(flower)) continue;
+      flowerSeed[flower] = flowerSeed[flower]! + SEED_RATE * pollinationBoost(flowerPollen[flower]!) * TICK_SECONDS;
+      if (flowerSeed[flower]! < 1) continue;
+      flowerSeed[flower] = flowerSeed[flower]! - 1;
+      const turn = random() * Math.PI * 2;
+      const away = SPROUT_NEAR + random() * (SPROUT_FAR - SPROUT_NEAR);
+      sprout(flowerX[flower]! + Math.cos(turn) * away, flowerY[flower]! + Math.sin(turn) * away);
     }
     // The dead are gone: the last flower takes each one's place, so the pool stays packed.
     let removed = false;
     for (let flower = flowerCount - 1; flower >= 0; flower -= 1) {
       if (flowerHealth[flower]! > 0) continue;
       flowerCount -= 1;
-      for (const column of [flowerX, flowerY, flowerGrowth, flowerHealth, flowerHarm]) column[flower] = column[flowerCount]!;
+      for (const column of [flowerX, flowerY, flowerGrowth, flowerHealth, flowerHarm, flowerPollen, flowerSeed]) column[flower] = column[flowerCount]!;
       removed = true;
     }
     if (removed) flowers.rebuild(flowerCount, flowerX, flowerY);
@@ -214,6 +264,35 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
         if (distance <= radius) apply(j * size + i, 1 - (0.5 * distance) / radius);
       }
     }
+  }
+
+  function harmed(flower: number): boolean {
+    return flowerHarm[flower] !== HEALTHY;
+  }
+
+  // A seed takes at (x, y) only on comfortable, free ground in the glade.
+  function sprout(x: number, y: number): void {
+    if (x < bounds.min || y < bounds.min || x >= bounds.max || y >= bounds.max) return;
+    const cell = cellAt(x, y);
+    if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1) return;
+    let crowded = false;
+    flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
+    if (!crowded) add(x, y);
+  }
+
+  function add(x: number, y: number): number {
+    if (!onMeadow(x, y) || flowerCount === maxFlowers) return -1;
+    const flower = flowerCount;
+    flowerX[flower] = x;
+    flowerY[flower] = y;
+    flowerGrowth[flower] = 0;
+    flowerHealth[flower] = 1;
+    flowerHarm[flower] = HEALTHY;
+    flowerPollen[flower] = 0;
+    flowerSeed[flower] = 0;
+    flowerCount += 1;
+    flowers.rebuild(flowerCount, flowerX, flowerY);
+    return flower;
   }
 
   function stage(flower: number): FlowerStage {
@@ -234,6 +313,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     flowerY,
     flowerGrowth,
     flowerHealth,
+    flowerPollen,
+    flowerSeed,
+    glade: bounds,
     get flowerCount() {
       return flowerCount;
     },
@@ -247,20 +329,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const cell = cellAt(x, y);
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - amount);
     },
-    plant(x, y) {
-      if (!onMeadow(x, y) || flowerCount === maxFlowers) return -1;
-      const flower = flowerCount;
-      flowerX[flower] = x;
-      flowerY[flower] = y;
-      flowerGrowth[flower] = 0;
-      flowerHealth[flower] = 1;
-      flowerHarm[flower] = HEALTHY;
-      flowerCount += 1;
-      flowers.rebuild(flowerCount, flowerX, flowerY);
-      return flower;
-    },
+    plant: add,
     stage,
     harm: (flower) => flowerHarm[flower] as Harm,
+    pollinate(flower) {
+      if (flower >= 0 && flower < flowerCount) flowerPollen[flower] = flowerPollen[flower]! + 1;
+    },
     rain(x, y) {
       disc(x, y, RAIN_RADIUS, (cell, share) => (water[cell] = Math.min(1, water[cell]! + RAIN_WATER * share)));
     },

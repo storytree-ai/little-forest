@@ -1,7 +1,5 @@
 import {
-  BufferAttribute,
   CircleGeometry,
-  Color,
   ConeGeometry,
   IcosahedronGeometry,
   type BufferGeometry,
@@ -18,6 +16,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
+import { coloured } from "./shapes.ts";
 
 // The forest spirit as drawn: a little child-like spirit, a pale round head with a leaf sprouting from it over a soft
 // teardrop body, two dark eyes turned toward the camera, and a shadow on the ground under it so she can see how high
@@ -93,16 +92,4 @@ function onHead(face: Vector3, side: Vector3, dx: number, y: number, radius: num
   const out = Math.sqrt(Math.max(0, HEAD ** 2 - dx ** 2 - (y - HEAD_AT) ** 2));
   const at = new Vector3().addScaledVector(side, dx).addScaledVector(face, out);
   return new IcosahedronGeometry(radius, 0).translate(at.x, y, at.z);
-}
-
-// One flat colour over a part, as the game's toon material reads it, with no sway (the spirit moves whole).
-function coloured(geometry: BufferGeometry, hex: string): BufferGeometry {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  flat.deleteAttribute("uv");
-  flat.computeVertexNormals();
-  const { r, g, b } = new Color(hex);
-  const count = flat.getAttribute("position").count;
-  flat.setAttribute("color", new BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => [r, g, b][i % 3]!), 3));
-  flat.setAttribute("sway", new BufferAttribute(new Float32Array(count), 1));
-  return flat;
 }
