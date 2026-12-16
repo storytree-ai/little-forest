@@ -1,16 +1,18 @@
 // What pnpm art render shoots for an asset, how a view lays a row out and how a herd is spread: the stage renderer's
 // plain arithmetic, which the tests can hold without a browser.
 
-// Each tool's version alone, then both side by side, then, for an asset with growth states, every state of both, then
-// the drawn version beside the line-up.
+// Each tool's version alone (and, for an asset with growth states, every state of it beside the rabbit), then both
+// side by side, then, for an asset with growth states, every state of both, then the drawn version beside the line-up.
 const VERSION_VIEWS = ["close", "game", "silhouette", "herd", "hop"] as const;
 const TOOLS = ["blender", "sculta"] as const;
 
 /** Each shot's query and its file in the asset's renders/ folder. */
 export function renderShots(id: string, states: string[]): { query: string; file: string }[] {
-  const both = ["beside-close", "beside-game", ...(states.length > 1 ? ["states-close", "states-game"] : []), "lineup"];
+  const growing = states.length > 1;
+  const alone = growing ? [...VERSION_VIEWS, "growth"] : VERSION_VIEWS;
+  const both = ["beside-close", "beside-game", ...(growing ? ["states-close", "states-game"] : []), "lineup"];
   return [
-    ...TOOLS.flatMap((tool) => VERSION_VIEWS.map((view) => ({ query: `view=${view}&id=${id}&tool=${tool}`, file: `${id}-${tool}-${view}.png` }))),
+    ...TOOLS.flatMap((tool) => alone.map((view) => ({ query: `view=${view}&id=${id}&tool=${tool}`, file: `${id}-${tool}-${view}.png` }))),
     ...both.map((view) => ({ query: `view=${view}&id=${id}`, file: `${id}-${view}.png` })),
   ];
 }
@@ -25,6 +27,13 @@ export function rowAlong(widths: number[], gap: number): { centres: number[]; to
     return centre;
   });
   return { centres, total };
+}
+
+/** The growth view's row, left to right: every state of the asset in its order, then the rabbit, for scale. */
+export function growthRow<T extends { id: string; states: string[] }>(subject: T, rabbit: T | undefined): { record: T; state: string }[] {
+  const row = subject.states.map((state) => ({ record: subject, state }));
+  if (rabbit !== undefined && rabbit.id !== subject.id) row.push({ record: rabbit, state: rabbit.states[0]! });
+  return row;
 }
 
 export type Spread = "meadow" | "scatter";

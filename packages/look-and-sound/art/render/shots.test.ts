@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { herdOf, meadowSpread, renderShots, rowAlong } from "./shots.ts";
+import { growthRow, herdOf, meadowSpread, renderShots, rowAlong } from "./shots.ts";
 
 const files = (states: string[]) => renderShots("flower", states).map((shot) => shot.file);
 const query = (file: string) => renderShots("flower", ["seedling", "bloom"]).find((shot) => shot.file === file)?.query;
@@ -13,9 +13,15 @@ test("an asset with growth states is rendered in its states view, close up and a
   assert.equal(query("flower-states-game.png"), "view=states-game&id=flower");
 });
 
+test("an asset with growth states gets a growth view of each version, beside the rabbit", () => {
+  assert.ok(files(["seedling", "bloom"]).includes("flower-blender-growth.png"));
+  assert.ok(files(["seedling", "bloom"]).includes("flower-sculta-growth.png"));
+  assert.equal(query("flower-sculta-growth.png"), "view=growth&id=flower&tool=sculta");
+});
+
 test("an asset of one state has no states view, and keeps every view it had", () => {
   const one = files(["default"]);
-  assert.ok(!one.some((file) => file.includes("states")));
+  assert.ok(!one.some((file) => file.includes("states") || file.includes("growth")));
   assert.deepEqual(one, [
     ...["blender", "sculta"].flatMap((tool) => ["close", "game", "silhouette", "herd", "hop"].map((view) => `flower-${tool}-${view}.png`)),
     "flower-beside-close.png",
@@ -28,6 +34,23 @@ test("a row lays things left to right by their widths, a gap apart, centred on t
   const row = rowAlong([1, 2, 1], 0.5);
   assert.equal(row.total, 5);
   assert.deepEqual(row.centres, [-2, 0, 2]);
+});
+
+const bunny = { id: "rabbit", states: ["default"] };
+const tree = { id: "round-tree", states: ["sapling", "young", "grown"] };
+
+test("the growth row is every state in order, then the rabbit for scale", () => {
+  assert.deepEqual(growthRow(tree, bunny), [
+    { record: tree, state: "sapling" },
+    { record: tree, state: "young" },
+    { record: tree, state: "grown" },
+    { record: bunny, state: "default" },
+  ]);
+});
+
+test("the rabbit's own growth row does not stand it beside itself", () => {
+  assert.deepEqual(growthRow(bunny, bunny), [{ record: bunny, state: "default" }]);
+  assert.equal(growthRow(tree, undefined).length, 3);
 });
 
 const rabbit = { category: "animal" };

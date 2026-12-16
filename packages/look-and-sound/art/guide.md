@@ -52,8 +52,8 @@ outside tool, nothing of it ships) and headless Chrome.
    plants its grass; an animal scattered), and at five moments of a hop with its sway at full swing (a plant: its
    sway at full swing one way, at rest and the other way); both versions side by side, close up and at game scale;
    for an asset with growth states, every state in a row at true relative size, Blender's row above Sculta's, close
-   up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`); and the drawn one beside the line-up. Open
-   the pictures and look.
+   up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`), and each version's states in a row beside
+   the rabbit (`<id>-<tool>-growth.png`); and the drawn one beside the line-up. Open the pictures and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.
