@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { Color } from "three";
 
+import { SPIRIT_KIND } from "../../src/forest-spirit.ts";
 import { buildMeadowStage } from "../../src/meadow-stage.ts";
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, type AssetRecord, type Tool } from "./checks.ts";
 import { accessor, parseGlb, writeGlb } from "./glb.ts";
@@ -221,4 +222,8 @@ test("the palette's meadow greens are the meadow stage's own", () => {
     return key(green.r, green.g, green.b);
   }));
   assert.deepEqual(palette, ground);
+});
+
+test("the style sheet sizes the forest spirit under the kind the game draws it by, so the record check binds it", () => {
+  assert.deepEqual(factory.style.sizes[SPIRIT_KIND], { cells: 0.7, along: "height" });
 });
