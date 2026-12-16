@@ -1,0 +1,19 @@
+# The boulder in Sculta: the same parts, sizes and colours as make.py. One round, friendly stone sitting in the grass,
+# a soft, slightly flattened lump with a few broad facets, lighter on top and darker underneath.
+#   pnpm art make boulder sculta
+# One stone, joined, remeshed and decimated to a few broad facets, then cut by height into three shades, so the bands
+# meet on the stone's own surface rather than one shape stuck on the next. Modelled in cells about 0.5 long; the
+# library fits it to 0.5 cells. A stone does not bend: no sway.
+
+# The body: broad, a little longer than wide and lower than both, with a shoulder rising off-centre and a low haunch to
+# the other side, so it is lopsided like a real stone rather than an egg.
+_rock = union([blob(0.22, 0.17, 0.17, 0, 0, 0.16),
+               blob(0.13, 0.12, 0.10, 0.06, 0.03, 0.23),
+               blob(0.12, 0.11, 0.09, -0.10, -0.04, 0.11)])
+  | remesh(voxel_size=0.012)
+  | decimate(faces=90)
+
+# Lit on top, where the sun falls; warm grey round its sides; shadowed underneath.
+top = _rock | intersect(box(1, 1, 0.5, z0=0.29)) | flat() | paint("stone-light")
+stone = _rock | intersect(box(1, 1, 0.24, z0=0.05)) | flat() | paint("stone")
+foot = _rock | intersect(box(1, 1, 0.5, z0=-0.45)) | flat() | paint("stone-dark")
