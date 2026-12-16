@@ -25,8 +25,11 @@ outside tool, nothing of it ships) and headless Chrome.
    the line-up's reference: read its `make.py` and `make.sculta`.
 2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
    place vertices by hand.
-   - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part, `fuse()`, `fur(...)`,
-     `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)` of `finish(...)`.
+   - `lf.Model(<id>, category=<category>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part,
+     `fuse()`, `fur(...)`, `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)`
+     of `finish(...)`.
+   - `decimate()` keeps the skin under the category's ceiling, leaving room for a face's details (two eyes, their
+     shines, a nose); `finish()` refuses a state over the ceiling. More details than that: `decimate(room=...)`.
    - Growth states: one `Model` per state, exported together: `lf.export(path, {"seedling": a.finish(), ...})`.
 3. **Make it in Sculta**, `assets/<id>/make.sculta`, on the shared library (`sculta/lf_art.sculta`, and
    `sculta/lf_art.ts`, whose header says what it adds), from the same parts, sizes and colours. Never place vertices
