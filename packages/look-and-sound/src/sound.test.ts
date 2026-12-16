@@ -60,8 +60,14 @@ function fakeContext(): FakeContext {
         loopStart: 0,
         loopEnd: 0,
         playbackRate: param(),
+        played: false,
         start() {
+          source.played = true;
           context.started.push(source);
+        },
+        // As real Web Audio: a source cannot be told to stop before it has been started.
+        stop() {
+          if (!source.played) throw new DOMException("cannot call stop without calling start first", "InvalidStateError");
         },
       };
       return source;
@@ -154,6 +160,27 @@ test("3.3 the soundscape sets its layers from the forest's health", async () => 
   assert.deepEqual(thriving.ambience, ambience(0.95, 0));
   assert.deepEqual(sound.levels.ambience, ambience(0.35, 0));
   assert.ok(context.started.filter((source) => source.loop).length >= 3, "the meadow bed loops, layer by layer");
+});
+
+test("rain with the sound on plays, and the game goes on: its timed cue is started before it is told to stop", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  const before = context.started.length;
+  assert.doesNotThrow(() => sound.rain(0.5));
+  assert.equal(context.started.length, before + 1, "the rain is heard");
+});
+
+test("a sound fault never reaches the game: a one-shot that the audio refuses is left out quietly", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  context.createBufferSource = () => {
+    throw new Error("the audio refused");
+  };
+  for (const cue of [sound.plant, sound.wiggle, sound.thump, sound.rain, sound.sun]) assert.doesNotThrow(() => cue(0));
 });
 
 // The camera's view: a point in the meadow to screen x and y, -1 to 1 across the view.
