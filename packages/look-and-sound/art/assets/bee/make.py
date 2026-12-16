@@ -26,13 +26,14 @@ for side in (1, -1):
 for x, radius in ((0.01, 0.27), (-0.19, 0.265)):
     bee.detail("band", (x, 0, 0.27), (0.065, radius, radius), "bee-stripe")
 
-# Two small rounded wings standing up off the back, a little apart.
+# Two small rounded wings standing up off the back, a little apart: the moving part "wings" (asset.json's parts), their
+# own mesh where they sit on the back, so the game can flap them by transform.
 WINGS = [((-0.10, 0.13 * side, 0.62), (0.13, 0.025, 0.18)) for side in (1, -1)]
 for centre, radii in WINGS:
-    bee.detail("wing", centre, radii, "wing")
+    bee.detail("wing", centre, radii, "wing", part="wings")
 
 
-# The wings flutter by their sway: still at the root, most at the tip. The body moves by its instance transform.
+# The wings also sway: still at the root, most at the tip. The body moves by its instance transform.
 def wings(part, point):
     for (cx, cy, cz), (rx, ry, rz) in WINGS:
         if ((point.x - cx) / rx) ** 2 + ((point.y - cy) / ry) ** 2 + ((point.z - cz) / rz) ** 2 < 1.1:

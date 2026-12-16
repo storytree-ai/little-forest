@@ -41,6 +41,12 @@ outside tool, nothing of it ships) and headless Chrome.
    - What bends: a `#| sway <parts> <axis> <from> <to>` line. Growth states: `group("<state>")` on each part.
    - Sculta has no metaballs: each colour is its own shape, overlapping the next. The library fits, grounds and
      centres it and writes the GLB, as Blender's does.
+   - **Moving parts.** Something the game will move on its own, as a bee's wings, is a named moving part: list it in
+     `asset.json` as `"parts": ["wings"]` (lowercase names), give its Blender details `part="wings"`
+     (`detail(..., part="wings")`), and make it one named part `wings = ...` in Sculta. Each library writes it as its
+     own mesh, `<state>-<part>` (`default-wings`), where it sits on the body: fitted, grounded and centred together
+     with its state, never on its own. The checks hold a state with its parts (one ceiling, one size, one ground) and
+     fail a mesh that is neither. The bee (`assets/bee/`) is the worked example.
 4. **In both**: colours by palette name only, sizes from the style sheet's table only. Write
    `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `drawn`, `versions`,
    `licence`, `maker` naming your increment, `status`), then `pnpm art make <id>`, which makes both versions,
@@ -81,4 +87,6 @@ outside tool, nothing of it ships) and headless Chrome.
 
 `src/art-kinds.ts` finds every `assets/*/asset.json` by Vite's glob, so adding your folder is all it takes. A kind
 with an accepted asset is drawn from its `drawn` version's GLB, one InstancedMesh per kind and state, in the game's
-toon material; a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset.
+toon material; a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset. Each
+moving part is drawn as its own InstancedMesh riding on its body's (`userData.parts.<part>`), taking the body's
+instances, so it goes wherever the body goes; how it moves on its own is the game's.

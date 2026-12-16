@@ -5,6 +5,9 @@
 //
 // Each kind and state is drawn as one InstancedMesh in the game's MeshToonMaterial with the ground's light ramp:
 // animals move by their instance transforms, and plants sway in the vertex shader by each vertex's _SWAY weight.
+// A named moving part (asset.json's "parts", a bee's wings) is its GLB's own mesh, "<state>-<part>": drawn as its own
+// InstancedMesh, a child of the body's that takes its instances (their matrices, colours and count) from the body, so
+// it goes wherever the body goes and can be moved on its own by its transform.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -30,14 +33,17 @@ export interface ArtRecord {
   drawn: ArtTool;
   versions: Record<ArtTool, { glb: { file: string; sha256: string }; triangles: Record<string, number> }>;
   status: "draft" | "accepted";
+  /** Named moving parts, each its own mesh "<state>-<part>" in the body's frame. */
+  parts?: string[];
 }
 
 export interface ArtKinds {
-  /** Whether a kind is drawn from an accepted asset (in any state). */
-  has(kind: string): boolean;
-  /** The kind's geometry in a state: its asset's, or the placeholder's. */
+  /** Whether a kind is drawn from an accepted asset (in any state, or in the state named). */
+  has(kind: string, state?: string): boolean;
+  /** The kind's geometry in a state (its body, without its moving parts): its asset's, or the placeholder's. */
   geometry(kind: string, state: string, placeholder: () => BufferGeometry): BufferGeometry;
-  /** One InstancedMesh of count things of a kind and state, in the toon material with the given light ramp. */
+  /** One InstancedMesh of count things of a kind and state, in the toon material with the given light ramp. Each of
+   * the state's moving parts rides on it as a child InstancedMesh following its instances, in userData.parts by name. */
   draw(kind: string, state: string, count: number, placeholder: () => BufferGeometry, ramp: Texture): InstancedMesh;
   /** Move the sway on, in seconds of the game's clock. */
   tick(seconds: number): void;
@@ -84,6 +90,7 @@ function pairSources(records: Record<string, ArtRecord>, glbs: Record<string, st
 /** The seam over the given assets' GLBs: one merged geometry per kind and state. */
 export async function loadArtKinds(assets: { record: ArtRecord; glb: ArrayBuffer }[]): Promise<ArtKinds> {
   const geometries = new Map<string, BufferGeometry>();
+  const moving = new Map<string, Map<string, BufferGeometry>>();
   const loader = new GLTFLoader();
   for (const { record, glb } of assets) {
     const gltf = await loader.parseAsync(glb, "");
@@ -96,19 +103,37 @@ export async function loadArtKinds(assets: { record: ArtRecord; glb: ArrayBuffer
         if (child instanceof Mesh) parts.push(gameGeometry(child.geometry as BufferGeometry, child));
       });
       geometries.set(key(record.kind, state), parts.length === 1 ? parts[0]! : mergeGeometries(parts)!);
+      const own = new Map<string, BufferGeometry>();
+      for (const part of record.parts ?? []) {
+        const mesh = gltf.scene.getObjectByName(`${state}-${part}`);
+        if (mesh instanceof Mesh) own.set(part, gameGeometry(mesh.geometry as BufferGeometry, mesh));
+      }
+      moving.set(key(record.kind, state), own);
     }
   }
 
   const materials = new Map<Texture, MeshToonMaterial>();
   const time = { value: 0 };
   return {
-    has: (kind) => [...geometries.keys()].some((name) => name.startsWith(`${kind}/`)),
+    has: (kind, state) => (state === undefined ? [...geometries.keys()].some((name) => name.startsWith(`${kind}/`)) : geometries.has(key(kind, state))),
     geometry: (kind, state, placeholder) => geometries.get(key(kind, state)) ?? placeholder(),
     draw(kind, state, count, placeholder, ramp) {
       const fromAsset = geometries.get(key(kind, state));
       if (!materials.has(ramp)) materials.set(ramp, toonMaterial(ramp, time));
       const mesh = new InstancedMesh(fromAsset ?? placeholder(), materials.get(ramp)!, count);
       mesh.userData.fromAsset = fromAsset !== undefined;
+      mesh.userData.parts = {};
+      for (const [name, geometry] of moving.get(key(kind, state)) ?? []) {
+        const part = new InstancedMesh(geometry, mesh.material, 0);
+        // The body's instances are the part's: whatever the game sets on the body, the part follows.
+        Object.defineProperty(part, "count", { get: () => mesh.count });
+        Object.defineProperty(part, "instanceMatrix", { get: () => mesh.instanceMatrix });
+        Object.defineProperty(part, "instanceColor", { get: () => mesh.instanceColor });
+        part.frustumCulled = false;
+        part.name = name;
+        mesh.add(part);
+        mesh.userData.parts[name] = part;
+      }
       return mesh;
     },
     tick(seconds) {

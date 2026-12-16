@@ -9,7 +9,7 @@ import { Color } from "three";
 
 import { SPIRIT_KIND } from "../../src/forest-spirit.ts";
 import { buildMeadowStage } from "../../src/meadow-stage.ts";
-import { checkAsset, findAssets, loadFactory, sha256, TOOLS, type AssetRecord, type Tool } from "./checks.ts";
+import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./checks.ts";
 import { accessor, parseGlb, writeGlb } from "./glb.ts";
 
 const art = fileURLToPath(new URL("..", import.meta.url));
@@ -239,4 +239,41 @@ test("a layout must name the asset's own states and give each a pitch", () => {
   fails({ ...record.layout, pitch: { ...record.layout!.pitch, gap: 0 } });
   const { corner: _, ...cornerless } = record.layout!;
   fails(cornerless);
+});
+
+// The bee's wings are a named moving part (asset.json's "parts"): each its own mesh, "<state>-<part>", in the body's
+// frame, so the game can move them by transform.
+function bee(): Asset {
+  const folder = path.join(art, "assets", "bee");
+  const record = JSON.parse(readFileSync(path.join(folder, "asset.json"), "utf8")) as AssetRecord;
+  const glbs = Object.fromEntries(TOOLS.map((tool) => [tool, new Uint8Array(readFileSync(path.join(folder, record.versions[tool].glb.file)))]));
+  return { record, glbs };
+}
+
+test("the bee carries its wings as a named part, their own mesh in both tools' versions", () => {
+  const { record, glbs } = bee();
+  assert.deepEqual(record.parts, ["wings"]);
+  for (const tool of TOOLS) assert.deepEqual(Object.keys(triangleCounts(glbs[tool]!)).sort(), ["default", "default-wings"], tool);
+});
+
+test("a state is held together with its parts: the ceiling is over both", () => {
+  const { record, glbs } = bee();
+  for (const tool of TOOLS) {
+    const body = record.versions[tool].triangles.default!;
+    const tight = { ...factory, style: { ...factory.style, ceilings: { ...factory.style.ceilings, animal: body + 1 } } };
+    const problems = checkAsset({ id: "bee", record, glbs }, tight);
+    assert.ok(problems.some((problem) => problem.startsWith(`budget: bee (${tool}):`)), `${tool}: the body alone fits, with its wings it does not: ${problems.join(" | ")}`);
+  }
+});
+
+test("a mesh that is neither a state nor one of the asset's named parts fails, and so does a part named nowhere", () => {
+  const { record, glbs } = bee();
+  const without = checkAsset({ id: "bee", record: { ...record, parts: undefined }, glbs }, factory);
+  for (const tool of TOOLS) assert.ok(without.some((problem) => problem.startsWith(`states: bee (${tool}):`)), without.join(" | "));
+  const extra = checkAsset({ id: "bee", record: { ...record, parts: ["wings", "tail"] }, glbs }, factory);
+  for (const tool of TOOLS) assert.ok(extra.some((problem) => problem.startsWith(`states: bee (${tool}):`)), extra.join(" | "));
+  const clash = checkAsset({ id: "bee", record: { ...record, states: ["default", "default-wings"] }, glbs }, factory);
+  assert.ok(clash.some((problem) => problem.startsWith("record:")), clash.join(" | "));
+  const odd = checkAsset({ id: "bee", record: { ...record, parts: ["Wings!"] }, glbs }, factory);
+  assert.ok(odd.some((problem) => problem.startsWith("record:")), odd.join(" | "));
 });

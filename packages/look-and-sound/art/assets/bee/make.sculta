@@ -26,7 +26,8 @@ shines = [blob(0.012, 0.018, 0.018, 0.405, 0.094, 0.39), blob(0.012, 0.018, 0.01
 cheeks = [blob(0.022, 0.04, 0.024, 0.365, 0.14, 0.26), blob(0.022, 0.04, 0.024, 0.365, -0.14, 0.26)]
   | decimate(faces=30) | flat() | paint("cheek-blush")
 
-# Two small rounded wings standing up off the back, a little apart: their own named part.
+# Two small rounded wings standing up off the back, a little apart: the moving part "wings" (asset.json's parts),
+# their own mesh where they sit on the back, so the game can flap them by transform.
 wings = [blob(0.13, 0.025, 0.18, -0.10, 0.13, 0.62), blob(0.13, 0.025, 0.18, -0.10, -0.13, 0.62)]
   | decimate(faces=160) | flat() | paint("wing")
 

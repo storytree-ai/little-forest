@@ -36,13 +36,14 @@ const SHINE = linear("shine");
 
 // A GLB as Sculta writes one: Y-up, in the script's units (here twice the rabbit's size and off to one side), one
 // node per named part with a u16 colour, parts sharing a mesh by a node translation, all in state "default".
-function sculptedRabbit(colour = FAWN): ReturnType<typeof parseGlb> {
+function sculptedRabbit(colour = FAWN, ears = false): ReturnType<typeof parseGlb> {
   const parts: { name: string; at: number[]; radius: number[]; colour: number[] }[] = [
     { name: "fur", at: [0.3, 0.6, -0.1], radius: [0.8, 0.5, 0.4], colour },
     { name: "cream", at: [0.5, 0.3, -0.1], radius: [0.4, 0.3, 0.3], colour: CREAM },
     { name: "eye_l", at: [1.0, 0.8, -0.25], radius: [0.06, 0.06, 0.06], colour: EYE },
     { name: "eye_r", at: [1.0, 0.8, 0.05], radius: [0.06, 0.06, 0.06], colour: EYE },
     { name: "shines", at: [1.06, 0.84, -0.1], radius: [0.02, 0.02, 0.02], colour: SHINE },
+    ...(ears ? [{ name: "ears", at: [0.7, 1.3, -0.1], radius: [0.1, 0.3, 0.15], colour }] : []),
   ];
   const json: Gltf = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [{ byteLength: 0 }] };
   const chunks: Uint8Array[] = [];
@@ -75,7 +76,7 @@ function sculptedRabbit(colour = FAWN): ReturnType<typeof parseGlb> {
 }
 
 // The rabbit's record, its versions' hash and triangles those of glb when given.
-function record(glb?: Uint8Array): AssetRecord {
+function record(glb?: Uint8Array, parts?: string[]): AssetRecord {
   const version = {
     make: "make.sculta",
     glb: { file: "rabbit-sculta.glb", sha256: glb ? sha256(glb) : "" },
@@ -93,6 +94,7 @@ function record(glb?: Uint8Array): AssetRecord {
     licence: "test",
     maker: "test",
     status: "draft",
+    ...(parts ? { parts } : {}),
   };
 }
 
@@ -135,4 +137,24 @@ test("facets() parts are sized by the facet area, and give way alike at the cate
   const fixed = 3 * 8;
   assert.ok(capped.fur! + capped.cream! + fixed <= factory.style.ceilings.animal, "under the animal ceiling");
   assert.ok(capped.fur! + capped.cream! + fixed > factory.style.ceilings.animal - 3, "using what the ceiling allows");
+});
+
+test("a named moving part is its own mesh in the body's frame, not grounded or centred on its own, and passes the checks", () => {
+  const whole = parseGlb(finish(sculptedRabbit(FAWN, true), SCRIPT, record(), factory));
+  const glb = finish(sculptedRabbit(FAWN, true), SCRIPT, record(undefined, ["ears"]), factory);
+  const parsed = parseGlb(glb);
+  assert.deepEqual(stateMeshes(parsed).map((mesh) => mesh.name), ["default", "default-ears"]);
+  assert.deepEqual(checkAsset({ id: "rabbit", record: record(glb, ["ears"]), glbs: { sculta: glb, blender: glb } }, factory), []);
+
+  // The body and its ears together are where the whole rabbit, made without parts, is: the same fit, the same shift.
+  const points = (meshes: ReturnType<typeof stateMeshes>) =>
+    meshes.flatMap((mesh) => mesh.positions.flatMap((position) => Array.from({ length: position.count }, (_, i) => [0, 1, 2].map((c) => position.get(i, c).toFixed(5)).join(",")))).sort();
+  assert.deepEqual(points(stateMeshes(parsed)), points(stateMeshes(whole)));
+  const ears = stateMeshes(parsed)[1]!.positions[0]!;
+  const low = Math.min(...Array.from({ length: ears.count }, (_, i) => ears.get(i, 1)));
+  assert.ok(low > 0.1, `the ears sit up on the head (lowest at ${low.toFixed(3)}), not stood on the ground`);
+});
+
+test("a part named in asset.json that the script does not make is refused", () => {
+  assert.throws(() => finish(sculptedRabbit(), SCRIPT, record(undefined, ["ears"]), factory), /part "ears"/);
 });

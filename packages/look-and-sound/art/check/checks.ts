@@ -34,6 +34,10 @@ export interface AssetRecord {
   licence: string;
   maker: string;
   status: "draft" | "accepted";
+  /** Named moving parts (a bee's "wings"): each its own mesh, "<state>-<part>", in each state it belongs to, placed
+   * in the body's frame (fitted, grounded and centred with its state, never on its own), so the game can move it by
+   * transform. A state is held together with its parts: one ceiling, one size, one ground. */
+  parts?: string[];
   /** How modular scenery tiles (render/shots.ts), so the renderer can frame a meadow with it. */
   layout?: Layout;
 }
@@ -94,6 +98,13 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   if (!(record.category in style.ceilings)) problem("record", `category "${record.category}" is not one of ${Object.keys(style.ceilings).join(", ")}`);
   if (record.status !== "draft" && record.status !== "accepted") problem("record", `status "${record.status}" is neither draft nor accepted`);
   if (!Array.isArray(record.states) || record.states.length === 0) problem("record", "it names no states");
+  if (record.parts !== undefined) {
+    if (!Array.isArray(record.parts)) problem("record", "parts is not a list of names");
+    else for (const part of record.parts) {
+      if (typeof part !== "string" || !/^[a-z]+$/.test(part)) problem("record", `part "${part}" is not a lowercase name`);
+      else if (record.states?.some((state) => record.states.includes(partMesh(state, part)))) problem("record", `part "${part}" makes a mesh name that is also a state`);
+    }
+  }
   const table = style.sizes[record.kind];
   if (table !== undefined && (table.cells !== record.size?.cells || table.along !== record.size?.along)) {
     problem("record", `the style sheet sizes a ${record.kind} at ${table.cells} cells along its ${table.along}, not ${record.size?.cells} along its ${record.size?.along}`);
@@ -139,9 +150,17 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
     return problems;
   }
 
-  // What the GLB holds: named states, one material, corner colours, nothing else.
-  const names = states.map((state) => state.name).sort();
-  if (names.join() !== [...record.states].sort().join()) problem("states", `the GLB's meshes are [${names.join(", ")}], asset.json says [${record.states.join(", ")}]`);
+  // What the GLB holds: named states and their named parts, one material, corner colours, nothing else.
+  const meshes = states;
+  const parts = record.parts ?? [];
+  const names = meshes.map((mesh) => mesh.name).sort();
+  const bodies = names.filter((name) => record.states.includes(name));
+  if (bodies.join() !== [...record.states].sort().join()) problem("states", `the GLB's states are [${bodies.join(", ")}], asset.json says [${record.states.join(", ")}]`);
+  const strays = names.filter((name) => !record.states.includes(name) && !record.states.some((state) => parts.some((part) => name === partMesh(state, part))));
+  if (strays.length > 0) problem("states", `the GLB's meshes [${strays.join(", ")}] are neither states nor named parts of one (asset.json's parts: [${parts.join(", ")}])`);
+  for (const part of parts) {
+    if (!record.states.some((state) => names.includes(partMesh(state, part)))) problem("states", `part "${part}" is in no state's meshes ("<state>-${part}")`);
+  }
   if ((gltf.images?.length ?? 0) + (gltf.textures?.length ?? 0) + (gltf.samplers?.length ?? 0) > 0) problem("textures", "it carries textures or images; colour comes from the corners only");
   const primitives = (gltf.meshes ?? []).flatMap((mesh) => mesh.primitives);
   if (primitives.some((primitive) => Object.keys(primitive.attributes).some((name) => name.startsWith("TEXCOORD")))) problem("textures", "it carries UVs; colour comes from the corners only");
@@ -154,10 +173,20 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
 
   const allowed = Object.entries(palette.colours).map(([name, hex]) => ({ name, rgb: hexToBytes(hex) }));
   const ceiling = style.ceilings[record.category];
-  for (const state of states) {
+  for (const mesh of meshes) {
+    if (version.triangles?.[mesh.name] !== trianglesOf(mesh)) problem("triangles", `mesh ${mesh.name} has ${trianglesOf(mesh)} triangles, asset.json says ${version.triangles?.[mesh.name]}`);
+  }
+  // Each state together with its parts, as the game draws it.
+  for (const body of meshes.filter((mesh) => record.states.includes(mesh.name))) {
+    const withParts = meshes.filter((mesh) => mesh === body || parts.some((part) => mesh.name === partMesh(body.name, part)));
+    const state: StateMesh = {
+      name: body.name,
+      positions: withParts.flatMap((mesh) => mesh.positions),
+      colours: withParts.flatMap((mesh) => mesh.colours),
+      triangles: withParts.flatMap((mesh) => mesh.triangles),
+    };
     const triangles = trianglesOf(state);
-    if (version.triangles?.[state.name] !== triangles) problem("triangles", `state ${state.name} has ${triangles} triangles, asset.json says ${version.triangles?.[state.name]}`);
-    if (triangles > ceiling) problem("budget", `state ${state.name} has ${triangles} triangles, over the ${record.category} ceiling of ${ceiling}`);
+    if (triangles > ceiling) problem("budget", `state ${state.name}${withParts.length > 1 ? " with its parts" : ""} has ${triangles} triangles, over the ${record.category} ceiling of ${ceiling}`);
 
     if (state.colours.some((colour) => colour === undefined)) {
       problem("colours", `state ${state.name} has a mesh with no corner colours`);
@@ -208,6 +237,11 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
     }
   }
   return problems;
+}
+
+/** A named part's mesh in a state: "default-wings". */
+export function partMesh(state: string, part: string): string {
+  return `${state}-${part}`;
 }
 
 function trianglesOf(state: StateMesh): number {
