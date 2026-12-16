@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import type { Layout } from "../render/shots.ts";
 import { parseGlb, stateMeshes, type Gltf, type StateMesh } from "./glb.ts";
 
 export type Category = "animal" | "plant" | "tree" | "scenery";
@@ -33,6 +34,8 @@ export interface AssetRecord {
   licence: string;
   maker: string;
   status: "draft" | "accepted";
+  /** How modular scenery tiles (render/shots.ts), so the renderer can frame a meadow with it. */
+  layout?: Layout;
 }
 
 export interface Palette {
@@ -98,6 +101,13 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   const versions = record.versions ?? ({} as Partial<AssetRecord["versions"]>);
   for (const tool of TOOLS) if (versions[tool] === undefined) problem("record", `it has no ${tool} version; every asset is made in both tools`);
   if (!(TOOLS as readonly string[]).includes(record.drawn)) problem("record", `drawn is "${record.drawn}", not one of ${TOOLS.join(", ")}`);
+  if (record.layout !== undefined) {
+    for (const role of ["run", "corner", "opening"] as const) {
+      const state = record.layout[role];
+      if (!record.states?.includes(state)) problem("layout", `its ${role} "${state}" is not one of its states`);
+      else if (!(record.layout.pitch?.[state]! > 0)) problem("layout", `its ${role} "${state}" has no pitch in cells`);
+    }
+  }
   if (problems.length > 0) return problems;
 
   for (const tool of TOOLS) problems.push(...checkVersion(`${id} (${tool})`, record, record.versions[tool], glbs[tool], factory));

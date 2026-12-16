@@ -18,6 +18,9 @@
 //   view=growth       every growth state of one version in a row at true relative scale, then the rabbit (its drawn
 //                     version) for scale, on the meadow
 //   view=lineup       every accepted asset (and this one) in a row at true relative scale, on the meadow
+//   view=frame        modular scenery (an asset.json with a layout): a meadow framed by its pieces, the opening at the
+//                     back, two rabbits by it, at game scale, the way the eye meets the edge
+//   view=run          modular scenery: one straight run, run, run, opening, run, run, closer, to look for seams
 //
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &state=<state> draws that state in the one-state views (the size state if none is named).
@@ -26,7 +29,7 @@ import { Box3, BufferAttribute, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, 
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { growthRow, herdOf, meadowSpread, rowAlong, seeded, type Spread } from "./shots.ts";
+import { framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, seeded, type Layout, type Piece, type Spread } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -172,6 +175,39 @@ if (view === "close" || view === "silhouette") {
   row.forEach((record, i) => at(record, right.clone().multiplyScalar(centres[i]!), QUARTER));
   const tallest = Math.max(...row.map((record) => record.size.cells));
   zoomTo(Math.max(3, total * 1.6, tallest * 3), new Vector3(0, tallest * 0.4, 0));
+} else if (view === "frame" || view === "run") {
+  const layout = (subject as ArtRecord & { layout?: Layout }).layout;
+  if (layout === undefined) throw new Error(`${id} declares no layout in its asset.json`);
+  let pieces: Piece[];
+  let shift = new Vector3();
+  if (view === "frame") {
+    pieces = framePieces(layout);
+    // The frame sits a little towards the viewer, so its far corner shows at the top of the screen.
+    shift = new Vector3(0.7, 0, 0.7);
+    const rabbitTool = records.find((record) => record.kind === "rabbit")?.drawn;
+    if (rabbitTool !== undefined) {
+      // Two rabbits coming in through the opening, for scale.
+      const rabbits = (await allArtKinds(rabbitTool)).kinds;
+      const inside = Math.min(...pieces.map((piece) => piece.x)) + 0.9;
+      const herd = rabbits.draw("rabbit", "default", 2, missing, ramp);
+      [[inside, 0.2, 0.2], [inside + 1.1, -0.7, -0.4]].forEach(([x, z, turn], i) => {
+        herd.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 0, z).add(shift), new Quaternion().setFromEuler(new Euler(0, turn!, 0)), new Vector3(1, 1, 1)));
+      });
+      stage.scene.add(herd);
+    }
+  } else {
+    const run = runPieces(layout);
+    pieces = run.pieces;
+    zoomTo(run.total * 0.82);
+  }
+  // One InstancedMesh per state, as the game draws them.
+  for (const state of new Set(pieces.map((piece) => piece.state))) {
+    const mine = pieces.filter((piece) => piece.state === state);
+    const mesh = kinds.draw(subject!.kind, state, mine.length, missing, ramp);
+    mine.forEach(({ x, z, turn }, i) => mesh.setMatrixAt(i, new Matrix4().compose(new Vector3(x, 0, z).add(shift), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1))));
+    stage.scene.add(mesh);
+  }
+  animate = (seconds) => kinds.tick(seconds);
 } else if (view === "growth") {
   // Each state as made (the GLB holds them at their true sizes), smallest first in the asset's order, then the
   // reference rabbit in its drawn version. Spaced by each one's measured footprint, since only one state is sized.
