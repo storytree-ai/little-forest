@@ -27,6 +27,9 @@ outside tool, nothing of it ships) and headless Chrome.
    place vertices by hand.
    - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part, `fuse()`, `fur(...)`,
      `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)` of `finish(...)`.
+   - `decimate()` keeps each state under its category's ceiling (from `asset.json`), counting the details already
+     added; details added after it are counted by `decimate(details=<their faces>)` (an ico sphere of
+     `subdivisions` 1 is 20 faces, 2 is 80). So a big asset needs no ceiling sums of its own.
    - Growth states: one `Model` per state, exported together: `lf.export(path, {"seedling": a.finish(), ...})`.
 3. **Make it in Sculta**, `assets/<id>/make.sculta`, on the shared library (`sculta/lf_art.sculta`, and
    `sculta/lf_art.ts`, whose header says what it adds), from the same parts, sizes and colours. Never place vertices
