@@ -6,7 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-import { renderShots } from "./shots.ts";
+import { lineupShots, renderShots } from "./shots.ts";
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
@@ -20,7 +20,7 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
   });
   try {
     const shots: { query: string; file: string }[] = request.lineup
-      ? [{ query: "view=lineup", file: path.join(art, "reference", "lineup.png") }]
+      ? lineupShots().map(({ query, file }) => ({ query, file: path.join(art, "reference", file) }))
       : renderShots(request.id!, statesOf(art, request.id!)).map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
     for (const { query, file } of shots) {
       mkdirSync(path.dirname(file), { recursive: true });
