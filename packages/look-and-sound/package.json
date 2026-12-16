@@ -10,6 +10,7 @@
     "./forest-spirit": "./src/forest-spirit.ts",
     "./weather": "./src/weather.ts",
     "./bees": "./src/bees.ts",
+    "./rabbits": "./src/rabbits.ts",
     "./forest-edge": "./src/forest-edge.ts"
   },
   "dependencies": {
