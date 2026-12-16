@@ -29,8 +29,8 @@ export const BEE_KIND = "bee";
 // Heights in cells: over a bloom's head (flowers stand about 0.8), or low and tired.
 export const FLY_HEIGHT = 1.05;
 export const HUNGRY_HEIGHT = 0.4;
-// Drawn larger than life (the asset is a quarter of a cell long), so she finds it at a glance.
-const BEE_SCALE = 1.8;
+// Drawn at its own size (the style sheet's 0.18 cells long): a little thing beside a bloom and a rabbit. It was drawn
+// 1.8 times larger than its asset, and Mick found even the asset too large (2026-12-16).
 // A well bee bobs quickly; a hungry one slowly, its nose down.
 const BOB = 0.05;
 const BOB_SPEED = 8;
@@ -51,7 +51,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number): D
   const flying = kinds.draw(BEE_KIND, "default", BEES_MOST, beeGeometry, ramp);
   const hungry = kinds.draw(BEE_KIND, "hungry", BEES_MOST, () => flying.geometry, ramp);
   const shadows = new InstancedMesh(
-    new CircleGeometry(0.14, 12).rotateX(-Math.PI / 2),
+    new CircleGeometry(0.06, 12).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
     BEES_MOST,
   );
@@ -67,8 +67,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number): D
   const at = new Vector3();
   const turn = new Quaternion();
   const euler = new Euler(0, 0, 0, "YZX");
-  const size = new Vector3().setScalar(BEE_SCALE);
-  const flat = new Vector3(1, 1, 1);
+  const unscaled = new Vector3(1, 1, 1);
 
   function place(bees: Bees, alpha: number, seconds: number): void {
     let well = 0;
@@ -80,7 +79,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number): D
       const low = bees.state[bee] === HUNGRY || bees.state[bee] === LEAVING;
       const height = low ? HUNGRY_HEIGHT + BOB * 0.6 * Math.sin(seconds * HUNGRY_BOB_SPEED + phase) : FLY_HEIGHT + BOB * Math.sin(seconds * BOB_SPEED + phase);
       turn.setFromEuler(euler.set(0, -bees.heading[bee]!, low ? DROOP : 0));
-      matrix.compose(at.set(x, height, z), turn, size);
+      matrix.compose(at.set(x, height, z), turn, unscaled);
       if (low) {
         hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
@@ -89,7 +88,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number): D
         flying.setMatrixAt(well, matrix);
         well += 1;
       }
-      shadows.setMatrixAt(bee, matrix.compose(at.set(x, 0.1, z), turn.identity(), flat));
+      shadows.setMatrixAt(bee, matrix.compose(at.set(x, 0.1, z), turn.identity(), unscaled));
     }
     flying.count = well;
     hungry.count = sad;
@@ -101,7 +100,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number): D
   return { group, flying, hungry, shadows, place };
 }
 
-// A plump little bee, a quarter of a cell long, its face at +X: a gold body with two dark bands, a dark head with
+// A plump little bee, 0.18 cells long as the style sheet sizes it, its face at +X: a gold body with two dark bands, a dark head with
 // bright eyes, and two pale wings that flutter by their sway.
 export function beeGeometry(): BufferGeometry {
   const band = (at: number) => coloured(new CylinderGeometry(0.072, 0.072, 0.025, 10).rotateZ(Math.PI / 2).translate(at, 0.08, 0), "#3a2a1a");
@@ -112,5 +111,5 @@ export function beeGeometry(): BufferGeometry {
     coloured(new IcosahedronGeometry(0.05, 1).translate(0.1, 0.09, 0), "#3a2a1a"),
     ...[-1, 1].map((side) => coloured(new IcosahedronGeometry(0.016, 0).translate(0.14, 0.1, side * 0.025), "#ffffff")),
     ...[-1, 1].map((side) => coloured(new IcosahedronGeometry(0.05, 0).scale(1, 0.25, 0.6).translate(-0.01, 0.16, side * 0.045), "#eaf4ff", 0.6)),
-  ])!;
+  ])!.scale(0.72, 0.72, 0.72);
 }

@@ -4,7 +4,7 @@
   "ceilings": { "animal": 1500, "plant": 400, "tree": 900, "scenery": 900 },
   "sizes": {
     "rabbit": { "cells": 0.75, "along": "length" },
-    "bee": { "cells": 0.25, "along": "length" },
+    "bee": { "cells": 0.18, "along": "length" },
     "spirit": { "cells": 0.7, "along": "height" },
     "flower": { "cells": 0.4, "along": "height" },
     "grass-tuft": { "cells": 0.3, "along": "height" },
