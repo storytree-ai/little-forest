@@ -1,0 +1,48 @@
+{
+  "id": "stone-heap",
+  "kind": "stone-heap",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.8,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "stone-heap-blender.glb",
+        "sha256": "bf8cfd4ac4789b3454d37cd5198b764c557648bd285654e75382c1103a99deec"
+      },
+      "triangles": {
+        "default": 252
+      },
+      "note": {
+        "well": "Four metaball parts (a big stone at the back, two leaning on it at the front and side, a pebble) fuse into one skin of 252 triangles, and painting by facing gives each stone its own light crown, so the heap reads as several stones at game scale where the boulder reads as one. Kept apart (the first pass), the stones sat as loose pebbles; just touching, they lean together.",
+        "badly": "Metaballs blend where stones touch, so the joins are soft necks rather than the kit's crisp cracks between stones; darkening the faces near two stones (the third pass) marks a crease or two but barely shows, as stone and stone-dark are close. The first pass's coarser facets made the small stones sharp, so the facets went back to four times the family's.",
+        "animates": "Stones do not bend: no sway, every weight 0, one mesh. It moves only by its instance transform; a whole-body wobble when a rabbit bumps it works, but one stone rolling off on its own would need it made as a moving part, which the fused skin does not give."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "stone-heap-sculta.glb",
+        "sha256": "36b3159a39121048471e5e45ca4c03f42a427b1ef0f1204f772744b21ec9ebd5"
+      },
+      "triangles": {
+        "default": 476
+      },
+      "note": {
+        "well": "Each stone is its own shape, decimated to a few faces and cut by height into a light crown, sides and dark foot, so where two stones meet the join is a crisp edge, as in the kit's heaps. Fewer faces per stone (the second pass) made them blockier and less like balls, nearer the kit's look.",
+        "badly": "Three bands per stone means twelve shapes and 476 triangles, about twice Blender's for the same heap, with slivers along each band edge; each crown is cut level, so a tilted stone's lit top cannot follow its tilt, and there is no rotate in the factory's blob, so the stones cannot lean as Blender's do.",
+        "animates": "No sway: stones stand still, and the library joins the twelve shapes into one mesh, so a whole-body wobble keeps them together. As each stone is already its own shape, making one a moving part (a pebble that rolls off when the rabbit hops by) would be easy."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta, in the look of the Stylized Pine Forest Nature Kit's low stone heaps (silhouette and proportion only; nothing of the kit's files)",
+  "maker": "increment_348ae29840ee",
+  "status": "accepted"
+}
