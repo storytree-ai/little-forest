@@ -5,7 +5,7 @@ import { Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import { createMeadow, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
-import { buildMeadowStage, ELEVATION_DEGREES, GROUND_CELLS, grassColour, RABBIT_CELLS } from "./meadow-stage.ts";
+import { buildMeadowStage, CRACKED_COLOUR, ELEVATION_DEGREES, GROUND_CELLS, grassColour, PUDDLE_COLOUR, RABBIT_CELLS } from "./meadow-stage.ts";
 
 const SCREENS: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
@@ -112,4 +112,22 @@ test("the grass field wears its biomass: greener when lush, paler when grazed or
   assert.ok(lightness[0]! > lightness.at(-1)! * 1.5, "grazed bare is plainly paler than lush");
   const bands = new Set(levels.map((c) => c.getHexString()));
   assert.ok(bands.size >= 4 && bands.size <= 8, `a few banded shades, not a gradient (saw ${bands.size})`);
+});
+
+test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by cell, as the meadow holds them", () => {
+  const meadow = createMeadow({ seed: 5 });
+  meadow.puddle[10 * GROUND_CELLS + 12] = 1;
+  meadow.cracked[30 * GROUND_CELLS + 4] = 1;
+  const stage = buildMeadowStage();
+  stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
+  const colour = stage.ground.geometry.getAttribute("color");
+  const worn = (cell: number) => [colour.getX(cell * 6), colour.getY(cell * 6), colour.getZ(cell * 6)];
+  const as = (c: { r: number; g: number; b: number }) => [c.r, c.g, c.b].map((value) => Math.fround(value));
+  assert.deepEqual(worn(10 * GROUND_CELLS + 12), as(PUDDLE_COLOUR), "the puddle wears water");
+  assert.deepEqual(worn(30 * GROUND_CELLS + 4), as(CRACKED_COLOUR), "the cracked cell wears dry ground");
+  assert.deepEqual(worn(20 * GROUND_CELLS + 20), as(grassColour(meadow.grass[20 * GROUND_CELLS + 20]!)), "the rest wears its grass");
+
+  assert.ok(PUDDLE_COLOUR.b > PUDDLE_COLOUR.g && PUDDLE_COLOUR.g > PUDDLE_COLOUR.r, "water is blue");
+  const palest = grassColour(GRASS_FLOOR);
+  assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
 });

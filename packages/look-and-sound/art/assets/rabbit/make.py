@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blender"))
 import lf_art as lf  # noqa: E402
 
-rabbit = lf.Model("rabbit", **lf.STYLE["sizes"]["rabbit"])
+rabbit = lf.Model("rabbit", category="animal", **lf.STYLE["sizes"]["rabbit"])
 
 # Facing +X, sitting on the ground, in modelling units about 0.8 long; the library fits it to 0.75 cells.
 rabbit.part("body", (-0.06, 0, 0.20), (0.27, 0.21, 0.21), "fawn")

@@ -2,8 +2,8 @@
 #   blender -b --factory-startup --python assets/<id>/make.py -- <out.glb>     (or: pnpm art make <id>)
 #
 # An asset is made from named parts, never from hand-placed vertices: metaball parts fuse into one soft skin, a little
-# noise roughs the fur, the skin is decimated to the style sheet's facet size (or, where that would pass the asset's
-# category's ceiling, to the ceiling less its details' faces, as Sculta's facets() gives way), small details (eyes, shines, noses) are
+# noise roughs the fur, the skin is decimated to the style sheet's facet size (or, where that would pass its category's
+# ceiling, to the ceiling, leaving room for details: lf_facets.py), small details (eyes, shines, noses) are
 # joined on, every face is painted from the palette by the part it lies on, and one export call writes the GLB with
 # the factory's fixed glTF settings. The library fits the model to its size in cells, stands it on y = 0 with its
 # origin under its middle, so an asset cannot float or come out the wrong size.
@@ -18,6 +18,9 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lf_facets  # noqa: E402
 
 ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 with open(os.path.join(ART, "palette.json")) as file:
@@ -39,17 +42,6 @@ def colour(name):
 def out_path(default):
     """The GLB path given after '--' on Blender's command line."""
     return sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else default
-
-
-def script_category():
-    """The category in the asset.json beside the make.py Blender is running, or None for a script outside assets/."""
-    if "--python" not in sys.argv:
-        return None
-    record = os.path.join(os.path.dirname(os.path.abspath(sys.argv[sys.argv.index("--python") + 1])), "asset.json")
-    if not os.path.exists(record):
-        return None
-    with open(record) as file:
-        return json.load(file).get("category")
 
 
 def tilt(axis, degrees):
@@ -80,17 +72,17 @@ class Model:
     """One state of one asset: soft parts fused into a skin, details joined on, fitted to its size in cells.
 
     cells and along: the asset's size from the style sheet, e.g. 0.75 along "length" for the rabbit.
-    category: the style sheet's category, whose ceiling decimate() keeps under; by default the asset.json's beside the
-    make.py being run.
+    category: its category in asset.json ("animal", "plant", "tree" or "scenery"), whose ceiling decimate() keeps under;
+    by default the one in the asset.json beside the make.py being run.
     resolution: the metaball's polygonisation step, in modelling units (finer than the facet size; it is decimated).
     """
 
     def __init__(self, name, cells, along, category=None, resolution=0.018, threshold=0.6):
+        category = category or lf_facets.script_category()
+        if category not in STYLE["ceilings"]:
+            raise ValueError(f"Model '{name}': category '{category}' is not one of {', '.join(STYLE['ceilings'])}")
         if not _started:
             start()
-        category = category or script_category()
-        if category not in STYLE["ceilings"]:
-            raise ValueError(f"Model '{name}' needs a category, one of: {', '.join(STYLE['ceilings'])}")
         self.name, self.cells, self.along, self.category = name, cells, along, category
         self.meta = bpy.data.metaballs.new(name)
         self.meta.resolution = resolution
@@ -137,22 +129,20 @@ class Model:
             amount = amounts.get(self.nearest(at).name, default) * self.scale
             vertex.co += vertex.normal * noise.noise(at * scale) * amount
 
-    def decimate(self, facet_area=None, details=0):
+    def decimate(self, facet_area=None, room=lf_facets.DETAIL_ROOM):
         """Decimate the skin to the style sheet's facet size, so big and small assets have faces of one size.
 
-        Where that would pass the category's ceiling, the ceiling wins: the skin gets what the ceiling leaves after the
-        details already added and the details faces still to be added after decimating, and its faces come out larger.
+        Where that would pass the category's ceiling, the ceiling wins and the faces come out larger. room is kept
+        under the ceiling for details still to come (by default a face's worth: two eyes, their shines, a nose);
+        details already added count on top of it. finish() refuses a state over its ceiling, so give more room if so.
         """
         facet_area = facet_area or STYLE["facetArea"]
         mesh = self.skin.data
         area = sum(polygon.area for polygon in mesh.polygons)
         triangles = sum(len(polygon.vertices) - 2 for polygon in mesh.polygons)
-        joined = sum(len(polygon.vertices) - 2 for shape, _ in self.details for polygon in shape.data.polygons)
-        room = STYLE["ceilings"][self.category] - joined - details
-        if room <= 0:
-            raise ValueError(f"Model '{self.name}': its details' faces fill the {self.category} ceiling")
+        room += sum(len(shape.data.polygons) for shape, _ in self.details)
         modifier = self.skin.modifiers.new("facets", "DECIMATE")
-        modifier.ratio = min(1.0, min(area / facet_area, room) / max(1, triangles))
+        modifier.ratio = lf_facets.decimate_ratio(area, triangles, facet_area, STYLE["ceilings"][self.category], room)
         select_only(self.skin)
         bpy.ops.object.modifier_apply(modifier="facets")
 
@@ -220,6 +210,12 @@ class Model:
         bm.free()
         for polygon in model.data.polygons:
             polygon.use_smooth = False
+        ceiling = STYLE["ceilings"][self.category]
+        if len(model.data.polygons) > ceiling:
+            raise ValueError(
+                f"{self.name} has {len(model.data.polygons)} triangles, over the {self.category} ceiling of {ceiling}: "
+                "give decimate() more room for its details, or make the details simpler"
+            )
         self._fit(model)
         return model
 

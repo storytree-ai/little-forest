@@ -1,0 +1,48 @@
+{
+  "id": "bee",
+  "kind": "bee",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.25,
+    "along": "length"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "bee-blender.glb",
+        "sha256": "686f4c1e0341341ab2410684fbeaaaaf610f87bc13dab5aa59629f3020c7557f"
+      },
+      "triangles": {
+        "default": 668
+      },
+      "note": {
+        "well": "Metaballs fuse the body and head into one smooth plump bean, and its ico-sphere details (eyes, shines, blush, the oval wings) come out round and clean. At the bee's small size the skin needs only about 150 faces, so it sits far under the animal ceiling.",
+        "badly": "Painting the bands onto the skin face by face gave ragged, zigzag stripes at the bee's few large faces, so the bands became flattened discs standing just proud of the body instead. Those read thinner than Sculta's at game scale. A detail cannot be rotated, so the wings stand straight up rather than leaning back.",
+        "animates": "Moves by its instance transform. Hop and squash look as good as the rabbit's, and nothing parts. The wings carry the sway (0 at the root, about 0.6 at the tip) and stay on through the hop. The band discs are separate shapes on the skin, so a squash that bends the body would show their edges. The wings are not a mesh of their own: the factory writes one mesh per state, so flapping them by transform needs the factory to export named moving parts."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "bee-sculta.glb",
+        "sha256": "56057cefa1c12ade539b7a2080b9870b9bbe88f5550bbe66ced10a1ad8e236d8"
+      },
+      "triangles": {
+        "default": 496
+      },
+      "note": {
+        "well": "Its bands come from slicing a slightly larger body, so they are crisp, even and bold, and they make the bee readable as a bee at about 20 px. The wings are their own named part, tilted shapes would be one rot() away, and the script reads like the blueprint.",
+        "badly": "The voxel remesh leaves the gold body a little lumpier than Blender's metaballs, with a flat spot over the head. A gold speck showed through the first band until the band shapes were made a little larger. As with the rabbit, faces are spent on surfaces hidden under the bands.",
+        "animates": "Moves by its instance transform as well as Blender's, and the hop and its squash read cleanly. Its wings are a separate named part with their own sway line, still at the root and moving most at the tip, so they flutter on the body's own sway with no gaps. Because they stay a separate part until the library joins them, giving them their own mesh to flap by transform later needs only a factory change, not a remodel."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_ee6ed15dbe64",
+  "status": "accepted"
+}

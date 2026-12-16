@@ -1,0 +1,63 @@
+# The flower she plants in Sculta: a simple daisy through its growth states, seedling, bud, bloom (in three petal
+# colourways) and wilt, from the same parts, sizes and colours as make.py.
+#   pnpm art make flower sculta
+# Modelled about 0.86 units tall in bloom, the size state: the library fits it to 0.4 cells and every other state at
+# the same rate, so the four read at true relative size. Each colour is its own soft shape, overlapping the next.
+
+# A round leaf either side of the stem at height z, lifted by lift degrees (negative hangs it).
+def _leaf(side, z, length, lift) = blob(0.05 + length * 0.3, length, 0.03, 0, 0, 0) | rot(side * lift, 0, 0) | move(0, side * length * 0.9, z)
+def _leaves(z, length, lift) = union([_leaf(1, z, length, lift), _leaf(-1, z, length, lift)])
+
+# Eight round petals in a ring around the origin, drooping by droop, faced up.
+def _petal(k, spread, droop) = blob(0.105, 0.088, 0.028, 0, 0, 0) | rot(0, droop * 55, 0) | move(spread, 0, -droop * spread - 0.02) | rot(0, 0, k * 45 + 22.5)
+def _ring(spread, droop) = union([_petal(k, spread, droop) for k in range(8)])
+
+# Seedling: two round, fresh leaves on a short stem: just planted, and plainly hers.
+seedling_stem = tube([(0, 0, 0), (0, 0, 0.12), (0, 0, 0.22)], r=0.036)
+  | add(blob(0.04, 0.04, 0.05, 0, 0, 0.24))
+  | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf") | group("seedling")
+seedling_leaves = union([blob(0.12, 0.12, 0.035, 0, 0, 0) | rot(40, 0, 0) | move(0, 0.12, 0.25),
+                         blob(0.12, 0.12, 0.035, 0, 0, 0) | rot(-40, 0, 0) | move(0, -0.12, 0.25)])
+  | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-light") | group("seedling")
+
+# Bud: a taller stem and its two leaves, a closed green bud on top.
+bud_stem = tube([(0, 0, 0), (0, 0, 0.3), (0.02, 0, 0.5), (0.03, 0, 0.62)], r=0.036)
+  | add(_leaves(0.26, 0.13, 28))
+  | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf") | group("bud")
+bud_sepal = blob(0.085, 0.085, 0.05, 0.03, 0, 0.61) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf") | group("bud")
+bud_top = blob(0.075, 0.075, 0.095, 0.03, 0, 0.67) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-light") | group("bud")
+
+# Bloom, in three petal colourways: the white daisy, pink and violet. The stem and leaves are one green shape, the
+# petals a ring of eight, the centre a dome standing proud of them; the face tilts 22 degrees to the front (+X).
+def _bloom_stem() = tube([(0, 0, 0), (0, 0, 0.35), (0.025, 0, 0.6), (0.05, 0, 0.76)], r=0.036) | add(_leaves(0.26, 0.14, 28))
+def _bloom_petals() = _ring(0.15, 0) | rot(0, 22, 0) | move(0.05, 0, 0.78)
+def _bloom_centre() = blob(0.085, 0.085, 0.06, 0, 0, 0) | rot(0, 22, 0) | move(0.05, 0, 0.79)
+
+bloom_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("stem") | group("bloom")
+bloom_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-white") | group("bloom")
+bloom_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom")
+
+pink_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("stem") | group("bloom-pink")
+pink_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-pink") | group("bloom-pink")
+pink_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom-pink")
+
+violet_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("stem") | group("bloom-violet")
+violet_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-violet") | group("bloom-violet")
+violet_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom-violet")
+
+# Wilt: the stem bowed over, the head hanging and its petals drooping, faded to the palette's dry colours.
+wilt_stem = tube([(0, 0, 0), (0, 0, 0.25), (0.04, 0, 0.45), (0.13, 0, 0.57), (0.24, 0, 0.6), (0.3, 0, 0.56)], r=0.036)
+  | add(_leaves(0.16, 0.12, -8))
+  | remesh(voxel_size=0.012) | facets() | flat() | paint("wilt") | group("wilt")
+wilt_petals = _ring(0.15, 0.5) | rot(0, 115, 0) | move(0.32, 0, 0.5)
+  | remesh(voxel_size=0.012) | facets() | flat() | paint("cream") | group("wilt")
+wilt_centre = blob(0.085, 0.085, 0.06, 0, 0, 0) | rot(0, 115, 0) | move(0.32, 0, 0.5)
+  | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("wilt") | group("wilt")
+
+# Stem, leaves and petals sway, rising from 0 at the ground to 1 at the top of the bloom.
+#| sway seedling_stem,seedling_leaves z 0 0.86
+#| sway bud_stem,bud_sepal,bud_top z 0 0.86
+#| sway bloom_stem,bloom_petals,bloom_centre z 0 0.86
+#| sway pink_stem,pink_petals,pink_centre z 0 0.86
+#| sway violet_stem,violet_petals,violet_centre z 0 0.86
+#| sway wilt_stem,wilt_petals,wilt_centre z 0 0.86

@@ -25,11 +25,12 @@ outside tool, nothing of it ships) and headless Chrome.
    the line-up's reference: read its `make.py` and `make.sculta`.
 2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
    place vertices by hand.
-   - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])`, then `part(...)` for each soft part, `fuse()`, `fur(...)`,
-     `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)` of `finish(...)`.
-   - `decimate()` keeps each state under its category's ceiling (from `asset.json`), counting the details already
-     added; details added after it are counted by `decimate(details=<their faces>)` (an ico sphere of
-     `subdivisions` 1 is 20 faces, 2 is 80). So a big asset needs no ceiling sums of its own.
+   - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])` (its category, for its ceiling, is read from the `asset.json`
+     beside the `make.py`; pass `category=` to name another), then `part(...)` for each soft part,
+     `fuse()`, `fur(...)`, `decimate()`, `detail(...)` for eyes, shines and noses, `paint(...)`, and `lf.export(...)`
+     of `finish(...)`.
+   - `decimate()` keeps the skin under the category's ceiling, leaving room for a face's details (two eyes, their
+     shines, a nose); `finish()` refuses a state over the ceiling. More details than that: `decimate(room=...)`.
    - Growth states: one `Model` per state, exported together: `lf.export(path, {"seedling": a.finish(), ...})`.
 3. **Make it in Sculta**, `assets/<id>/make.sculta`, on the shared library (`sculta/lf_art.sculta`, and
    `sculta/lf_art.ts`, whose header says what it adds), from the same parts, sizes and colours. Never place vertices
@@ -48,9 +49,12 @@ outside tool, nothing of it ships) and headless Chrome.
    one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
    and `pnpm test` runs them all.
 6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
-   silhouette, in a herd drawn through the game's seam, and at five moments of a hop with its sway at full swing;
-   both versions side by side, close up and at game scale; and the drawn one beside the line-up. Open the pictures
-   and look.
+   silhouette, in a herd drawn through the game's seam (a plant at meadow density, one in every cell as the meadow
+   plants its grass; an animal scattered), and at five moments of a hop with its sway at full swing (a plant: its
+   sway at full swing one way, at rest and the other way); both versions side by side, close up and at game scale;
+   for an asset with growth states, every state in a row at true relative size, Blender's row above Sculta's, close
+   up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`), and each version's states in a row beside
+   the rabbit (`<id>-<tool>-growth.png`); and the drawn one beside the line-up. Open the pictures and look.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.

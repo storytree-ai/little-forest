@@ -5,7 +5,7 @@
   "sizes": {
     "rabbit": { "cells": 0.75, "along": "length" },
     "bee": { "cells": 0.25, "along": "length" },
-    "forest-spirit": { "cells": 0.7, "along": "height" },
+    "spirit": { "cells": 0.7, "along": "height" },
     "flower": { "cells": 0.4, "along": "height" },
     "grass-tuft": { "cells": 0.3, "along": "height" },
     "tree": { "cells": 2.5, "along": "height" }

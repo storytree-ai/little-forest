@@ -1,0 +1,32 @@
+# The grass tuft in Sculta, from the same blades, sizes and colours as make.py: a few soft, rounded blades fanning
+# out of a low mound. Three states, lush, grazed (short stubs) and dry (pale and drooping); the library fits the lush
+# tuft to 0.3 cells tall and scales the other two alike, so they keep their heights beside it.
+#   pnpm art make grass-tuft sculta
+# Modelling units about 1 tall for the lush tuft. Each blade is a flat soft ellipsoid, standing on the mound and
+# leaning out by lean degrees towards its heading; stub cuts it short, droop leans it further out.
+
+def blade(heading, lean, length) = blob(0.07, 0.17, length * 0.46, 0, 0, length * 0.46) | rot(0, lean, heading)
+  | move(0.05 * cos(heading * pi / 180), 0.05 * sin(heading * pi / 180), 0)
+def mound() = blob(0.22, 0.22, 0.1, 0, 0, 0.06)
+
+# Lush: tall soft blades, three light and three deep, on a mound of the darkest green.
+lush_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("meadow-1") | group("lush")
+lush_light = union([blade(0, 12, 0.95), blade(120, 26, 0.86), blade(240, 24, 0.84)])
+  | remesh(voxel_size=0.03) | decimate(faces=34) | flat() | paint("meadow-3") | group("lush")
+lush_deep = union([blade(60, 34, 0.78), blade(180, 36, 0.74), blade(300, 32, 0.76)])
+  | remesh(voxel_size=0.03) | decimate(faces=30) | flat() | paint("meadow-1") | group("lush")
+
+# Grazed: the same blades bitten down to stubs.
+grazed_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("meadow-1") | group("grazed")
+grazed_light = union([blade(0, 20, 0.38), blade(120, 34, 0.34), blade(240, 32, 0.34)])
+  | remesh(voxel_size=0.03) | decimate(faces=24) | flat() | paint("meadow-3") | group("grazed")
+grazed_deep = union([blade(60, 42, 0.31), blade(180, 44, 0.30), blade(300, 40, 0.30)])
+  | remesh(voxel_size=0.03) | decimate(faces=22) | flat() | paint("meadow-1") | group("grazed")
+
+# Dry: pale, the palette's drought colour, the blades flopping out.
+dry_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("wilt") | group("dry")
+dry_blades = union([blade(0, 28, 0.95), blade(60, 50, 0.78), blade(120, 42, 0.86), blade(180, 52, 0.74), blade(240, 40, 0.84), blade(300, 48, 0.76)])
+  | remesh(voxel_size=0.03) | decimate(faces=60) | flat() | paint("wilt") | group("dry")
+
+# The tips sway most; the mound stays put.
+#| sway lush_light,lush_deep,grazed_light,grazed_deep,dry_blades z 0 0.95
