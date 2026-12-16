@@ -6,6 +6,7 @@
   "exports": {
     "./clock": "./src/clock.ts",
     "./meadow": "./src/meadow.ts",
+    "./health": "./src/health.ts",
     "./spatial-grid": "./src/spatial-grid.ts"
   }
 }
