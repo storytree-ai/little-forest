@@ -57,6 +57,21 @@ test("2.1 grass tufts and flowers draw as one instanced mesh per kind, showing t
   assert.ok(placed(plants.flowers, seedling).scale.y > sizes[0]!, "it grows on screen as it grows in the meadow");
 });
 
+test("2.2 only the flowers she sowed stand in a mound of dug soil; wild sprouts stand in the grass", () => {
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  const hers = meadow.plant(1.5, 2.5);
+  const wild = meadow.plant(4.5, 4.5);
+  const alsoHers = meadow.plant(6.5, 1.5);
+  meadow.flowerSown[wild] = 0;
+
+  const plants = buildMeadowPlants(meadow);
+  plants.update(meadow);
+  assert.equal(plants.flowers.count, 3, "every flower is drawn");
+  assert.equal(plants.mounds.count, 2, "but only hers in a mound");
+  const mounds = [0, 1].map((mound) => placed(plants.mounds, mound).position);
+  assert.deepEqual(mounds, [placed(plants.flowers, hers).position, placed(plants.flowers, alsoHers).position], "each under one of hers");
+});
+
 test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
   const flower = meadow.plant(3.5, 3.5);

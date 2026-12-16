@@ -5,8 +5,9 @@ import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 import { bandedMaterial } from "./meadow-stage.ts";
 
 // The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher (and sunk
-// under a puddle), and the flowers she plants, sized and coloured by their stage, each in a little mound of dug soil so
-// where she planted shows against the grass from the moment the seed goes in. A plant in trouble leans over and fades
+// under a puddle), and the flowers, sized and coloured by their stage, each one she sowed in a little mound of dug soil so
+// where she planted shows against the grass from the moment the seed goes in, and the wild ones their seed sprouts
+// standing in the grass alone, so what she placed reads as hers. A plant in trouble leans over and fades
 // into its trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
 // straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per kind, so the whole meadow
 // is four draw calls whatever grows in it.
@@ -97,6 +98,7 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
     cracks.count = cracked;
     cracks.instanceMatrix.needsUpdate = true;
 
+    let sown = 0;
     for (let flower = 0; flower < state.flowerCount; flower += 1) {
       const stage = state.stage(flower);
       const grown = FLOWER_HEIGHT * STAGE_SIZE[stage];
@@ -112,10 +114,12 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
       }
       flowers.setMatrixAt(flower, matrix.compose(at, harm === HEALTHY ? turn : droop, scale.set(grown, grown, grown)));
       flowers.setColorAt(flower, tint);
-      mounds.setMatrixAt(flower, matrix.compose(at, still, scale.set(1, 1, 1)));
+      if (state.flowerSown[flower] !== 1) continue;
+      mounds.setMatrixAt(sown, matrix.compose(at, still, scale.set(1, 1, 1)));
+      sown += 1;
     }
     flowers.count = state.flowerCount;
-    mounds.count = state.flowerCount;
+    mounds.count = sown;
     mounds.instanceMatrix.needsUpdate = true;
     flowers.instanceMatrix.needsUpdate = true;
     if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
