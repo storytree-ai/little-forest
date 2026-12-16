@@ -20,8 +20,9 @@ outside tool, nothing of it ships) and headless Chrome.
 
 ## The steps
 
-1. **Read** your increment's brief, `style-sheet.md`, and the line-up in `reference/lineup.png` (every accepted asset
-   so far, each its drawn version, at true relative scale). The rabbit (`assets/rabbit/`) is the worked example and
+1. **Read** your increment's brief, `style-sheet.md`, and the line-up in `reference/`: `lineup.png` (every accepted
+   asset so far in each of its states, each its drawn version, at true relative scale), `lineup-close.png` (its animals
+   and plants, nearer) and `scene.png` (them mixed in the game at the research pass's counts). The rabbit (`assets/rabbit/`) is the worked example and
    the line-up's reference: read its `make.py` and `make.sculta`.
 2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
    place vertices by hand.

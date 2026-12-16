@@ -41,7 +41,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "flower-sculta.glb",
-        "sha256": "b77039a87f782b1442a988018e6597c5cc171f05210344ccdd7a8ecb58d43b01"
+        "sha256": "d43081fa7948e5826e03997e9cf9982b790c5b77e2e9474f32a59b0998ac81a2"
       },
       "triangles": {
         "bloom": 192,

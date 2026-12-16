@@ -30,6 +30,29 @@ export function rowAlong(widths: number[], gap: number): { centres: number[]; to
   return { centres, total };
 }
 
+/** What pnpm art lineup shoots into reference/: every accepted asset in every state at true relative scale, the small
+ * ones again closer, and an in-game scene that mixes them. */
+export function lineupShots(): { query: string; file: string }[] {
+  return ["lineup", "lineup-close", "scene"].map((view) => ({ query: `view=${view}`, file: `${view}.png` }));
+}
+
+/** The in-game scene's things beyond its trees and forest edge: the research pass's counts for the prototype (about 50
+ * animals and 300 plants on screen), in a lush meadow with a little of everything. */
+export const SCENE_COUNTS: { kind: string; state: string; category: "animal" | "plant"; count: number }[] = [
+  { kind: "spirit", state: "default", category: "animal", count: 1 },
+  { kind: "rabbit", state: "default", category: "animal", count: 28 },
+  { kind: "bee", state: "default", category: "animal", count: 21 },
+  { kind: "grass-tuft", state: "lush", category: "plant", count: 150 },
+  { kind: "grass-tuft", state: "grazed", category: "plant", count: 40 },
+  { kind: "grass-tuft", state: "dry", category: "plant", count: 20 },
+  { kind: "flower", state: "bloom", category: "plant", count: 26 },
+  { kind: "flower", state: "bloom-pink", category: "plant", count: 20 },
+  { kind: "flower", state: "bloom-violet", category: "plant", count: 18 },
+  { kind: "flower", state: "bud", category: "plant", count: 10 },
+  { kind: "flower", state: "seedling", category: "plant", count: 10 },
+  { kind: "flower", state: "wilt", category: "plant", count: 6 },
+];
+
 /**
  * How a modular piece of scenery tiles, as its asset.json declares it: each state runs along its z, its meadow side to
  * +X, and takes its pitch in cells along that z. The run repeats, the corner closes a corner, the opening is the way
