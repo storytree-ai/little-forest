@@ -102,3 +102,12 @@ stable, overgrazed and drought runs of seen-health on to collapse, and in each r
 heard just when the ambience for that health says, quieter between runs as their health says, the bed thicker when
 stable than wobbling; bees and rabbits heard while in view and silent once gone; and the audio context suspended while
 the page is hidden.
+
+`node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
+research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
+CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,
+p50/p95/p99 frame times, the main thread's work and the meadow's tick rate); then the target crowd held still,
+screenshotted, and every animal and plant counted in the picture where the meadow puts it. `?perf` on the published page
+shows the same numbers in a small corner panel for a parent; she never sees it. On a coarse-pointer device (her tablet)
+the game draws at most 30 frames a second, for its battery and warmth (a `?perf` page draws uncapped, to read what the
+device can hold); `?fps=N` sets another cap, `?fps=0` none.

@@ -17,12 +17,19 @@ export interface Forest {
   restart(): void;
 }
 
-export function createForest(first = 1): Forest {
+// How big the pools are: the game's own sizes unless the performance harness asks for a crowd.
+export interface ForestSizes {
+  maxFlowers?: number;
+  bees?: number;
+  rabbits?: number;
+}
+
+export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   let seed = first;
-  const meadow = createMeadow({ seed });
+  const meadow = createMeadow({ seed, maxFlowers: sizes.maxFlowers });
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
-  const bees = createBees(meadow, { seed });
-  const rabbits = createRabbits(meadow, { seed });
+  const bees = createBees(meadow, { seed, most: sizes.bees });
+  const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });
   const health = createForestHealth();
   health.read(meadow, bees, rabbits);
   return {

@@ -1,4 +1,4 @@
-import { type MeshToonMaterial, Vector3, WebGLRenderer } from "three";
+import { type MeshToonMaterial, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
 import { HUNGRY as HUNGRY_RABBIT } from "@little-forest/animals/rabbits";
@@ -25,8 +25,11 @@ import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
+import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
+import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
+import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
 import { guardPage } from "./toddler-page.ts";
 
 guardPage(window);
@@ -39,10 +42,23 @@ const query = new URLSearchParams(location.search);
 const seed = Number(query.get("seed") ?? 1);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
 
+// For the performance harness and a parent's reading (never her play): ?crowd=50:300 fills the meadow with that many
+// animals and plants at once, and ?perf shows the frame rate in a corner.
+const crowd = readCrowd(query);
+const perf = wantsPerf(query);
+
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = createForest(seed);
+const forest = crowd === undefined ? createForest(seed) : crowdForest(seed, crowd);
 const { meadow, bees, rabbits, health } = forest;
-const tick = (): void => forest.tick();
+// Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
+let ticked = 0;
+let tickMs = 0;
+const tick = (): void => {
+  const start = performance.now();
+  forest.tick();
+  tickMs += performance.now() - start;
+  ticked += 1;
+};
 const stage = buildMeadowStage();
 const plants = buildMeadowPlants(meadow);
 const ground = query.get("plants") === "0";
@@ -53,8 +69,8 @@ const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
 const edge = buildForestEdge(kinds, ramp, MEADOW_SIZE);
-const flying = buildBees(kinds, ramp, MEADOW_SIZE);
-const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE);
+const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
+const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(ramp, MEADOW_SIZE);
@@ -174,6 +190,18 @@ if (still !== undefined) {
       showRabbits(shown: boolean) {
         hopping.group.visible = shown;
       },
+      // And the flowers alone (with the mounds she dug for them).
+      showFlowers(shown: boolean) {
+        plants.flowers.visible = plants.mounds.visible = shown;
+      },
+      // How many of each the drawing holds, to set against the meadow's own counts.
+      drawn() {
+        return {
+          bees: flying.flying.count + flying.hungry.count,
+          rabbits: hopping.grazing.count + hopping.hungry.count,
+          flowers: plants.flowers.count,
+        };
+      },
       // And the emblem tree alone.
       showEmblem(shown: boolean) {
         emblem.group.visible = shown;
@@ -185,6 +213,47 @@ if (still !== undefined) {
 let drawn = -1;
 let wiggled = false;
 let last: number | undefined;
+// On a coarse-pointer device (her tablet) the drawing is capped at 30 fps, for its battery and warmth. A ?perf page
+// measures what the device can hold, so it draws uncapped (a frame capped to 33.3 ms reads either side of the 33.4 ms
+// budget by the screen's jitter alone). ?fps=N sets a cap, ?fps=0 none.
+const cap = query.has("fps") ? Number(query.get("fps")) || undefined : !perf && matchMedia("(pointer: coarse)").matches ? 30 : undefined;
+// The ?perf reading: each frame drawn, the time since the last, and its work (the meadow's ticks and the drawing).
+const stats = createFrameStats();
+const overlay = perf ? mountPerfOverlay(document.body) : undefined;
+// Frame times are read from each animation frame's own timestamp, steady with the screen's refresh, so a capped frame
+// on time reads as on time.
+let frameAt: number | undefined;
+let shownAt = 0;
+function measured(alpha: number, time: number): void {
+  const start = performance.now();
+  draw(alpha);
+  const end = performance.now();
+  if (frameAt !== undefined) stats.record(time - frameAt, tickMs + end - start, ticked);
+  frameAt = time;
+  tickMs = 0;
+  ticked = 0;
+  if (overlay !== undefined && end - shownAt > 500) {
+    shownAt = end;
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    overlay.show(perfLines(stats.reading(), { animals: bees.count + rabbits.count, plants: meadow.flowerCount }, { cap, pixels: [size.x, size.y] }));
+  }
+}
+if (perf) {
+  Object.assign(window, {
+    littleForestPerf: {
+      reading: () => stats.reading(),
+      reset() {
+        stats.reset();
+        frameAt = undefined;
+      },
+      counts: () => ({ bees: bees.count, rabbits: rabbits.count, plants: meadow.flowerCount, ticks: meadow.ticks }),
+      cap,
+    },
+  });
+}
+// A hidden page's gap is not a slow frame.
+document.addEventListener("visibilitychange", () => (frameAt = undefined));
+
 function draw(alpha = 1): void {
   const now = seconds();
   // The spirit floats in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
@@ -248,8 +317,9 @@ startGameLoop(
     cancelAnimationFrame: (handle) => window.cancelAnimationFrame(handle),
   },
   createClock(still === undefined ? tick : () => {}),
-  draw,
+  measured,
   (hidden) => sound.hidden(hidden),
+  { fps: cap },
 );
 fit();
 reader.sceneChanged(performance.now());

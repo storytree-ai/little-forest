@@ -49,6 +49,8 @@ export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typ
 
 export interface RabbitsOptions {
   seed?: number;
+  // The most rabbits the pool holds: RABBITS_MOST in the game, more for the performance harness's crowd.
+  most?: number;
 }
 
 export interface Rabbits {
@@ -72,9 +74,14 @@ export interface Rabbits {
   readonly lushness: number;
   // How many are hungry or on their way out, for the forest's health.
   readonly hungry: number;
+  // The most rabbits the pool holds.
+  readonly most: number;
   tick(): void;
   // Starts over for a fresh meadow: every rabbit gone at once, and the count toward the next drawn afresh from the seed.
   reset(seed: number): void;
+  // For the performance harness only, never her play: a rabbit already in the glade at (x, y), grazing. Its index, or
+  // -1 if the pool is full.
+  crowdIn(x: number, y: number): number;
 }
 
 // The glade's lushness: the mean grass over its cells.
@@ -89,8 +96,7 @@ function gladeGrass(meadow: Meadow): number {
   return sum;
 }
 
-export function createRabbits(meadow: Meadow, { seed = 1 }: RabbitsOptions = {}): Rabbits {
-  const most = RABBITS_MOST;
+export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }: RabbitsOptions = {}): Rabbits {
   const id = new Int32Array(most);
   const x = new Float32Array(most);
   const y = new Float32Array(most);
@@ -178,20 +184,25 @@ export function createRabbits(meadow: Meadow, { seed = 1 }: RabbitsOptions = {})
   }
 
   function arrive(): void {
+    enter(gap.outsideX, gap.outsideY, ARRIVING);
+  }
+
+  function enter(at: number, on: number, as: RabbitState): number {
     const rabbit = count;
     count += 1;
     id[rabbit] = nextId;
     nextId += 1;
-    x[rabbit] = lastX[rabbit] = gap.outsideX;
-    y[rabbit] = lastY[rabbit] = gap.outsideY;
+    x[rabbit] = lastX[rabbit] = at;
+    y[rabbit] = lastY[rabbit] = on;
     heading[rabbit] = 0;
-    state[rabbit] = ARRIVING;
+    state[rabbit] = as;
     target[rabbit] = -1;
     munching[rabbit] = 0;
     picked[rabbit] = 0;
     hop[rabbit] = 0;
     timer[rabbit] = 0;
     leg[rabbit] = 0;
+    return rabbit;
   }
 
   function goHungry(rabbit: number): void {
@@ -310,7 +321,9 @@ export function createRabbits(meadow: Meadow, { seed = 1 }: RabbitsOptions = {})
       for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === HUNGRY || state[rabbit] === LEAVING) hungry += 1;
       return hungry;
     },
+    most,
     tick,
+    crowdIn: (at, on) => (count < most ? enter(at, on, GRAZING) : -1),
     reset(fresh) {
       random = mulberry32(fresh);
       count = 0;

@@ -112,3 +112,34 @@ test("2.2 a page that starts hidden tells the sound so at once", () => {
   startGameLoop(page, createClock(() => {}), () => {}, (hidden) => told.push(hidden));
   assert.deepEqual(told, [true]);
 });
+
+test("4.2 a frame cap draws at most that often, and the meadow still ticks at its own rate", () => {
+  for (const screen of [60, 90, 120]) {
+    const page = fakePage();
+    let ticks = 0;
+    let draws = 0;
+    startGameLoop(page, createClock(() => (ticks += 1)), () => (draws += 1), () => {}, { fps: 30 });
+    page.runFrames(4, screen);
+    assert.ok(Math.abs(draws - 4 * 30) <= 2, `${screen} Hz capped at 30 drew ${draws} frames in 4 s`);
+    assert.ok(Math.abs(ticks - 4 * TICK_HZ) <= 1, `${screen} Hz capped at 30 gave ${ticks} ticks in 4 s`);
+  }
+});
+
+test("4.2 the tick rate is independent of the frame rate", () => {
+  for (const fps of [15, 24, 30, 60, 144]) {
+    const page = fakePage();
+    let ticks = 0;
+    startGameLoop(page, createClock(() => (ticks += 1)), () => {});
+    page.runFrames(10, fps);
+    assert.ok(Math.abs(ticks - 10 * TICK_HZ) <= 1, `${fps} fps gave ${ticks} ticks in 10 s`);
+  }
+});
+
+test("4.1 each frame is drawn with its own timestamp, for the ?perf reading", () => {
+  const page = fakePage();
+  const times: number[] = [];
+  startGameLoop(page, createClock(() => {}), (_alpha, time) => times.push(time), () => {}, { fps: 30 });
+  page.runFrames(0.2, 60);
+  const intervals = times.slice(1).map((time, k) => time - times[k]!);
+  for (const interval of intervals) assert.ok(Math.abs(interval - 1000 / 30) < 1e-6, `a capped frame comes ${interval} ms after the last`);
+});
