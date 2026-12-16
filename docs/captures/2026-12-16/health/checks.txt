@@ -1,0 +1,35 @@
+ok   the forest never read wobbling while it grew and the animals came
+     stable: health 0.98, lushness 0.59, 3 bees, 9 rabbits (0 hungry), 16 plants (0 harmed); tree 16058 leafy px (15738 green, 320 yellow), light off the bushes 0.37 0.58 0.23
+ok   a balanced run reads stable (0.98)
+ok   with bees and rabbits in it
+ok   stable: the tree stands in the picture (16058 leafy pixels)
+ok   stable: its crown is green, as its pose for health 0.98 says (15738 green, 320 yellow)
+ok   stable: no leaf falls
+ok   the forest never read wobbling while it grew and the animals came
+     overgrazed: health 0.42 wobbling, lushness 0.31, 3 bees, 7 rabbits (0 hungry), 16 plants (0 harmed); tree 12689 leafy px (0 green, 12689 yellow), light off the bushes 0.30 0.47 0.20
+ok   an overgrazed run reads wobbling (0.42)
+ok   overgrazed: the tree stands in the picture (12689 leafy pixels)
+ok   overgrazed: its crown is yellow, as its pose for health 0.42 says (0 green, 12689 yellow)
+ok   overgrazed: the tree is thinner than in the stable run (12689 against 16058)
+ok   the forest never read wobbling while it grew and the animals came
+     drought: health 0.31 wobbling, lushness 0.14, 2 bees, 8 rabbits (5 hungry), 16 plants (16 harmed); tree 12263 leafy px (0 green, 12263 yellow), light off the bushes 0.29 0.46 0.20
+ok   a drought run reads wobbling (0.31)
+ok   drought: the tree stands in the picture (12263 leafy pixels)
+ok   drought: its crown is yellow, as its pose for health 0.31 says (0 green, 12263 yellow)
+ok   no start-over picture while the forest only wobbles
+ok   the meadow falls bare and empty
+ok   not collapsed short of 20 s bare and empty
+ok   collapsed after 23.8 s bare and empty
+     collapsed: health 0.02 wobbling collapsed, lushness 0.09, 0 bees, 0 rabbits (0 hungry), 0 plants (0 harmed); tree 0 leafy px (0 green, 0 yellow), light off the bushes 0.13 0.20 0.10
+ok   the start-over picture shows once dusk has fallen
+ok   the light is brighter in the stable run than in the overgrazed run, as its health says (0.450 against 0.298)
+ok   the light is warmer in the stable run than in the overgrazed run, as its health says (0.158 against 0.127)
+ok   the light is the same in the overgrazed run and the drought, as their health says
+ok   the light is brighter in the drought than in the collapse, as its health says (0.282 against 0.060)
+ok   the light is warmer in the drought than in the collapse, as its health says (0.125 against 0.107)
+ok   starting over gives a fresh, calm meadow (0 plants, 0 animals, health 1.00)
+ok   and the start-over picture has gone
+     fresh: health 1.00, lushness 0.59, 0 bees, 0 rabbits (0 hungry), 0 plants (0 harmed); tree 23724 leafy px (23307 green, 417 yellow), light off the bushes 0.37 0.58 0.23
+ok   fresh: the tree stands in the picture (23724 leafy pixels)
+ok   fresh: its crown is green, as its pose for health 1.00 says (23307 green, 417 yellow)
+exit 0

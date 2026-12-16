@@ -35,10 +35,10 @@ test("3.2 the manifest lists no file that is not committed, and every sound the 
   for (const [part, file] of Object.entries(SOUNDS)) assert.ok(files.includes(file), `${part} plays ${file}, which is committed`);
 });
 
-test("3.2 no sound file is committed anywhere else (save the recordings of the game playing them, in docs/seen)", () => {
+test("3.2 no sound file is committed anywhere else (save the recordings of the game playing them, in docs/seen and docs/captures)", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const stray = readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((file) => !/(^|\/)(node_modules|\.git|dist)\//.test(file) && !file.startsWith("docs/seen/") && AUDIO.test(file))
+    .filter((file) => !/(^|\/)(node_modules|\.git|dist)\//.test(file) && !file.startsWith("docs/seen/") && !file.startsWith("docs/captures/") && AUDIO.test(file))
     .filter((file) => path.dirname(path.join(root, file)) !== path.resolve(folder));
   assert.deepEqual(stray, []);
 });

@@ -1,0 +1,34 @@
+ok   no bee before the blooms have held 3 s
+ok   before: nothing but the bees differs with them hidden (0 stray pixels)
+     before: 0 bees, 0 posed alone
+ok   arriving: bee 1 (well) drawn where the arrays put it (138 pixels differ there)
+ok   arriving: bee 1 is drawn high, as its state (1) says
+ok   arriving: nothing but the bees differs with them hidden (0 stray pixels)
+     arriving: 1 bees, 1 posed alone
+ok   the first bee comes in through the gap (1)
+ok   after: bee 1 (well) drawn where the arrays put it (133 pixels differ there)
+ok   after: bee 1 is drawn high, as its state (1) says
+ok   after: bee 2 (well) drawn where the arrays put it (145 pixels differ there)
+ok   after: bee 2 is drawn high, as its state (1) says
+ok   after: bee 3 (well) drawn where the arrays put it (143 pixels differ there)
+ok   after: bee 3 is drawn high, as its state (1) says
+ok   after: nothing but the bees differs with them hidden (0 stray pixels)
+     after: 3 bees, 3 posed alone
+ok   three bees for twelve blooms (3)
+ok   hungry: bee 1 (hungry) drawn where the arrays put it (189 pixels differ there)
+ok   hungry: bee 1 is drawn low, as its state (2) says
+ok   hungry: bee 2 (well) drawn where the arrays put it (137 pixels differ there)
+ok   hungry: bee 2 is drawn high, as its state (1) says
+ok   hungry: bee 3 (well) drawn where the arrays put it (133 pixels differ there)
+ok   hungry: bee 3 is drawn high, as its state (1) says
+ok   hungry: nothing but the bees differs with them hidden (0 stray pixels)
+     hungry: 3 bees, 3 posed alone
+ok   a bee shows its hunger
+ok   every bee has gone
+ok   bee 1 came from beyond the forest, in front of the gap (17.16, 25.00)
+ok   bee 1 left through the gap
+ok   bee 2 came from beyond the forest, in front of the gap (17.16, 25.00)
+ok   bee 2 left through the gap
+ok   bee 3 came from beyond the forest, in front of the gap (17.16, 25.00)
+ok   bee 3 left through the gap
+exit 0

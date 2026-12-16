@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/art", "packages/*/vite.config.ts", "packages/*/seen-*.ts"]
+  "include": ["packages/*/src", "packages/*/art", "packages/*/vite.config.ts", "packages/*/seen-*.ts", "packages/*/capture.ts"]
 }

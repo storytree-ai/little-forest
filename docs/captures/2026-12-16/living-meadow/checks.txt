@@ -1,0 +1,3 @@
+seed 7, 60 ticks: 304 on-screen triangles checked, 304 (100.0%) wear their cell's biomass band, the furthest is 0 band(s) off
+the meadow wears 5 bands
+exit 0

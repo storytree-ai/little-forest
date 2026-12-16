@@ -103,6 +103,15 @@ heard just when the ambience for that health says, quieter between runs as their
 stable than wobbling; bees and rabbits heard while in view and silent once gone; and the audio context suspended while
 the page is hidden.
 
+`node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
+end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated one (1280x800 CSS at 1.5x, touch, the
+CPU throttled 4x and 6x), recorded. She taps eight times and the spirit floats to each and plants; stray taps rain on
+what she planted; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
+headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun weakens and
+a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then rain, sun, a flood
+and a drought through the tray, the live game hidden and shown against its tick counter, and the target and headroom
+crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
+
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
 CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,
