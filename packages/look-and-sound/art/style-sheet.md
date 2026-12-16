@@ -33,8 +33,9 @@ ceiling per state, which the checks enforce:
 | `scenery` | the forest edge and its gap | 900 |
 
 Where the facet size and the ceiling disagree, the ceiling wins: a tree 2.5 cells tall has far more surface than 900
-faces of the rabbit's size, so it is decimated to its ceiling and its faces come out larger. Keep big things simple
-in shape so their larger faces still read as the same family; the consistency pass judges it.
+faces of the rabbit's size, so it is decimated to its ceiling and its faces come out larger. Both libraries do this
+themselves, leaving room under the ceiling for the details joined on after. Keep big things simple in shape so their
+larger faces still read as the same family; the consistency pass judges it.
 
 ## Friendly
 

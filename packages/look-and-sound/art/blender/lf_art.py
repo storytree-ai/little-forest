@@ -2,7 +2,8 @@
 #   blender -b --factory-startup --python assets/<id>/make.py -- <out.glb>     (or: pnpm art make <id>)
 #
 # An asset is made from named parts, never from hand-placed vertices: metaball parts fuse into one soft skin, a little
-# noise roughs the fur, the skin is decimated to the style sheet's facet size, small details (eyes, shines, noses) are
+# noise roughs the fur, the skin is decimated to the style sheet's facet size (or, where that would pass its category's
+# ceiling, to the ceiling, leaving room for details: lf_facets.py), small details (eyes, shines, noses) are
 # joined on, every face is painted from the palette by the part it lies on, and one export call writes the GLB with
 # the factory's fixed glTF settings. The library fits the model to its size in cells, stands it on y = 0 with its
 # origin under its middle, so an asset cannot float or come out the wrong size.
@@ -17,6 +18,9 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lf_facets  # noqa: E402
 
 ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 with open(os.path.join(ART, "palette.json")) as file:
@@ -68,13 +72,16 @@ class Model:
     """One state of one asset: soft parts fused into a skin, details joined on, fitted to its size in cells.
 
     cells and along: the asset's size from the style sheet, e.g. 0.75 along "length" for the rabbit.
+    category: its category in asset.json ("animal", "plant", "tree" or "scenery"), whose ceiling decimate() keeps under.
     resolution: the metaball's polygonisation step, in modelling units (finer than the facet size; it is decimated).
     """
 
-    def __init__(self, name, cells, along, resolution=0.018, threshold=0.6):
+    def __init__(self, name, cells, along, category, resolution=0.018, threshold=0.6):
+        if category not in STYLE["ceilings"]:
+            raise ValueError(f"category '{category}' is not one of {', '.join(STYLE['ceilings'])}")
         if not _started:
             start()
-        self.name, self.cells, self.along = name, cells, along
+        self.name, self.cells, self.along, self.category = name, cells, along, category
         self.meta = bpy.data.metaballs.new(name)
         self.meta.resolution = resolution
         self.meta.render_resolution = resolution
@@ -120,14 +127,20 @@ class Model:
             amount = amounts.get(self.nearest(at).name, default) * self.scale
             vertex.co += vertex.normal * noise.noise(at * scale) * amount
 
-    def decimate(self, facet_area=None):
-        """Decimate the skin to the style sheet's facet size, so big and small assets have faces of one size."""
+    def decimate(self, facet_area=None, room=lf_facets.DETAIL_ROOM):
+        """Decimate the skin to the style sheet's facet size, so big and small assets have faces of one size.
+
+        Where that would pass the category's ceiling, the ceiling wins and the faces come out larger. room is kept
+        under the ceiling for details still to come (by default a face's worth: two eyes, their shines, a nose);
+        details already added count on top of it. finish() refuses a state over its ceiling, so give more room if so.
+        """
         facet_area = facet_area or STYLE["facetArea"]
         mesh = self.skin.data
         area = sum(polygon.area for polygon in mesh.polygons)
         triangles = sum(len(polygon.vertices) - 2 for polygon in mesh.polygons)
+        room += sum(len(shape.data.polygons) for shape, _ in self.details)
         modifier = self.skin.modifiers.new("facets", "DECIMATE")
-        modifier.ratio = min(1.0, (area / facet_area) / max(1, triangles))
+        modifier.ratio = lf_facets.decimate_ratio(area, triangles, facet_area, STYLE["ceilings"][self.category], room)
         select_only(self.skin)
         bpy.ops.object.modifier_apply(modifier="facets")
 
@@ -195,6 +208,12 @@ class Model:
         bm.free()
         for polygon in model.data.polygons:
             polygon.use_smooth = False
+        ceiling = STYLE["ceilings"][self.category]
+        if len(model.data.polygons) > ceiling:
+            raise ValueError(
+                f"{self.name} has {len(model.data.polygons)} triangles, over the {self.category} ceiling of {ceiling}: "
+                "give decimate() more room for its details, or make the details simpler"
+            )
         self._fit(model)
         return model
 
