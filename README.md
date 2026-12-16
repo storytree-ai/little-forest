@@ -17,7 +17,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   and the glade's room finally holding the spread.
 - `packages/look-and-sound`: how it looks and sounds (the meadow stage under its fixed camera, the forest edge of
   bushes round the glade with its gap and round trees beyond, the bees, hovering over the flowers or low, drooping and
-  dulled when hungry, the grass field
+  dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and sniffing under an
+  empty-bowl thought when hungry, the grass field
   coloured by its biomass, puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
   mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain cloud and the sun, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam), and its art factory
@@ -34,7 +35,13 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   once about six flowers have bloomed for a few seconds, more while there are four blooms for each, up to eight; they
   work from bloom to bloom, so flowers spread faster where they are. When blooms fall below two for each bee for a
   while (a drought, a flood), one bee shows its hunger, flying slow and low round an empty spot, then leaves by the gap.
-  The arriving and leaving lines differ, so bees never flicker in and out.
+  The arriving and leaving lines differ, so bees never flicker in and out. Rabbits come once the glade's lushness (its
+  mean grass) has held at 0.6 for a few seconds, more while there is grass for each, up to ten; each hops to the best
+  grass a few cells round it and munches it down, and the grass regrows from its floor. Too many for the grass (the sun
+  too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
+  once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
+  an empty bowl in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
+  eat grass, never her flowers, and never die.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -58,3 +65,11 @@ screenshots it before any bee could come, as the first comes through the gap, wi
 one hungry, and when all have gone. Each picture with bees is set against the same frozen frame without them: what
 differs must be the bees, each where the animal arrays put it, at the height its state says (high when well, low when
 hungry). From the game's state it checks no bee came before the blooms held, and each came in and went out by the gap.
+
+`node packages/tablet/seen-rabbits.ts docs/seen/rabbits` runs the same fixed meadow from its first tick: it grows lush,
+the first rabbit hops in through the gap, more come and graze, then the sun weakens so the same rabbits are too many:
+they graze the glade bare, go hungry and leave until it recovers. Each picture with rabbits is set against the same
+frozen frame without them (each rabbit where the animal arrays put it, a thought bubble over each hungry rabbit and
+none over a well one), and each picture's ground against the meadow's grass array, cell by cell. From the game's state
+it checks no rabbit came before the meadow held lush, the meadow fell under the leaving line with too many, and each
+rabbit came in by the gap, was hungry before it left, and went out by it.
