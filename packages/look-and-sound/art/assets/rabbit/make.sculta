@@ -10,14 +10,14 @@ _head = blob(0.17, 0.16, 0.15, 0.19, 0, 0.38)
 _ear_l = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(-14, -18, 0) | move(0.12, 0.065, 0.60)
 _ear_r = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(14, -18, 0) | move(0.12, -0.065, 0.60)
 
-# The fawn coat: body, haunches, head and ears as one soft shape.
+# The coat, the kit's soft dirt brown: body, haunches, head and ears as one soft shape.
 fur = union([_body, _head, _ear_l, _ear_r]) | add(_haunches)
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
-  | paint("fawn")
+  | paint("ground-dirt")
 
-# The cream underneath, standing a little proud of the coat: belly, cheeks, feet and the tail.
+# The pale underneath, the kit's sand, standing a little proud of the coat: belly, cheeks, feet and the tail.
 cream = union([
     blob(0.17, 0.15, 0.14, 0.06, 0, 0.15),
     blob(0.08, 0.07, 0.065, 0.27, 0.07, 0.34),
@@ -30,7 +30,7 @@ cream = union([
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
-  | paint("cream")
+  | paint("ground-sand")
 
 # Details keep their own small face counts: the pink inside each ear, big dark eyes with a white shine, a pink nose.
 ears_inside = [blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(-14, -18, 0) | move(0.155, 0.065, 0.61),

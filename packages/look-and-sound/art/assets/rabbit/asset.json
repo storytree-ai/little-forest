@@ -15,14 +15,14 @@
       "make": "make.py",
       "glb": {
         "file": "rabbit-blender.glb",
-        "sha256": "74788492ab3ad0c858868bad886d2598e21aa027dcec92ad3384ee6bf06560fb"
+        "sha256": "072f2db6f988e4c802320a77d3081b83bb1f35b87c64168bdb3db16eb6b13e14"
       },
       "triangles": {
         "default": 1284
       },
       "note": {
         "well": "Metaballs fuse every part into one soft skin with no seams, and the fur noise breaks the outline into small tufts. Faces sized by area land at 1,284 triangles, with room under the animal ceiling.",
-        "badly": "It reads blockier than Sculta's (Mick saw hexagon-like facets across the coat), the cream belly hardly shows because each face takes its nearest part's colour and the fawn body wins most of them, and the tail is half swallowed where the metaballs fuse.",
+        "badly": "It reads blockier than Sculta's (Mick saw hexagon-like facets across the coat), the pale belly hardly shows because each face takes its nearest part's colour and the coat wins most of them, and the tail is half swallowed where the metaballs fuse.",
         "animates": "Hops, squash and stretch by its instance transform as well as any mesh. Being one skin, the ears' sway bends it smoothly with no gaps. Nothing is a separate piece, though, so later per-part motion (an ear flop, a blink, a turned head) needs weights or a rig on that one skin."
       }
     },
@@ -30,7 +30,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "rabbit-sculta.glb",
-        "sha256": "953c96dda6e688372d6d6e9c21dda073a044ebd0d90594fa9cfe7652b208ab27"
+        "sha256": "30fcafc209a1e9fbaed5436fe92335aa7daf971485816b69c58248fdcb15491a"
       },
       "triangles": {
         "default": 1498
@@ -43,6 +43,6 @@
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_c0d2f980d43c (Blender) and increment_ce5d1c1288b3 (Sculta), both ported from the art head-to-head, increment_6f64174993cf",
+  "maker": "increment_c0d2f980d43c (Blender) and increment_ce5d1c1288b3 (Sculta), both ported from the art head-to-head, increment_6f64174993cf; its coat and belly retuned to the pine-kit pictures' family by increment_066265d42cd1",
   "status": "accepted"
 }
