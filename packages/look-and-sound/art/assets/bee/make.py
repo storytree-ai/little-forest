@@ -1,4 +1,6 @@
 # The bee: a round, fuzzy, friendly bee, small beside the rabbit (0.18 cells long), that comes once flowers bloom.
+# Retuned to the family of Mick's pictures of 0.2's pine-kit forest (increment_2edeac68bf14, ADR-0030 D1): a softer
+# gold of its own, which the kit has none of, and bands in the kit's darkest shade.
 #   pnpm art make bee blender
 import os
 import sys
@@ -22,9 +24,10 @@ for side in (1, -1):
     bee.detail("shine", (0.405, 0.094 * side, 0.39), (0.012, 0.018, 0.018), "shine", subdivisions=1)
     bee.detail("cheek", (0.365, 0.14 * side, 0.26), (0.022, 0.04, 0.024), "cheek-blush", subdivisions=1)
 
-# Two warm brown bands round the body: thin slices standing just proud of the skin, so their edges are clean.
+# Two dark bands round the body, the kit's shadow green: thin slices standing just proud of the skin, so their edges
+# are clean.
 for x, radius in ((0.01, 0.27), (-0.19, 0.265)):
-    bee.detail("band", (x, 0, 0.27), (0.065, radius, radius), "bee-stripe")
+    bee.detail("band", (x, 0, 0.27), (0.065, radius, radius), "kit-shadow")
 
 # Two small rounded wings standing up off the back, a little apart: the moving part "wings" (asset.json's parts), their
 # own mesh where they sit on the back, so the game can flap them by transform.
