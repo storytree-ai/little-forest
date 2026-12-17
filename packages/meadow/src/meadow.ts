@@ -3,7 +3,7 @@ import { createSpatialGrid } from "./spatial-grid.ts";
 
 // The living meadow, headless: a square of cells, each with its grass, soil water and sunlight, and a pool of the
 // flowers she plants and the ones they seed, each with its health and whether she sowed it. A bloom sets seed, faster the more bees visit it,
-// and its seed sprouts on free, comfortable ground nearby in the glade. Her rain and sun move the water; too much or too little of it, held for a
+// and its seed sprouts on free, comfortable ground nearby in the glade. Her weather, rain or sun over the whole forest, moves the water; too much or too little of it, held for a
 // while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
 // read every cell. It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -46,6 +46,13 @@ export const RAIN_WATER = 0.15;
 export const SHINE_RADIUS = 2;
 export const SHINE_DRY = 0.15;
 export const WARM_SECONDS = 8;
+// Her weather, chosen from the weather controls, is for the whole forest: a spell of rain or sun this long, wetting or
+// drying every cell evenly by this much over the spell, and keeping all of it warm under the sun. Choosing it again
+// keeps it going; one spell is a gentle shower, and only rain (or sun) kept up spell after spell floods (or parches)
+// the forest, slowly enough to see coming and undo.
+export type Weather = "clear" | "rain" | "sun";
+export const SPELL_SECONDS = 8;
+export const SPELL_WATER = 0.1;
 const WARM_FLOWER_GROWTH = 2;
 const WARM_GRASS_GROWTH = 1.5;
 // Left alone, each cell's water soaks back toward its own resting level, slowly (a share of the gap per second): a
@@ -144,9 +151,12 @@ export interface Meadow {
   stage(flower: number): FlowerStage;
   // What is harming the flower, or last harmed it while it recovers; HEALTHY at full health.
   harm(flower: number): Harm;
-  // Rain falls on a disc around (x, y); sun shines on one, drying and warming it.
   // A bee visits the flower.
   pollinate(flower: number): void;
+  // The forest's weather now, and her choice of it: a spell of rain or sun over the whole forest.
+  readonly weather: Weather;
+  startWeather(weather: Exclude<Weather, "clear">): void;
+  // Rain falls on a disc around (x, y); sun shines on one, drying and warming it.
   rain(x: number, y: number): void;
   shine(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
@@ -176,6 +186,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
   let ticks = 0;
+  let weather: Weather = "clear";
+  let spellLeft = 0;
 
   let random = mulberry32(seed);
   reset(seed);
@@ -200,6 +212,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     for (const column of [warmth, puddle, cracked, wetFor, dryFor]) column.fill(0);
     flowerCount = 0;
     ticks = 0;
+    weather = "clear";
+    spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
   }
 
@@ -212,7 +226,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   }
 
   function tick(): void {
+    const raining = weather === "rain" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
+    const drying = weather === "sun" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
     for (let cell = 0; cell < cells; cell += 1) {
+      if (weather === "rain") water[cell] = Math.min(1, water[cell]! + raining);
+      else if (weather === "sun") {
+        water[cell] = Math.max(0, water[cell]! - drying);
+        warmth[cell] = WARM_SECONDS;
+      }
       const wet = water[cell]!;
       water[cell] = wet + (restWater[cell]! - wet) * WATER_SETTLE * TICK_SECONDS;
       wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + TICK_SECONDS : 0;
@@ -266,6 +287,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       removed = true;
     }
     if (removed) flowers.rebuild(flowerCount, flowerX, flowerY);
+    if (weather !== "clear") {
+      spellLeft -= TICK_SECONDS;
+      if (spellLeft <= 1e-9) weather = "clear";
+    }
     ticks += 1;
   }
 
@@ -337,6 +362,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     },
     get ticks() {
       return ticks;
+    },
+    get weather() {
+      return weather;
+    },
+    startWeather(chosen) {
+      weather = chosen;
+      spellLeft = SPELL_SECONDS;
     },
     tick,
     reset,

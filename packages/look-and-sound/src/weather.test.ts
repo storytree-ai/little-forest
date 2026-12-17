@@ -1,37 +1,56 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { Vector3 } from "three";
+import { Box3, Matrix4, Vector3 } from "three";
 
-import { buildWeather, WEATHER_SECONDS } from "./weather.ts";
+import { buildMeadowStage } from "./meadow-stage.ts";
+import { buildWeather, GATHER_SECONDS } from "./weather.ts";
 
 const SIZE = 48;
+// The camera shows the ground about 12 cells either way of the forest's middle (meadow-stage's CELLS_ACROSS framing).
+const SEEN = 12;
 
-test("3.2 rain shows a cloud raining over where it falls, for a moment, then clears", () => {
+// Runs the weather's drawing from `from` to `to` seconds, a frame at a time, under this sky.
+function play(weather: ReturnType<typeof buildWeather>, sky: "clear" | "rain" | "sun", from: number, to: number): void {
+  for (let t = from; t <= to + 1e-9; t += 1 / 30) weather.update(t, sky);
+}
+
+test("rain falls over the whole forest, clouds across its sky, while it rains, then clears", () => {
   const weather = buildWeather(SIZE);
-  weather.update(0);
-  assert.equal(weather.cloud.visible, false, "a clear sky to begin with");
-  weather.rain(10.5, 20.5, 5);
-  weather.update(5.5);
-  assert.ok(weather.cloud.visible && weather.drops.visible, "a cloud, raining");
-  const over = weather.cloud.getWorldPosition(new Vector3());
-  assert.ok(Math.abs(over.x - (10.5 - SIZE / 2)) < 0.5 && Math.abs(over.z - (20.5 - SIZE / 2)) < 0.5, "over where it falls");
-  assert.ok(over.y > 1, "up in the sky");
+  weather.update(0, "clear");
+  assert.equal(weather.clouds.visible, false, "a clear sky to begin with");
+  assert.equal(weather.busy(), false);
+  play(weather, "rain", 0, 1);
+  assert.ok(weather.clouds.visible && weather.drops.visible, "clouds, raining");
+  assert.ok(weather.busy());
+  const fall = new Box3();
+  const matrix = new Matrix4();
+  const at = new Vector3();
+  for (let k = 0; k < weather.drops.count; k += 1) fall.expandByPoint(at.setFromMatrixPosition((weather.drops.getMatrixAt(k, matrix), matrix)));
+  assert.ok(fall.min.x <= -SEEN && fall.max.x >= SEEN && fall.min.z <= -SEEN && fall.max.z >= SEEN, `the rain falls across all the forest in sight (${fall.min.x.toFixed(1)}..${fall.max.x.toFixed(1)})`);
+  const sky = new Box3().setFromObject(weather.clouds);
+  assert.ok(sky.min.y > 1, "the clouds are up in the sky");
+  const stage = buildMeadowStage();
+  stage.resize(1280, 800);
+  stage.camera.updateMatrixWorld();
+  const across = weather.clouds.children.map((cloud) => cloud.getWorldPosition(new Vector3()).project(stage.camera));
+  assert.ok(Math.max(...across.map((p) => p.x)) - Math.min(...across.map((p) => p.x)) > 1, "and spread across the screen's sky, not over one spot");
+  assert.ok(across.every((p) => p.y > 0.3), "high on the screen, hiding little of the forest");
   assert.equal(weather.sun.visible, false);
-  weather.update(5 + WEATHER_SECONDS + 0.1);
-  assert.equal(weather.cloud.visible, false, "then it clears");
+  play(weather, "clear", 1, 1 + GATHER_SECONDS + 0.2);
+  assert.equal(weather.clouds.visible, false, "then it clears");
+  assert.equal(weather.busy(), false);
 });
 
-test("3.2 sun shows a warm sun shining over where it falls, for a moment", () => {
+test("sun shines over the whole forest, its warm light lying on all the ground in sight, while it shines", () => {
   const weather = buildWeather(SIZE);
-  weather.shine(30.5, 12.5, 2);
-  weather.update(2.5);
+  play(weather, "sun", 0, 1);
   assert.ok(weather.sun.visible && weather.glow.visible);
-  const glow = weather.glow.getWorldPosition(new Vector3());
-  assert.ok(Math.abs(glow.x - (30.5 - SIZE / 2)) < 0.5 && Math.abs(glow.z - (12.5 - SIZE / 2)) < 0.5, "its warm disc on the ground where it shines");
-  assert.equal(weather.cloud.visible, false);
-  weather.update(2 + WEATHER_SECONDS + 0.1);
-  assert.equal(weather.sun.visible, false);
-  assert.equal(weather.busy(2 + WEATHER_SECONDS + 0.1), false);
-  assert.equal(weather.busy(2.5), true);
+  const glow = new Box3().setFromObject(weather.glow);
+  assert.ok(glow.min.x <= -SEEN && glow.max.x >= SEEN && glow.min.z <= -SEEN && glow.max.z >= SEEN, "its warmth lies on all the forest in sight");
+  assert.ok(weather.sun.getWorldPosition(new Vector3()).y > 2, "the sun is up in the sky");
+  assert.equal(weather.clouds.visible, false);
+  play(weather, "rain", 1, 1 + GATHER_SECONDS + 0.2);
+  assert.equal(weather.sun.visible, false, "rain takes over from the sun");
+  assert.ok(weather.clouds.visible);
 });

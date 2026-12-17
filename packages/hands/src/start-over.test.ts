@@ -12,7 +12,7 @@ test("4.2 starting over is a picture, a seed in a hand, never words", () => {
   assert.ok(picture.length > 200);
 });
 
-test("4.2 the picture sits big in the middle of the screen, clear of the tray and the strip her wrists rest on", () => {
+test("4.2 the picture sits big in the middle of the screen, clear of the weather controls and the strip her wrists rest on", () => {
   for (const [width, height] of [
     [1280, 800],
     [1340, 800],
@@ -24,7 +24,8 @@ test("4.2 the picture sits big in the middle of the screen, clear of the tray an
     assert.ok(Math.abs(button.x + button.size / 2 - width / 2) < 1, "centred across");
     assert.ok(button.y + button.size <= height * (1 - BOTTOM_STRIP), "above the wrist strip");
     const tray = createTray().layout(width, height);
-    assert.ok(button.x + button.size < tray[0]!.x - TAP_SLOP_PX, "clear of the tray");
+    const last = tray.at(-1)!;
+    assert.ok(button.x > last.x + last.width + TAP_SLOP_PX || button.y > last.y + last.height + TAP_SLOP_PX, "clear of the weather controls");
   }
 });
 

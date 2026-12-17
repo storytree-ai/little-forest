@@ -35,11 +35,11 @@ export interface PerfOverlay {
   show(lines: readonly string[]): void;
 }
 
-// A small, dim panel in the top-left corner that a tap passes through.
+// A small, dim panel in the top-right corner (the weather controls hold the top-left) that a tap passes through.
 export function mountPerfOverlay(parent: HTMLElement): PerfOverlay {
   const panel = document.createElement("pre");
   panel.style.cssText =
-    "position:fixed;left:6px;top:6px;margin:0;padding:6px 8px;font:12px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,0.55);border-radius:6px;pointer-events:none;z-index:10;";
+    "position:fixed;right:6px;top:6px;margin:0;padding:6px 8px;font:12px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,0.55);border-radius:6px;pointer-events:none;z-index:10;";
   parent.append(panel);
   return {
     show(lines) {

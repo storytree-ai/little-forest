@@ -17,7 +17,7 @@ export interface StartOverButton {
 export const START_OVER_REACH_PX = Math.round(TAP_SLOP_PX / 2);
 
 // Big (about a third of the screen's short side, never under two tray buttons), centred across and a little above the
-// middle, well clear of the tray at the right and the strip at the bottom.
+// middle, well clear of the weather controls in the top-left corner and the strip at the bottom.
 export function startOverButton(width: number, height: number): StartOverButton {
   const size = Math.round(Math.max(2 * BUTTON_PX, Math.min(width, height) * 0.32));
   return { x: width / 2 - size / 2, y: height * 0.45 - size / 2, size };

@@ -8,7 +8,7 @@
 // meadow grown headlessly without bees (4); rabbits come through the gap and graze, set against it without rabbits
 // (5); the sound plays its bed and the animals' voices (9); the sun weakens so the rabbits are too many, one goes
 // hungry and hops out by the gap (6); the stable reading before and the wobbling one after are shot side by side (10).
-// Then, each on its own page: rain and sun through the tray, a flood and a drought (2); the live game hidden and
+// Then, each on its own page: rain and sun over the whole forest from the weather controls, a flood and a drought (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
 //
 //   node packages/tablet/capture.ts [out dir] [chrome path] [--profiles desktop,tablet-4x,tablet-6x]
@@ -28,7 +28,8 @@ import { forestGap } from "@little-forest/animals/gap";
 import { createAim } from "@little-forest/hands/aim";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { BLOOM, createMeadow, DROWNING, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
+import { TICK_HZ } from "@little-forest/meadow/clock";
+import { BLOOM, createMeadow, MEADOW_SIZE, SPELL_SECONDS, SPELL_WATER, WILTING } from "@little-forest/meadow/meadow";
 
 import { FRAME_BUDGET_MS, type FrameReading } from "./src/frame-stats.ts";
 import { createForest } from "./src/forest.ts";
@@ -85,7 +86,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const gap = forestGap(MEADOW_SIZE);
-const [, rainButton, sunButton] = createTray()
+const [rainButton, sunButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -190,8 +191,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.waitForTimeout(500);
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
-    const controls = await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-tool]").length);
-    check(1, controls === 3, `nothing on the page to steer by: the only controls are the tray's three pictures (${controls})`);
+    const controls = await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-weather]").length);
+    check(1, controls === 2, `nothing on the page to steer by: the only controls are the two weather pictures (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
@@ -404,11 +405,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   }
 
-  // ---- 2. Rain and sun through the tray; a flood and a drought.
+  // ---- 2. Rain and sun over the whole forest from the weather controls; a flood, then a drought.
   {
     const { page, cdp } = await open("seed=7&ticks=60");
     const tap = tapper(page, cdp);
-    const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.tool);
+    const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.weather);
     // The water in the cell a tap lands on.
     const water = (at: Point): Promise<number> => {
       const cell = aim(at.x, at.y, WIDTH, HEIGHT)!;
@@ -417,47 +418,55 @@ async function session(profile: Profile, record: boolean): Promise<void> {
         return g.meadow.water[Math.floor(y) * g.meadow.size + Math.floor(x)]!;
       }, [cell.x, cell.y] as const);
     };
-    const FLOOD = { x: 420, y: 300 };
-    const DROUGHT = { x: 830, y: 300 };
-    const flooded = { x: FLOOD.x, y: FLOOD.y + 60 };
-    const dried = { x: DROUGHT.x, y: DROUGHT.y + 60 };
-    await tap(flooded);
-    await tap(dried);
-    await tap(rainButton!, 300);
+    const harmed = () =>
+      game(page, (g) => ({
+        puddles: Array.from(g.meadow.puddle).filter((p) => p === 1).length,
+        cracked: Array.from(g.meadow.cracked).filter((c) => c === 1).length,
+        harms: Array.from({ length: g.meadow.flowerCount }, (_, k) => g.meadow.harm(k)),
+        flowers: g.meadow.flowerCount,
+      }));
+    // A spell of weather, the held meadow moved on through it.
+    const spell = (): Promise<void> => page.evaluate(`window.littleForest.advance(${SPELL_SECONDS * TICK_HZ})`) as Promise<void>;
+    const NEAR = { x: 420, y: 360 };
+    const FAR = { x: 1100, y: 650 };
+    await tap(NEAR);
+    await tap(FAR);
+    const wetBefore = [await water(NEAR), await water(FAR)];
+    await tap(rainButton!, 1200);
     const rainChosen = await chosen();
-    const wetBefore = await water(FLOOD);
-    for (let k = 0; k < 4; k += 1) await tap(FLOOD, 1600);
-    await tap(FLOOD, 1000);
     await shoot(page, "02-rain");
-    const wetAfter = await water(FLOOD);
-    check(2, rainChosen === "rain" && wetAfter > wetBefore + 0.2, `she chose rain and it rained: water there ${wetBefore.toFixed(2)} to ${wetAfter.toFixed(2)}`);
-    await page.waitForTimeout(1200);
-    await tap(sunButton!, 300);
+    await spell();
+    const wetAfter = [await water(NEAR), await water(FAR)];
+    check(2, rainChosen === "rain" && wetAfter.every((w, k) => w > wetBefore[k]! + SPELL_WATER / 2), `she chose rain and it rained over the whole forest: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
+    await tap(sunButton!, 1200);
     const sunChosen = await chosen();
-    const dryBefore = await water(DROUGHT);
-    for (let k = 0; k < 4; k += 1) await tap(DROUGHT, 1600);
-    await tap(DROUGHT, 1000);
     await shoot(page, "02-sun");
-    const dryAfter = await water(DROUGHT);
-    check(2, sunChosen === "sun" && dryAfter < dryBefore - 0.2, `she chose sun and it shone: water there ${dryBefore.toFixed(2)} to ${dryAfter.toFixed(2)} (the tray showed ${sunChosen})`);
-    await page.waitForTimeout(2000);
-    await game(page, (g) => g.advance(150));
+    await spell();
+    const dryAfter = [await water(NEAR), await water(FAR)];
+    check(2, sunChosen === "sun" && dryAfter.every((w, k) => w < wetAfter[k]! - SPELL_WATER / 2), `she chose sun and it shone over the whole forest: water ${dryAfter.map((w) => w.toFixed(2))} (the controls showed ${sunChosen})`);
+    // Rain kept up, spell after spell, floods it; sun kept up parches it.
+    for (let k = 0; k < 5; k += 1) {
+      await tap(rainButton!, 700);
+      await spell();
+    }
     await page.waitForTimeout(600);
-    await shoot(page, "02-flood-and-drought");
-    const harm = await game(page, (g) => ({
-      puddles: Array.from(g.meadow.puddle).filter((p) => p === 1).length,
-      cracked: Array.from(g.meadow.cracked).filter((c) => c === 1).length,
-      harms: Array.from({ length: g.meadow.flowerCount }, (_, k) => g.meadow.harm(k)),
-      flowers: g.meadow.flowerCount,
-    }));
-    check(2, harm.puddles > 0 && harm.harms.includes(DROWNING), `too much rain: ${harm.puddles} puddle cells, and a seedling drowning in one`);
-    check(2, harm.cracked > 0 && harm.harms.includes(WILTING), `too much sun: ${harm.cracked} cracked cells, and a seedling wilting in one`);
+    await shoot(page, "02-flood");
+    const flood = await harmed();
+    check(2, flood.puddles > 0, `too much rain: ${flood.puddles} puddle cells`);
+    for (let k = 0; k < 12; k += 1) {
+      await tap(sunButton!, 700);
+      await spell();
+    }
+    await page.waitForTimeout(600);
+    await shoot(page, "02-drought");
+    const drought = await harmed();
+    check(2, drought.cracked > 0 && drought.harms.includes(WILTING), `too much sun: ${drought.cracked} cracked cells, and a plant wilting`);
     await game(page, (g) => g.advance(400));
     await page.waitForTimeout(600);
     await shoot(page, "02-after");
     const after = await game(page, (g) => g.meadow.flowerCount);
-    check(2, after < harm.flowers, `the drowned and the dried are gone (${harm.flowers} to ${after})`);
-    result.readings.weather = { rainChosen, wetBefore, wetAfter, sunChosen, dryBefore, dryAfter, ...harm, after };
+    check(2, after < drought.flowers, `the dried are gone (${drought.flowers} to ${after})`);
+    result.readings.weather = { rainChosen, wetBefore, wetAfter, sunChosen, dryAfter, flood, drought, after };
     await page.close();
   }
 

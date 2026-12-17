@@ -83,7 +83,7 @@ Only a reading on the real tablet settles the frame rate. Open the published pag
 - https://storytree-ai.github.io/little-forest/?perf&crowd for the target count
 - https://storytree-ai.github.io/little-forest/?perf&crowd=100:600 for the headroom
 
-Read the panel in the top-left corner after about 10 seconds:
+Read the panel in the top-right corner after about 10 seconds:
 - **fps** and **p95**. The panel keeps the last 600 frames, so give it a few seconds after opening.
 - **work**: the main thread's time per frame.
 - **ticks/s**: should read 10.
