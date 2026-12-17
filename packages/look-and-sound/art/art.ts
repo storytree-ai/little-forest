@@ -9,6 +9,11 @@
 //                           growth states, every state of both in rows, close up and at game scale, and every state
 //                           of each in a row beside the rabbit; for modular scenery with a layout, each version
 //                           framing a meadow and in a straight run; its drawn version beside the line-up
+//   pnpm art flatten [<piece> ...]
+//                           on the Mint box (Blender and the bought pine kit): flattens the kit's pieces at the game's
+//                           camera to colour, normal and depth pictures, builds each its own proxy shape, makes the
+//                           ground, and draws a contact sheet and a scene, into flattened/ (flatten/flatten.json says
+//                           which pieces; ADR-0031)
 //   pnpm art lineup         the line-up of accepted assets in every state, each its drawn version, the small ones
 //                           closer, and an in-game scene mixing them, into reference/
 import { spawnSync } from "node:child_process";
@@ -17,10 +22,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./check/checks.ts";
+import { checkFlattened } from "./flatten/checks.ts";
+import { flatten } from "./flatten/flatten.ts";
 import { makeSculta } from "./sculta/lf_art.ts";
 
 const art = path.dirname(fileURLToPath(import.meta.url));
-const [command, id, only] = process.argv.slice(2);
+const [command, id, only, ...rest] = process.argv.slice(2);
 
 function folderOf(id: string | undefined): string {
   if (id === undefined || !/^[a-z0-9-]+$/.test(id)) fail(`name an asset id (lowercase, dashes): pnpm art ${command} <id>`);
@@ -87,6 +94,11 @@ function check(id: string | undefined): void {
     failed ||= problems.length > 0;
     console.log(problems.length === 0 ? `${asset.id}: every check passes` : problems.join("\n"));
   }
+  if (id === undefined) {
+    const problems = checkFlattened(art);
+    failed ||= problems.length > 0;
+    console.log(problems.length === 0 ? "flattened: every check passes" : problems.join("\n"));
+  }
   if (failed) process.exit(1);
 }
 
@@ -106,9 +118,12 @@ switch (command) {
     folderOf(id);
     await render({ id, lineup: false });
     break;
+  case "flatten":
+    flatten(art, [id, only, ...rest].filter((piece) => piece !== undefined));
+    break;
   case "lineup":
     await render({ lineup: true });
     break;
   default:
-    fail("pnpm art make <id> [blender|sculta], pnpm art check|render <id>, or pnpm art lineup");
+    fail("pnpm art make <id> [blender|sculta], pnpm art check|render <id>, pnpm art flatten [<piece> ...], or pnpm art lineup");
 }

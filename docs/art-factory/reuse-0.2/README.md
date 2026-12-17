@@ -2,8 +2,10 @@
 
 The research behind this is in storytree's library: `research_9f587d24a9db` (2026-12-17), with the decision ADR-0029
 (`decision_9ef637306902`) under ADR-0027. The full record has the licence quoted in full, an inventory of every piece,
-how each piece fits the meadow, and the pictures. This page is the short version. **No kit file and no kit render is
-in this repository, and none may be.**
+how each piece fits the meadow, and the pictures. This page is the short version. **No kit file is in this repository, and none may be.**
+ADR-0031 (Mick's hybrid, 2026-12-17) since allows kit renders: the art factory's flattening step
+(`packages/look-and-sound/art/flatten/`) renders the kit's pieces at the game's camera to pictures, each drawn on the
+factory's own proxy shape, and only those pictures and shapes are committed.
 
 ## The licence, in short
 
