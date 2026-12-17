@@ -1,70 +1,52 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-import { Box3, InstancedMesh, Matrix4, type MeshToonMaterial, Raycaster, Vector3 } from "three";
+import { Raycaster, Texture, Vector3 } from "three";
 
 import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
 import { createMeadow, glade } from "@little-forest/meadow/meadow";
 
-import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
+import type { Flattened } from "../art/flatten/checks.ts";
 import { FLY_HEIGHT } from "./bees.ts";
 import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
+import { loadProxies, SHAPE_LAYER, type FlatSources } from "./flattened.ts";
+import { edgeShrubs } from "./forest-edge.ts";
+import { islandEdge } from "./island.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildScenery, SCENERY_KINDS, sceneryPieces } from "./scenery.ts";
+import { buildScenery, PIECES, SCENERY_KINDS, sceneryPieces } from "./scenery.ts";
 
 const SIZE = 48;
-const ramp = () => (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+const folder = new URL("../art/flattened/", import.meta.url);
+const record = JSON.parse(readFileSync(new URL("flattened.json", folder), "utf8")) as Flattened;
 
-// The six 0.2-look assets as the game draws them: each folder's drawn version.
-async function sceneryKinds(only: readonly string[] = SCENERY_KINDS): Promise<ArtKinds> {
-  return loadArtKinds(
-    only.map((kind) => {
-      const folder = new URL(`../art/assets/${kind}/`, import.meta.url);
-      const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
-      const bytes = readFileSync(fileURLToPath(new URL(record.versions[record.drawn].glb.file, folder)));
-      return { record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer };
-    }),
-  );
+async function sources(): Promise<FlatSources> {
+  const bytes = readFileSync(new URL("proxies.glb", folder));
+  const proxies = await loadProxies(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  const pictures = new Map(record.pieces.map((piece) => [piece.id, { colour: new Texture(), normal: new Texture(), depth: new Texture() }]));
+  return { record, pictures, proxies };
 }
 
-// Every piece drawn, as the box it fills in the world (world cells, the meadow's middle at 0).
-async function drawnBoxes(): Promise<{ kind: string; box: Box3 }[]> {
-  const scenery = buildScenery(await sceneryKinds(), ramp(), SIZE);
-  const boxes: { kind: string; box: Box3 }[] = [];
-  for (const [kind, mesh] of Object.entries(scenery.meshes)) {
-    mesh.geometry.computeBoundingBox();
-    for (let i = 0; i < mesh.count; i += 1) {
-      boxes.push({ kind, box: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.getMatrixAt(i, new Matrix4())) });
-    }
-  }
-  return boxes;
-}
-
-test("each scenery kind is drawn from its accepted asset, one instanced mesh each, as the layout sets it out", async () => {
-  const scenery = buildScenery(await sceneryKinds(), ramp(), SIZE);
+test("ADR-0031 each scenery piece is one of the kit's flattened pieces of its kind, at the density of Mick's pictures", () => {
   const pieces = sceneryPieces(SIZE);
   for (const kind of SCENERY_KINDS) {
-    const mesh = scenery.meshes[kind];
-    assert.ok(mesh instanceof InstancedMesh && mesh.parent === scenery.group, `${kind} is drawn`);
-    assert.equal(mesh.userData.fromAsset, true, `${kind} from its asset`);
-    assert.equal(mesh.count, pieces.filter((piece) => piece.kind === kind).length);
+    for (const id of PIECES[kind]) assert.equal(record.pieces.find((piece) => piece.id === id)?.kind, kind, `${id} is a flattened ${kind}`);
   }
+  for (const piece of pieces) assert.ok(PIECES[piece.kind].includes(piece.id), `${piece.id} is a ${piece.kind}`);
   const count = (kind: string) => pieces.filter((piece) => piece.kind === kind).length;
-  assert.ok(count("boulder") >= 2 && count("stone-heap") >= 2, "a few boulders and stone heaps");
-  assert.ok(count("log") >= 1 && count("log") <= 2, "a log or two");
-  assert.ok(count("pine") >= 2 && count("fern") >= 2 && count("bush") >= 2, "pines, ferns and bushes");
+  assert.ok(count("pine") >= 12, `pines enough for groves (${count("pine")})`);
+  assert.ok(count("boulder") >= 5 && count("stone-heap") >= 3, "boulders and stone heaps");
+  assert.ok(count("log") >= 2 && count("log") <= 4, "a few logs");
+  assert.ok(count("fern") >= 8 && count("bush") >= 5, "ferns and low bushes");
+  for (const kind of SCENERY_KINDS) assert.ok(new Set(pieces.filter((piece) => piece.kind === kind).map((piece) => piece.id)).size >= 2, `more than one ${kind} piece, for variety`);
 });
 
-test("a kind whose asset is not accepted is left out, never drawn as a code shape", async () => {
-  const none = buildScenery(await loadArtKinds([]), ramp(), SIZE);
-  assert.equal(none.group.children.length, 0, "no assets, no scenery");
-  assert.deepEqual(Object.keys(none.meshes), []);
-
-  const some = buildScenery(await sceneryKinds(["boulder", "pine"]), ramp(), SIZE);
-  assert.deepEqual(Object.keys(some.meshes).sort(), ["boulder", "pine"]);
-  assert.equal(some.group.children.length, 2);
+test("the pines stand in small groves", () => {
+  const pines = sceneryPieces(SIZE).filter((piece) => piece.kind === "pine");
+  for (const pine of pines) {
+    const near = pines.filter((other) => other !== pine && Math.hypot(other.x - pine.x, other.y - pine.y) < 1.8).length;
+    assert.ok(near >= 1 && near <= 5, `the pine at (${pine.x.toFixed(1)}, ${pine.y.toFixed(1)}) has ${near} close neighbours`);
+  }
 });
 
 test("the scenery is seeded and fixed: the same layout every time, whatever the meadow's seed, so a start-over keeps it", () => {
@@ -72,29 +54,34 @@ test("the scenery is seeded and fixed: the same layout every time, whatever the 
   assert.equal(sceneryPieces.length, 1, "it takes the meadow's size alone, never its seed");
 });
 
-test("scenery is kept off her planting cells: none of it stands in the glade, and a tap on it still plants", async () => {
+test("the scenery stands on the island, off her planting cells, off the way to the gap and out from under the emblem tree; the pines only beyond the far sides", () => {
   const { min, max } = glade(SIZE);
   const half = SIZE / 2;
-  const theGlade = new Box3(new Vector3(min - half, -1, min - half), new Vector3(max - half, 10, max - half));
-  for (const { kind, box } of await drawnBoxes()) {
-    assert.ok(!box.intersectsBox(theGlade), `a ${kind} at (${box.min.x.toFixed(2)}, ${box.min.z.toFixed(2)}) keeps out of the glade`);
+  const gap = forestGap(SIZE);
+  for (const piece of sceneryPieces(SIZE)) {
+    const where = `a ${piece.kind} at (${piece.x.toFixed(2)}, ${piece.y.toFixed(2)})`;
+    assert.ok(islandEdge(piece.x - half, piece.y - half) < -0.9, `${where} stands on the island, clear of its rim`);
+    assert.ok(piece.x < min - 0.5 || piece.x > max + 0.5 || piece.y < min - 0.5 || piece.y > max + 0.5, `${where} keeps out of the glade`);
+    assert.ok(!(piece.x < gap.x + 1 && piece.x > gap.outsideX - 3 && Math.abs(piece.y - gap.y) < GAP_WIDTH / 2 + 0.5), `${where} keeps off the way to the gap`);
+    assert.ok(Math.hypot(piece.x - EMBLEM_AT.x, piece.y - EMBLEM_AT.y) > CROWN_RADIUS + 0.5, `${where} stands clear of the emblem tree`);
+    if (piece.kind === "pine") assert.ok(piece.x < min - 0.5 || piece.y < min - 0.5, `${where} stands beyond a far side`);
   }
   // Out of the glade a tap plants where it lands, as it always has: on scenery that is forgiven, and nothing breaks.
   const meadow = createMeadow({ seed: 3 });
   for (const piece of sceneryPieces(SIZE)) assert.ok(meadow.plant(piece.x, piece.y) >= 0, `a seed goes in at the ${piece.kind}`);
 });
 
-test("the gap stays clear: nothing stands on the animals' way in and out", async () => {
-  const gap = forestGap(SIZE);
-  const half = SIZE / 2;
-  const way = new Box3(
-    new Vector3(gap.outsideX - 1 - half, -1, gap.y - GAP_WIDTH / 2 - half),
-    new Vector3(gap.x + 1 - half, 10, gap.y + GAP_WIDTH / 2 - half),
-  );
-  for (const { kind, box } of await drawnBoxes()) assert.ok(!box.intersectsBox(way), `a ${kind} keeps off the way to the gap`);
+test("scenery and the edge's shrubs are drawn as the flattened pieces, one instanced card and shape a piece", async () => {
+  const flat = buildScenery(await sources(), SIZE);
+  const placed = [...edgeShrubs(SIZE), ...sceneryPieces(SIZE)];
+  for (const id of new Set(placed.map((piece) => piece.id))) {
+    assert.equal(flat.cards.get(id)?.count, placed.filter((piece) => piece.id === id).length, `${id} drawn as many times as it is set out`);
+    assert.equal(flat.shapes.get(id)?.count, flat.cards.get(id)?.count);
+  }
+  assert.equal(flat.group.children.length, new Set(placed.map((piece) => piece.id)).size * 2, "nothing else is drawn");
 });
 
-test("under the fixed camera no scenery hides an animal, the gap or the emblem tree, and every piece is on the screen", async () => {
+test("under the fixed camera no scenery or shrub hides an animal, the gap or the emblem tree", async () => {
   const stage = buildMeadowStage();
   stage.camera.updateMatrixWorld();
   const half = SIZE / 2;
@@ -111,27 +98,18 @@ test("under the fixed camera no scenery hides an animal, the gap or the emblem t
   for (const height of [0.4, 1, CROWN_HEIGHT]) watched.push({ what: "the emblem tree", point: at(EMBLEM_AT.x, height, EMBLEM_AT.y) });
   watched.push({ what: "the gap", point: at(gap.x, 0.6, gap.y) });
 
-  const scenery = buildScenery(await sceneryKinds(), ramp(), SIZE);
-  scenery.group.updateMatrixWorld(true);
-  const meshes = Object.values(scenery.meshes);
-  // Seen from the point, toward the camera: whatever the ray meets stands in front of it.
+  const flat = buildScenery(await sources(), SIZE);
+  flat.group.updateMatrixWorld(true);
+  const shapes = [...flat.shapes.values()];
+  // Seen from the point, toward the camera: whatever piece's shape the ray meets stands in front of it.
   const ray = new Raycaster();
+  ray.layers.set(SHAPE_LAYER);
   const toCamera = stage.camera.getWorldDirection(new Vector3()).negate();
   const problems: string[] = [];
   for (const { what, point } of watched) {
     ray.set(point, toCamera);
-    const hit = ray.intersectObjects(meshes, false)[0];
-    if (hit !== undefined) {
-      const kind = Object.entries(scenery.meshes).find(([, mesh]) => mesh === hit.object)![0];
-      problems.push(`a ${kind} hides ${what} at (${(point.x + half).toFixed(1)}, ${(point.z + half).toFixed(1)}, ${point.y.toFixed(2)})`);
-    }
-  }
-  for (const { kind, box } of await drawnBoxes()) {
-    const foot = box.getCenter(new Vector3()).setY(0);
-    const [x, y] = [foot.x + half, foot.z + half];
-    if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) <= CROWN_RADIUS + 0.5) problems.push(`a ${kind} at (${x.toFixed(1)}, ${y.toFixed(1)}) stands under the emblem tree`);
-    foot.project(stage.camera);
-    if (Math.abs(foot.x) > 0.95 || Math.abs(foot.y) > 0.95) problems.push(`a ${kind} at (${x.toFixed(1)}, ${y.toFixed(1)}) is off the screen at 1280x800`);
+    const hit = ray.intersectObjects(shapes, false)[0];
+    if (hit !== undefined) problems.push(`${hit.object.name} hides ${what} at (${(point.x + half).toFixed(1)}, ${(point.z + half).toFixed(1)}, ${point.y.toFixed(2)})`);
   }
   assert.deepEqual([...new Set(problems)], []);
 });

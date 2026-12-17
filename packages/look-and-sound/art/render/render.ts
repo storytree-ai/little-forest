@@ -29,7 +29,7 @@
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Box3, BufferAttribute, CircleGeometry, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer, type MeshToonMaterial } from "three";
+import { Box3, BufferAttribute, CircleGeometry, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { SPIRIT_SCALE } from "../../src/forest-spirit.ts";
@@ -42,13 +42,13 @@ const id = params.get("id");
 const tool = (params.get("tool") ?? undefined) as ArtTool | undefined;
 const frozen = params.has("t") ? Number(params.get("t")) : undefined;
 
-const stage = buildMeadowStage(1);
+const stage = buildMeadowStage();
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 stage.resize(innerWidth, innerHeight);
-const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
+const ramp = stage.ramp;
 
 const { kinds, records } = await allArtKinds(view.startsWith("lineup") || view === "scene" ? undefined : tool);
 const byTool: Record<ArtTool, ArtKinds> | undefined = view.startsWith("beside-") || view.startsWith("states-")

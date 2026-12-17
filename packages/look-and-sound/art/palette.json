@@ -1,11 +1,28 @@
 {
-  "about": "The little forest's colours, as sRGB hex. Every corner colour of every asset is one of these, by name; the meadow's greens are the ground's own (packages/look-and-sound/src/meadow-stage.ts), kept equal by a test. Adding a colour is a change to the shared factory, its own increment.",
-  "meadow": ["meadow-1", "meadow-2", "meadow-3", "meadow-4"],
+  "about": "The little forest's colours, as sRGB hex. Every corner colour of every asset is one of these, by name; the meadow's are the ground's own (packages/look-and-sound/src/meadow-stage.ts), kept equal by a test; the kit's are Mick's two pictures of storytree 0.2's pine-kit forest, the family every asset is retuned toward (ADR-0030 D1). Adding a colour is a change to the shared factory, its own increment.",
+  "meadow": ["ground-straw", "ground-dirt", "ground-sand", "ground-water", "ground-baked"],
+  "kit": ["kit-grass", "kit-grass-deep", "kit-olive", "ground-sand", "ground-dirt", "kit-pine", "kit-pine-light", "kit-bark", "kit-stone", "kit-stone-dark", "kit-shadow"],
   "colours": {
     "meadow-1": "#6fa83a",
     "meadow-2": "#7fb845",
     "meadow-3": "#8fc653",
     "meadow-4": "#a1d264",
+
+    "ground-straw": "#cfc48c",
+    "ground-dirt": "#a89683",
+    "ground-sand": "#d3cbb0",
+    "ground-water": "#5fa3d9",
+    "ground-baked": "#efe3b8",
+
+    "kit-grass": "#7a9c68",
+    "kit-grass-deep": "#5a7f4c",
+    "kit-olive": "#8e9468",
+    "kit-pine": "#31552e",
+    "kit-pine-light": "#4f7a4c",
+    "kit-bark": "#7b4a37",
+    "kit-stone": "#8e8e91",
+    "kit-stone-dark": "#5d5c59",
+    "kit-shadow": "#2f4530",
 
     "fawn": "#c8a27c",
     "cream": "#f3e6d3",

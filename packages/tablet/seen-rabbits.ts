@@ -18,14 +18,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
-import { Color, Vector3 } from "three";
+import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { forestGap } from "@little-forest/animals/gap";
 import { ARRIVE_AFTER, ARRIVE_LUSHNESS, HUNGRY, LEAVE_LUSHNESS, LEAVING } from "@little-forest/animals/rabbits";
-import { buildMeadowStage, GROUND_CELLS, grassColour } from "@little-forest/look-and-sound/meadow-stage";
+import { buildMeadowStage, shadowOnGround } from "@little-forest/look-and-sound/meadow-stage";
 import { THOUGHT_HEIGHT } from "@little-forest/look-and-sound/rabbits";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { GRASS_FLOOR, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { GREENING_TOLERANCE, groundAgainstGrass } from "./ground-seen.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -42,7 +44,9 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 await page.goto(`${url}?seed=7&ticks=0`);
-await page.waitForTimeout(1500);
+// The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+await page.waitForTimeout(500);
 
 type Game = {
   meadow: import("@little-forest/meadow/meadow").Meadow;
@@ -128,44 +132,24 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 
-// The grass's colours against its biomass: lighting scales a colour's brightness, so compare each channel's share.
-const ladder = [...new Set(Array.from({ length: 101 }, (_, step) => grassColour(step / 100).getHex()))].map((hex) => new Color(hex));
-const share = (c: Color): [number, number] => [c.r / (c.r + c.g + c.b), c.g / (c.r + c.g + c.b)];
-const ladderShares = ladder.map(share);
-function nearestBand(colour: Color): number {
-  const [r, g] = share(colour);
-  let best = 0;
-  ladderShares.forEach(([lr, lg], band) => {
-    if ((lr - r) ** 2 + (lg - g) ** 2 < (ladderShares[best]![0] - r) ** 2 + (ladderShares[best]![1] - g) ** 2) best = band;
-  });
-  return best;
-}
-async function groundAgainstGrass(name: string): Promise<void> {
+// The ground against the grass, cell by cell (ground-seen.ts): the frame as the meadow holds it, and painted all lush
+// and all bare, with the plants, animals and scenery hidden.
+async function groundAgainstGrassNow(name: string): Promise<void> {
   const grass = await page.evaluate(() => Array.from((window as unknown as { littleForest: Game }).littleForest.meadow.grass));
   await game("showPlants", false);
-  const pixels = await decode(await page.screenshot());
+  const paintAll = async (biomass?: number): Promise<Buffer> => {
+    await page.evaluate((level) => (window as unknown as { littleForest: { paintAll(biomass?: number): void } }).littleForest.paintAll(level), biomass);
+    await page.waitForTimeout(300);
+    return page.screenshot();
+  };
+  const shots = { seen: await decode(await paintAll()), lush: await decode(await paintAll(1)), bare: await decode(await paintAll(GRASS_FLOOR)) };
+  await paintAll();
   await game("showPlants", true);
-  let checked = 0;
-  let exact = 0;
-  let worst = 0;
-  const offset = GROUND_CELLS / 2;
-  for (let j = 0; j < GROUND_CELLS; j += 1) {
-    for (let i = 0; i < GROUND_CELLS; i += 1) {
-      const expected = ladder.findIndex((c) => c.equals(grassColour(grass[j * GROUND_CELLS + i]!)));
-      for (const [u, v] of [[1 / 3, 1 / 3], [2 / 3, 2 / 3]] as const) {
-        const at = new Vector3(i + u - offset, 0, j + v - offset).project(stage.camera);
-        const x = Math.round(((at.x + 1) / 2) * WIDTH);
-        const y = Math.round(((1 - at.y) / 2) * HEIGHT);
-        if (x < 2 || y < 2 || x >= WIDTH - 2 || y >= HEIGHT - 2) continue;
-        const k = (y * WIDTH + x) * 4;
-        const band = nearestBand(new Color().setRGB(pixels[k]! / 255, pixels[k + 1]! / 255, pixels[k + 2]! / 255, "srgb"));
-        checked += 1;
-        if (band === expected) exact += 1;
-        worst = Math.max(worst, Math.abs(band - expected));
-      }
-    }
-  }
-  check(checked > 200 && exact / checked >= 0.98 && worst <= 1, `${name}: the grass wears its biomass (${exact} of ${checked} triangles exact, the furthest ${worst} band(s) off)`);
+  const seen = groundAgainstGrass(shots, WIDTH, HEIGHT, stage.camera, grass);
+  check(
+    seen.checked > 100 && seen.within === seen.checked,
+    `${name}: the grass wears its biomass (${seen.within} of ${seen.checked} cells as green as their grass within ${GREENING_TOLERANCE}, the furthest ${seen.worst.toFixed(3)} off)`,
+  );
 }
 
 // Shoots the held frame with the rabbits and without, and checks what differs against where the rabbits are and the
@@ -210,9 +194,16 @@ async function shoot(name: string): Promise<Rabbit[]> {
     check(hungry ? over >= 150 : over < 40, `${name}: rabbit ${rabbit.id} ${hungry ? "shows" : "shows no"} hunger over it, as its state (${rabbit.state}) says (${over} pixels, at ${Math.round(thought.x)}, ${Math.round(thought.y)})`);
     posed += 1;
   }
-  const stray = differs.filter((d) => !now.some((rabbit) => [0.02, 0.25, 0.5, THOUGHT_HEIGHT].some((lift) => Math.hypot(d.x - screen(rabbit.x, rabbit.y, lift).x, d.y - screen(rabbit.x, rabbit.y, lift).y) <= 46)));
+  // A rabbit is its body, its thought and its shadow on the grass, cast away from the sun.
+  const shadowOf = (rabbit: Rabbit, lift: number): Point => screen(...shadowOnGround(rabbit.x, rabbit.y, lift));
+  const stray = differs.filter(
+    (d) =>
+      !now.some((rabbit) =>
+        [...[0.02, 0.25, 0.5, THOUGHT_HEIGHT].map((lift) => screen(rabbit.x, rabbit.y, lift)), shadowOf(rabbit, 0.25), shadowOf(rabbit, 0.5)].some((p) => Math.hypot(d.x - p.x, d.y - p.y) <= 46),
+      ),
+  );
   check(stray.length < 60, `${name}: nothing but the rabbits differs with them hidden (${stray.length} stray pixels)`);
-  await groundAgainstGrass(name);
+  await groundAgainstGrassNow(name);
   await game("freeze", false);
   console.log(`     ${name}: ${now.length} rabbits, ${posed} posed alone, lushness ${lushness.at(-1)?.toFixed(2)}`);
   return now;

@@ -43,7 +43,10 @@ export interface AssetRecord {
 }
 
 export interface Palette {
+  /** The meadow stage's own ground colours. */
   meadow: string[];
+  /** The colours of Mick's two pictures of 0.2's pine-kit forest, the family assets are retuned toward. */
+  kit?: string[];
   colours: Record<string, string>;
 }
 

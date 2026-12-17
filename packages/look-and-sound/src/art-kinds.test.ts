@@ -14,7 +14,7 @@ const glb = (tool = record.drawn): ArrayBuffer => {
   const bytes = readFileSync(fileURLToPath(new URL(record.versions[tool].glb.file, folder)));
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 };
-const ramp = () => (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+const ramp = () => buildMeadowStage().ramp;
 const placeholder = () => new BoxGeometry(0.5, 0.5, 0.5);
 
 test("a kind with an accepted asset is drawn with its drawn version's GLB, instanced, in the game's toon material", async () => {

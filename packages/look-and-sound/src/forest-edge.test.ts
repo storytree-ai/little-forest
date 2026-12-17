@@ -1,66 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { InstancedMesh, Matrix4, MeshToonMaterial, Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 
 import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
 import { glade } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds } from "./art-kinds.ts";
-import { buildForestEdge, forestEdgePieces, PITCH } from "./forest-edge.ts";
+import { buildForestEdge, edgeShrubs, gapPiece } from "./forest-edge.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
+import { PIECES } from "./scenery.ts";
 
 const SIZE = 48;
 
-test("1 the forest edge rings the glade with one gap, where the animals' gap is", () => {
-  const pieces = forestEdgePieces(SIZE);
+test("1 the forest edge rings the glade with the kit's bushes and ferns, closed but for one gap, where the animals' gap is", () => {
+  const shrubs = edgeShrubs(SIZE);
   const { min, max } = glade(SIZE);
-  const half = SIZE / 2;
-  const gaps = pieces.filter((piece) => piece.state === "gap");
-  assert.equal(gaps.length, 1, "one opening");
   const gap = forestGap(SIZE);
-  assert.ok(Math.abs(gaps[0]!.x - (gap.x - half)) < 1e-6 && Math.abs(gaps[0]!.z - (gap.y - half)) < 1e-6, "drawn where animals pass");
-  assert.equal(PITCH.gap, GAP_WIDTH);
-
-  // Every side is closed but for the gap: the pieces along each side cover it end to end.
-  const corner = (piece: { x: number; z: number }) => Math.abs(piece.x) === max - half && Math.abs(piece.z) === max - half;
-  assert.equal(pieces.filter(corner).length, 4, "a piece at each corner");
-  for (const axis of ["x", "z"] as const) {
-    for (const line of [min - half, max - half]) {
-      const along = pieces.filter((piece) => Math.abs(piece[axis] - line) < 1e-6 && !corner(piece));
-      const covered = along.reduce((sum, piece) => sum + PITCH[piece.state], 0);
-      assert.equal(covered, max - min - 1, `the side at ${axis} = ${line} is closed between its corners`);
+  for (const shrub of shrubs) {
+    assert.ok(PIECES[shrub.kind].includes(shrub.id) && (shrub.kind === "bush" || shrub.kind === "fern"), `${shrub.id} is a flattened bush or fern`);
+    const outside = shrub.x < min || shrub.x > max || shrub.y < min || shrub.y > max;
+    assert.ok(outside, `${shrub.id} at (${shrub.x.toFixed(2)}, ${shrub.y.toFixed(2)}) stands outside the glade`);
+    assert.ok(Math.min(Math.abs(shrub.x - min), Math.abs(shrub.x - max), Math.abs(shrub.y - min), Math.abs(shrub.y - max)) < 0.8, "just outside it");
+  }
+  // Along each side, no opening wider than a shrub's reach, but the gap's.
+  const sides: { along: (s: (typeof shrubs)[number]) => number; on: (s: (typeof shrubs)[number]) => boolean; gap?: number }[] = [
+    { along: (s) => s.y, on: (s) => s.x < min, gap: gap.y },
+    { along: (s) => s.x, on: (s) => s.y < min },
+    { along: (s) => s.y, on: (s) => s.x > max },
+    { along: (s) => s.x, on: (s) => s.y > max },
+  ];
+  for (const side of sides) {
+    const at = shrubs.filter(side.on).map(side.along).sort((a, b) => a - b);
+    assert.ok(at[0]! < min + 0.6 && at.at(-1)! > max - 0.6, "the side is closed from end to end");
+    for (let k = 1; k < at.length; k += 1) {
+      const opening = at[k]! - at[k - 1]!;
+      const isGap = side.gap !== undefined && at[k - 1]! < side.gap && at[k]! > side.gap;
+      if (isGap) assert.ok(opening >= GAP_WIDTH - 0.3, "the gap is open");
+      else assert.ok(opening < 1, `no opening at ${at[k - 1]!.toFixed(2)} (${opening.toFixed(2)} cells)`);
     }
   }
-  // Each piece turns its meadow side (+X) toward the glade's middle.
-  for (const piece of pieces) {
-    if (corner(piece)) continue;
-    const inward = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), piece.turn);
-    assert.ok(inward.dot(new Vector3(-piece.x, 0, -piece.z).normalize()) > 0.6, `piece at (${piece.x}, ${piece.z}) faces the glade`);
-  }
+  assert.deepEqual(edgeShrubs(SIZE), shrubs, "the same hedge every time");
 });
 
-test("1 the forest edge draws through the art seam, one instanced mesh per state, with trees beyond it", async () => {
-  const ramp = (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+test("1 the gap's arch is drawn through the art seam over the animals' way", async () => {
+  const ramp = buildMeadowStage().ramp;
   const edge = buildForestEdge(await loadArtKinds([]), ramp, SIZE);
-  const meshes = edge.group.children.filter((child): child is InstancedMesh => child instanceof InstancedMesh);
-  const pieces = forestEdgePieces(SIZE);
-  for (const state of ["gap", "edge", "edge-corner"] as const) {
-    const mesh = edge.pieces[state];
-    assert.ok(meshes.includes(mesh));
-    assert.equal(mesh.count, pieces.filter((piece) => piece.state === state).length);
-  }
+  assert.equal(edge.gap.parent, edge.group);
+  assert.equal(edge.gap.count, 1);
   const at = new Vector3();
-  edge.pieces.gap.getMatrixAt(0, new Matrix4()).decompose(at, new Quaternion(), new Vector3());
+  edge.gap.getMatrixAt(0, new Matrix4()).decompose(at, new Quaternion(), new Vector3());
   const gap = forestGap(SIZE);
-  assert.ok(Math.abs(at.x - (gap.x - SIZE / 2)) < 1e-6 && Math.abs(at.z - (gap.y - SIZE / 2)) < 1e-6);
-
-  assert.ok(meshes.includes(edge.trees) && edge.trees.count >= 6, "trees stand beyond the edge");
-  const { min, max } = glade(SIZE);
-  for (let tree = 0; tree < edge.trees.count; tree += 1) {
-    edge.trees.getMatrixAt(tree, new Matrix4()).decompose(at, new Quaternion(), new Vector3());
-    const [x, y] = [at.x + SIZE / 2, at.z + SIZE / 2];
-    assert.ok(x < min - 1 || y < min - 1 || x > max + 1 || y > max + 1, `tree ${tree} stands outside the glade (${x}, ${y})`);
-    assert.ok(!(x < min && Math.abs(y - gap.y) < 2), `tree ${tree} leaves the way to the gap open`);
-  }
+  const piece = gapPiece(SIZE);
+  assert.ok(Math.abs(at.x - (gap.x - SIZE / 2)) < 1e-6 && Math.abs(at.z - (gap.y - SIZE / 2)) < 1e-6, "drawn where animals pass");
+  assert.equal(piece.x, at.x);
 });

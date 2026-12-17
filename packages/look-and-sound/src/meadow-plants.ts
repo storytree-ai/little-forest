@@ -2,6 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Ma
 
 import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
+import { islandEdge } from "./island.ts";
 import { bandedMaterial } from "./meadow-stage.ts";
 
 // The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher (and sunk
@@ -73,6 +74,8 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
     tuftZ[cell] = Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2;
     tuftTurn[cell]!.setFromAxisAngle(up, random() * Math.PI * 2);
   }
+  // Grass grows only on the island, short of its sandy rim; past it a tuft stands at no height at all.
+  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9);
   const still = new Quaternion();
   const lean = new Quaternion();
   const sideways = new Vector3(1, 0, -1).normalize();
@@ -87,8 +90,8 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
   function update(state: Meadow, seconds = 0): void {
     let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {
-      const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
-      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, scale.set(1, height, 1)));
+      const height = !ashore[cell] ? 0 : state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
+      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, ashore[cell] ? scale.set(1, height, 1) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1) continue;
       cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, 0, Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
       cracked += 1;
@@ -144,7 +147,8 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
 // Three flat blades leaning out from the middle, one unit tall, in two greens.
 function tuftGeometry(): BufferGeometry {
   const shape = new Shape();
-  const greens = [new Color("#5f9e34"), new Color("#82bf4c")];
+  // The painted grass's own greens, a shade deeper and brighter, so tufts read as its blades rather than apart from it.
+  const greens = [new Color("#5a8a3f"), new Color("#7ba658")];
   for (let blade = 0; blade < 3; blade += 1) {
     const turn = (blade * Math.PI * 2) / 3;
     const [dx, dz] = [Math.cos(turn), Math.sin(turn)];

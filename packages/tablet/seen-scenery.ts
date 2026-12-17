@@ -28,7 +28,9 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 for (const [name, query] of [["scenery-0", "seed=7&ticks=0"], ["scenery-600", "seed=7&ticks=600"]] as const) {
   await page.goto(`${url}?${query}`);
-  await page.waitForTimeout(1500);
+  // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+  await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
   writeFileSync(path.join(out, `${name}.png`), await page.screenshot());
 }
 await browser.close();
