@@ -21,7 +21,7 @@
       "make": "make.py",
       "glb": {
         "file": "flower-blender.glb",
-        "sha256": "df0daf9f1d4d409ce4cd19e15b7dfcf832b7fd8007c9543bf7d0271cef4625aa"
+        "sha256": "82d57664b749ebe0a2b63c2bae256a8a2791b3048f8ffac6269989d6d9f91eae"
       },
       "triangles": {
         "bloom": 142,
@@ -41,7 +41,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "flower-sculta.glb",
-        "sha256": "d43081fa7948e5826e03997e9cf9982b790c5b77e2e9474f32a59b0998ac81a2"
+        "sha256": "0003394f7426971ab536907031371d3ff6998db5941f221a85f23e8c9a053ec8"
       },
       "triangles": {
         "bloom": 192,
@@ -59,7 +59,7 @@
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_86746349017b",
+  "maker": "increment_86746349017b; its stems, leaves, seedling, bud and wilt retuned to the pine-kit pictures' family by increment_c4dcbc1eac4c",
   "status": "accepted",
   "colourways": "Named variants, not instance tints: the bloom comes in three petal colourways from the palette, bloom (petal-white, the daisy), bloom-pink (petal-pink) and bloom-violet (petal-violet), each its own mesh. The seedling and bud are green and the wilt faded, so they serve every colourway. A tint by instance colour would multiply the stem and centre too, so the game picks a bloom state rather than tinting."
 }
