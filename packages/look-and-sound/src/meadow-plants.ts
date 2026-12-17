@@ -21,8 +21,9 @@ const SUNK = 0.001;
 // A flower's height in cells, and how much of it each stage shows.
 const FLOWER_HEIGHT = 0.8;
 const STAGE_SIZE = [0.6, 0.75, 1] as const;
-// Each stage's tint over the flower's own colours: a green seedling, a pink bud, a white and yellow daisy in bloom.
-const STAGE_TINT = [new Color("#b8ec6a"), new Color("#f2a7c3"), new Color("#ffffff")] as const;
+// Each stage's tint over the flower's own colours: a seedling in the kit's soft grass (palette.json's kit-grass), a bud
+// in its own petal-pink, a white and golden daisy in bloom.
+const STAGE_TINT = [new Color("#7a9c68"), new Color("#f4a3b8"), new Color("#ffffff")] as const;
 // Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
 export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#a0402a")] as const;
 // A plant in trouble leans this far at once, and up to DROOP_MOST as its health runs out; it wears its harm's colour
@@ -158,12 +159,13 @@ function tuftGeometry(): BufferGeometry {
   return shape.geometry();
 }
 
-// A daisy one unit tall: a thin stem, a ring of white petals and a yellow middle.
+// A daisy one unit tall: a thin stem in the kit's deeper grass, a ring of white petals and a golden middle, the
+// palette's kit-grass-deep, petal-white and bloom-centre (the art asset's own petals and centre).
 function flowerGeometry(): BufferGeometry {
   const shape = new Shape();
-  const stem = new Color("#4f8f2f");
-  const petal = new Color("#ffffff");
-  const middle = new Color("#f4c430");
+  const stem = new Color("#5a7f4c");
+  const petal = new Color("#fbf5ea");
+  const middle = new Color("#f2b33d");
   shape.triangle([-0.03, 0, 0], [0.03, 0, 0], [0, 0.85, 0], stem);
   shape.triangle([0, 0, -0.03], [0, 0, 0.03], [0, 0.85, 0], stem);
   const petals = 8;
@@ -181,11 +183,12 @@ function flowerGeometry(): BufferGeometry {
   return shape.geometry();
 }
 
-// A low mound of dug soil, about a fifth of a cell across, a darker ring round a lighter crown.
+// A low mound of dug soil, about a fifth of a cell across, a darker ring round a lighter crown: the kit's red-brown
+// (kit-bark) round its soft dirt (ground-dirt).
 function moundGeometry(): BufferGeometry {
   const shape = new Shape();
-  const rim = new Color("#7a4e2b");
-  const crown = new Color("#9a6a3d");
+  const rim = new Color("#7b4a37");
+  const crown = new Color("#a89683");
   const sides = 9;
   for (let k = 0; k < sides; k += 1) {
     const [a, b] = [(k * Math.PI * 2) / sides, ((k + 1) * Math.PI * 2) / sides];

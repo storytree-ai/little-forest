@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import { InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
+import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
 import { createMeadow, BLOOM, BUD, DROWNING, SEEDLING } from "@little-forest/meadow/meadow";
 
@@ -161,4 +162,37 @@ test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks
   meadow.cracked.fill(0);
   plants.update(meadow);
   assert.equal(plants.cracks.count, 0, "and none once it is mended");
+});
+
+test("the flowers she grows and their mounds of soil wear the pine-kit pictures' colours, save the bloom's petals and centre", () => {
+  // ADR-0030 D1: the kit family, softer and less saturated than the earlier bright greens and browns, so her flowers
+  // grow among the flattened kit pieces rather than in front of them. The petals and their centre stay the flower's own.
+  const palette = JSON.parse(readFileSync(new URL("../art/palette.json", import.meta.url), "utf8")) as { kit: string[]; colours: Record<string, string> };
+  const named = (r: number, g: number, b: number): string =>
+    Object.keys(palette.colours).find((name) => {
+      const c = new Color(palette.colours[name]);
+      return Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < 0.01;
+    }) ?? `unnamed ${r.toFixed(3)},${g.toFixed(3)},${b.toFixed(3)}`;
+  const coloursOf = (mesh: InstancedMesh): Set<string> => {
+    const colour = mesh.geometry.getAttribute("color");
+    return new Set(Array.from({ length: colour.count }, (_, i) => named(colour.getX(i), colour.getY(i), colour.getZ(i))));
+  };
+  const bloom = ["petal-white", "bloom-centre"];
+
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  const seedling = meadow.plant(1.5, 2.5);
+  const bud = meadow.plant(4.5, 4.5);
+  meadow.flowerGrowth[bud] = 0.6;
+  const plants = buildMeadowPlants(meadow);
+  plants.update(meadow);
+  const flower = [...coloursOf(plants.flowers)];
+  assert.deepEqual(flower.filter((name) => !palette.kit.includes(name) && !bloom.includes(name)), [], "its stem in a kit green, its petals and centre its own");
+  assert.ok(flower.some((name) => palette.kit.includes(name)), "its stem in a kit green");
+  assert.deepEqual([...coloursOf(plants.mounds)].filter((name) => !palette.kit.includes(name)), [], "its mound in the kit's soils");
+  const tint = (index: number): string => {
+    const colour = plants.flowers.instanceColor!;
+    return named(colour.getX(index), colour.getY(index), colour.getZ(index));
+  };
+  assert.ok(palette.kit.includes(tint(seedling)), `a seedling wears a kit green (${tint(seedling)})`);
+  assert.equal(tint(bud), "petal-pink", "a bud the pink of the flower's own petals");
 });
