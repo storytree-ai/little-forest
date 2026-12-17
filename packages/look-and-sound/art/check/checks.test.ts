@@ -347,3 +347,12 @@ test("a mesh that is neither a state nor one of the asset's named parts fails, a
   const odd = checkAsset({ id: "bee", record: { ...record, parts: ["Wings!"] }, glbs }, factory);
   assert.ok(odd.some((problem) => problem.startsWith("record:")), odd.join(" | "));
 });
+
+test("an asset's light is the game's banded toon or the scenery's smooth light, nothing else", () => {
+  const { record, glbs } = rabbit();
+  for (const light of [undefined, "toon", "smooth"] as const) {
+    assert.deepEqual(checkAsset({ id: "rabbit", record: { ...record, light }, glbs }, factory), [], `light ${light}`);
+  }
+  const problems = checkAsset({ id: "rabbit", record: { ...record, light: "glossy" as AssetRecord["light"] }, glbs }, factory);
+  assert.ok(problems.some((problem) => problem.startsWith("record:") && problem.includes("glossy")), problems.join("\n"));
+});

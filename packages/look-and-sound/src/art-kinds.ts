@@ -3,7 +3,8 @@
 // has been accepted (packages/look-and-sound/art/assets/<id>/) is drawn with its GLB's geometry; a kind without one
 // falls back to its code-drawn placeholder, so the game never waits on art and art never waits on the game.
 //
-// Each kind and state is drawn as one InstancedMesh in the game's MeshToonMaterial with the ground's light ramp:
+// Each kind and state is drawn as one InstancedMesh in the game's MeshToonMaterial with the ground's light ramp, or, if
+// its asset.json names the "smooth" light, in the smooth Lambert light the ground and the flattened kit pieces take:
 // animals move by their instance transforms, and plants sway in the vertex shader by each vertex's _SWAY weight.
 // A named moving part (asset.json's "parts", a bee's wings) is its GLB's own mesh, "<state>-<part>": drawn as its own
 // InstancedMesh, a child of the body's that takes its instances (their matrices, colours and count) from the body, so
@@ -13,6 +14,7 @@ import {
   BufferGeometry,
   InstancedMesh,
   Mesh,
+  MeshLambertMaterial,
   MeshToonMaterial,
   type Texture,
 } from "three";
@@ -35,14 +37,20 @@ export interface ArtRecord {
   status: "draft" | "accepted";
   /** Named moving parts, each its own mesh "<state>-<part>" in the body's frame. */
   parts?: string[];
+  /** The light it is drawn in: the banded toon ramp (the default) or the scenery's smooth Lambert light. */
+  light?: ArtLight;
 }
+
+/** The game's banded toon light, or the smooth Lambert light of the ground and the flattened kit pieces. */
+export type ArtLight = "toon" | "smooth";
 
 export interface ArtKinds {
   /** Whether a kind is drawn from an accepted asset (in any state, or in the state named). */
   has(kind: string, state?: string): boolean;
   /** The kind's geometry in a state (its body, without its moving parts): its asset's, or the placeholder's. */
   geometry(kind: string, state: string, placeholder: () => BufferGeometry): BufferGeometry;
-  /** One InstancedMesh of count things of a kind and state, in the toon material with the given light ramp. Each of
+  /** One InstancedMesh of count things of a kind and state, in the toon material with the given light ramp (or the
+   * smooth Lambert light, if the kind's asset names it, the ramp then unused). Each of
    * the state's moving parts rides on it as a child InstancedMesh following its instances, in userData.parts by name. */
   draw(kind: string, state: string, count: number, placeholder: () => BufferGeometry, ramp: Texture): InstancedMesh;
   /** Move the sway on, in seconds of the game's clock. */
@@ -91,10 +99,12 @@ function pairSources(records: Record<string, ArtRecord>, glbs: Record<string, st
 export async function loadArtKinds(assets: { record: ArtRecord; glb: ArrayBuffer }[]): Promise<ArtKinds> {
   const geometries = new Map<string, BufferGeometry>();
   const moving = new Map<string, Map<string, BufferGeometry>>();
+  const lights = new Map<string, ArtLight>();
   const loader = new GLTFLoader();
   for (const { record, glb } of assets) {
     const gltf = await loader.parseAsync(glb, "");
     gltf.scene.updateMatrixWorld(true);
+    lights.set(record.kind, record.light ?? "toon");
     for (const state of record.states) {
       const node = gltf.scene.getObjectByName(state);
       if (node === undefined) throw new Error(`${record.id}.glb has no state "${state}"`);
@@ -114,13 +124,19 @@ export async function loadArtKinds(assets: { record: ArtRecord; glb: ArrayBuffer
 
   const materials = new Map<Texture, MeshToonMaterial>();
   const time = { value: 0 };
+  let smooth: MeshLambertMaterial | undefined;
   return {
     has: (kind, state) => (state === undefined ? [...geometries.keys()].some((name) => name.startsWith(`${kind}/`)) : geometries.has(key(kind, state))),
     geometry: (kind, state, placeholder) => geometries.get(key(kind, state)) ?? placeholder(),
     draw(kind, state, count, placeholder, ramp) {
       const fromAsset = geometries.get(key(kind, state));
-      if (!materials.has(ramp)) materials.set(ramp, toonMaterial(ramp, time));
-      const mesh = new InstancedMesh(fromAsset ?? placeholder(), materials.get(ramp)!, count);
+      let material: MeshToonMaterial | MeshLambertMaterial;
+      if (lights.get(kind) === "smooth") material = smooth ??= swaying(new MeshLambertMaterial({ vertexColors: true }), time);
+      else {
+        if (!materials.has(ramp)) materials.set(ramp, swaying(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp }), time));
+        material = materials.get(ramp)!;
+      }
+      const mesh = new InstancedMesh(fromAsset ?? placeholder(), material, count);
       mesh.userData.fromAsset = fromAsset !== undefined;
       mesh.userData.parts = {};
       for (const [name, geometry] of moving.get(key(kind, state)) ?? []) {
@@ -166,9 +182,9 @@ function gameGeometry(source: BufferGeometry, node: Mesh): BufferGeometry {
   return geometry;
 }
 
-// The game's banded toon material, bending each vertex a little by its sway weight, out of step from thing to thing.
-function toonMaterial(ramp: Texture, time: { value: number }): MeshToonMaterial {
-  const material = new MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+// A live thing's material (the banded toon or the smooth Lambert), bending each vertex a little by its sway weight, out
+// of step from thing to thing.
+function swaying<M extends MeshToonMaterial | MeshLambertMaterial>(material: M, time: { value: number }): M {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.swayTime = time;
     shader.vertexShader = shader.vertexShader
@@ -187,6 +203,6 @@ function toonMaterial(ramp: Texture, time: { value: number }): MeshToonMaterial 
         ].join("\n"),
       );
   };
-  material.customProgramCacheKey = () => "little-forest-sway";
+  material.customProgramCacheKey = () => `little-forest-sway-${material.type}`;
   return material;
 }

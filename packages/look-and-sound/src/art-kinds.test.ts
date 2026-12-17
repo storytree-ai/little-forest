@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshToonMaterial } from "three";
+import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, MeshToonMaterial, ShaderLib } from "three";
 
 import { acceptedSources, loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
@@ -19,7 +19,7 @@ const placeholder = () => new BoxGeometry(0.5, 0.5, 0.5);
 
 test("a kind with an accepted asset is drawn with its drawn version's GLB, instanced, in the game's toon material", async () => {
   assert.equal(record.drawn, "sculta", "the game draws the Sculta rabbit");
-  const kinds = await loadArtKinds([{ record, glb: glb() }]);
+  const kinds = await loadArtKinds([{ record: { ...record, light: undefined }, glb: glb() }]);
   assert.ok(kinds.has("rabbit"));
 
   const geometry = kinds.geometry("rabbit", "default", placeholder);
@@ -98,4 +98,22 @@ test("a named part (the bee's wings) is drawn as its own InstancedMesh, followin
     assert.equal(wings.count, 3);
     assert.equal(wings.instanceColor, swarm.instanceColor, `${tool}: and tinted as its bee is`);
   }
+});
+
+test("an asset whose asset.json names the smooth light is drawn in the scenery's Lambert light, its sway kept", async () => {
+  assert.equal(record.light, "smooth", "the rabbit takes the scenery's smooth light, tried beside the flattened pieces");
+  const smooth: ArtRecord = { ...record, light: "smooth" };
+  const kinds = await loadArtKinds([{ record: smooth, glb: glb() }]);
+  const herd = kinds.draw("rabbit", "default", 4, placeholder, ramp());
+  assert.ok(herd.material instanceof MeshLambertMaterial, "smooth light, no bands");
+  assert.equal((herd.material as MeshLambertMaterial).vertexColors, true);
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
+  (herd.material as MeshLambertMaterial).onBeforeCompile(shader as never, undefined as never);
+  assert.ok(shader.vertexShader.includes("swayTime") && "swayTime" in shader.uniforms, "the ears still sway");
+
+  const toon = await loadArtKinds([{ record: { ...record, light: "toon" }, glb: glb() }]);
+  assert.ok(toon.draw("rabbit", "default", 4, placeholder, ramp()).material instanceof MeshToonMaterial, "toon names the banded light");
+  assert.ok(kinds.draw("rabbit", "hungry", 4, placeholder, ramp()).material instanceof MeshLambertMaterial, "a state the asset lacks still takes its kind's light");
+  const bee = kinds.draw("bee", "default", 4, placeholder, ramp());
+  assert.ok(bee.material instanceof MeshToonMaterial, "a kind with no asset keeps the toon light");
 });
