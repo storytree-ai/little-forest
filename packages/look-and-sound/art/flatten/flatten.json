@@ -1,0 +1,43 @@
+{
+  "about": "What the kit-flattening step renders (ADR-0031): each piece the meadow uses, from the bought pine kit's objects, flattened at the game's camera to colour, normal and depth pictures, with its own proxy shape. flatten.py reads it in Blender; flatten.ts and the checks read it in Node. Sizes are in meadow cells.",
+  "kit": {
+    "name": "Stylized Pine Forest Nature Kit",
+    "blend": "Pine_Forest_Kit.blend",
+    "box": "~/assets/superhive/Stylized Pine Forest Nature Kit",
+    "bucket": "gs://storytree-498613-forest-kits/superhive/Stylized Pine Forest Nature Kit"
+  },
+  "camera": { "elevation": 50, "azimuth": 45 },
+  "pixelsPerCell": 256,
+  "kinds": {
+    "pine": { "cells": 2.6, "along": "height", "proxy": "cone" },
+    "boulder": { "cells": 0.5, "along": "length", "proxy": "ellipsoid" },
+    "stone-heap": { "cells": 0.8, "along": "length", "proxy": "ellipsoid" },
+    "log": { "cells": 1.0, "along": "length", "proxy": "cylinder" },
+    "fern": { "cells": 0.7, "along": "length", "proxy": "dome" },
+    "bush": { "cells": 0.7, "along": "height", "proxy": "dome" }
+  },
+  "pieces": [
+    { "id": "pine-01", "kind": "pine", "objects": ["Pine_Leaves_01", "Pine_Trunk_01"] },
+    { "id": "pine-02", "kind": "pine", "objects": ["Pine-Leaves_02", "Pine_Trunk_02"] },
+    { "id": "pine-03", "kind": "pine", "objects": ["Pine_Leaves_03", "Pine_Trunk_03"] },
+    { "id": "pine-04", "kind": "pine", "objects": ["Pine_Leaves_04", "Pine_Trunk_04"] },
+    { "id": "boulder-01", "kind": "boulder", "objects": ["Rock_01"] },
+    { "id": "boulder-02", "kind": "boulder", "objects": ["Rock_02"] },
+    { "id": "boulder-03", "kind": "boulder", "objects": ["Rock_03"] },
+    { "id": "boulder-08", "kind": "boulder", "objects": ["Rock_08"] },
+    { "id": "boulder-09", "kind": "boulder", "objects": ["Rock_09"] },
+    { "id": "stone-heap-04", "kind": "stone-heap", "objects": ["Rock_04"] },
+    { "id": "stone-heap-05", "kind": "stone-heap", "objects": ["Rock_05"] },
+    { "id": "stone-heap-06", "kind": "stone-heap", "objects": ["Rock_06"] },
+    { "id": "stone-heap-07", "kind": "stone-heap", "objects": ["Rock_07"] },
+    { "id": "log-01", "kind": "log", "objects": ["Log_01"] },
+    { "id": "log-02", "kind": "log", "objects": ["Log_02"] },
+    { "id": "fern-01", "kind": "fern", "objects": ["Fern_01"] },
+    { "id": "fern-02", "kind": "fern", "objects": ["Fern_02"] },
+    { "id": "fern-03", "kind": "fern", "objects": ["Fern_03"] },
+    { "id": "bush-01", "kind": "bush", "objects": ["Leafy_Bush_01"] },
+    { "id": "bush-02", "kind": "bush", "objects": ["Leafy_Bush_02"] },
+    { "id": "bush-03", "kind": "bush", "objects": ["Leafy_Bush_03"] }
+  ],
+  "ground": { "id": "ground", "cells": 8, "pixelsPerCell": 192 }
+}

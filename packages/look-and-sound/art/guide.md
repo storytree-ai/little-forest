@@ -16,7 +16,7 @@ outside tool, nothing of it ships) and headless Chrome.
   arc: a shared change is its own increment.
 - **No paid or generative tools, and no bought kits' files.** Shapes come from named parts in code. Nothing that costs
   money and no image or 3D generators. A bought kit's files (its .blend, .fbx, models, textures, or a render or tracing
-  of them) are never opened, converted, used or committed (ADR-0027). A rebuild in a kit's look (the six rebuilt in the
+  of them) are never opened, converted, used or committed (ADR-0027), save by the kit-flattening step below. A rebuild in a kit's look (the six rebuilt in the
   look of storytree 0.2's pine kit: ADR-0029, `docs/art-factory/reuse-0.2/`) may look at the kit's contact sheet in
   storytree's library for silhouette and proportion (`storytree media get research_9f587d24a9db
   pine-kit-contact-sheet.png --out <a folder outside the repository>`), and builds its shape from named parts like any
@@ -87,6 +87,14 @@ outside tool, nothing of it ships) and headless Chrome.
 8. **Land** one non-draft pull request with your folder only, the side-by-side renders shown in its body. Set `"status":
    "accepted"` in your `asset.json`: the game draws accepted assets, and Mick's merge is the acceptance. Leave
    `reference/` alone; the consistency pass renders the line-up again (`pnpm art lineup`).
+
+## The kit-flattening step (shared machinery, not an asset session)
+
+ADR-0031 lets one part of the factory open the bought pine kit: `pnpm art flatten`, on the Mint box, renders each kit
+piece the meadow uses at the game's camera to pictures (colour, normal, depth) and builds each its own proxy shape for
+light and shadow, into `flattened/`. `flatten/README.md` says how. An asset session never runs it and never touches
+`flatten/` or `flattened/`. Only those pictures and the factory's own shapes are committed; `pnpm test` fails if any
+kit file is tracked or staged.
 
 ## How the game uses it
 

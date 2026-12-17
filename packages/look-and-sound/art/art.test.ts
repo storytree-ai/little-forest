@@ -17,7 +17,7 @@ const hasBlender = spawnSync(blender, ["--version"]).status === 0;
 function factoryWithRaisingAsset(): { dir: string; folder: string; record: string } {
   const dir = mkdtempSync(path.join(tmpdir(), "lf-art-make-"));
   copyFileSync(path.join(art, "art.ts"), path.join(dir, "art.ts"));
-  for (const shared of ["check", "sculta", "blender", "style.json", "palette.json"]) symlinkSync(path.join(art, shared), path.join(dir, shared));
+  for (const shared of ["check", "sculta", "blender", "flatten", "style.json", "palette.json"]) symlinkSync(path.join(art, shared), path.join(dir, shared));
   const folder = path.join(dir, "assets", "raises");
   mkdirSync(folder, { recursive: true });
   const record = JSON.stringify({ id: "raises", versions: { blender: { make: "make.py", glb: { file: "raises-blender.glb", sha256: "old" }, triangles: {} } } }, null, 2);
