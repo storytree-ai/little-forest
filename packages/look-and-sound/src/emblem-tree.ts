@@ -1,12 +1,14 @@
-import { Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshToonMaterial, OctahedronGeometry, Quaternion, Vector3, type Texture, Euler } from "three";
+import { Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector3, Euler } from "three";
 
 import { moodLevel } from "./forest-mood.ts";
 import { coloured } from "./shapes.ts";
 
-// The emblem tree: one big round tree at the meadow's edge that a parent can point at. Balanced, it is full, bright
-// green and sways gently; as the forest wobbles it thins, yellows, droops and drops its leaves, one by one, so "the
+// The emblem tree: one big round tree at the meadow's edge that a parent can point at. Balanced, it is full and green
+// and sways gently; as the forest wobbles it thins, dries to straw, droops and drops its leaves, one by one, so "the
 // tree is sad, what does the meadow need?" can be asked without a word. It reads the same smoothed health as the
-// light, so it never twitches with the meadow's noise. Drawn in code, a handful of meshes.
+// light, so it never twitches with the meadow's noise. Drawn in code, a handful of meshes, in the pine-kit pictures'
+// colours (palette.json's kit list, ADR-0030 D1) and the smooth Lambert light the flattened kit pieces take, so it
+// stands in the forest rather than in front of it.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
 // clear of the gap and the animals' way through it, beside the meadow rather than over it.
@@ -27,9 +29,12 @@ const SWAY_SPEED = 1.3;
 const LEAVES = 14;
 const FALL_SECONDS = 4.5;
 
-const BRIGHT = new Color("#5cb93a");
-const AUTUMN = new Color("#d9a63a");
-const FALLEN = "#d08a2e";
+// kit-grass, and kit-bark for its trunk and falling leaves. A wobbling crown dries to the ground's own grazed straw
+// (palette.json's meadow list): the kit has no yellow, and its sand and dirt read as a heap of stones, not a tree.
+const BRIGHT = new Color("#7a9c68");
+const AUTUMN = new Color("#cfc48c");
+const FALLEN = "#7b4a37";
+const TRUNK = "#7b4a37";
 
 export interface EmblemPose {
   // Clumps of leaves showing, how far it droops (0 to 1), how much of its leaves are falling (0 to 1), its crown's
@@ -72,14 +77,14 @@ const CLUMP_AT: [number, number, number, number][] = [
   }),
 ];
 
-export function buildEmblemTree(ramp: Texture, meadowSize: number): EmblemTree {
+export function buildEmblemTree(meadowSize: number): EmblemTree {
   const group = new Group();
   group.position.set(EMBLEM_AT.x - meadowSize / 2, 0, EMBLEM_AT.y - meadowSize / 2);
   const tree = new Group();
   group.add(tree);
-  const bark = new MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+  const bark = new MeshLambertMaterial({ vertexColors: true });
   const trunk = new Mesh(
-    coloured(new CylinderGeometry(0.17, 0.26, CROWN_HEIGHT, 8).translate(0, CROWN_HEIGHT / 2, 0), "#7a4e2b"),
+    coloured(new CylinderGeometry(0.17, 0.26, CROWN_HEIGHT, 8).translate(0, CROWN_HEIGHT / 2, 0), TRUNK),
     bark,
   );
   tree.add(trunk);
@@ -87,7 +92,7 @@ export function buildEmblemTree(ramp: Texture, meadowSize: number): EmblemTree {
   crown.position.y = CROWN_HEIGHT;
   tree.add(crown);
   const crownColour = BRIGHT.clone();
-  const leafy = new MeshToonMaterial({ color: crownColour, gradientMap: ramp });
+  const leafy = new MeshLambertMaterial({ color: crownColour });
   const clumpGeometry = new IcosahedronGeometry(1, 1);
   const clumps = CLUMP_AT.map(([x, y, z, r]) => {
     const clump = new Mesh(clumpGeometry, leafy);
@@ -99,7 +104,7 @@ export function buildEmblemTree(ramp: Texture, meadowSize: number): EmblemTree {
 
   const leaves = new InstancedMesh(
     coloured(new OctahedronGeometry(0.09, 0).scale(1.4, 0.35, 0.9), FALLEN),
-    new MeshToonMaterial({ vertexColors: true, gradientMap: ramp }),
+    new MeshLambertMaterial({ vertexColors: true }),
     LEAVES,
   );
   leaves.count = 0;

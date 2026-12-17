@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import { type Color, DataTexture, SRGBColorSpace, Vector3 } from "three";
+import { Color, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3 } from "three";
 
 import { forestGap } from "@little-forest/animals/gap";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -19,13 +20,13 @@ const yellowness = (health: number): number => {
   return crown.r / crown.g;
 };
 
-test("4.1 the emblem tree is full and bright when the forest is balanced", () => {
+test("4.1 the emblem tree is full and green when the forest is balanced", () => {
   const pose = emblemPose(1, 0);
   assert.equal(pose.leaves, CLUMPS, "every clump of leaves");
   assert.equal(pose.droop, 0);
   assert.equal(pose.falling, 0, "no leaf falls");
   const crown = seen(pose.crown);
-  assert.ok(crown.g > 0.6 && crown.g > crown.r * 1.4, "a bright green crown");
+  assert.ok(crown.g > 0.55 && crown.g > crown.r * 1.2 && crown.g > crown.b * 1.2, "a green crown");
 });
 
 test("4.1 as the forest wobbles it droops, yellows and drops its leaves, each step a little more", () => {
@@ -83,8 +84,7 @@ test("4.1 the tree stands in plain sight at the edge of the meadow, clear of the
 });
 
 test("4.1 the drawn tree wears its pose: as many clumps showing, the crown's colour, and falling leaves", () => {
-  const ramp = new DataTexture(new Uint8Array([150, 210, 255]), 3, 1);
-  const tree = buildEmblemTree(ramp, MEADOW_SIZE);
+  const tree = buildEmblemTree(MEADOW_SIZE);
   tree.update(1, 0);
   assert.equal(tree.clumps.filter((clump) => clump.visible).length, CLUMPS);
   assert.equal(tree.leaves.count, 0);
@@ -94,4 +94,33 @@ test("4.1 the drawn tree wears its pose: as many clumps showing, the crown's col
   assert.equal(tree.clumps.filter((clump) => clump.visible).length, pose.leaves);
   assert.ok(tree.leaves.count > 0, "leaves fall");
   assert.equal(tree.crownColour.getHex(), pose.crown.getHex());
+});
+
+test("the emblem tree wears the pine-kit pictures' colours in the flattened pieces' own light", () => {
+  // ADR-0030 D1: the kit family, softer and less saturated than the earlier bright green and orange, and the smooth
+  // Lambert light the flattened kit pieces take rather than the banded toon light, so it stands in the forest. A
+  // wobbling crown dries to the ground's own grazed straw: the kit has no yellow, and its sand and dirt read as stone.
+  const palette = JSON.parse(readFileSync(new URL("../art/palette.json", import.meta.url), "utf8")) as { kit: string[]; meadow: string[]; colours: Record<string, string> };
+  const named = (colour: { r: number; g: number; b: number }): string =>
+    Object.keys(palette.colours).find((name) => {
+      const c = new Color(palette.colours[name]);
+      return Math.abs(c.r - colour.r) + Math.abs(c.g - colour.g) + Math.abs(c.b - colour.b) < 0.01;
+    }) ?? `unnamed ${colour.r.toFixed(3)},${colour.g.toFixed(3)},${colour.b.toFixed(3)}`;
+  const kit = (name: string) => palette.kit.includes(name);
+  assert.ok(kit(named(emblemPose(1, 0).crown)), `a balanced crown in a kit green (${named(emblemPose(1, 0).crown)})`);
+  assert.equal(named(emblemPose(0, 0).crown), "ground-straw", "a wobbling crown the ground's own straw");
+  const tree = buildEmblemTree(MEADOW_SIZE);
+  const meshes: Mesh[] = [];
+  tree.group.traverse((part) => {
+    if (part instanceof Mesh) meshes.push(part);
+  });
+  for (const mesh of meshes) {
+    assert.ok(mesh.material instanceof MeshLambertMaterial, "lit as the flattened pieces are");
+    const colour = mesh.geometry.getAttribute("color");
+    if (!colour) continue;
+    for (let i = 0; i < colour.count; i += 1) {
+      const name = named({ r: colour.getX(i), g: colour.getY(i), b: colour.getZ(i) });
+      assert.ok(kit(name), `its trunk and fallen leaves in kit colours (${name})`);
+    }
+  }
 });

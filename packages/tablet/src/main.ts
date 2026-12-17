@@ -79,7 +79,7 @@ const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
 const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
-const emblem = buildEmblemTree(ramp, MEADOW_SIZE);
+const emblem = buildEmblemTree(MEADOW_SIZE);
 if (!ground) stage.scene.add(edge.group, scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather(MEADOW_SIZE);
 stage.scene.add(weather.group);
