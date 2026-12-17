@@ -100,6 +100,6 @@ kit file is tracked or staged.
 
 `src/art-kinds.ts` finds every `assets/*/asset.json` by Vite's glob, so adding your folder is all it takes. A kind
 with an accepted asset is drawn from its `drawn` version's GLB, one InstancedMesh per kind and state, in the game's
-toon material; a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset. Each
+toon material (or the scenery's smooth Lambert light, if its `asset.json` names `"light": "smooth"`); a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset. Each
 moving part is drawn as its own InstancedMesh riding on its body's (`userData.parts.<part>`), taking the body's
 instances, so it goes wherever the body goes; how it moves on its own is the game's.

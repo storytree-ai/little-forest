@@ -9,6 +9,8 @@ import { parseGlb, stateMeshes, type Gltf, type StateMesh } from "./glb.ts";
 
 export type Category = "animal" | "plant" | "tree" | "scenery";
 export type Along = "length" | "width" | "height";
+export const LIGHTS = ["toon", "smooth"] as const;
+export type Light = (typeof LIGHTS)[number];
 
 /** Every asset is made in both tools for now (ADR-0026), so their strengths show asset by asset. */
 export const TOOLS = ["blender", "sculta"] as const;
@@ -38,6 +40,9 @@ export interface AssetRecord {
    * in the body's frame (fitted, grounded and centred with its state, never on its own), so the game can move it by
    * transform. A state is held together with its parts: one ceiling, one size, one ground. */
   parts?: string[];
+  /** The light the game draws it in: the game's banded toon ramp (the default), or the smooth Lambert light the ground
+   * and the flattened kit pieces take. Either way its sway is kept. */
+  light?: Light;
   /** How modular scenery tiles (render/shots.ts), so the renderer can frame a meadow with it. */
   layout?: Layout;
 }
@@ -103,6 +108,7 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   if (!(record.category in style.ceilings)) problem("record", `category "${record.category}" is not one of ${Object.keys(style.ceilings).join(", ")}`);
   if (record.status !== "draft" && record.status !== "accepted") problem("record", `status "${record.status}" is neither draft nor accepted`);
   if (!Array.isArray(record.states) || record.states.length === 0) problem("record", "it names no states");
+  if (record.light !== undefined && !(LIGHTS as readonly string[]).includes(record.light)) problem("record", `light is "${record.light}", not one of ${LIGHTS.join(", ")}`);
   if (record.parts !== undefined) {
     if (!Array.isArray(record.parts)) problem("record", "parts is not a list of names");
     else for (const part of record.parts) {

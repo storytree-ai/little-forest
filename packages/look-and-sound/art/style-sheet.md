@@ -15,7 +15,10 @@ made in both tools (ADR-0026).
   asset. A colour not in the palette is an error in the library and a failure in the checks. There are no textures,
   no UVs and no images.
 - **Light comes from the game, not the asset.** The game draws every asset in its `MeshToonMaterial` with the ground's
-  three-step ramp, so the banding is the game's. Never bake shading or gradients into the colours.
+  three-step ramp, so the banding is the game's, unless its `asset.json` names `"light": "smooth"`: then it takes the
+  smooth Lambert light of the ground and the flattened kit pieces, its sway kept. Either way, never bake shading or
+  gradients into the colours. Name the smooth light only where it reads better beside the flattened pieces at 1280x800
+  and still reads at a glance.
 - **Restraint.** Few faces, few colours. The owner once rejected busy baked stones as "messy and noisy rather than
   cosy": when in doubt, take away.
 
