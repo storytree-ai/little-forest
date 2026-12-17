@@ -18,7 +18,7 @@
       "make": "make.py",
       "glb": {
         "file": "bee-blender.glb",
-        "sha256": "1542dfedbf212a74062cec367c6794111a853ed8abe0ffed5cec9fb0f8b45bd1"
+        "sha256": "9b549e55f7d8651a4e1503fa2f9c44fc623a02824af893132d97cbd96cd72397"
       },
       "triangles": {
         "default": 456,
@@ -34,7 +34,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "bee-sculta.glb",
-        "sha256": "7f0f95f7a826637977161f003cc45a0c74cf6a38f89f21007bce57fbe0d1507b"
+        "sha256": "d7c3afcb69d15f70a4bf257a680e06bc99ebfc06ca8aebf5efa7627aaa3658b9"
       },
       "triangles": {
         "default": 232,
@@ -48,6 +48,6 @@
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_ee6ed15dbe64",
+  "maker": "increment_ee6ed15dbe64; its gold softened and its bands put in the kit's shadow green, toward the pine-kit pictures' family, by increment_2edeac68bf14",
   "status": "accepted"
 }
