@@ -284,6 +284,13 @@ test("the pine's green is deeper and a little bluer than leaf-deep, still a gree
   assert.ok(colours["cut-wood"] !== undefined, "a log's cut end has its light wood");
 });
 
+test("the bee keeps its own gold beside the kit family and paints its bands in kit-shadow, so no stripe colour is left", () => {
+  const { colours, kit = [] } = factory.palette;
+  assert.ok(colours["bee-gold"] !== undefined && !kit.includes("bee-gold"), "a gold of its own, not one of the kit's");
+  assert.ok(kit.includes("kit-shadow"), "its bands' shade is the kit's");
+  assert.equal(colours["bee-stripe"], undefined, "no asset uses bee-stripe");
+});
+
 test("no two palette colours are close enough for the checks to mistake one for the other", () => {
   const entries = Object.entries(factory.palette.colours).map(([name, hex]) => [name, rgb(hex)] as const);
   for (const [i, [a, x]] of entries.entries()) {
