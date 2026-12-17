@@ -28,12 +28,12 @@
       "make": "make.py",
       "glb": {
         "file": "forest-edge-gap-blender.glb",
-        "sha256": "b16b6066e97282361fd44579dd69470bbabf70bbddd183accbad9c06870bfa35"
+        "sha256": "9429ab3c0a766847f3df7e05e9c6546e2cb72827a579590232f9048c614ca8f5"
       },
       "triangles": {
-        "edge": 900,
-        "edge-corner": 900,
-        "gap": 900
+        "edge": 660,
+        "edge-corner": 660,
+        "gap": 660
       },
       "note": {
         "well": "Metaballs grow the arch out of the two bushes in one smooth curve, the clearer arch of the two at game scale, and the fur noise gives the bushes leafy tufts with no extra parts. Fitting each piece to its own width makes every piece exactly its size.",
@@ -45,7 +45,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "forest-edge-gap-sculta.glb",
-        "sha256": "32f3aa70dd9c39691b117b395e1fad9b677bce72f0eb8cf6e9465b31bbb63958"
+        "sha256": "06d219e3a3e0aa760bb5302d2936c78176e15974a14cc6fe25796154ddd73cba"
       },
       "triangles": {
         "edge-corner": 898,
