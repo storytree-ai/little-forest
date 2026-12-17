@@ -48,19 +48,33 @@ const GROVES: { at: [number, number]; pines: number }[] = [
   { at: [7.5, -2.1], pines: 4 },
   { at: [12, -1.7], pines: 3 },
 ];
+// The rocks: where each boulder and stone heap stands, in cells from the glade's low corner. Set by hand, as 0.2 set
+// its rocks beside its pine groves, in the ring round the glade that the fixed camera sees: by the groves at the far
+// sides and either side of the way to the gap, and along the near sides, clear of the emblem tree. None stands under
+// the tray at the right of her screen or in the strip at its bottom where her wrists rest.
+const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
+  { kind: "stone-heap", at: [-1.3, 8.3] },
+  { kind: "boulder", at: [-1.4, 3.4] },
+  { kind: "stone-heap", at: [4.6, -1.6] },
+  { kind: "boulder", at: [5.6, -2.6] },
+  { kind: "stone-heap", at: [6.3, -2] },
+  { kind: "boulder", at: [11.7, 3] },
+  { kind: "stone-heap", at: [11.6, 4.6] },
+  { kind: "boulder", at: [11.4, 5.9] },
+  { kind: "boulder", at: [5.9, 11.4] },
+  { kind: "stone-heap", at: [1.5, 11.6] },
+];
 // Each kind's size on the island against its flattened picture's (the style sheet's): Mick's pictures' boulders and
 // stone heaps stand bigger beside their pines than the style sheet's pebbles.
 const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
-// How many of each low thing is scattered over the island round the glade, at the density of Mick's pictures.
+// How many of each other low thing is scattered over the island round the glade, at the density of Mick's pictures.
 const SCATTER: [SceneryKind, number][] = [
-  ["boulder", 8],
-  ["stone-heap", 5],
   ["log", 3],
   ["bush", 8],
   ["fern", 14],
 ];
 
-// The scenery of a meadow this many cells a side: its pine groves and its scattered low things.
+// The scenery of a meadow this many cells a side: its pine groves, its rocks and its scattered low things.
 export function sceneryPieces(size: number): SceneryPiece[] {
   const { min } = glade(size);
   const random = mulberry32(size + 101);
@@ -77,10 +91,17 @@ export function sceneryPieces(size: number): SceneryPiece[] {
       if (fits(size, x, y, 0.6, pieces, 0.9)) pieces.push({ kind: "pine", id: pick("pine"), x, y, scale: 0.85 + random() * 0.3 });
     }
   }
+  for (const { kind, at } of ROCKS) {
+    const [x, y] = [min + at[0], min + at[1]];
+    if (fits(size, x, y, 1.1, pieces, 0.85)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
+  }
   for (const [kind, count] of SCATTER) {
     let placed = 0;
     for (let tries = 0; placed < count && tries < 400; tries += 1) {
-      const [x, y] = [size / 2 + (random() - 0.5) * 19, size / 2 + (random() - 0.5) * 19];
+      // Over the band the fixed camera sees, which looks along the meadow's diagonal: across her screen with x - y, up
+      // and down it with x + y, and a little past its edges, so a piece now and then is cut by one as in a picture.
+      const [u, v] = [(random() - 0.5) * 26, -10 + random() * 19];
+      const [x, y] = [size / 2 + (v + u) / 2, size / 2 + (v - u) / 2];
       if (!fits(size, x, y, 1.1, pieces, kind === "fern" ? 0.6 : 0.85)) continue;
       pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
       placed += 1;
