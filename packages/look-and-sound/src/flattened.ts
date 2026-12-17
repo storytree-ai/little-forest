@@ -146,14 +146,13 @@ async function loadBled(url: string): Promise<Texture> {
   return texture;
 }
 
-// Spreads a picture's colours from what the piece fully covers out over its partly covered edge and the clear pixels
-// round it, this many pixels out, each taking the mean of its coloured neighbours; alpha is left as it is. The pictures
-// hold nothing (black) where the piece is not, and their partly covered edge pixels are washed nearly white (the
-// flattening divides their colour by their cover twice), so without it the piece's edge would show a pale rim, and
-// every blend there, in filtering or a smaller mipmap, would darken it.
+// Spreads a picture's colours from what the piece covers, fully or partly, out over the clear pixels round it, this
+// many pixels out, each taking the mean of its coloured neighbours; alpha is left as it is. The pictures hold nothing
+// (black) where the piece is not, so without it every blend at the piece's edge, in filtering or a smaller mipmap,
+// would darken it into a rim.
 export function bleed(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, passes: number): void {
   const filled = new Uint8Array(width * height);
-  for (let k = 0; k < width * height; k += 1) filled[k] = rgba[k * 4 + 3]! === 255 ? 1 : 0;
+  for (let k = 0; k < width * height; k += 1) filled[k] = rgba[k * 4 + 3]! > 0 ? 1 : 0;
   // Each pass takes only the clear pixels touching what is already coloured.
   const touching = (k: number): boolean => {
     const x = k % width;

@@ -116,6 +116,9 @@ def write_png(path, pixels, bits=8):
     spec = oiio.ImageSpec(w, h, n, "uint8" if bits == 8 else "uint16")
     spec.attribute("png:compressionLevel", 9)
     spec.attribute("oiio:ColorSpace", "Raw")
+    # The pixels are straight alpha. Without this, OpenImageIO takes them as premultiplied and divides the colour by
+    # alpha again as it writes a PNG, washing every partly covered pixel toward white.
+    spec.attribute("oiio:UnassociatedAlpha", 1)
     out = oiio.ImageOutput.create(path)
     if out is None or not out.open(path, spec):
         raise RuntimeError(f"cannot write {path}: {oiio.geterror()}")
@@ -125,8 +128,11 @@ def write_png(path, pixels, bits=8):
 
 
 def read_picture(path):
-    """A picture (any format OpenImageIO reads) as an (h, w, n) float array of 0..1."""
-    image = oiio.ImageInput.open(path)
+    """A picture (any format OpenImageIO reads) as an (h, w, n) float array of 0..1, its colour straight alpha as
+    stored (not premultiplied by OpenImageIO as it reads)."""
+    config = oiio.ImageSpec()
+    config.attribute("oiio:UnassociatedAlpha", 1)
+    image = oiio.ImageInput.open(path, config)
     if image is None:
         raise RuntimeError(f"cannot read {path}: {oiio.geterror()}")
     spec = image.spec()

@@ -79,6 +79,8 @@ def render_piece(scene, camera, view, piece, objects, scale, pixels_per_cell, sc
     bpy.ops.render.render(write_still=True)
     layers = lf.read_layers(exr)
 
+    # Cycles' Diffuse Color pass is premultiplied by cover, as Combined is: divided by alpha once, it is the straight
+    # colour the PNG stores (lf.write_png writes it as straight, without dividing again).
     alpha = lf.channel(layers, "Combined", "A")[:, :, 0]
     covered = alpha > 1e-4
     safe = np.where(covered, alpha, 1.0)[:, :, None]

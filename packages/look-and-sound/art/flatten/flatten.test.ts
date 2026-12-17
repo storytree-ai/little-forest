@@ -3,11 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { checkFlattened, loadFlatten } from "./checks.ts";
+import { checkFlattened, loadFlatten, readRgbaPng, type Flattened } from "./checks.ts";
 import { kitFiles } from "./kit-guard.ts";
 
 const art = fileURLToPath(new URL("..", import.meta.url));
@@ -69,4 +70,23 @@ test("it flattens every piece the meadow uses", () => {
 
 test("the flattened pictures, proxy shapes and contact sheet match their record", () => {
   assert.deepEqual(checkFlattened(art), []);
+});
+
+test("a colour picture's partly covered edge is no brighter than the piece within it: its colour is written once divided by cover", () => {
+  const { folder, record } = loadFlatten(art);
+  const flat = JSON.parse(readFileSync(record, "utf8")) as Flattened;
+  const washed = flat.pieces.flatMap((piece) => {
+    const { rgba } = readRgbaPng(new Uint8Array(readFileSync(path.join(folder, piece.files.colour.file))));
+    const inside: number[] = [];
+    const edge: number[] = [];
+    for (let k = 0; k < rgba.length; k += 4) {
+      if (rgba[k + 3] === 0) continue;
+      (rgba[k + 3] === 255 ? inside : edge).push((rgba[k]! + rgba[k + 1]! + rgba[k + 2]!) / 3);
+    }
+    inside.sort((a, b) => a - b);
+    const brightest = inside[Math.floor(inside.length * 0.99)]!;
+    const mean = edge.reduce((sum, value) => sum + value, 0) / edge.length;
+    return mean > brightest ? [`${piece.id}: its edge averages ${mean.toFixed(0)}, its piece's brightest is ${brightest.toFixed(0)}`] : [];
+  });
+  assert.deepEqual(washed, []);
 });
