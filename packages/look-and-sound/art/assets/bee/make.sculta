@@ -2,21 +2,21 @@
 #   pnpm art make bee sculta
 # Facing +X, in modelling units about 0.8 long; the library fits it to 0.18 cells.
 
-# The gold of it: a plump body and a big round head as one soft shape.
+# The gold of it, softer than it was (the kit has no gold): a plump body and a big round head as one soft shape.
 gold = union([blob(0.30, 0.25, 0.25, -0.08, 0, 0.27), blob(0.19, 0.19, 0.18, 0.23, 0, 0.31)])
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
   | paint("bee-gold")
 
-# Two warm brown bands: slices of a body a little larger than the gold one, standing just proud of it.
+# Two dark bands, the kit's shadow green: slices of a body a little larger than the gold one, standing just proud of it.
 _coat = blob(0.32, 0.272, 0.272, -0.08, 0, 0.27)
 stripes = [_coat | intersect(box(0.10, 1, 1) | move(0.01, 0, 0.27)),
            _coat | intersect(box(0.10, 1, 1) | move(-0.19, 0, 0.27))]
   | remesh(voxel_size=0.02)
   | facets()
   | flat()
-  | paint("bee-stripe")
+  | paint("kit-shadow")
 
 # Big dark eyes, each with a white shine, and a little blush below each.
 eyes = [blob(0.035, 0.052, 0.075, 0.375, 0.088, 0.36), blob(0.035, 0.052, 0.075, 0.375, -0.088, 0.36)]
