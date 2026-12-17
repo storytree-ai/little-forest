@@ -105,7 +105,8 @@ brown bark, grey stone and its shade, and the cool green of a shadow on the gras
 than the earlier greens: a thing drawn in them sits in the flattened kit pieces' light rather than in front of it.
 
 The rest were chosen for the
-planned assets, warm and a little soft: the rabbit's fawn and cream, the bee's gold and stripe, petals, leaves, bark,
-earth and stone. A rock takes three warm stones, `stone-light`, `stone` and `stone-dark`, for its lit and shadowed
+planned assets, warm and a little soft: the rabbit's fawn and cream, the bee's gold, petals, leaves, bark, earth and
+stone. The bee keeps a softer gold of its own, `bee-gold`, beside the kit family, which has no gold, and paints its
+bands in the kit's `kit-shadow`. A rock takes three warm stones, `stone-light`, `stone` and `stone-dark`, for its lit and shadowed
 faces (0.2's warm stones; never a cool grey); the pine its own `pine`, deeper and a little bluer than `leaf-deep`; a
 fallen log's cut end `cut-wood`. Adding a colour is a change to the shared factory and its own increment, never part of an asset's.
