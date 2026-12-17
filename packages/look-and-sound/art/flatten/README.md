@@ -59,4 +59,5 @@ range and its box in cells, and every file's hash. Do not edit it by hand.
 - `pnpm test` (`flatten.test.ts`) checks what was flattened without Blender or the kit, so CI runs it: every listed
   piece has its three pictures, at the size, format and hash recorded; the ground has its two; the proxy shapes are
   one per piece with no UVs, textures or materials; nothing else is in `flattened/`.
-- Drawing them in the game is its own increment (increment_3d8aebaa47e4).
+- The game draws them in `src/flattened.ts` (ADR-0033 D4): each piece on a card facing the camera, lit by its normal
+  map, its pixels' depth written from its depth map, its shadow cast by its proxy shape, unseen, from layer 1.

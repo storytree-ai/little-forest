@@ -125,7 +125,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.throttle });
     await page.goto(`${url}?${query}`);
-    await page.waitForTimeout(2000);
+    // The game fetches and lays out its pictures before it draws.
+    await page.waitForTimeout(4000);
     return { page, cdp };
   }
   // The game draws at a pixel ratio of 1 whatever the device's, so a picture at CSS scale holds all it drew. A run that

@@ -1,97 +1,117 @@
-import { Euler, Group, type InstancedMesh, Matrix4, Quaternion, Vector3, type Texture } from "three";
-
+import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
 import { glade } from "@little-forest/meadow/meadow";
 
-import type { ArtKinds } from "./art-kinds.ts";
+import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
+import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
+import { edgeShrubs } from "./forest-edge.ts";
+import { islandEdge } from "./island.ts";
 
-// The meadow's still scenery, in storytree 0.2's look: boulders, stone heaps and a log or two lying in the grass, pines
-// standing just inside the forest beyond the far sides of the edge, and ferns and bushes by the edge and beside the
-// rocks. Set out once, seeded by the meadow's size and never by its seed, so a capture is repeatable and a start-over
-// keeps it. All of it stands outside the glade, where she plants and the animals graze, and off the way to the gap; the
-// tall pines only beyond the far sides, so under the fixed camera they stand behind the glade and hide nothing in it.
-// Each kind is drawn through the art seam from its accepted asset, one InstancedMesh; a kind with no accepted asset is
-// left out, never drawn as a code shape.
-export const SCENERY_KINDS = ["boulder", "stone-heap", "log", "pine", "fern", "bush"] as const;
+// The meadow's still scenery, as in Mick's two pictures of storytree 0.2's pine-kit forest: pines in small groves,
+// grey boulders and stone heaps, ferns, low bushes and a few logs scattered naturally over the island round the glade.
+// Each is one of the bought kit's pieces flattened to pictures by the art factory (ADR-0031), drawn on its card with
+// its own shape for the shadow (flattened.ts); the art factory's earlier rebuilds of them are no longer drawn here.
+// Set out once, seeded by the meadow's size and never by its seed, so a capture is repeatable and a start-over keeps
+// it. All of it stands outside the glade, where she plants and the animals graze, and off the way to the gap; the tall
+// pines only beyond the far sides, so under the fixed camera they stand behind the glade and hide nothing in it.
+export const SCENERY_KINDS = ["pine", "boulder", "stone-heap", "log", "fern", "bush"] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
-// The state each kind is drawn in: the pine full grown, the rest in their one state.
-const STATE: Record<SceneryKind, string> = { boulder: "default", "stone-heap": "default", log: "default", pine: "grown", fern: "default", bush: "default" };
+
+// The flattened pieces of each kind (flattened/flattened.json).
+export const PIECES: Record<SceneryKind, readonly string[]> = {
+  pine: ["pine-01", "pine-02", "pine-03", "pine-04"],
+  boulder: ["boulder-01", "boulder-02", "boulder-03", "boulder-08", "boulder-09"],
+  "stone-heap": ["stone-heap-04", "stone-heap-05", "stone-heap-06", "stone-heap-07"],
+  log: ["log-01", "log-02"],
+  fern: ["fern-01", "fern-02", "fern-03"],
+  bush: ["bush-01", "bush-02", "bush-03"],
+};
 
 export interface SceneryPiece {
   readonly kind: SceneryKind;
-  // Where it stands, in meadow cells, its turn about the vertical and its size against its asset's.
+  // Which flattened piece it is.
+  readonly id: string;
+  // Where it stands, in meadow cells, and its size against its picture's.
   readonly x: number;
   readonly y: number;
-  readonly turn: number;
   readonly scale: number;
 }
 
-export interface Scenery {
-  readonly group: Group;
-  readonly meshes: Partial<Record<SceneryKind, InstancedMesh>>;
-}
-
-// Where each piece stands, in cells from the glade's low corner (lo) or high corner (hi), and which way a log lies.
-// The far sides are the glade's low x (the gap's side, up and left on her screen) and low y (up and right); the near
-// sides, its high x and y, show only low things.
-const SPOTS: { kind: SceneryKind; from: [Corner, number, Corner, number]; lies?: number }[] = [
-  // Beyond the low-y side (up and right): three pines, a fern at their feet and a log before them.
-  { kind: "pine", from: ["lo", 4, "lo", -1.2] },
-  { kind: "pine", from: ["lo", 5.8, "lo", -1.6] },
-  { kind: "pine", from: ["lo", 7.6, "lo", -1.1] },
-  { kind: "fern", from: ["lo", 4.9, "lo", -1] },
-  { kind: "log", from: ["lo", 6.6, "lo", -0.8], lies: 0 },
-  // Beyond the low-x side (up and left), short of the gap: a boulder.
-  { kind: "boulder", from: ["lo", -0.8, "lo", 4] },
-  // Beyond the high-x side (down and right): a boulder and a stone heap with a fern between them, a bush and a log.
-  { kind: "boulder", from: ["hi", 1.2, "lo", 2.6] },
-  { kind: "fern", from: ["hi", 1.1, "lo", 3.6] },
-  { kind: "stone-heap", from: ["hi", 1.5, "lo", 4.6] },
-  { kind: "bush", from: ["hi", 2, "lo", 3.4] },
-  { kind: "log", from: ["hi", 1.2, "lo", 5.9], lies: Math.PI / 2 },
-  // Beyond the high-y side (down and left), clear of the emblem tree: a stone heap, a boulder and a bush behind them.
-  { kind: "stone-heap", from: ["lo", 5.6, "hi", 1.2] },
-  { kind: "boulder", from: ["lo", 6.3, "hi", 0.9] },
-  { kind: "bush", from: ["lo", 5.2, "hi", 1.9] },
+// The groves: where each stands beyond the far sides, in cells from the glade's low corner, and how many pines it has.
+// The far sides are the glade's low x (the gap's side, up and left on her screen) and low y (up and right).
+const GROVES: { at: [number, number]; pines: number }[] = [
+  // Beyond the low-x side, up and left on her screen: by its far end, either side of the gap's way, and at its corner.
+  { at: [-2.4, 2.1], pines: 3 },
+  { at: [-2.3, 8.9], pines: 3 },
+  { at: [-1.9, 12.4], pines: 4 },
+  // Beyond the low-y side, up and right: along it and at its corner.
+  { at: [2.6, -2.2], pines: 3 },
+  { at: [7.5, -2.1], pines: 4 },
+  { at: [12, -1.7], pines: 3 },
 ];
-type Corner = "lo" | "hi";
+// Each kind's size on the island against its flattened picture's (the style sheet's): Mick's pictures' boulders and
+// stone heaps stand bigger beside their pines than the style sheet's pebbles.
+const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
+// How many of each low thing is scattered over the island round the glade, at the density of Mick's pictures.
+const SCATTER: [SceneryKind, number][] = [
+  ["boulder", 8],
+  ["stone-heap", 5],
+  ["log", 3],
+  ["bush", 8],
+  ["fern", 14],
+];
 
-// The scenery of a meadow this many cells a side, each piece a little turned and sized by the seeded jitter.
+// The scenery of a meadow this many cells a side: its pine groves and its scattered low things.
 export function sceneryPieces(size: number): SceneryPiece[] {
-  const { min, max } = glade(size);
-  const corner = { lo: min, hi: max };
+  const { min } = glade(size);
   const random = mulberry32(size + 101);
-  return SPOTS.map(({ kind, from: [cx, dx, cy, dy], lies }) => {
-    const turn = lies === undefined ? random() * Math.PI * 2 : lies + (random() - 0.5) * 0.5;
-    return { kind, x: corner[cx] + dx, y: corner[cy] + dy, turn, scale: 0.9 + random() * 0.2 };
-  });
-}
-
-export function buildScenery(kinds: ArtKinds, ramp: Texture, meadowSize: number): Scenery {
-  const group = new Group();
-  const meshes: Partial<Record<SceneryKind, InstancedMesh>> = {};
-  const pieces = sceneryPieces(meadowSize);
-  const matrix = new Matrix4();
-  const turn = new Quaternion();
-  const euler = new Euler();
-  const at = new Vector3();
-  const scale = new Vector3();
-  for (const kind of SCENERY_KINDS) {
-    if (!kinds.has(kind, STATE[kind])) continue;
-    const mine = pieces.filter((piece) => piece.kind === kind);
-    const mesh = kinds.draw(kind, STATE[kind], mine.length, () => {
-      throw new Error(`${kind} has no asset`);
-    }, ramp);
-    mine.forEach((piece, i) =>
-      mesh.setMatrixAt(i, matrix.compose(at.set(piece.x - meadowSize / 2, 0, piece.y - meadowSize / 2), turn.setFromEuler(euler.set(0, piece.turn, 0)), scale.setScalar(piece.scale))),
-    );
-    mesh.frustumCulled = false;
-    meshes[kind] = mesh;
-    group.add(mesh);
+  // Each kind's pieces in turn, so every one of them is seen.
+  const used: Partial<Record<SceneryKind, number>> = {};
+  const pick = (kind: SceneryKind) => PIECES[kind][(used[kind] = (used[kind] ?? -1) + 1) % PIECES[kind].length]!;
+  const pieces: SceneryPiece[] = [];
+  for (const { at, pines } of GROVES) {
+    for (let k = 0; k < pines; k += 1) {
+      // Round the grove's middle, each pine a little over a cell from the next.
+      const angle = (k / pines) * Math.PI * 2 + random() * 0.8;
+      const reach = k === 0 && pines > 3 ? 0 : 0.75 + random() * 0.35;
+      const [x, y] = [min + at[0] + Math.cos(angle) * reach, min + at[1] + Math.sin(angle) * reach];
+      if (fits(size, x, y, 0.6, pieces, 0.9)) pieces.push({ kind: "pine", id: pick("pine"), x, y, scale: 0.85 + random() * 0.3 });
+    }
   }
-  return { group, meshes };
+  for (const [kind, count] of SCATTER) {
+    let placed = 0;
+    for (let tries = 0; placed < count && tries < 400; tries += 1) {
+      const [x, y] = [size / 2 + (random() - 0.5) * 19, size / 2 + (random() - 0.5) * 19];
+      if (!fits(size, x, y, 1.1, pieces, kind === "fern" ? 0.6 : 0.85)) continue;
+      pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
+      placed += 1;
+    }
+  }
+  return pieces;
 }
 
-function mulberry32(seed: number): () => number {
+// Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, off the way to the
+// gap, out from under the emblem tree, and apart from what already stands.
+function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], apart: number): boolean {
+  const { min, max } = glade(size);
+  const gap = forestGap(size);
+  const half = size / 2;
+  if (islandEdge(x - half, y - half) > -1) return false;
+  if (x > min - clear && x < max + clear && y > min - clear && y < max + clear) return false;
+  if (x < gap.x + 1 && x > gap.outsideX - 3 && Math.abs(y - gap.y) < GAP_WIDTH / 2 + 0.6) return false;
+  if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) < CROWN_RADIUS + 0.9) return false;
+  return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= apart);
+}
+
+// The scenery and the forest edge's shrubs, drawn from the flattened pieces: one instanced card (and shape) a piece.
+export function buildScenery(sources: FlatSources, meadowSize: number): FlatPieces {
+  const half = meadowSize / 2;
+  return buildFlatPieces(
+    [...edgeShrubs(meadowSize), ...sceneryPieces(meadowSize)].map(({ id, x, y, scale }) => ({ id, x: x - half, z: y - half, scale })),
+    sources,
+  );
+}
+
+export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

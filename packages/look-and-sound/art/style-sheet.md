@@ -93,8 +93,18 @@ so under the plant ceiling its faces would come out too big to sit with the roun
 
 ## The palette
 
-`palette.json` names every colour an asset may use. The four `meadow-*` greens are the meadow stage's own ground
-greens (`src/meadow-stage.ts`; a test keeps them equal), so plants can sit in the grass. The rest were chosen for the
+`palette.json` names every colour an asset may use. Its `meadow` list names the meadow stage's own ground colours
+(`src/meadow-stage.ts`; a test keeps them equal): grazed straw, worn dirt, the island's sand, a puddle's water and
+baked, cracked earth. The ground's grass is the art factory's flattened, painterly ground, so it has no single green;
+the four `meadow-*` greens are its earlier banded greens, kept for the grass tuft that uses them.
+
+Its `kit` list names the colours of Mick's two pictures of storytree 0.2's pine-kit forest (ADR-0030 D1), the family
+every live asset (the rabbit, the bee, the spirit, the flowers, the emblem tree) is retuned toward, one session per
+asset: the kit's soft grass and its deeper shade, olive, sand and dirt, the pines' blue-green and their lit side, red-
+brown bark, grey stone and its shade, and the cool green of a shadow on the grass. Softer and a little less saturated
+than the earlier greens: a thing drawn in them sits in the flattened kit pieces' light rather than in front of it.
+
+The rest were chosen for the
 planned assets, warm and a little soft: the rabbit's fawn and cream, the bee's gold and stripe, petals, leaves, bark,
 earth and stone. A rock takes three warm stones, `stone-light`, `stone` and `stone-dark`, for its lit and shadowed
 faces (0.2's warm stones; never a cool grey); the pine its own `pine`, deeper and a little bluer than `leaf-deep`; a

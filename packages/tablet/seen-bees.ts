@@ -22,7 +22,7 @@ import { build, preview } from "vite";
 import { ARRIVE_AFTER, HUNGRY, HUNGRY_AFTER, LEAVING } from "@little-forest/animals/bees";
 import { forestGap } from "@little-forest/animals/gap";
 import { FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
-import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { buildMeadowStage, shadowOnGround } from "@little-forest/look-and-sound/meadow-stage";
 import { CRACK_AFTER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
@@ -40,7 +40,9 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 await page.goto(`${url}?seed=7&ticks=60`);
-await page.waitForTimeout(1500);
+// The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+await page.waitForTimeout(500);
 
 type Game = {
   meadow: import("@little-forest/meadow/meadow").Meadow;
@@ -161,7 +163,14 @@ async function shoot(name: string): Promise<Bee[]> {
     posed += 1;
   }
   // And nothing else differs: every differing pixel belongs to a bee or its shadow.
-  const stray = differs.filter((d) => !now.some((bee) => [screen(bee.x, bee.y, FLY_HEIGHT), screen(bee.x, bee.y, HUNGRY_HEIGHT), screen(bee.x, bee.y, 0.1)].some((p) => Math.hypot(d.x - p.x, d.y - p.y) <= 34)));
+  // A bee is its body and its shadow on the grass, cast away from the sun.
+  const shadowOf = (bee: Bee, lift: number) => screen(...shadowOnGround(bee.x, bee.y, lift), 0);
+  const stray = differs.filter(
+    (d) =>
+      !now.some((bee) =>
+        [screen(bee.x, bee.y, FLY_HEIGHT), screen(bee.x, bee.y, HUNGRY_HEIGHT), screen(bee.x, bee.y, 0.1), shadowOf(bee, FLY_HEIGHT), shadowOf(bee, HUNGRY_HEIGHT)].some((p) => Math.hypot(d.x - p.x, d.y - p.y) <= 34),
+      ),
+  );
   check(stray.length < 60, `${name}: nothing but the bees differs with them hidden (${stray.length} stray pixels)`);
   console.log(`     ${name}: ${now.length} bees, ${posed} posed alone`);
   return now;

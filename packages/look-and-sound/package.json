@@ -13,6 +13,8 @@
     "./rabbits": "./src/rabbits.ts",
     "./forest-edge": "./src/forest-edge.ts",
     "./scenery": "./src/scenery.ts",
+    "./flattened": "./src/flattened.ts",
+    "./island": "./src/island.ts",
     "./forest-mood": "./src/forest-mood.ts",
     "./emblem-tree": "./src/emblem-tree.ts",
     "./sound": "./src/sound.ts"

@@ -1,80 +1,171 @@
+/// <reference types="vite/client" />
 import {
-  BufferGeometry,
   Color,
   DataTexture,
   DirectionalLight,
-  Float32BufferAttribute,
+  DoubleSide,
   HemisphereLight,
+  LinearFilter,
+  LinearMipmapNearestFilter,
   Mesh,
+  MeshLambertMaterial,
   MeshToonMaterial,
   NearestFilter,
   OrthographicCamera,
   RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
   Scene,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
   Vector3,
 } from "three";
 
+import { forestGap } from "@little-forest/animals/gap";
 import { GRASS_FLOOR } from "@little-forest/meadow/meadow";
+
+import { islandSidesGeometry, islandTopGeometry } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
 // pans or zooms it.
 export const ELEVATION_DEGREES = 50;
 export const AZIMUTH_DEGREES = 45;
 
-// How many meadow cells the wider side of the screen shows. 14 makes a rabbit-sized thing (RABBIT_CELLS long) about
-// 68 CSS px on a 1280x800 screen: big enough to see and tap (the research spike's 24 made it about 25 px).
-export const CELLS_ACROSS = 14;
+// How many meadow cells the wider side of the screen shows (ADR-0030 D4, its numbers ADR-0033 D1). 18 is pulled out
+// from the 14 before it so the forest round the glade shows, and on her tablet's 1280x800 the whole glade and the way
+// in through the gap are in view; a rabbit (RABBIT_CELLS long) still spans about 53 CSS px there, 80 of the tablet's
+// own pixels, enough for its face to read and be animated.
+export const CELLS_ACROSS = 18;
 export const RABBIT_CELLS = 0.75;
 
-// The grass reaches well past the framed meadow, so no screen shape ever shows its edge.
+// The meadow's cells: the grass the simulation grows, under the island (island.ts), which stands inside them.
 export const GROUND_CELLS = 48;
 
-// Banded flat greens in the spirit of 0.2's look: a few exact shades, chosen in soft patches.
-const GREENS = ["#6fa83a", "#7fb845", "#8fc653", "#a1d264"].map((hex) => new Color(hex));
-const JITTER = 0.08;
+// The sun: low, from her upper left, so everything casts a long, soft shadow to her right, as in Mick's pictures.
+export const SUN_ELEVATION_DEGREES = 36;
+const SUN_FROM = new Vector3(-1, 0, 0.42).normalize();
 
-// The grass field's ladder by biomass, from grazed or dried straw to lush green: a few exact shades, so the meadow
-// reads in bands rather than a smooth gradient.
-const GRASS_LADDER = ["#d9cf8f", "#c2c46e", "#a7bf5c", "#8fc653", "#7cbc45", "#6cb33c"].map((hex) => new Color(hex));
-// A puddle wears clear water; cracked ground a pale, baked earth, paler than the driest grass.
-export const PUDDLE_COLOUR = new Color("#5fa3d9");
-export const CRACKED_COLOUR = new Color("#efe3b8");
+// The ground's painted grass (the art factory's flattened ground, ADR-0031) tiles every this many cells.
+const TILE_CELLS = 6;
+// How much of the paint's own strokes show: Mick's pictures' grass is brushed, but softly.
+const STROKES = 0.7;
+// Its average colour and lightness, in linear light, measured off the picture: what the tints are set against.
+const PAINT_MEAN = new Color().setRGB(0.2083, 0.3261, 0.1346);
+const PAINT_LUMA = 0.2872;
+
+// How the grass greens with its lushness: quickly at first, so a meadow still filling in reads green-olive and only grass
+// grazed or dried nearly bare reads as straw.
+const LUSH_CURVE = 2.5;
+
+// The ground's colours, from Mick's two pictures: grass grazed or dried to straw, worn dirt paths, the pale sand at the
+// island's rim, water standing in a puddle and ground baked and cracked by drought. The art factory's palette holds the
+// same (palette.json's "meadow"), kept equal by a test.
+export const GROUND_PALETTE = {
+  straw: new Color("#cfc48c"),
+  dirt: new Color("#a89683"),
+  sand: new Color("#d3cbb0"),
+  water: new Color("#5fa3d9"),
+  baked: new Color("#efe3b8"),
+} as const;
+export const PUDDLE_COLOUR = GROUND_PALETTE.water;
+export const CRACKED_COLOUR = GROUND_PALETTE.baked;
+// Beyond the island: a pale, quiet haze.
+export const BACKDROP = new Color("#e4ebe1");
+
+export interface GroundPictures {
+  readonly colour: Texture;
+  readonly normal: Texture;
+}
 
 export interface MeadowStage {
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
+  // The island's stone sides.
+  readonly sides: Mesh;
+  // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
+  // green a puddle, blue cracked ground.
+  readonly field: DataTexture;
+  // The light ramp the game's toon-shaded live things wear.
+  readonly ramp: Texture;
   resize(width: number, height: number): void;
-  // Colours each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it,
+  // Paints each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it,
   // and as water where it holds a puddle, as baked earth where its ground is cracked.
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void;
 }
 
-// The colour a cell of grass wears: greener when lush, paler when grazed or dry.
-export function grassColour(biomass: number): Color {
-  const level = (biomass - GRASS_FLOOR) / (1 - GRASS_FLOOR);
-  const band = Math.min(GRASS_LADDER.length - 1, Math.max(0, Math.floor(level * GRASS_LADDER.length)));
-  return GRASS_LADDER[band]!;
+// How lush a cell's grass is, 0 grazed bare to 1 full.
+function lushness(biomass: number): number {
+  return Math.min(1, Math.max(0, (biomass - GRASS_FLOOR) / (1 - GRASS_FLOOR)));
 }
 
-export function buildMeadowStage(seed = 1): MeadowStage {
-  const scene = new Scene();
-  scene.background = GREENS[1]!.clone();
+// How far the grass has greened from straw at that lushness, 0 to 1: what the ground's field holds for its shader.
+export function greening(biomass: number): number {
+  return 1 - (1 - lushness(biomass)) ** LUSH_CURVE;
+}
 
-  const ground = new Mesh(groundGeometry(seed), bandedMaterial());
+// The colour a cell of grass wears on average (the painted grass's own strokes and drift play over it): the paint as
+// it is when lush, drying through olive to pale straw as it is grazed or dries. The shader's own sum, in JS.
+export function grassColour(biomass: number): Color {
+  return GROUND_PALETTE.straw.clone().lerp(PAINT_MEAN, greening(biomass));
+}
+
+// The pictures the ground is painted with, fetched by Vite from the art factory's flattened ground.
+export async function groundPictures(): Promise<GroundPictures> {
+  const urls = import.meta.glob<string>("../art/flattened/ground-*.webp", { eager: true, query: "?url", import: "default" });
+  const loader = new TextureLoader();
+  const [colour, normal] = await Promise.all(["colour", "normal"].map((name) => loader.loadAsync(urls[`../art/flattened/ground-${name}.webp`]!)));
+  return { colour: colour!, normal: normal! };
+}
+
+// A one-texel stand-in, where no pictures are loaded (the tests, in Node).
+function plain(r: number, g: number, b: number): Texture {
+  const texture = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, RGBAFormat);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
+  const scene = new Scene();
+  scene.background = BACKDROP.clone();
+
+  const field = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS * 4), GROUND_CELLS, GROUND_CELLS, RGBAFormat);
+  field.magFilter = LinearFilter;
+  field.minFilter = LinearFilter;
+  field.needsUpdate = true;
+  const colour = pictures?.colour ?? plain(118, 156, 102);
+  const normal = pictures?.normal ?? plain(128, 255, 128);
+  for (const texture of [colour, normal]) {
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.minFilter = LinearMipmapNearestFilter;
+    texture.needsUpdate = true;
+  }
+  colour.colorSpace = SRGBColorSpace;
+
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, wornPaths()));
+  ground.receiveShadow = true;
   scene.add(ground);
+  const sides = new Mesh(islandSidesGeometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+  sides.receiveShadow = true;
+  scene.add(sides);
 
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
   const sun = new DirectionalLight("#fffbe8", 1.8);
-  sun.position.set(-6, 12, 4);
+  sun.position.copy(towardSun()).multiplyScalar(30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+  sun.shadow.camera.updateProjectionMatrix();
+  // The flattened pieces' own shapes cast their shadows from layer 1, which the camera never draws (flattened.ts).
+  sun.shadow.camera.layers.enable(1);
   scene.add(sun);
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
-  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
-  camera.position.copy(
-    new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth)).multiplyScalar(60),
-  );
+  camera.position.copy(towardCamera().multiplyScalar(60));
   camera.lookAt(0, 0, 0);
 
   function resize(width: number, height: number): void {
@@ -91,18 +182,40 @@ export function buildMeadowStage(seed = 1): MeadowStage {
 
   function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void {
     if (grass.length !== GROUND_CELLS * GROUND_CELLS) throw new RangeError(`the meadow has ${grass.length} cells, the ground ${GROUND_CELLS ** 2}`);
-    const colour = ground.geometry.getAttribute("color");
+    const data = field.image.data as Uint8Array;
     for (let cell = 0; cell < grass.length; cell += 1) {
-      const { r, g, b } = puddle?.[cell] === 1 ? PUDDLE_COLOUR : cracked?.[cell] === 1 ? CRACKED_COLOUR : grassColour(grass[cell]!);
-      for (let vertex = cell * 6; vertex < cell * 6 + 6; vertex += 1) colour.setXYZ(vertex, r, g, b);
+      data[cell * 4] = Math.round(greening(grass[cell]!) * 255);
+      data[cell * 4 + 1] = puddle?.[cell] === 1 ? 255 : 0;
+      data[cell * 4 + 2] = cracked?.[cell] === 1 ? 255 : 0;
+      data[cell * 4 + 3] = 255;
     }
-    colour.needsUpdate = true;
+    field.needsUpdate = true;
   }
 
-  return { scene, camera, ground, resize, paintGrass };
+  return { scene, camera, ground, sides, field, ramp: bands(), resize, paintGrass };
 }
 
-// The flat, banded look everything in the meadow wears: vertex colours under a toon ramp.
+// The direction toward the sun.
+export function towardSun(): Vector3 {
+  const elevation = (SUN_ELEVATION_DEGREES * Math.PI) / 180;
+  return SUN_FROM.clone().multiplyScalar(Math.cos(elevation)).setY(Math.sin(elevation));
+}
+
+// Where the sun lays the shadow of a point this high over (x, z): along the ground away from the sun, in cells.
+export function shadowOnGround(x: number, z: number, height: number): [number, number] {
+  const elevation = (SUN_ELEVATION_DEGREES * Math.PI) / 180;
+  const reach = height / Math.tan(elevation);
+  return [x - SUN_FROM.x * reach, z - SUN_FROM.z * reach];
+}
+
+// The direction from what the camera looks at toward it.
+export function towardCamera(): Vector3 {
+  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
+  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
+  return new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
+}
+
+// The flat, banded look the game's own live things wear: vertex colours under a toon ramp.
 export function bandedMaterial(): MeshToonMaterial {
   return new MeshToonMaterial({ vertexColors: true, gradientMap: bands() });
 }
@@ -116,54 +229,121 @@ function bands(): DataTexture {
   return ramp;
 }
 
-// A flat field of low-poly cells: corners nudged a little up and down so the faces catch the light differently, each
-// cell two triangles, each triangle one flat green from soft patches.
-function groundGeometry(seed: number): BufferGeometry {
-  const random = mulberry32(seed);
-  const side = GROUND_CELLS + 1;
-  const heights = Array.from({ length: side * side }, () => (random() - 0.5) * 2 * JITTER);
-  const offset = GROUND_CELLS / 2;
-  const at = (i: number, j: number): [number, number, number] => [i - offset, heights[j * side + i]!, j - offset];
-
-  const positions: number[] = [];
-  const colours: number[] = [];
-  for (let j = 0; j < GROUND_CELLS; j += 1) {
-    for (let i = 0; i < GROUND_CELLS; i += 1) {
-      const triangles = [
-        [at(i, j), at(i, j + 1), at(i + 1, j)],
-        [at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)],
-      ];
-      for (const [k, triangle] of triangles.entries()) {
-        const green = GREENS[patch(i + k * 0.5, j + k * 0.5, seed, random())]!;
-        for (const corner of triangle) {
-          positions.push(...corner);
-          colours.push(green.r, green.g, green.b);
-        }
-      }
-    }
+// The worn path: the animals' way in, from the island's edge through the forest to the gap, fading a few cells into
+// the glade. How worn the ground is at a point, 0 to 1, in world cells.
+const WAY: [number, number, number][] = (() => {
+  const gap = forestGap(GROUND_CELLS);
+  const [gx, gz] = [gap.x - GROUND_CELLS / 2, gap.y - GROUND_CELLS / 2];
+  // Points along it, in world cells, each with its wear.
+  return [
+    [gx + 3.2, gz - 0.4, 0],
+    [gx + 1.4, gz + 0.1, 0.55],
+    [gx, gz, 0.85],
+    [gx - 1.6, gz - 0.2, 1],
+    [gx - 3.1, gz + 0.7, 1],
+    [gx - 4.4, gz + 2.1, 1],
+    [gx - 6.5, gz + 3, 1],
+  ];
+})();
+export function wornAt(x: number, z: number): number {
+  let worn = 0;
+  for (let k = 0; k + 1 < WAY.length; k += 1) {
+    const [ax, az, aw] = WAY[k]!;
+    const [bx, bz, bw] = WAY[k + 1]!;
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const off = Math.hypot(x - ax - t * dx, z - az - t * dz);
+    // A ragged edge: the path's width drifts along it.
+    const width = 0.42 + 0.12 * Math.sin(x * 2.3 + z * 1.7) + 0.06 * Math.sin(x * 7.1 - z * 5.3);
+    const edge = Math.min(1, Math.max(0, (width - off) / 0.35));
+    worn = Math.max(worn, edge * edge * (3 - 2 * edge) * (aw + (bw - aw) * t));
   }
-
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
-  geometry.computeVertexNormals();
-  return geometry;
+  return worn;
 }
 
-// Which green a spot of ground wears: smooth overlapping waves make soft patches, with a little speckle at their edges.
-function patch(x: number, z: number, seed: number, speckle: number): number {
-  const wave = Math.sin(x * 0.45 + seed) + Math.sin(z * 0.38 - seed * 0.7) + Math.sin((x + z) * 0.21 + seed * 1.3);
-  const level = (wave + 3) / 6 + (speckle - 0.5) * 0.18;
-  return Math.min(GREENS.length - 1, Math.max(0, Math.floor(level * GREENS.length)));
+// The worn path as the ground's shader reads it, a texel every eighth of a cell over the meadow.
+const PATH_TEXELS = 8;
+function wornPaths(): DataTexture {
+  const side = GROUND_CELLS * PATH_TEXELS;
+  const half = GROUND_CELLS / 2;
+  const data = new Uint8Array(side * side);
+  for (let row = 0; row < side; row += 1) {
+    for (let column = 0; column < side; column += 1) data[row * side + column] = Math.round(wornAt((column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half) * 255);
+  }
+  const texture = new DataTexture(data, side, side, RedFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+// The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
+// by the meadow's field (smoothly, as the field is sampled between cells), worn into dirt along the paths, paling to
+// sand across the island's rim.
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture): MeshLambertMaterial {
+  const material = new MeshLambertMaterial();
+  const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      groundPaint: { value: colour },
+      groundNormal: { value: normal },
+      groundField: { value: field },
+      groundPaths: { value: paths },
+      groundStraw: { value: tint(GROUND_PALETTE.straw) },
+      groundDirt: { value: tint(GROUND_PALETTE.dirt) },
+      groundSand: { value: GROUND_PALETTE.sand },
+      groundWater: { value: GROUND_PALETTE.water },
+      groundBaked: { value: GROUND_PALETTE.baked },
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float rim;\nvarying vec2 vGround;\nvarying float vRim;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;\nvRim = rim;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        [
+          "#include <common>",
+          "varying vec2 vGround;",
+          "varying float vRim;",
+          "uniform sampler2D groundPaint;",
+          "uniform sampler2D groundNormal;",
+          "uniform sampler2D groundField;",
+          "uniform sampler2D groundPaths;",
+          "uniform vec3 groundStraw;",
+          "uniform vec3 groundDirt;",
+          "uniform vec3 groundSand;",
+          "uniform vec3 groundWater;",
+          "uniform vec3 groundBaked;",
+        ].join("\n"),
+      )
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
+        vec2 tileUv = vGround / ${TILE_CELLS.toFixed(1)};
+        vec3 paint = mix(vec3(${PAINT_MEAN.r.toFixed(4)}, ${PAINT_MEAN.g.toFixed(4)}, ${PAINT_MEAN.b.toFixed(4)}), texture2D(groundPaint, tileUv).rgb, ${STROKES.toFixed(2)});
+        float paintLuma = dot(paint, vec3(0.2126, 0.7152, 0.0722));
+        vec2 meadowUv = (vGround + ${(GROUND_CELLS / 2).toFixed(1)}) / ${GROUND_CELLS.toFixed(1)};
+        vec4 field = texture2D(groundField, meadowUv);
+        float lush = field.r;
+        // Grazed or dried, the grass pales to straw but keeps its strokes.
+        vec3 grass = mix(groundStraw * paintLuma, paint, lush);
+        grass = mix(grass, groundDirt * paintLuma, texture2D(groundPaths, meadowUv).r * 0.9);
+        // The rim's sand, its inner edge broken up by the strokes.
+        float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
+        grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
+        grass = mix(grass, groundBaked * 1.12, field.b);
+        grass = mix(grass, groundWater * (0.9 + 0.3 * paintLuma), field.g * 0.88);
+        diffuseColor.rgb *= grass;
+        `,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        /* glsl */ `
+        vec3 groundFacing = normalize(mix(vec3(0.0, 1.0, 0.0), texture2D(groundNormal, tileUv).xyz * 2.0 - 1.0, 0.8 * (1.0 - field.g)));
+        normal = normalize((viewMatrix * vec4(groundFacing, 0.0)).xyz);
+        `,
+      );
   };
+  material.customProgramCacheKey = () => "little-forest-ground";
+  return material;
 }

@@ -27,7 +27,7 @@ import { build, preview } from "vite";
 
 import { startOverButton } from "@little-forest/hands/start-over";
 import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT, emblemPose } from "@little-forest/look-and-sound/emblem-tree";
-import { forestEdgePieces } from "@little-forest/look-and-sound/forest-edge";
+import { edgeShrubs } from "@little-forest/look-and-sound/forest-edge";
 import { forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
@@ -81,7 +81,9 @@ const check = (ok: boolean, said: string) => {
 // Opens a fresh game, plants eight flowers across the glade and grows it three minutes.
 async function settledRun(): Promise<void> {
   await page.goto(`${url}?seed=7&ticks=0`);
-  await page.waitForTimeout(1500);
+  // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+  await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
   await page.evaluate(() => {
     const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
     const { min } = meadow.glade;
@@ -162,9 +164,9 @@ interface TreeSeen {
   yellow: number;
   light: Color;
 }
-const bushes = forestEdgePieces(MEADOW_SIZE)
-  .filter((piece) => piece.state === "edge")
-  .map((piece) => screen(piece.x + half, 0.55, piece.z + half))
+const bushes = edgeShrubs(MEADOW_SIZE)
+  .filter((piece) => piece.kind === "bush")
+  .map((piece) => screen(piece.x, 0.35, piece.y))
   .filter((p) => p.x > 20 && p.y > 20 && p.x < WIDTH - 140 && p.y < HEIGHT - 20);
 async function shoot(name: string): Promise<{ reading: Reading; tree: TreeSeen }> {
   const now = await reading();

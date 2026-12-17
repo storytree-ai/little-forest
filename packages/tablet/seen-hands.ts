@@ -37,7 +37,9 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 await page.goto(`${url}?seed=7&ticks=60`);
-await page.waitForTimeout(1500);
+// The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+await page.waitForTimeout(500);
 const before = await page.screenshot();
 
 type Point = { x: number; y: number };
@@ -58,7 +60,7 @@ async function tap(at: Point, { hold = 80, to = at, settle = 2200 } = {}): Promi
 const A = { x: 420, y: 300 };
 const B = { x: 860, y: 360 };
 const C = { x: 600, y: 520 };
-const D = { x: 1000, y: 250 };
+const D = { x: 980, y: 360 };
 const E = { x: 700, y: 190 };
 await tap(A);
 await tap(B, { hold: 2000 });
@@ -108,7 +110,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
-// How many pixels changed between the two pictures, and how many are the spirit's pale cream, in a box around a point.
+// How many pixels changed between the two pictures, and how many are the spirit's lavender, in a box around a point.
 function around(p: Point, half: number, test: (at: number) => boolean): number {
   let count = 0;
   for (let y = Math.round(p.y - half); y <= p.y + half; y += 1) {
@@ -117,7 +119,8 @@ function around(p: Point, half: number, test: (at: number) => boolean): number {
   return count;
 }
 const changed = (at: number) => Math.abs(now[at]! - was[at]!) + Math.abs(now[at + 1]! - was[at + 1]!) + Math.abs(now[at + 2]! - was[at + 2]!) > 30;
-const cream = (at: number) => now[at]! > 215 && now[at + 1]! > 200 && now[at + 2]! > 180;
+// The spirit is a little lavender ghost: bluer and redder than green, and light.
+const lavender = (at: number) => now[at + 2]! > 150 && now[at + 2]! > now[at + 1]! + 30 && now[at]! > now[at + 1]! + 10;
 
 const failures: string[] = [];
 const check = (ok: boolean, said: string) => {
@@ -135,8 +138,8 @@ state.flowers.forEach((flower, k) => {
 });
 const last = expected[4]!;
 check(Math.hypot(state.spirit.x - last.x, state.spirit.y - last.y) < 0.01, `the spirit's position is the last tap's (${state.spirit.x.toFixed(2)}, ${state.spirit.y.toFixed(2)})`);
-const head = around(screen(state.spirit.x, state.spirit.y, state.spirit.lift + 0.46 * 1.3), 18, cream);
-check(head >= 40, `the spirit is drawn standing there (${head} pale pixels of its head)`);
-const start = around(screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2, 0.35 + 0.46 * 1.3), 18, cream);
+const head = around(screen(state.spirit.x, state.spirit.y, state.spirit.lift + 0.46 * 1.3), 18, lavender);
+check(head >= 40, `the spirit is drawn standing there (${head} lavender pixels of its head)`);
+const start = around(screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2, 0.35 + 0.46 * 1.3), 18, lavender);
 check(start < 5, `and no longer where it started (${start})`);
 if (failures.length > 0) process.exit(1);

@@ -22,6 +22,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
+import { islandEdge, RIM_CELLS } from "@little-forest/look-and-sound/island";
 import { buildMeadowStage, GROUND_CELLS } from "@little-forest/look-and-sound/meadow-stage";
 import { CRACK_BELOW, CRACK_GONE, DROWNING, MEADOW_SIZE, PUDDLE_ABOVE, PUDDLE_GONE, WILTING } from "@little-forest/meadow/meadow";
 
@@ -41,7 +42,9 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 await page.goto(`${url}?seed=7&ticks=60`);
-await page.waitForTimeout(1500);
+// The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+await page.waitForTimeout(500);
 
 type Point = { x: number; y: number };
 async function tap(at: Point, settle = 2200): Promise<void> {
@@ -89,10 +92,10 @@ const FLOOD = { x: 420, y: 300 };
 const DROUGHT = { x: 830, y: 300 };
 const GOOD = { x: 620, y: 600 };
 for (const at of [
-  { x: FLOOD.x - 40, y: FLOOD.y + 50 },
-  { x: FLOOD.x + 40, y: FLOOD.y + 65 },
-  { x: DROUGHT.x - 40, y: DROUGHT.y + 50 },
-  { x: DROUGHT.x + 40, y: DROUGHT.y + 65 },
+  { x: FLOOD.x - 50, y: FLOOD.y + 45 },
+  { x: FLOOD.x + 50, y: FLOOD.y + 65 },
+  { x: DROUGHT.x - 50, y: DROUGHT.y + 45 },
+  { x: DROUGHT.x + 50, y: DROUGHT.y + 65 },
   GOOD,
 ])
   await tap(at);
@@ -161,7 +164,7 @@ const pixel = (pixels: number[], x: number, y: number): Rgb => {
 };
 // Water is blue; baked earth pale, warm and bright; the drowning violet; the dried autumn brown.
 const water = ([r, g, b]: Rgb) => b > g + 15 && g > r + 15;
-const baked = ([r, g, b]: Rgb) => r + g + b > 610 && b < g && b > 0.68 * r;
+const baked = ([r, g, b]: Rgb) => r + g + b > 580 && b < g && b > 0.66 * r;
 const violet = ([r, g, b]: Rgb) => b > r + 15 && r > g + 5;
 const rust = ([r, g, b]: Rgb) => r > 70 && g < 0.47 * r && b < 0.35 * r;
 
@@ -172,12 +175,14 @@ check(puddles.length >= 3 && cracks.length >= 3, `the flood made puddles (${pudd
 check(puddles.every((cell) => warned.water[cell]! >= PUDDLE_GONE), `every puddle stands on high water (above ${PUDDLE_GONE}; it forms above ${PUDDLE_ABOVE})`);
 check(cracks.every((cell) => warned.water[cell]! <= CRACK_GONE), `every crack on low water (below ${CRACK_GONE}; it forms below ${CRACK_BELOW})`);
 
-// Each visible ground cell, at two points inside it, against its puddle and cracked state.
+// Each visible ground cell, at its middle (where the ground's field holds the cell's own state, not a blend with its
+// neighbours'), against its puddle and cracked state; off the island's rim.
 const counts = { puddle: [0, 0], cracked: [0, 0], other: [0, 0] };
 for (let j = 0; j < GROUND_CELLS; j += 1) {
   for (let i = 0; i < GROUND_CELLS; i += 1) {
     const cell = j * GROUND_CELLS + i;
-    for (const [u, v] of [[1 / 3, 1 / 3], [2 / 3, 2 / 3]] as const) {
+    if (islandEdge(i + 0.5 - MEADOW_SIZE / 2, j + 0.5 - MEADOW_SIZE / 2) > -RIM_CELLS - 0.5) continue;
+    for (const [u, v] of [[0.5, 0.5]] as const) {
       const p = screen(i + u, j + v);
       if (p.x < 2 || p.y < 2 || p.x >= WIDTH - 2 || p.y >= HEIGHT - 2) continue;
       const seen = pixel(ground, p.x, p.y);

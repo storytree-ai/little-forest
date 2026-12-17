@@ -80,7 +80,9 @@ const contextState = () => page.evaluate(() => (window as unknown as Window).lit
 const fingertip = { radiusX: 6, radiusY: 6 };
 async function open(first = false): Promise<void> {
   await page.goto(`${url}?seed=7&ticks=0`);
-  await page.waitForTimeout(1500);
+  // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
+  await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
   if (first) check((await soundState()) === "locked", "before any touch, no audio context is made");
   const strip = { x: WIDTH / 3, y: HEIGHT - 15 };
   await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...strip, id: 1, ...fingertip }] });

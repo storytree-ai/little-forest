@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { Color } from "three";
 
 import { SPIRIT_KIND } from "../../src/forest-spirit.ts";
-import { buildMeadowStage } from "../../src/meadow-stage.ts";
+import { GROUND_PALETTE } from "../../src/meadow-stage.ts";
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./checks.ts";
 import { accessor, parseGlb, writeGlb } from "./glb.ts";
 
@@ -212,17 +212,12 @@ test("assets are found by their folders alone, so adding one touches only its ow
   }
 });
 
-test("the palette's meadow greens are the meadow stage's own", () => {
-  const stage = buildMeadowStage();
-  const colour = stage.ground.geometry.getAttribute("color");
-  const key = (r: number, g: number, b: number) => [r, g, b].map((value) => value.toFixed(4)).join(",");
-  const ground = new Set<string>();
-  for (let i = 0; i < colour.count; i += 1) ground.add(key(colour.getX(i), colour.getY(i), colour.getZ(i)));
-  const palette = new Set(factory.palette.meadow.map((name) => {
-    const green = new Color(factory.palette.colours[name]!);
-    return key(green.r, green.g, green.b);
-  }));
+test("the palette's meadow colours are the meadow stage's own ground colours", () => {
+  const key = (c: Color) => c.getHexString();
+  const ground = new Set(Object.values(GROUND_PALETTE).map(key));
+  const palette = new Set(factory.palette.meadow.map((name) => key(new Color(factory.palette.colours[name]!))));
   assert.deepEqual(palette, ground);
+  for (const name of factory.palette.kit ?? []) assert.ok(factory.palette.colours[name] !== undefined, `${name}, a colour of Mick's pictures, is in the palette`);
 });
 
 test("the style sheet sizes the forest spirit under the kind the game draws it by, so the record check binds it", () => {

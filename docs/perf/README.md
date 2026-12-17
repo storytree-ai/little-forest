@@ -16,24 +16,28 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
-## On the box (2026-12-16, Ryzen 5 5600X, RTX 2060 through ANGLE/EGL, Chrome headless)
+## On the box (2026-12-18, Ryzen 5 5600X, RTX 2060 through ANGLE/EGL, Chrome headless)
+
+Measured with the meadow in Mick's 0.2 look (ADR-0033): the painted island ground, the flattened kit pieces on their
+cards with their proxy shapes, and one sun casting soft shadows from a 1024-texel shadow map.
 
 | animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
 |---|---|---|---|---|---|---|---|
-| 50:300 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 0.7 / 1.2 | 10.0 | 50:300 |
-| 100:600 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 0.7 / 1.3 | 10.0 | 100:600 |
-| 50:300 | 4x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 479 | 2.5 / 4.9 | 10.0 | 50:300 |
-| 100:600 | 4x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 2.3 / 4.8 | 10.0 | 100:600 |
-| 50:300 | 6x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 1.9 / 4.2 | 10.0 | 50:300 |
-| 100:600 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 2.8 / 6.1 | 10.0 | 100:600 |
+| 50:300 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 479 | 0.9 / 1.5 | 9.9 | 50:300 |
+| 100:600 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 1.0 / 1.6 | 10.0 | 100:600 |
+| 50:300 | 4x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 3.7 / 6.7 | 10.0 | 50:300 |
+| 100:600 | 4x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 3.3 / 5.7 | 10.0 | 100:600 |
+| 50:300 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 4.5 / 7.7 | 10.0 | 50:300 |
+| 100:600 | 6x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 5.7 / 9.6 | 10.0 | 100:600 |
 
 Every contract holds:
-- The p95 frame is at or under 33.4 ms for 50:300 and for 100:600 under 4x throttling: 16.8 ms for both.
+- The p95 frame is at or under 33.4 ms for 50:300 and for 100:600 under 4x throttling: 16.8 and 16.7 ms.
 - The box holds 60 fps unthrottled.
 - The meadow ticks 10.0 times a second in every run.
 - Both crowds held their full count from the start of each measurement to its end.
 
-The worst frame of the main thread's work (6.1 ms at p95, 100:600 at 6x) still leaves most of a 33.4 ms frame free.
+The worst frame of the main thread's work (9.6 ms at p95, 100:600 at 6x, up from 6.1 before the shadow pass) still leaves most of a
+33.4 ms frame free.
 Frame times come from each animation frame's own timestamp. An earlier run timed them with `performance.now()` at the
 start of each draw, which adds the draw's scheduling jitter. That run read p95 17.6 and 21.2 ms at 4x, 19.4 and 20.9 ms
 at 6x, all well inside the budget too.
@@ -54,20 +58,24 @@ Full numbers are in `perf-results.json`.
 
 ## On a software GPU (SwiftShader), for a bound
 
+With the meadow in the 0.2 look (2026-12-18):
+
 | animals:plants | CPU throttle | fps | frame p50 / p95 ms | work mean / p95 ms |
 |---|---|---|---|---|
-| 0:0 (the game as it opens) | 1x | 27.4 | 34.9 / 68.8 | 0.8 / 1.3 |
-| 10:50 | 1x | 22.5 | 44.3 / 90.1 | 1.1 / 2.6 |
-| 50:300 | 1x | 16.4 | 57.3 / 129.7 | 1.3 / 2.6 |
-| 100:600 | 1x | 14.8 | 66.3 / 126.5 | 2.3 / 3.3 |
-| 50:300 | 4x | 14.0 | 68.6 / 148.1 | 5.3 / 11.5 |
-| 100:600 | 4x | 14.3 | 67.8 / 136.2 | 6.0 / 10.8 |
+| 0:0 (the game as it opens) | 1x | 11.8 | 83.3 / 100.1 | 1.8 / 2.3 |
+| 10:50 | 1x | 10.8 | 83.4 / 116.7 | 1.9 / 2.8 |
+| 50:300 | 1x | 8.8 | 116.6 / 133.4 | 2.1 / 2.7 |
+| 100:600 | 1x | 7.4 | 133.3 / 166.7 | 9.3 / 3.2 |
+
+Before it (2026-12-16, the banded ground and toon-drawn scenery, no shadows): 27.4 fps for the game as it opens, 16.4
+for 50:300 and 14.8 for 100:600, unthrottled.
 
 SwiftShader is far slower than the tablet's Adreno 619, so these numbers are no contract. The pattern is still worth
-knowing. The main thread's work stays small, so the frame time goes to the GPU: the pixels and triangles drawn. Even the
-empty game (the ground, the forest edge's trees and a grass tuft in every cell) misses 30 fps here. The spike's simpler
-scene held 52-59 fps in the same software setup. If the tablet reading falls short, look first at what the scene fills,
-not at the count.
+knowing. The main thread's work stays small, so the frame time goes to the GPU: the pixels drawn. The new look costs
+pixels, not count: hiding the painted ground alone took the empty game from 12 to 25 fps here, and turning the shadows
+off from 9 to 12. A real GPU samples the ground's four pictures and the shadow map far faster than software does, but if
+her tablet's reading falls short, those are the first two things to lighten (a cheaper ground shader, a smaller or less
+often drawn shadow map), not the count.
 
 ## On her tablet
 

@@ -1,4 +1,4 @@
-import { type MeshToonMaterial, Vector2, Vector3, WebGLRenderer } from "three";
+import { Mesh, type Object3D, PCFShadowMap, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
 import { HUNGRY as HUNGRY_RABBIT } from "@little-forest/animals/rabbits";
@@ -18,7 +18,8 @@ import { buildForestEdge } from "@little-forest/look-and-sound/forest-edge";
 import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
-import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
+import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery } from "@little-forest/look-and-sound/scenery";
 import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
@@ -60,18 +61,20 @@ const tick = (): void => {
   tickMs += performance.now() - start;
   ticked += 1;
 };
-const stage = buildMeadowStage();
+const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
+const stage = buildMeadowStage(pictures);
 const plants = buildMeadowPlants(meadow);
 const ground = query.get("plants") === "0";
 if (!ground) stage.scene.add(plants.group);
 const kinds = await gameArtKinds();
-const ramp = (stage.ground.material as MeshToonMaterial).gradientMap!;
+const ramp = stage.ramp;
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
 const edge = buildForestEdge(kinds, ramp, MEADOW_SIZE);
-// The still scenery, rocks, logs, pines, ferns and bushes round the glade: set out once, so a start-over keeps it.
-const scenery = buildScenery(kinds, ramp, MEADOW_SIZE);
+// The still scenery, the bought kit's pieces flattened to pictures: the edge's bushes and ferns, and pine groves,
+// rocks, logs, ferns and bushes round the glade, set out once, so a start-over keeps it.
+const scenery = buildScenery(flatSources, MEADOW_SIZE);
 const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
 const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
@@ -83,6 +86,21 @@ stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
 const renderer = new WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(1);
+// One sun casting soft shadows: from the scenery's own shapes, and from everything live.
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+const shadowed = (group: Object3D, cast = true): void =>
+  group.traverse((child) => {
+    if (child instanceof Mesh) {
+      child.castShadow = cast;
+      child.receiveShadow = true;
+    }
+  });
+for (const group of [figure.group, edge.group, hopping.group, flying.group, emblem.group, plants.flowers, plants.mounds]) shadowed(group);
+shadowed(plants.tufts, false);
+shadowed(plants.cracks, false);
+// The soft spots under the animals and the spirit, and a hungry rabbit's thought, are drawn marks, not things in the sun.
+for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts]) mark.castShadow = mark.receiveShadow = false;
 document.body.append(renderer.domElement);
 
 // The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with
@@ -197,6 +215,12 @@ if (still !== undefined) {
       showFlowers(shown: boolean) {
         plants.flowers.visible = plants.mounds.visible = shown;
       },
+      // Paints every ground cell as grass at this biomass (or as the meadow holds it again, given none): the ground's
+      // own lushest and barest pictures, for a picture check to read each cell's greening between.
+      paintAll(biomass?: number) {
+        everywhere = biomass === undefined ? undefined : new Float32Array(meadow.grass.length).fill(biomass);
+        drawn = -1;
+      },
       // How many of each the drawing holds, to set against the meadow's own counts.
       drawn() {
         return {
@@ -215,6 +239,7 @@ if (still !== undefined) {
 
 let drawn = -1;
 let wiggled = false;
+let everywhere: Float32Array | undefined;
 let last: number | undefined;
 // On a coarse-pointer device (her tablet) the drawing is capped at 30 fps, for its battery and warmth. A ?perf page
 // measures what the device can hold, so it draws uncapped (a frame capped to 33.3 ms reads either side of the 33.4 ms
@@ -291,7 +316,8 @@ function draw(alpha = 1): void {
   trayView.show(tray.tool(performance.now()));
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
-    stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
+    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
+    else stage.paintGrass(everywhere);
     plants.update(meadow, now);
     drawn = meadow.ticks;
   }

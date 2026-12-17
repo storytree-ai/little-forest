@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { Color, Euler, InstancedMesh, Matrix4, MeshToonMaterial, Quaternion, Vector3 } from "three";
+import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { createBees, FORAGING, HUNGRY, LEAVING } from "@little-forest/animals/bees";
 import { createMeadow } from "@little-forest/meadow/meadow";
@@ -12,7 +12,7 @@ import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { BEE_KIND, buildBees, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
-const ramp = () => (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+const ramp = () => buildMeadowStage().ramp;
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; turn: Euler } {
   const matrix = new Matrix4();

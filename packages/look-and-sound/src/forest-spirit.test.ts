@@ -11,7 +11,7 @@ import { buildMeadowStage } from "./meadow-stage.ts";
 
 test("2.2 the forest spirit is drawn through the art seam, its code-drawn figure standing in while it has no asset", async () => {
   const kinds = await loadArtKinds([]);
-  const ramp = (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+  const ramp = buildMeadowStage().ramp;
   const spirit = buildForestSpirit(kinds, ramp, 48);
   assert.ok(spirit.body instanceof InstancedMesh);
   assert.equal(spirit.body.count, 1);
@@ -26,7 +26,7 @@ test("2.2 the forest spirit is drawn through the art seam, its code-drawn figure
 
 test("2.2 the spirit stands where the hands put it, floating over its shadow", async () => {
   const kinds = await loadArtKinds([]);
-  const ramp = (buildMeadowStage().ground.material as MeshToonMaterial).gradientMap!;
+  const ramp = buildMeadowStage().ramp;
   const spirit = buildForestSpirit(kinds, ramp, 48);
   spirit.place(30.5, 20.25, 0.6, 0);
   const matrix = new Matrix4();

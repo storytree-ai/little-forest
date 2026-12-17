@@ -18,11 +18,16 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   glade's grass, the plants wilting or drowning, the blooms for each bee, the grass for each rabbit, the hungry
   animals), smoothed by a moving average with its trend, and told apart into stable and wobbling with two lines, so
   noise never reads as wobble. A meadow bare and empty of animals for 20 s has collapsed, and starts over fresh.
-- `packages/look-and-sound`: how it looks and sounds (the meadow stage under its fixed camera, the forest edge of
-  bushes round the glade with its gap and round trees beyond, the bees, hovering over the flowers or low, drooping and
-  dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and sniffing under an
-  empty-bowl thought when hungry, the grass field
-  coloured by its biomass, puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
+- `packages/look-and-sound`: how it looks and sounds, in the look of Mick's two pictures of storytree 0.2's pine-kit
+  forest (ADR-0030, ADR-0031, ADR-0033): the meadow stage under its fixed camera, 18 cells across, an island of the
+  art factory's painted ground over thick stone sides (`island.ts`), lit by one low sun that casts long, soft shadows;
+  the bought kit's pines, boulders, stone heaps, logs, ferns and bushes flattened to pictures and drawn on cards that
+  take the game's light, sort against live things by their depth maps and cast their shadows from their own proxy
+  shapes (`flattened.ts`), in pine groves and scattered round the glade (`scenery.ts`); the forest edge of the kit's
+  bushes and ferns round the glade with its gap under a leafy arch; the bees, hovering over the flowers or low,
+  drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and
+  sniffing under an empty-bowl thought when hungry, the grass painted greener or paler, cell by cell, by its biomass,
+  worn to dirt along the animals' way in, puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
   mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain cloud and the sun, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
   over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
@@ -67,6 +72,11 @@ grass biomass of the same meadow grown headlessly.
 the same fixed meadow and checks the before and after pictures against the plant list and the spirit in the game's
 state: every touch that should plant did, once, in its cell, every planted cell shows a seedling, and the spirit
 stands at the last tap.
+
+`node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
+1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
+ground checks below read each cell's green between the same frame painted all lush and all bare (`ground-seen.ts`,
+through the game's `paintAll`), since the painted ground wears no one exact colour.
 
 `node packages/tablet/seen-weather.ts docs/seen/weather` plays a scripted flood and a scripted drought through the tray
 on the same fixed meadow, moves the meadow on, and checks the pictures against the game's state: every puddle and
