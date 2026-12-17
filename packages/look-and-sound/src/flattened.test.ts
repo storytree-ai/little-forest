@@ -109,14 +109,14 @@ test("ADR-0031 D2 the pictures are drawn by instanced cards that take light and 
   }
 });
 
-test("a picture's colours are bled over its washed-out edge and into the clear pixels round the piece, so its edge shows no rim", () => {
-  // A 5x1 picture: one opaque green pixel in the middle, a half-covered one beside it washed nearly white, clear black
-  // round them.
-  const rgba = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 40, 200, 60, 255, 250, 252, 251, 128, 0, 0, 0, 0]);
+test("a picture's colours are bled into the clear pixels round the piece, its partly covered edge keeping its own colour, so filtering shows no rim", () => {
+  // A 5x1 picture: one opaque green pixel in the middle, a half-covered lighter green one beside it, clear black round
+  // them.
+  const rgba = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 40, 200, 60, 255, 60, 210, 80, 128, 0, 0, 0, 0]);
   bleed(rgba, 5, 1, 2);
   assert.deepEqual([...rgba.slice(8, 12)], [40, 200, 60, 255], "what the piece fully covers is untouched");
-  assert.deepEqual([...rgba.slice(12, 16)], [40, 200, 60, 128], "its partly covered edge takes its colour, keeping its cover");
-  assert.deepEqual([...rgba.slice(4, 8)], [40, 200, 60, 0], "its neighbour takes its colour and stays clear");
+  assert.deepEqual([...rgba.slice(12, 16)], [60, 210, 80, 128], "its partly covered edge keeps its own colour and cover");
+  assert.deepEqual([...rgba.slice(4, 8)], [40, 200, 60, 0], "its clear neighbour takes its colour and stays clear");
   assert.deepEqual([...rgba.slice(0, 4)], [40, 200, 60, 0], "and the next, a pass later");
-  assert.deepEqual([...rgba.slice(16, 20)], [40, 200, 60, 0]);
+  assert.deepEqual([...rgba.slice(16, 20)], [60, 210, 80, 0], "the clear pixel beside the edge takes the edge's colour");
 });

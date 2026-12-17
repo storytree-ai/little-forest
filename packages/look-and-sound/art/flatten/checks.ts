@@ -3,6 +3,7 @@
 // the ground has its two; the proxy shapes are one mesh per piece with no UVs, textures or materials; and nothing
 // else is in the folder.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import path from "node:path";
 
 import { sha256 } from "../check/checks.ts";
@@ -84,6 +85,36 @@ export function pictureHeader(bytes: Uint8Array): Header {
     }
   }
   throw new Error("neither a PNG nor a WebP");
+}
+
+/** An 8-bit RGBA PNG's pixels, top row first, four bytes a pixel, as stored (straight alpha). */
+export function readRgbaPng(bytes: Uint8Array): { width: number; height: number; rgba: Uint8Array } {
+  const { width, height, colourType, bits } = pictureHeader(bytes);
+  if (colourType !== 6 || bits !== 8 || bytes[28] !== 0) throw new Error("not an 8-bit RGBA PNG without interlacing");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunks: Uint8Array[] = [];
+  for (let at = 8; at < bytes.length; ) {
+    const length = view.getUint32(at);
+    if (String.fromCharCode(...bytes.subarray(at + 4, at + 8)) === "IDAT") chunks.push(bytes.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * 4;
+  const rgba = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)]!;
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= 4 ? rgba[y * stride + x - 4]! : 0;
+      const up = y > 0 ? rgba[(y - 1) * stride + x]! : 0;
+      const corner = x >= 4 && y > 0 ? rgba[(y - 1) * stride + x - 4]! : 0;
+      const guess = left + up - corner;
+      const nearest = Math.abs(guess - left) <= Math.abs(guess - up) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left : Math.abs(guess - up) <= Math.abs(guess - corner) ? up : corner;
+      const add = [0, left, up, (left + up) >> 1, nearest][filter]!;
+      rgba[y * stride + x] = (line[x]! + add) & 0xff;
+    }
+  }
+  return { width, height, rgba };
 }
 
 export function checkFlattened(art: string): string[] {
