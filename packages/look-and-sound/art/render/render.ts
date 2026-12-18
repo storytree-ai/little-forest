@@ -29,10 +29,10 @@
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Box3, BufferAttribute, CircleGeometry, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer } from "three";
+import { Box3, BufferAttribute, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
-import { SPIRIT_SCALE } from "../../src/forest-spirit.ts";
+import { buildForestSpirit } from "../../src/forest-spirit.ts";
 import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
 import { framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Layout, type Piece, type Spread } from "./shots.ts";
 
@@ -269,13 +269,10 @@ if (view === "close" || view === "silhouette") {
     const p = spot(patches[Math.floor(random() * patches.length)], 2.2);
     return turned(p.x, 0.35 + random() * 0.3, p.z, random() * 6.3);
   }));
-  // The spirit as the game draws it (src/forest-spirit.ts): a little larger than its figure, hovering over its shadow.
-  const spirit = new Vector3(1.4, 0, 1.8);
-  place("spirit", "default", [turned(spirit.x, 0.35, spirit.z, QUARTER, new Vector3().setScalar(SPIRIT_SCALE))]);
-  const shadow = new Mesh(new CircleGeometry(0.22, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.28, depthWrite: false }));
-  shadow.position.set(spirit.x, 0.1, spirit.z);
-  shadow.scale.setScalar(1 / 1.35);
-  stage.scene.add(shadow);
+  // The spirit as the game draws it (src/forest-spirit.ts): standing, a little larger than its figure, facing the camera.
+  const spirit = buildForestSpirit(kinds, ramp, 0);
+  spirit.place(1.4, 1.8, 0, false);
+  stage.scene.add(spirit.group);
   animate = () => kinds.tick(Math.PI / 2 / 1.8);
 } else if (view === "frame" || view === "run") {
   const layout = (subject as ArtRecord & { layout?: Layout }).layout;

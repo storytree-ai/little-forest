@@ -3,7 +3,10 @@
   "kind": "spirit",
   "category": "animal",
   "states": [
-    "default"
+    "stand",
+    "run-a",
+    "run-b",
+    "run-c"
   ],
   "size": {
     "cells": 0.7,
@@ -15,34 +18,40 @@
       "make": "make.py",
       "glb": {
         "file": "forest-spirit-blender.glb",
-        "sha256": "44ec5d41ce5984566a09fbdaeac1f8da145ac6fdbdcad84bcf7ceb697cb88a49"
+        "sha256": "153dc39ed9ad07936a1ff74492fb8943f667e31ec2b4c178f18455516ba2ade2"
       },
       "triangles": {
-        "default": 978
+        "run-a": 434,
+        "run-b": 400,
+        "run-c": 434,
+        "stand": 476
       },
       "note": {
-        "well": "Metaballs suit a ghost: head, body, skirt, scallops and the trailing tail flow into one soft skin with no neck and no seams, which is exactly what stops it reading as a stacked snowman. The leaf comes out as a clear little sprout and the stubby arms grow out of the sides.",
-        "badly": "The first pass hid everything under the head from the game's high camera, and the second's hem scallops stood apart as five little feet; the scallops only read as a hem once a wide flat skirt joined them. Eyes placed on the head's ellipsoid still stand a little proud of the fused skin, which comes out rounder than its parts.",
-        "animates": "It floats and bobs by its instance transform, and the skirt, scallops and tail carry the sway weight rising toward the ground, so the hem ripples as one skin while the head stays still: a ghostly flutter for free. Per-part motion (a blink, the arms waving as it plants) would need weights on that one skin."
+        "well": "Metaballs squashed thin along one axis make a soft flat cut-out: head, pigtails, dress and the thin limbs (an ellipsoid along each bone) flow into one silhouette with no seams, and a finer metaball step (0.009) keeps the 0.056-thick figure whole. Its leaf comes out as a clear little sprout, and the run frames read as a stride, a pass and a leap at game scale.",
+        "badly": "Where parts overlap, their fields add, so the cut-out swells a little at the hip and shoulders; the first pass's ponytail stood up from the crown like a rabbit's ear and the standing bunches like a cat's, until both were hung lower. The figure is flat only by its radii: Blender has no true 2D, so its edges are rounded and the toon light bands them.",
+        "animates": "It moves by frames, not by bending: four states in one GLB (stand and three run frames), one InstancedMesh each, and the game shows one at a time, ten run frames a second, bouncing the flight frame higher. Only the leaf sways. A smoother run would want more frames, each a new state; a wave or a planting gesture is one more state, cheap to add from the same parts."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "forest-spirit-sculta.glb",
-        "sha256": "09c43291c24ce470378f1891116fc8542db551a11b6f2f60e088ed2c546922e4"
+        "sha256": "534ad7201fd18029db1465c7e3a91ea090fa3f8dbd8b6603f3fc28fdf5cb73fc"
       },
       "triangles": {
-        "default": 910
+        "run-a": 396,
+        "run-b": 358,
+        "run-c": 396,
+        "stand": 438
       },
       "note": {
-        "well": "Unioning every lavender blob and remeshing makes one shape, and the scalloped skirt and the tail come out crisp and even. The script reads like the blueprint, part for part with make.py.",
-        "badly": "With no smooth union, the head and body met at a crease that read as a neck (the snowman again) until a blob filled the waist, a part Blender did not need. The leaf decimates to a small nub rather than a leaf, and the remeshed skin is lumpier than Blender's for about the same faces (910 triangles to 978).",
-        "animates": "Floats, bobs and sways as Blender's does: the hem's weight rises toward the ground and the leaf's toward its tip, and in the hop render neither parts from the body. The leaf, eyes and cheeks stay separate named shapes, so a blink or the leaf waving needs no rig, only its own transform."
+        "well": "Tubes through the joints make the thin arms and legs directly, and a fine voxel remesh (0.008) keeps the flat figure whole, so the script reads like a stick-figure drawing, part for part with make.py. The flat sides come out smoother than Blender's, with fewer faces (358 to 438 a state).",
+        "badly": "A tube is round, so its limbs stand a touch prouder of the flat dress than Blender's flattened ellipsoids, and each run frame repeats its leaf, eyes and cheeks as named parts: twelve near-identical lines where make.py needs one loop. The leaf decimates smaller than Blender's.",
+        "animates": "As Blender's: four frames as states, shown one at a time by the game, the run's bounce by its instance transform; only the leaf sways. Its eyes and cheeks are separate named shapes in each state, so a blink would be one more state or a part, with no rig."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_81b1eb140dfc",
+  "maker": "increment_b0c10a9d8caf",
   "status": "accepted"
 }

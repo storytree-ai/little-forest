@@ -3,7 +3,7 @@ import type { Meadow } from "@little-forest/meadow/meadow";
 import type { Aim } from "./aim.ts";
 import type { Spirit } from "./spirit.ts";
 
-// What a tap on the forest does: the spirit floats there and, on free ground, plants; on something she planted it makes
+// What a tap on the forest does: the spirit runs there and, on free ground, plants; on something she planted it makes
 // it react (a wiggle), never plants over it. Rain and sun are not the spirit's: they are the whole forest's weather,
 // from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The system
 // (grazing, drowning, drought) may still harm her plants.

@@ -18,55 +18,88 @@ import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
 import { coloured } from "./shapes.ts";
 
-// The forest spirit as drawn: a little child-like spirit, a little ghost in soft lavender, a round head with a leaf
-// sprouting from it over a soft teardrop body, two dark eyes turned toward the camera, and a shadow on the ground under it so she can see how high
-// it floats. Drawn through the art seam: an accepted "spirit" asset takes over from this code-drawn figure.
+// The forest spirit as drawn: a thin, almost-2D cartoon shadow of a little girl (ADR-0032 D7), a flat cut-out in the
+// dusky violet spirit-shadow with big white eyes, that stands facing the camera and runs about. Drawn through the art
+// seam in four poses, one shown at a time: "stand", and the run's three frames, played over and over while it moves.
+// Standing, its face (+X) is turned to the camera; running, its flat side is, its +X the way it goes across the
+// screen. Either way it leans back a little, so it reads flat, like a drawing, under the high camera.
 export const SPIRIT_KIND = "spirit";
+export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c"] as const;
+export type SpiritPose = (typeof SPIRIT_POSES)[number];
+const RUN: readonly SpiritPose[] = ["run-a", "run-b", "run-c"];
 
-// It bobs gently while it hovers, in cells and radians a second.
-const BOB = 0.04;
-const BOB_SPEED = 2.2;
-// Drawn a little larger than its figure, so she finds it at a glance: about a cell tall.
-export const SPIRIT_SCALE = 1.3;
-// Its head's radius and height, in cells.
+// Its placeholder head's radius and height, in cells.
 const HEAD = 0.17;
 const HEAD_AT = 0.46;
+// Drawn a little larger than its figure, so she finds it at a glance: about a cell tall.
+export const SPIRIT_SCALE = 1.3;
+// How far it leans back from the camera, in radians.
+const LEAN_BACK = (25 * Math.PI) / 180;
+// The run's frames a second: a cartoon's few, a stride about every third of a second.
+const RUN_FRAMES = 10;
+// How high each run frame bounces it, in cells: off the ground passing, higher in flight.
+const BOUNCE: Partial<Record<SpiritPose, number>> = { "run-b": 0.03, "run-c": 0.07 };
 
 export interface ForestSpirit {
   readonly group: Group;
-  readonly body: InstancedMesh;
+  readonly poses: Readonly<Record<SpiritPose, InstancedMesh>>;
   readonly shadow: Mesh;
-  // Stands it over (x, y) in meadow cells, lift cells off the ground, at this many seconds of real time.
-  place(x: number, y: number, lift: number, seconds: number): void;
+  // Puts it at (x, y) in meadow cells at this many seconds of real time, running on its way somewhere or standing.
+  place(x: number, y: number, seconds: number, running: boolean): void;
 }
 
 export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number): ForestSpirit {
-  const body = kinds.draw(SPIRIT_KIND, "default", 1, spiritGeometry, ramp);
-  body.frustumCulled = false;
-  const shadow = new Mesh(new CircleGeometry(0.22, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.28, depthWrite: false }));
+  const poses = Object.fromEntries(
+    SPIRIT_POSES.map((pose) => {
+      const mesh = kinds.draw(SPIRIT_KIND, pose, 1, spiritGeometry, ramp);
+      mesh.frustumCulled = false;
+      return [pose, mesh];
+    }),
+  ) as Record<SpiritPose, InstancedMesh>;
+  const shadow = new Mesh(new CircleGeometry(0.2, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.28, depthWrite: false }));
   const group = new Group();
-  group.add(shadow, body);
+  group.add(shadow, ...Object.values(poses));
 
   const half = meadowSize / 2;
+  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
+  const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+  const up = new Vector3(0, 1, 0);
+  const lean = new Quaternion().setFromAxisAngle(right, -LEAN_BACK);
+  // Standing, +X to the camera; running, +X to the screen's right (or, turned round, its left) and +Z to the camera.
+  const facing = {
+    stand: new Quaternion().setFromAxisAngle(up, azimuth - Math.PI / 2).premultiply(lean),
+    right: new Quaternion().setFromAxisAngle(up, azimuth).premultiply(lean),
+    left: new Quaternion().setFromAxisAngle(up, azimuth + Math.PI).premultiply(lean),
+  };
   const matrix = new Matrix4();
   const at = new Vector3();
-  const facing = new Quaternion();
   const size = new Vector3().setScalar(SPIRIT_SCALE);
+  let last: { x: number; y: number; seconds: number } | undefined;
+  // How long it has been running, in seconds, and which way across the screen.
+  let ran = 0;
+  let goingLeft = false;
 
-  function place(x: number, y: number, lift: number, seconds: number): void {
-    at.set(x - half, lift + BOB * Math.sin(seconds * BOB_SPEED), y - half);
-    body.setMatrixAt(0, matrix.compose(at, facing, size));
-    body.instanceMatrix.needsUpdate = true;
+  function place(x: number, y: number, seconds: number, running: boolean): void {
+    if (running && last !== undefined) {
+      ran += Math.max(0, seconds - last.seconds);
+      const across = (x - last.x) * right.x + (y - last.y) * right.z;
+      if (Math.abs(across) > 1e-4) goingLeft = across < 0;
+    } else if (!running) ran = 0;
+    last = { x, y, seconds };
+    const pose: SpiritPose = running ? RUN[Math.floor(ran * RUN_FRAMES) % RUN.length]! : "stand";
+    for (const each of SPIRIT_POSES) poses[each].visible = each === pose;
+    at.set(x - half, BOUNCE[pose] ?? 0, y - half);
+    poses[pose].setMatrixAt(0, matrix.compose(at, pose === "stand" ? facing.stand : goingLeft ? facing.left : facing.right, size));
+    poses[pose].instanceMatrix.needsUpdate = true;
     shadow.position.set(at.x, 0.1, at.z);
-    // The shadow shrinks a little the higher it floats.
-    shadow.scale.setScalar(1 / (1 + lift));
   }
 
-  place(half, half, 0.35, 0);
-  return { group, body, shadow, place };
+  place(half, half, 0, false);
+  return { group, poses, shadow, place };
 }
 
-// The figure, about 0.75 cells tall, its feet at the origin, facing the camera.
+// The placeholder while there is no accepted asset, in every pose: the first, round ghost, about 0.75 cells tall, its
+// feet at the origin, facing the camera.
 export function spiritGeometry(): BufferGeometry {
   const toward = (AZIMUTH_DEGREES * Math.PI) / 180;
   const face = new Vector3(Math.sin(toward), 0, Math.cos(toward));
