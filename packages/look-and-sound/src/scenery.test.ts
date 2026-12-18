@@ -11,10 +11,9 @@ import type { Flattened } from "../art/flatten/checks.ts";
 import { FLY_HEIGHT } from "./bees.ts";
 import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { loadProxies, SHAPE_LAYER, type FlatSources } from "./flattened.ts";
-import { edgeShrubs } from "./forest-edge.ts";
 import { islandEdge } from "./island.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildScenery, PIECES, SCENERY_KINDS, sceneryPieces } from "./scenery.ts";
+import { buildScenery, PIECES, SCENERY_KINDS, type SceneryPiece, sceneryPieces } from "./scenery.ts";
 
 const SIZE = 48;
 const folder = new URL("../art/flattened/", import.meta.url);
@@ -54,26 +53,42 @@ test("the scenery is seeded and fixed: the same layout every time, whatever the 
   assert.equal(sceneryPieces.length, 1, "it takes the meadow's size alone, never its seed");
 });
 
-test("the scenery stands on the island, off her planting cells, off the way to the gap and out from under the emblem tree; the pines only beyond the far sides", () => {
+test("the scenery stands on the land, off her planting cells, off the way to the gap and out from under the emblem tree", () => {
   const { min, max } = glade(SIZE);
   const half = SIZE / 2;
   const gap = forestGap(SIZE);
   for (const piece of sceneryPieces(SIZE)) {
     const where = `a ${piece.kind} at (${piece.x.toFixed(2)}, ${piece.y.toFixed(2)})`;
-    assert.ok(islandEdge(piece.x - half, piece.y - half) < -0.9, `${where} stands on the island, clear of its rim`);
+    assert.ok(islandEdge(piece.x - half, piece.y - half) < -0.9, `${where} stands on the land, clear of its rim`);
     assert.ok(piece.x < min - 0.5 || piece.x > max + 0.5 || piece.y < min - 0.5 || piece.y > max + 0.5, `${where} keeps out of the glade`);
     assert.ok(!(piece.x < gap.x + 1 && piece.x > gap.outsideX - 3 && Math.abs(piece.y - gap.y) < GAP_WIDTH / 2 + 0.5), `${where} keeps off the way to the gap`);
     assert.ok(Math.hypot(piece.x - EMBLEM_AT.x, piece.y - EMBLEM_AT.y) > CROWN_RADIUS + 0.5, `${where} stands clear of the emblem tree`);
-    if (piece.kind === "pine") assert.ok(piece.x < min - 0.5 || piece.y < min - 0.5, `${where} stands beyond a far side`);
   }
   // Out of the glade a tap plants where it lands, as it always has: on scenery that is forgiven, and nothing breaks.
   const meadow = createMeadow({ seed: 3 });
   for (const piece of sceneryPieces(SIZE)) assert.ok(meadow.plant(piece.x, piece.y) >= 0, `a seed goes in at the ${piece.kind}`);
 });
 
-test("scenery and the edge's shrubs are drawn as the flattened pieces, one instanced card and shape a piece", async () => {
+test("ADR-0032 D1 a fresh forest: trees stand in groves on every side of the glade, and run on past every edge of her screen", () => {
+  const stage = buildMeadowStage();
+  stage.resize(1280, 800);
+  stage.camera.updateMatrixWorld();
+  const half = SIZE / 2;
+  const { min, max } = glade(SIZE);
+  const pines = sceneryPieces(SIZE).filter((piece) => piece.kind === "pine");
+  const sides = [(p: SceneryPiece) => p.x < min, (p: SceneryPiece) => p.y < min, (p: SceneryPiece) => p.x > max, (p: SceneryPiece) => p.y > max];
+  for (const side of sides) assert.ok(pines.filter(side).length >= 6, `pines beyond each side of the glade (${pines.filter(side).length})`);
+  const screen = pines.map((pine) => new Vector3(pine.x - half, 0, pine.y - half).project(stage.camera));
+  const inView = screen.filter((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1).length;
+  assert.ok(inView >= 24, `${inView} pines stand in view: it opens on a forest`);
+  // Past each edge of the screen, more forest: pines whose feet stand just beyond it, cut by it or hidden past it.
+  const past = [(p: Vector3) => p.x < -1 && p.x > -1.5, (p: Vector3) => p.x > 1 && p.x < 1.5, (p: Vector3) => p.y < -1 && p.y > -1.6, (p: Vector3) => p.y > 1 && p.y < 1.6];
+  for (const [k, beyond] of past.entries()) assert.ok(screen.filter((p) => beyond(p) && Math.abs(k < 2 ? p.y : p.x) < 1).length >= 2, `pines run on past the screen's ${["left", "right", "bottom", "top"][k]} edge`);
+});
+
+test("scenery is drawn as the flattened pieces, one instanced card and shape a piece", async () => {
   const flat = buildScenery(await sources(), SIZE);
-  const placed = [...edgeShrubs(SIZE), ...sceneryPieces(SIZE)];
+  const placed = sceneryPieces(SIZE);
   for (const id of new Set(placed.map((piece) => piece.id))) {
     assert.equal(flat.cards.get(id)?.count, placed.filter((piece) => piece.id === id).length, `${id} drawn as many times as it is set out`);
     assert.equal(flat.shapes.get(id)?.count, flat.cards.get(id)?.count);
@@ -81,7 +96,7 @@ test("scenery and the edge's shrubs are drawn as the flattened pieces, one insta
   assert.equal(flat.group.children.length, new Set(placed.map((piece) => piece.id)).size * 2, "nothing else is drawn");
 });
 
-test("under the fixed camera no scenery or shrub hides an animal, the gap or the emblem tree", async () => {
+test("under the fixed camera no scenery hides an animal, the gap or the emblem tree", async () => {
   const stage = buildMeadowStage();
   stage.camera.updateMatrixWorld();
   const half = SIZE / 2;

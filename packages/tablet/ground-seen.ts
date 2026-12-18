@@ -8,7 +8,7 @@
 import { type Camera, Vector3 } from "three";
 
 import { islandEdge, RIM_CELLS } from "@little-forest/look-and-sound/island";
-import { GROUND_CELLS, greening, wornAt } from "@little-forest/look-and-sound/meadow-stage";
+import { GROUND_CELLS, greening, bareAt } from "@little-forest/look-and-sound/meadow-stage";
 
 // How far a cell's seen greening may stand from its grass's.
 export const GREENING_TOLERANCE = 0.05;
@@ -38,7 +38,7 @@ export function groundAgainstGrass(
     for (let i = 0; i < GROUND_CELLS; i += 1) {
       const cell = j * GROUND_CELLS + i;
       const [x, z] = [i + 0.5 - offset, j + 0.5 - offset];
-      if (skip(cell) || islandEdge(x, z) > -RIM_CELLS - 0.5 || wornAt(x, z) > 0.02) continue;
+      if (skip(cell) || islandEdge(x, z) > -RIM_CELLS - 0.5 || bareAt(x, z) > 0.02) continue;
       const at = new Vector3(x, 0, z).project(camera);
       const [px, py] = [Math.round(((at.x + 1) / 2) * width), Math.round(((1 - at.y) / 2) * height)];
       if (px < 3 || py < 3 || px >= width - 3 || py >= height - 3) continue;

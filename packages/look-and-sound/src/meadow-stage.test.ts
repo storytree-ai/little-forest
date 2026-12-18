@@ -10,6 +10,7 @@ import {
   buildMeadowStage,
   CELLS_ACROSS,
   CRACKED_COLOUR,
+  dirtAt,
   ELEVATION_DEGREES,
   greening,
   GROUND_CELLS,
@@ -18,7 +19,7 @@ import {
   RABBIT_CELLS,
   SUN_ELEVATION_DEGREES,
 } from "./meadow-stage.ts";
-import { ISLAND_DEPTH, islandEdge } from "./island.ts";
+import { ISLAND_HALF, islandEdge, RIM_CELLS } from "./island.ts";
 
 const SCREENS: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
@@ -37,7 +38,7 @@ function directionOf(stage: ReturnType<typeof buildMeadowStage>): Vector3 {
 
 const sunOf = (stage: ReturnType<typeof buildMeadowStage>) => stage.scene.children.find((child): child is DirectionalLight => child instanceof DirectionalLight)!;
 
-test("1.1 the app module builds a scene with the natural ground under the fixed camera: the painterly grass, its field, and a stone-sided edge", () => {
+test("1.1 the app module builds a scene with the natural ground under the fixed camera: the painterly grass and its field, with no stone-sided border", () => {
   const stage = buildMeadowStage();
   stage.resize(1280, 800);
 
@@ -49,11 +50,9 @@ test("1.1 the app module builds a scene with the natural ground under the fixed 
   // field: never flat tiles.
   assert.equal(stage.field.image.width, GROUND_CELLS);
   assert.equal(stage.field.image.height, GROUND_CELLS);
-  assert.ok(stage.scene.children.includes(stage.sides), "the island's stone sides are in the scene");
-  stage.sides.geometry.computeBoundingBox();
-  const box = stage.sides.geometry.boundingBox!;
-  assert.ok(box.min.y <= -ISLAND_DEPTH + 1e-6 && box.max.y <= 0.01, `the stone sides fall ${ISLAND_DEPTH} cells under the grass`);
-  assert.ok(ISLAND_DEPTH >= 1, "a thick edge");
+  // Her patch is a section of a wider forest (ADR-0032 D1): no stone sides frame it as a garden.
+  assert.equal("sides" in stage, false, "no stone sides");
+  assert.deepEqual(stage.scene.children.filter((child) => child instanceof Mesh), [stage.ground], "the ground is the only mesh the stage draws");
 });
 
 test("1.2 the camera is orthographic at about 50 degrees elevation and a fixed azimuth", () => {
@@ -80,19 +79,20 @@ function groundUnder(stage: ReturnType<typeof buildMeadowStage>, x: number, y: n
   return raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3())!;
 }
 
-test("ADR-0030 D4 the camera is pulled out from 14 cells across, but a rabbit still spans about 50 to 60 CSS px on 1280x800", () => {
+test("ADR-0032 D1 the camera is pulled out past 18 cells across for room to play, but a rabbit still spans 40 to 50 CSS px on 1280x800, 60 of the tablet's own", () => {
   const stage = buildMeadowStage();
-  assert.ok(CELLS_ACROSS > 14 && CELLS_ACROSS <= 18, `${CELLS_ACROSS} cells across`);
+  assert.ok(CELLS_ACROSS > 18 && CELLS_ACROSS <= 24, `${CELLS_ACROSS} cells across`);
   stage.resize(1280, 800);
   stage.camera.updateMatrixWorld();
   const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).normalize();
   const tail = new Vector3(0, 0, 0).project(stage.camera);
   const nose = right.multiplyScalar(RABBIT_CELLS).project(stage.camera);
   const pixels = ((nose.x - tail.x) / 2) * 1280;
-  assert.ok(pixels >= 50 && pixels <= 60, `a rabbit spans ${pixels.toFixed(1)} CSS px`);
+  assert.ok(pixels >= 40 && pixels <= 50, `a rabbit spans ${pixels.toFixed(1)} CSS px`);
+  assert.ok(pixels * 1.5 >= 60, `${(pixels * 1.5).toFixed(0)} of the tablet's own pixels, enough for its face`);
 });
 
-test("ADR-0030 D4 on her tablet's 1280x800 the whole glade and the gap are in view, and the island's edge shows only at the screen's corners", () => {
+test("ADR-0032 D1 on her tablet's 1280x800 the whole glade and the gap are in view, and on every screen the land runs on past every edge", () => {
   const stage = buildMeadowStage();
   const size = GROUND_CELLS;
   const half = size / 2;
@@ -110,24 +110,25 @@ test("ADR-0030 D4 on her tablet's 1280x800 the whole glade and the gap are in vi
   for (const [width, height] of SCREENS) {
     stage.resize(width, height);
     stage.camera.updateMatrixWorld();
-    // The middle of each side of the screen looks at the island; its corners may look past its edge.
-    for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]] as const) {
-      const hit = groundUnder(stage, x, y);
-      assert.ok(islandEdge(hit.x, hit.z) < 0, `the screen's (${x}, ${y}) of ${width}x${height} looks at the island, at ${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}`);
+    // Every point of the screen's edge, and a little past it, looks at grass well in from the land's rim: no edge, no
+    // sand, no stone shows anywhere.
+    for (let k = 0; k <= 16; k += 1) {
+      const t = (k / 16) * 2 - 1;
+      for (const [x, y] of [[t, -1.1], [t, 1.1], [-1.1, t], [1.1, t]] as const) {
+        const hit = groundUnder(stage, x, y);
+        assert.ok(islandEdge(hit.x, hit.z) < -RIM_CELLS - 1, `the screen's (${x.toFixed(2)}, ${y.toFixed(2)}) of ${width}x${height} looks at land, at ${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}`);
+      }
     }
   }
-  stage.resize(1280, 800);
-  stage.camera.updateMatrixWorld();
-  const corner = groundUnder(stage, 1, -1);
-  assert.ok(islandEdge(corner.x, corner.z) > 0, "the island's stone edge shows in the screen's near corner");
 });
 
-test("the island holds the glade, the gap's way and the forest round it, and its edge is a soft, uneven line", () => {
+test("the land holds the glade, the gap's way and the forest round it, stays within the meadow's field, and its far edge is a soft, uneven line", () => {
   const half = GROUND_CELLS / 2;
   const { min, max } = glade(GROUND_CELLS);
   const gap = forestGap(GROUND_CELLS);
-  for (let x = min - 3; x <= max + 3; x += 0.5) for (let y = min - 3; y <= max + 3; y += 0.5) assert.ok(islandEdge(x - half, y - half) < -0.5, `(${x}, ${y}) is well inside the island`);
-  assert.ok(islandEdge(gap.outsideX - 1 - half, gap.outsideY - half) < -0.5, "beyond the gap is still island");
+  for (let x = min - 3; x <= max + 3; x += 0.5) for (let y = min - 3; y <= max + 3; y += 0.5) assert.ok(islandEdge(x - half, y - half) < -0.5, `(${x}, ${y}) is well inside the land`);
+  assert.ok(islandEdge(gap.outsideX - 1 - half, gap.outsideY - half) < -0.5, "beyond the gap is still land");
+  assert.ok(ISLAND_HALF < half, "the field the ground is tinted by covers all of it");
   assert.ok(islandEdge(half, half) > 0 && islandEdge(-half, -half) > 0, "the meadow's far corners are past the edge");
   // Not a ruled square: how far the edge stands from the middle drifts along it.
   const reach = Array.from({ length: 72 }, (_, k) => {
@@ -138,6 +139,67 @@ test("the island holds the glade, the gap's way and the forest round it, and its
   });
   const sides = reach.filter((_, k) => k % 18 === 0);
   assert.ok(Math.max(...sides) - Math.min(...sides) > 0.2, "the sides' middles stand at different reaches");
+});
+
+test("ADR-0032 D1 the forest has natural dirt patches among its grass: several, ragged, in the glade and beyond it, a fair share of the land in sight", () => {
+  const stage = buildMeadowStage();
+  stage.resize(1280, 800);
+  stage.camera.updateMatrixWorld();
+  const half = GROUND_CELLS / 2;
+  const { min, max } = glade(GROUND_CELLS);
+  // The land in sight, an eighth of a cell at a time, and which of it is dirt.
+  const step = 0.125;
+  const columns = Math.round(GROUND_CELLS / step);
+  const dirt = new Uint8Array(columns * columns);
+  let [seen, bare, inGlade, gladeBare] = [0, 0, 0, 0];
+  for (let row = 0; row < columns; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const [x, z] = [(column + 0.5) * step - half, (row + 0.5) * step - half];
+      const value = dirtAt(x, z);
+      assert.ok(value >= 0 && value <= 1);
+      dirt[row * columns + column] = value > 0.5 ? 1 : 0;
+      const at = new Vector3(x, 0, z).project(stage.camera);
+      if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1) continue;
+      seen += 1;
+      bare += dirt[row * columns + column]!;
+      const [i, j] = [x + half, z + half];
+      if (i > min && i < max && j > min && j < max) (inGlade += 1), (gladeBare += dirt[row * columns + column]!);
+    }
+  }
+  assert.ok(bare / seen > 0.08 && bare / seen < 0.3, `${((100 * bare) / seen).toFixed(0)}% of the land in sight is dirt: patches among grass, not all one or the other`);
+  assert.ok(gladeBare / inGlade > 0.03 && gladeBare / inGlade < 0.3, `the glade has dirt she can green later (${((100 * gladeBare) / inGlade).toFixed(0)}%)`);
+  // Patches: count the separate pieces of dirt, each a fair size.
+  const label = new Int32Array(columns * columns).fill(-1);
+  const sizes: number[] = [];
+  for (let start = 0; start < dirt.length; start += 1) {
+    if (dirt[start] !== 1 || label[start] !== -1) continue;
+    const queue = [start];
+    label[start] = sizes.length;
+    let count = 0;
+    while (queue.length > 0) {
+      const at = queue.pop()!;
+      count += 1;
+      const [row, column] = [Math.floor(at / columns), at % columns];
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const [r, c] = [row + dr, column + dc];
+        if (r < 0 || c < 0 || r >= columns || c >= columns) continue;
+        const next = r * columns + c;
+        if (dirt[next] === 1 && label[next] === -1) (label[next] = sizes.length), queue.push(next);
+      }
+    }
+    sizes.push(count * step * step);
+  }
+  const patches = sizes.filter((area) => area >= 0.5);
+  assert.ok(patches.length >= 8, `${patches.length} patches of dirt`);
+  // Ragged, not round: a patch's outline is longer than a circle's of the same area.
+  const biggest = sizes.indexOf(Math.max(...sizes));
+  let edge = 0;
+  for (let at = 0; at < label.length; at += 1) {
+    if (label[at] !== biggest) continue;
+    const [row, column] = [Math.floor(at / columns), at % columns];
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (label[(row + dr) * columns + column + dc] !== biggest) edge += step;
+  }
+  assert.ok(edge > 1.15 * 2 * Math.sqrt(Math.PI * sizes[biggest]!), "a ragged outline");
 });
 
 test("the sun stands low and casts long, soft shadows over the whole island", () => {

@@ -3,16 +3,17 @@ import { glade } from "@little-forest/meadow/meadow";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
-import { edgeShrubs } from "./forest-edge.ts";
 import { islandEdge } from "./island.ts";
 
 // The meadow's still scenery, as in Mick's two pictures of storytree 0.2's pine-kit forest: pines in small groves,
-// grey boulders and stone heaps, ferns, low bushes and a few logs scattered naturally over the island round the glade.
+// grey boulders and stone heaps, ferns, low bushes and a few logs scattered naturally over the land round the glade.
+// A fresh game opens on a forest (ADR-0032 D1): groves stand on every side of the glade and run on past every edge of
+// her screen, so her patch reads as a section of a wider forest.
 // Each is one of the bought kit's pieces flattened to pictures by the art factory (ADR-0031), drawn on its card with
 // its own shape for the shadow (flattened.ts); the art factory's earlier rebuilds of them are no longer drawn here.
 // Set out once, seeded by the meadow's size and never by its seed, so a capture is repeatable and a start-over keeps
 // it. All of it stands outside the glade, where she plants and the animals graze, and off the way to the gap; the tall
-// pines only beyond the far sides, so under the fixed camera they stand behind the glade and hide nothing in it.
+// pines on the near sides stand off the glade's near corner, so under the fixed camera they hide nothing in it.
 export const SCENERY_KINDS = ["pine", "boulder", "stone-heap", "log", "fern", "bush"] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
 
@@ -36,17 +37,34 @@ export interface SceneryPiece {
   readonly scale: number;
 }
 
-// The groves: where each stands beyond the far sides, in cells from the glade's low corner, and how many pines it has.
-// The far sides are the glade's low x (the gap's side, up and left on her screen) and low y (up and right).
+// The groves: where each stands, in cells across her screen (u, rightward) and down it (v, toward her) from the
+// meadow's middle, and how many pines it has. The camera shows about 11 cells either way across and 9 up and down, and
+// the glade is the diamond |u| + |v| <= 7.1; the way to the gap leaves it up and left.
 const GROVES: { at: [number, number]; pines: number }[] = [
-  // Beyond the low-x side, up and left on her screen: by its far end, either side of the gap's way, and at its corner.
-  { at: [-2.4, 2.1], pines: 3 },
-  { at: [-2.3, 8.9], pines: 3 },
-  { at: [-1.9, 12.4], pines: 4 },
-  // Beyond the low-y side, up and right: along it and at its corner.
-  { at: [2.6, -2.2], pines: 3 },
-  { at: [7.5, -2.1], pines: 4 },
-  { at: [12, -1.7], pines: 3 },
+  // Beyond the far sides, up the screen: either side of the gap's way and along the top, one cut by its edge.
+  { at: [-9.8, -1.6], pines: 4 },
+  { at: [-8.6, -8.1], pines: 3 },
+  { at: [-2.8, -8.2], pines: 3 },
+  { at: [0.6, -9.4], pines: 3 },
+  { at: [3.8, -7.4], pines: 4 },
+  { at: [7.4, -5.9], pines: 4 },
+  { at: [5.8, -9.9], pines: 3 },
+  // Beyond the right, its middle and past its edge.
+  { at: [9.6, -1.8], pines: 4 },
+  { at: [9.2, 3.4], pines: 3 },
+  { at: [12, 0.6], pines: 3 },
+  { at: [11.9, -5.4], pines: 3 },
+  // Beyond the near sides, down the screen, off the glade's near corner, some cut by the bottom edge.
+  { at: [6.3, 7.4], pines: 3 },
+  { at: [9.4, 8.6], pines: 3 },
+  { at: [2.4, 9.6], pines: 3 },
+  { at: [-3.4, 9.7], pines: 3 },
+  { at: [-7.8, 8.6], pines: 3 },
+  // Beyond the left, below the gap's way and past its edge.
+  { at: [-9, 4.4], pines: 3 },
+  { at: [-12, 0.8], pines: 3 },
+  { at: [-12, -6.8], pines: 3 },
+  { at: [-11.8, 6.2], pines: 3 },
 ];
 // The rocks: where each boulder and stone heap stands, in cells from the glade's low corner. Set by hand, as 0.2 set
 // its rocks beside its pine groves, in the ring round the glade that the fixed camera sees: by the groves at the far
@@ -67,27 +85,29 @@ const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
 // Each kind's size on the island against its flattened picture's (the style sheet's): Mick's pictures' boulders and
 // stone heaps stand bigger beside their pines than the style sheet's pebbles.
 const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
-// How many of each other low thing is scattered over the island round the glade, at the density of Mick's pictures.
+// How many of each other low thing is scattered over the land round the glade, at the density of Mick's pictures.
 const SCATTER: [SceneryKind, number][] = [
-  ["log", 3],
-  ["bush", 8],
-  ["fern", 14],
+  ["log", 4],
+  ["bush", 14],
+  ["fern", 22],
 ];
 
 // The scenery of a meadow this many cells a side: its pine groves, its rocks and its scattered low things.
 export function sceneryPieces(size: number): SceneryPiece[] {
   const { min } = glade(size);
   const random = mulberry32(size + 101);
+  const across = Math.SQRT1_2;
   // Each kind's pieces in turn, so every one of them is seen.
   const used: Partial<Record<SceneryKind, number>> = {};
   const pick = (kind: SceneryKind) => PIECES[kind][(used[kind] = (used[kind] ?? -1) + 1) % PIECES[kind].length]!;
   const pieces: SceneryPiece[] = [];
   for (const { at, pines } of GROVES) {
     for (let k = 0; k < pines; k += 1) {
-      // Round the grove's middle, each pine a little over a cell from the next.
+      // Round the grove's middle, each pine a little over a cell from the next; a bigger grove has one in its middle.
       const angle = (k / pines) * Math.PI * 2 + random() * 0.8;
-      const reach = k === 0 && pines > 3 ? 0 : 0.75 + random() * 0.35;
-      const [x, y] = [min + at[0] + Math.cos(angle) * reach, min + at[1] + Math.sin(angle) * reach];
+      const reach = pines > 3 ? (k === 0 ? 0 : 0.95 + random() * 0.15) : 0.7 + random() * 0.3;
+      const [u, v] = at;
+      const [x, y] = [size / 2 + (v + u) * across + Math.cos(angle) * reach, size / 2 + (v - u) * across + Math.sin(angle) * reach];
       if (fits(size, x, y, 0.6, pieces, 0.9)) pieces.push({ kind: "pine", id: pick("pine"), x, y, scale: 0.85 + random() * 0.3 });
     }
   }
@@ -100,7 +120,7 @@ export function sceneryPieces(size: number): SceneryPiece[] {
     for (let tries = 0; placed < count && tries < 400; tries += 1) {
       // Over the band the fixed camera sees, which looks along the meadow's diagonal: across her screen with x - y, up
       // and down it with x + y, and a little past its edges, so a piece now and then is cut by one as in a picture.
-      const [u, v] = [(random() - 0.5) * 26, -10 + random() * 19];
+      const [u, v] = [(random() - 0.5) * 32, -13 + random() * 26];
       const [x, y] = [size / 2 + (v + u) / 2, size / 2 + (v - u) / 2];
       if (!fits(size, x, y, 1.1, pieces, kind === "fern" ? 0.6 : 0.85)) continue;
       pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
@@ -123,11 +143,11 @@ function fits(size: number, x: number, y: number, clear: number, pieces: readonl
   return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= apart);
 }
 
-// The scenery and the forest edge's shrubs, drawn from the flattened pieces: one instanced card (and shape) a piece.
+// The scenery, drawn from the flattened pieces: one instanced card (and shape) a piece.
 export function buildScenery(sources: FlatSources, meadowSize: number): FlatPieces {
   const half = meadowSize / 2;
   return buildFlatPieces(
-    [...edgeShrubs(meadowSize), ...sceneryPieces(meadowSize)].map(({ id, x, y, scale }) => ({ id, x: x - half, z: y - half, scale })),
+    sceneryPieces(meadowSize).map(({ id, x, y, scale }) => ({ id, x: x - half, z: y - half, scale })),
     sources,
   );
 }

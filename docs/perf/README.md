@@ -18,26 +18,28 @@ Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the 
 
 ## On the box (2026-12-18, Ryzen 5 5600X, RTX 2060 through ANGLE/EGL, Chrome headless)
 
-Measured with the meadow in Mick's 0.2 look (ADR-0033): the painted island ground, the flattened kit pieces on their
-cards with their proxy shapes, and one sun casting soft shadows from a 1024-texel shadow map.
+Measured with her patch opened onto a wider forest (ADR-0032 D1, increment_e06261b5e8c5): the camera pulled out to 22
+cells across, the painted ground running past every edge with its dirt patches, 64 pines in 20 groves round the glade
+(more of them past the screen's edges), the other flattened kit pieces on their cards with their proxy shapes, and one
+sun casting soft shadows from a 1024-texel shadow map now spread over 36 cells.
 
 | animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
 |---|---|---|---|---|---|---|---|
-| 50:300 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 479 | 0.9 / 1.5 | 9.9 | 50:300 |
-| 100:600 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 1.0 / 1.6 | 10.0 | 100:600 |
-| 50:300 | 4x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 3.7 / 6.7 | 10.0 | 50:300 |
-| 100:600 | 4x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 3.3 / 5.7 | 10.0 | 100:600 |
-| 50:300 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 4.5 / 7.7 | 10.0 | 50:300 |
-| 100:600 | 6x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 5.7 / 9.6 | 10.0 | 100:600 |
+| 50:300 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 1.0 / 1.5 | 9.9 | 50:300 |
+| 100:600 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 1.0 / 1.7 | 10.0 | 100:600 |
+| 50:300 | 4x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 3.3 / 5.2 | 9.9 | 50:300 |
+| 100:600 | 4x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 3.6 / 6.3 | 10.0 | 100:600 |
+| 50:300 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 5.4 / 8.7 | 10.0 | 50:300 |
+| 100:600 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 5.8 / 9.8 | 10.0 | 100:600 |
 
 Every contract holds:
-- The p95 frame is at or under 33.4 ms for 50:300 and for 100:600 under 4x throttling: 16.8 and 16.7 ms.
+- The p95 frame is at or under 33.4 ms for 50:300 and for 100:600 under 4x throttling: 16.7 and 16.7 ms.
 - The box holds 60 fps unthrottled.
 - The meadow ticks 10.0 times a second in every run.
 - Both crowds held their full count from the start of each measurement to its end.
 
-The worst frame of the main thread's work (9.6 ms at p95, 100:600 at 6x, up from 6.1 before the shadow pass) still leaves most of a
-33.4 ms frame free.
+The worst frame of the main thread's work (9.8 ms at p95, 100:600 at 6x; 9.6 before the wider forest, 6.1 before the
+shadow pass) still leaves most of a 33.4 ms frame free.
 Frame times come from each animation frame's own timestamp. An earlier run timed them with `performance.now()` at the
 start of each draw, which adds the draw's scheduling jitter. That run read p95 17.6 and 21.2 ms at 4x, 19.4 and 20.9 ms
 at 6x, all well inside the budget too.

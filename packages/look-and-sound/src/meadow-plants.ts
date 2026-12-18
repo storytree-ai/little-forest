@@ -3,7 +3,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Ma
 import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
 import { islandEdge } from "./island.ts";
-import { bandedMaterial } from "./meadow-stage.ts";
+import { bandedMaterial, bareAt } from "./meadow-stage.ts";
 
 // The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher (and sunk
 // under a puddle), and the flowers, sized and coloured by their stage, each one she sowed in a little mound of dug soil so
@@ -75,8 +75,9 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
     tuftZ[cell] = Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2;
     tuftTurn[cell]!.setFromAxisAngle(up, random() * Math.PI * 2);
   }
-  // Grass grows only on the island, short of its sandy rim; past it a tuft stands at no height at all.
-  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9);
+  // Grass grows only on the land, short of its sandy rim, and off its dirt patches and worn path; elsewhere a tuft
+  // stands at no height at all.
+  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9 && bareAt(tuftX[cell]!, tuftZ[cell]!) < 0.4);
   const still = new Quaternion();
   const lean = new Quaternion();
   const sideways = new Vector3(1, 0, -1).normalize();

@@ -1,14 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { Box3, Matrix4, Vector3 } from "three";
+import { Box3, Matrix4, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import { buildMeadowStage } from "./meadow-stage.ts";
 import { buildWeather, GATHER_SECONDS } from "./weather.ts";
 
 const SIZE = 48;
-// The camera shows the ground about 12 cells either way of the forest's middle (meadow-stage's CELLS_ACROSS framing).
-const SEEN = 12;
+// How far either way of the forest's middle the camera shows the ground, on her tablet and on other screens: the
+// furthest any corner of the screen looks.
+const SEEN = (() => {
+  const stage = buildMeadowStage();
+  const ray = new Raycaster();
+  const hit = new Vector3();
+  let furthest = 0;
+  for (const [width, height] of [[1280, 800], [1024, 768], [800, 1280]] as const) {
+    stage.resize(width, height);
+    stage.camera.updateMatrixWorld();
+    for (const [x, y] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+      ray.setFromCamera(new Vector2(x, y), stage.camera);
+      ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), hit);
+      furthest = Math.max(furthest, Math.abs(hit.x), Math.abs(hit.z));
+    }
+  }
+  return furthest;
+})();
 
 // Runs the weather's drawing from `from` to `to` seconds, a frame at a time, under this sky.
 function play(weather: ReturnType<typeof buildWeather>, sky: "clear" | "rain" | "sun", from: number, to: number): void {

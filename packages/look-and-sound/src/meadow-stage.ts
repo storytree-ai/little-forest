@@ -3,7 +3,6 @@ import {
   Color,
   DataTexture,
   DirectionalLight,
-  DoubleSide,
   HemisphereLight,
   LinearFilter,
   LinearMipmapNearestFilter,
@@ -25,22 +24,26 @@ import {
 import { forestGap } from "@little-forest/animals/gap";
 import { GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
-import { islandSidesGeometry, islandTopGeometry } from "./island.ts";
+import { ISLAND_HALF, islandTopGeometry } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
 // pans or zooms it.
 export const ELEVATION_DEGREES = 50;
 export const AZIMUTH_DEGREES = 45;
 
-// How many meadow cells the wider side of the screen shows (ADR-0030 D4, its numbers ADR-0033 D1). 18 is pulled out
-// from the 14 before it so the forest round the glade shows, and on her tablet's 1280x800 the whole glade and the way
-// in through the gap are in view; a rabbit (RABBIT_CELLS long) still spans about 53 CSS px there, 80 of the tablet's
-// own pixels, enough for its face to read and be animated.
-export const CELLS_ACROSS = 18;
+// How many meadow cells the wider side of the screen shows (ADR-0030 D4; ADR-0033 D1 set 18, ADR-0032 D1 pulls it out
+// further). 22 shows her patch as a section of a wider forest with room for one spirit to keep it: on her tablet's
+// 1280x800 the whole glade, the way in through the gap and about four cells of forest beyond the glade's side corners
+// are in view, half as much land again as at 18. A rabbit (RABBIT_CELLS long) still spans about 44 CSS px there, 65 of
+// the tablet's own pixels: its eyes, ears and nose still read.
+export const CELLS_ACROSS = 22;
 export const RABBIT_CELLS = 0.75;
 
-// The meadow's cells: the grass the simulation grows, under the island (island.ts), which stands inside them.
+// The meadow's cells: the grass the simulation grows, under the land (island.ts), which stands inside them.
 export const GROUND_CELLS = 48;
+
+// How far either way of the sun's view its shadows are drawn, in cells: past the land the camera shows.
+const SHADOW_REACH = 18;
 
 // The sun: low, from her upper left, so everything casts a long, soft shadow to her right, as in Mick's pictures.
 export const SUN_ELEVATION_DEGREES = 36;
@@ -68,9 +71,12 @@ export const GROUND_PALETTE = {
   water: new Color("#5fa3d9"),
   baked: new Color("#efe3b8"),
 } as const;
+// Bare ground, on the paths and in the dirt patches: the worn dirt warmed a little toward the kit's bark (palette.json's
+// kit-bark), so it reads as brown earth beside the grass.
+const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const CRACKED_COLOUR = GROUND_PALETTE.baked;
-// Beyond the island: a pale, quiet haze.
+// Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
 export interface GroundPictures {
@@ -82,8 +88,6 @@ export interface MeadowStage {
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
-  // The island's stone sides.
-  readonly sides: Mesh;
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
   // green a puddle, blue cracked ground.
   readonly field: DataTexture;
@@ -146,9 +150,6 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, wornPaths()));
   ground.receiveShadow = true;
   scene.add(ground);
-  const sides = new Mesh(islandSidesGeometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
-  sides.receiveShadow = true;
-  scene.add(sides);
 
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
   const sun = new DirectionalLight("#fffbe8", 1.8);
@@ -158,7 +159,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+  // Over all the land in sight, at any screen shape.
+  Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 70 });
   sun.shadow.camera.updateProjectionMatrix();
   // The flattened pieces' own shapes cast their shadows from layer 1, which the camera never draws (flattened.ts).
   sun.shadow.camera.layers.enable(1);
@@ -192,7 +194,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     field.needsUpdate = true;
   }
 
-  return { scene, camera, ground, sides, field, ramp: bands(), resize, paintGrass };
+  return { scene, camera, ground, field, ramp: bands(), resize, paintGrass };
 }
 
 // The direction toward the sun.
@@ -229,7 +231,7 @@ function bands(): DataTexture {
   return ramp;
 }
 
-// The worn path: the animals' way in, from the island's edge through the forest to the gap, fading a few cells into
+// The worn path: the animals' way in, from the forest beyond through the gap, fading a few cells into
 // the glade. How worn the ground is at a point, 0 to 1, in world cells.
 const WAY: [number, number, number][] = (() => {
   const gap = forestGap(GROUND_CELLS);
@@ -261,14 +263,54 @@ export function wornAt(x: number, z: number): number {
   return worn;
 }
 
-// The worn path as the ground's shader reads it, a texel every eighth of a cell over the meadow.
+// Natural dirt patches among the grass (ADR-0032 D1): bare brown ground, in the glade and through the forest, that she
+// will green later. Set out once on a jittered grid over the land, a ragged blob at most of its points, so where they
+// lie never depends on the meadow's seed. Each is [x, z, its two reaches in cells, its turn, its edge's phase].
+const DIRT_SPACING = 4.2;
+const DIRT_PATCHES: [number, number, number, number, number, number][] = (() => {
+  let state = 20261217;
+  const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const patches: [number, number, number, number, number, number][] = [];
+  for (let gx = -ISLAND_HALF; gx <= ISLAND_HALF; gx += DIRT_SPACING) {
+    for (let gz = -ISLAND_HALF; gz <= ISLAND_HALF; gz += DIRT_SPACING) {
+      const [x, z, keep] = [gx + random() * DIRT_SPACING, gz + random() * DIRT_SPACING, random()];
+      const reach = 0.7 + random() * 1.1;
+      const [stretch, turn, phase] = [0.6 + random() * 0.8, random() * Math.PI, random() * Math.PI * 2];
+      if (keep < 0.7) patches.push([x, z, reach * stretch, reach / stretch, turn, phase]);
+    }
+  }
+  return patches;
+})();
+// How much a point is dirt patch, 0 grass to 1 bare, in world cells.
+export function dirtAt(x: number, z: number): number {
+  let dirt = 0;
+  for (const [px, pz, rx, rz, turn, phase] of DIRT_PATCHES) {
+    const [dx, dz] = [x - px, z - pz];
+    if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
+    const [u, v] = [dx * Math.cos(turn) + dz * Math.sin(turn), dz * Math.cos(turn) - dx * Math.sin(turn)];
+    const angle = Math.atan2(v / rz, u / rx);
+    // A ragged edge: its reach drifts round it, and in and out along the ground.
+    const ragged = 0.2 * Math.sin(angle * 3 + phase) + 0.1 * Math.sin(angle * 7 + phase * 2) + 0.07 * Math.sin(x * 3.1 + z * 2.3);
+    const edge = Math.min(1, Math.max(0, (1 + ragged - Math.hypot(u / rx, v / rz)) / 0.3));
+    dirt = Math.max(dirt, edge * edge * (3 - 2 * edge));
+  }
+  return dirt;
+}
+
+// How bare the ground is at a point, 0 to 1: worn along the path or a dirt patch.
+export function bareAt(x: number, z: number): number {
+  return Math.max(wornAt(x, z), dirtAt(x, z));
+}
+
+// The bare ground, worn paths and dirt patches, as the ground's shader reads it, a texel every eighth of a cell over the
+// meadow.
 const PATH_TEXELS = 8;
 function wornPaths(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
   const half = GROUND_CELLS / 2;
   const data = new Uint8Array(side * side);
   for (let row = 0; row < side; row += 1) {
-    for (let column = 0; column < side; column += 1) data[row * side + column] = Math.round(wornAt((column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half) * 255);
+    for (let column = 0; column < side; column += 1) data[row * side + column] = Math.round(bareAt((column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half) * 255);
   }
   const texture = new DataTexture(data, side, side, RedFormat);
   texture.magFilter = LinearFilter;
@@ -278,8 +320,8 @@ function wornPaths(): DataTexture {
 }
 
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
-// by the meadow's field (smoothly, as the field is sampled between cells), worn into dirt along the paths, paling to
-// sand across the island's rim.
+// by the meadow's field (smoothly, as the field is sampled between cells), bare dirt along the paths and in its patches,
+// their edges broken up by the strokes, paling to sand across the land's far rim.
 function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
@@ -290,7 +332,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundField: { value: field },
       groundPaths: { value: paths },
       groundStraw: { value: tint(GROUND_PALETTE.straw) },
-      groundDirt: { value: tint(GROUND_PALETTE.dirt) },
+      groundDirt: { value: tint(BARE_COLOUR) },
       groundSand: { value: GROUND_PALETTE.sand },
       groundWater: { value: GROUND_PALETTE.water },
       groundBaked: { value: GROUND_PALETTE.baked },
@@ -327,7 +369,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float lush = field.r;
         // Grazed or dried, the grass pales to straw but keeps its strokes.
         vec3 grass = mix(groundStraw * paintLuma, paint, lush);
-        grass = mix(grass, groundDirt * paintLuma, texture2D(groundPaths, meadowUv).r * 0.9);
+        float bare = smoothstep(0.15, 0.85, texture2D(groundPaths, meadowUv).r + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.2);
+        grass = mix(grass, groundDirt * paintLuma, bare * 0.9);
         // The rim's sand, its inner edge broken up by the strokes.
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
