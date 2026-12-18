@@ -6,7 +6,9 @@ import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
 import { createMeadow, BLOOM, BUD, DROWNING, SEEDLING } from "@little-forest/meadow/meadow";
 
+import { islandEdge } from "./island.ts";
 import { buildMeadowPlants, HARM_TINT } from "./meadow-plants.ts";
+import { bareAt } from "./meadow-stage.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
   const matrix = new Matrix4();
@@ -14,7 +16,8 @@ function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale:
   const position = new Vector3();
   const scale = new Vector3();
   matrix.decompose(position, new Quaternion(), scale);
-  return { position, scale };
+  // Read off the matrix's columns: decompose reports a tuft drawn at no size at all as full size.
+  return { position, scale: scale.setFromMatrixScale(matrix) };
 }
 
 test("2.1 grass tufts and flowers draw as one instanced mesh per kind, showing their growth", () => {
@@ -36,7 +39,10 @@ test("2.1 grass tufts and flowers draw as one instanced mesh per kind, showing t
 
   assert.equal(plants.tufts.count, meadow.grass.length, "a tuft per cell");
   const heights = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y);
-  for (let cell = 1; cell < heights.length; cell += 1) assert.ok(heights[cell]! > heights[cell - 1]!, "lusher grass stands taller");
+  // Off the dirt patches, where tufts stand at all.
+  const standing = heights.filter((height) => height > 0);
+  assert.ok(standing.length > heights.length / 2, "most of the cells have grass standing");
+  for (let k = 1; k < standing.length; k += 1) assert.ok(standing[k]! > standing[k - 1]!, "lusher grass stands taller");
   const tuft = placed(plants.tufts, 3 * 8 + 5).position;
   assert.ok(Math.abs(tuft.x - (5.5 - 4)) < 0.5 && Math.abs(tuft.z - (3.5 - 4)) < 0.5, "a tuft stands in its own cell");
 
@@ -146,15 +152,33 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
   assert.notDeepEqual(tint(well), tint(drowning));
 });
 
+test("ADR-0032 D1 no grass tuft stands on a dirt patch or the worn path, and one stands on the grass between", () => {
+  const meadow = createMeadow({ seed: 2 });
+  const plants = buildMeadowPlants(meadow);
+  plants.update(meadow);
+  let [onDirt, onGrass] = [0, 0];
+  for (let cell = 0; cell < meadow.grass.length; cell += 1) {
+    const { position, scale } = placed(plants.tufts, cell);
+    if (islandEdge(position.x, position.z) > -1) continue;
+    const bare = bareAt(position.x, position.z);
+    if (bare > 0.5) (onDirt += 1), assert.equal(scale.y, 0, `no tuft on the dirt at ${position.x.toFixed(1)}, ${position.z.toFixed(1)}`);
+    if (bare < 0.05) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the grass");
+  }
+  assert.ok(onDirt > 20 && onGrass > 500, `dirt (${onDirt}) and grass (${onGrass}) both`);
+});
+
 test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks", () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
-  meadow.puddle[1 * 8 + 1] = 1;
+  // Two cells of grass, off the dirt patches: one under a puddle and one not.
+  const grassy = Array.from(meadow.grass, (_, cell) => cell).filter((cell) => bareAt((cell % 8) + 0.5 - 4, Math.floor(cell / 8) + 0.5 - 4) === 0);
+  const [wet, dry] = [grassy[0]!, grassy.at(-1)!];
+  meadow.puddle[wet] = 1;
   meadow.cracked[5 * 8 + 5] = 1;
   meadow.cracked[5 * 8 + 6] = 1;
   const plants = buildMeadowPlants(meadow);
   plants.update(meadow);
-  assert.ok(placed(plants.tufts, 1 * 8 + 1).scale.y < 0.02, "no grass stands up out of a puddle");
-  assert.ok(placed(plants.tufts, 2 * 8 + 2).scale.y > 0.1);
+  assert.ok(placed(plants.tufts, wet).scale.y < 0.02, "no grass stands up out of a puddle");
+  assert.ok(placed(plants.tufts, dry).scale.y > 0.1);
   assert.ok(plants.group.children.includes(plants.cracks));
   assert.equal(plants.cracks.count, 2, "cracks on each cracked cell");
   const at = placed(plants.cracks, 0).position;

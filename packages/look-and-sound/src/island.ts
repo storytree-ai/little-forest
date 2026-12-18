@@ -1,13 +1,11 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { BufferGeometry, Float32BufferAttribute } from "three";
 
-// The meadow stands on an island, as storytree 0.2's pine-kit forests did in Mick's two pictures: a rounded, slightly
-// uneven slab of ground whose grass gives way to pale sand at its rim, over thick sides of layered stone. Under the
-// fixed camera its edge shows only in the screen's corners; the glade, the gap and the forest round them stand well
-// inside it. In world cells, the meadow's middle at 0.
-export const ISLAND_HALF = 9.6;
-export const ISLAND_CORNER = 3;
-// How deep the stone sides fall under the grass.
-export const ISLAND_DEPTH = 1.3;
+// The meadow's land: a rounded, slightly uneven slab of ground whose grass gives way to pale sand at its rim. Her
+// patch is a section of a wider forest (ADR-0032 D1), so the land runs on well past every edge of the screen under the
+// fixed camera and its rim is never seen; it stays inside the meadow's 48 cells, whose field tints its grass. In world
+// cells, the meadow's middle at 0.
+export const ISLAND_HALF = 21;
+export const ISLAND_CORNER = 6;
 // How wide the sandy rim is, inside the edge.
 export const RIM_CELLS = 1.1;
 
@@ -71,60 +69,5 @@ export function islandTopGeometry(points = 360): BufferGeometry {
   geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geometry.setAttribute("rim", new Float32BufferAttribute(rim, 1));
   geometry.setIndex(index);
-  return geometry;
-}
-
-// The stone layers down the sides, top to bottom: each a band of blocks, a dark seam under it.
-const LAYERS = 3;
-const STONE = [new Color("#8b8a84"), new Color("#7a7974"), new Color("#6c6b68")];
-const SEAM = new Color("#3e3f42");
-const SAND_LIP = new Color("#cdc6ad");
-
-// The island's sides: the outline dropped ISLAND_DEPTH, in layers of stone blocks with dark seams between them, a sandy
-// lip at the top. Vertex colours, faces outward.
-export function islandSidesGeometry(points = 360): BufferGeometry {
-  const outline = islandOutline(points);
-  const positions: number[] = [];
-  const colours: number[] = [];
-  const normals: number[] = [];
-  // Heights down the side, each with its colour: a lip, then for each layer its face and a thin seam under it.
-  const bands: { top: number; bottom: number; colour: (block: number) => Color }[] = [{ top: 0, bottom: -0.08, colour: () => SAND_LIP }];
-  const layer = (ISLAND_DEPTH - 0.08) / LAYERS;
-  for (let k = 0; k < LAYERS; k += 1) {
-    const top = -0.08 - k * layer;
-    bands.push({ top, bottom: top - layer + 0.06, colour: (block) => STONE[(block + k * 2) % STONE.length]! });
-    bands.push({ top: top - layer + 0.06, bottom: top - layer, colour: () => SEAM });
-  }
-  // Blocks about 0.7 cells long, so each layer reads as laid stone.
-  let along = 0;
-  for (let i = 0; i < outline.length; i += 1) {
-    const [ax, az] = outline[i]!;
-    const [bx, bz] = outline[(i + 1) % outline.length]!;
-    const length = Math.hypot(bx - ax, bz - az);
-    const block = Math.floor((along + length / 2) / 0.7);
-    along += length;
-    // Outward: the edge's direction turned a quarter.
-    const [nx, nz] = [(bz - az) / length, -(bx - ax) / length];
-    for (const { top, bottom, colour } of bands) {
-      const shade = colour(block);
-      const corners = [
-        [ax, top, az],
-        [bx, top, bz],
-        [ax, bottom, az],
-        [bx, top, bz],
-        [bx, bottom, bz],
-        [ax, bottom, az],
-      ];
-      for (const corner of corners) {
-        positions.push(...corner);
-        colours.push(shade.r, shade.g, shade.b);
-        normals.push(nx, 0, nz);
-      }
-    }
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
   return geometry;
 }

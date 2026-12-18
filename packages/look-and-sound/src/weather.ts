@@ -23,8 +23,8 @@ import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 // How long the weather takes to gather in, or to clear, in seconds.
 export const GATHER_SECONDS = 0.6;
 // How far either way of the forest's middle the rain falls and the warm light lies, in cells: past the ground the
-// camera shows (about 12 cells either way at any screen shape).
-const REACH = 15;
+// camera shows (about 15 cells either way at any screen shape).
+const REACH = 18;
 // How high the clouds float and the rain falls from, and the sun, in cells.
 const CLOUD_HEIGHT = 6;
 const SUN_HEIGHT = 7;

@@ -8,7 +8,7 @@
 // Each picture is checked against the health reading in the game's state: the emblem tree, set against the same held
 // frame with the tree hidden, shows as many leaves and as green a crown as its pose for that health says (a stable
 // run's full and green, a wobbling one's thin and yellow, with falling leaves); and the light, read off the forest
-// edge's bushes (the same in every picture), is as warm and bright as the mood for that health says, in the same order.
+// scenery's bushes (the same in every picture), is as warm and bright as the mood for that health says, in the same order.
 // And from the game's state: the stable run never reads wobbling, each wobbling run does, the collapse comes only
 // after the meadow has been bare and empty for the sustained time, the start-over picture shows only then, and a tap
 // on it gives a fresh meadow.
@@ -27,9 +27,9 @@ import { build, preview } from "vite";
 
 import { startOverButton } from "@little-forest/hands/start-over";
 import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT, emblemPose } from "@little-forest/look-and-sound/emblem-tree";
-import { edgeShrubs } from "@little-forest/look-and-sound/forest-edge";
 import { forestMood } from "@little-forest/look-and-sound/forest-mood";
-import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { buildMeadowStage, CELLS_ACROSS } from "@little-forest/look-and-sound/meadow-stage";
+import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -153,10 +153,10 @@ const screen = (x: number, lift: number, y: number): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const crownAt = screen(EMBLEM_AT.x, CROWN_HEIGHT, EMBLEM_AT.y);
-const pxPerCell = WIDTH / 14;
+const pxPerCell = WIDTH / CELLS_ACROSS;
 
 // What the tree shows in a picture: the pixels that differ with it hidden, near its crown, and how many are green and
-// how many yellow; and the light, read off the forest edge's bushes, which stand the same in every picture: each
+// how many yellow; and the light, read off the scenery's bushes, which stand the same in every picture: each
 // bush's middle, and of all of them the median, so a rabbit or bee passing in front of one changes nothing.
 interface TreeSeen {
   leafy: number;
@@ -164,7 +164,7 @@ interface TreeSeen {
   yellow: number;
   light: Color;
 }
-const bushes = edgeShrubs(MEADOW_SIZE)
+const bushes = sceneryPieces(MEADOW_SIZE)
   .filter((piece) => piece.kind === "bush")
   .map((piece) => screen(piece.x, 0.35, piece.y))
   .filter((p) => p.x > 20 && p.y > 20 && p.x < WIDTH - 140 && p.y < HEIGHT - 20);

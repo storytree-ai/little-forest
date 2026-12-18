@@ -3,44 +3,34 @@ import assert from "node:assert/strict";
 
 import { Matrix4, Quaternion, Vector3 } from "three";
 
-import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
+import { forestGap } from "@little-forest/animals/gap";
 import { glade } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds } from "./art-kinds.ts";
-import { buildForestEdge, edgeShrubs, gapPiece } from "./forest-edge.ts";
+import * as edge from "./forest-edge.ts";
+import { buildForestEdge, gapPiece } from "./forest-edge.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { PIECES } from "./scenery.ts";
+import { type SceneryPiece, sceneryPieces } from "./scenery.ts";
 
 const SIZE = 48;
 
-test("1 the forest edge rings the glade with the kit's bushes and ferns, closed but for one gap, where the animals' gap is", () => {
-  const shrubs = edgeShrubs(SIZE);
+test("ADR-0032 D1 no hedge rings the glade like a garden: along each of its sides most of the way is open to the forest", () => {
   const { min, max } = glade(SIZE);
-  const gap = forestGap(SIZE);
-  for (const shrub of shrubs) {
-    assert.ok(PIECES[shrub.kind].includes(shrub.id) && (shrub.kind === "bush" || shrub.kind === "fern"), `${shrub.id} is a flattened bush or fern`);
-    const outside = shrub.x < min || shrub.x > max || shrub.y < min || shrub.y > max;
-    assert.ok(outside, `${shrub.id} at (${shrub.x.toFixed(2)}, ${shrub.y.toFixed(2)}) stands outside the glade`);
-    assert.ok(Math.min(Math.abs(shrub.x - min), Math.abs(shrub.x - max), Math.abs(shrub.y - min), Math.abs(shrub.y - max)) < 0.8, "just outside it");
-  }
-  // Along each side, no opening wider than a shrub's reach, but the gap's.
-  const sides: { along: (s: (typeof shrubs)[number]) => number; on: (s: (typeof shrubs)[number]) => boolean; gap?: number }[] = [
-    { along: (s) => s.y, on: (s) => s.x < min, gap: gap.y },
-    { along: (s) => s.x, on: (s) => s.y < min },
-    { along: (s) => s.y, on: (s) => s.x > max },
-    { along: (s) => s.x, on: (s) => s.y > max },
+  const pieces = sceneryPieces(SIZE);
+  const sides: { along: (s: SceneryPiece) => number; near: (s: SceneryPiece) => boolean }[] = [
+    { along: (s) => s.y, near: (s) => s.x < min && s.x > min - 1.5 },
+    { along: (s) => s.x, near: (s) => s.y < min && s.y > min - 1.5 },
+    { along: (s) => s.y, near: (s) => s.x > max && s.x < max + 1.5 },
+    { along: (s) => s.x, near: (s) => s.y > max && s.y < max + 1.5 },
   ];
   for (const side of sides) {
-    const at = shrubs.filter(side.on).map(side.along).sort((a, b) => a - b);
-    assert.ok(at[0]! < min + 0.6 && at.at(-1)! > max - 0.6, "the side is closed from end to end");
-    for (let k = 1; k < at.length; k += 1) {
-      const opening = at[k]! - at[k - 1]!;
-      const isGap = side.gap !== undefined && at[k - 1]! < side.gap && at[k]! > side.gap;
-      if (isGap) assert.ok(opening >= GAP_WIDTH - 0.3, "the gap is open");
-      else assert.ok(opening < 1, `no opening at ${at[k - 1]!.toFixed(2)} (${opening.toFixed(2)} cells)`);
-    }
+    const at = pieces.filter(side.near).map(side.along);
+    // Each piece close by the side closes about a cell of it.
+    let open = 0;
+    for (let t = min + 0.05; t < max; t += 0.1) if (at.every((p) => Math.abs(p - t) > 0.5)) open += 0.1;
+    assert.ok(open > (max - min) * 0.6, `${open.toFixed(1)} of ${max - min} cells along the side are open`);
   }
-  assert.deepEqual(edgeShrubs(SIZE), shrubs, "the same hedge every time");
+  assert.equal("edgeShrubs" in edge, false, "the hedge is gone");
 });
 
 test("1 the gap's arch is drawn through the art seam over the animals' way", async () => {
