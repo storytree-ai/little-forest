@@ -3,7 +3,7 @@
 // thread CPU-throttled 4x and 6x as the research record's stand-ins for a Galaxy Tab A9+ and A8), and records it.
 //
 // The session, on a held meadow (?seed=7&ticks=0, moved on through window.littleForest.advance): she taps eight times
-// and the spirit floats to each tap and plants there (1); a barrage of stray taps lands on what she planted (7); the
+// and the spirit runs to each tap and plants there (1); a barrage of stray taps lands on what she planted (7); the
 // meadow grows (3); bees come through the gap and the flowers spread faster where they are, set against the same
 // meadow grown headlessly without bees (4); rabbits come through the gap and graze, set against it without rabbits
 // (5); the sound plays its bed and the animals' voices (9); the sun weakens so the rabbits are too many, one goes
@@ -95,7 +95,7 @@ type Game = {
   bees: import("@little-forest/animals/bees").Bees;
   rabbits: import("@little-forest/animals/rabbits").Rabbits;
   health: import("@little-forest/meadow/health").ForestHealth;
-  spirit: { x: number; y: number; lift: number };
+  spirit: { x: number; y: number };
   sound: import("@little-forest/look-and-sound/sound").Soundscape;
   advance(ticks: number): void;
   freeze(held: boolean): void;
@@ -165,7 +165,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, "00-open");
     check(9, (await game(page, (g) => g.sound.state)) === "locked", "no sound before her first tap");
 
-    // 1. Eight taps across the glade, where the meadow lets flowers bloom; the spirit floats to each and plants there.
+    // 1. Eight taps across the glade, where the meadow lets flowers bloom; the spirit runs to each and plants there.
     const { min } = createMeadow({ seed: 7 }).glade;
     const cells = Array.from({ length: 8 }, (_, k) => [min + 2.5 + (k % 4) * 2, min + 2.5 + Math.floor(k / 4) * 3] as const);
     const taps = cells.map(([x, y]) => screen(x, y));
@@ -173,11 +173,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await tap(taps[0]!, 0);
     await page.waitForTimeout(300 * profile.throttle ** 0.5);
     const midway = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y, flowers: g.meadow.flowerCount }));
-    await shoot(page, "01-floating");
+    await shoot(page, "01-running");
     const target = aim(taps[0]!.x, taps[0]!.y, WIDTH, HEIGHT)!;
     const whole = Math.hypot(target.x - startAt.x, target.y - startAt.y);
     const toGo = Math.hypot(target.x - midway.x, target.y - midway.y);
-    check(1, toGo > 0.05 && toGo < whole - 0.05 && midway.flowers === 0, `the spirit is on its way, floating, before it plants (${toGo.toFixed(2)} of ${whole.toFixed(2)} cells to go, ${midway.flowers} planted)`);
+    check(1, toGo > 0.05 && toGo < whole - 0.05 && midway.flowers === 0, `the spirit is on its way, running, before it plants (${toGo.toFixed(2)} of ${whole.toFixed(2)} cells to go, ${midway.flowers} planted)`);
     await page.waitForTimeout(2500);
     for (const at of taps.slice(1)) await tap(at, 1800);
     await page.waitForTimeout(1500);

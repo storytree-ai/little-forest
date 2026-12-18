@@ -39,7 +39,7 @@ export function lineupShots(): { query: string; file: string }[] {
 /** The in-game scene's things beyond its trees and forest edge: the research pass's counts for the prototype (about 50
  * animals and 300 plants on screen), in a lush meadow with a little of everything. */
 export const SCENE_COUNTS: { kind: string; state: string; category: "animal" | "plant"; count: number }[] = [
-  { kind: "spirit", state: "default", category: "animal", count: 1 },
+  { kind: "spirit", state: "stand", category: "animal", count: 1 },
   { kind: "rabbit", state: "default", category: "animal", count: 28 },
   { kind: "bee", state: "default", category: "animal", count: 21 },
   { kind: "grass-tuft", state: "lush", category: "plant", count: 150 },

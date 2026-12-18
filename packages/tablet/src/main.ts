@@ -37,7 +37,7 @@ import { guardPage } from "./toddler-page.ts";
 guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
-// there, though the spirit still floats where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, scenery,
+// there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, scenery,
 // spirit and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
@@ -119,7 +119,7 @@ const thumps = createCues(HUNGRY_RABBIT);
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; anywhere else it sends the spirit floating there to plant (or make what she planted wiggle).
+// forest; anywhere else it sends the spirit running there to plant (or make what she planted wiggle).
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -284,10 +284,10 @@ document.addEventListener("visibilitychange", () => (frameAt = undefined));
 
 function draw(alpha = 1): void {
   const now = seconds();
-  // The spirit floats in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
+  // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   spirit.step(last === undefined ? 0 : Math.min(0.1, now - last));
   last = now;
-  figure.place(spirit.x, spirit.y, spirit.lift, now);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now);

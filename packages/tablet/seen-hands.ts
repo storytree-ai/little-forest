@@ -47,7 +47,7 @@ const fingertip = { radiusX: 6, radiusY: 6 };
 async function touches(type: "touchStart" | "touchMove" | "touchEnd", points: (Point & { id: number })[]): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p) => ({ ...p, ...fingertip })) });
 }
-// A finger down at a point, held, wandering to another, lifted; then time for the spirit to float there.
+// A finger down at a point, held, wandering to another, lifted; then time for the spirit to run there.
 async function tap(at: Point, { hold = 80, to = at, settle = 2200 } = {}): Promise<void> {
   await touches("touchStart", [{ id: 1, ...at }]);
   await page.waitForTimeout(hold / 2);
@@ -81,8 +81,8 @@ await tap(E);
 await page.waitForTimeout(500);
 const after = await page.screenshot();
 const state = await page.evaluate(() => {
-  const { meadow, spirit } = (window as unknown as { littleForest: { meadow: { flowerCount: number; flowerX: Float32Array; flowerY: Float32Array }; spirit: { x: number; y: number; lift: number } } }).littleForest;
-  return { flowers: Array.from({ length: meadow.flowerCount }, (_, k) => ({ x: meadow.flowerX[k]!, y: meadow.flowerY[k]! })), spirit: { x: spirit.x, y: spirit.y, lift: spirit.lift } };
+  const { meadow, spirit } = (window as unknown as { littleForest: { meadow: { flowerCount: number; flowerX: Float32Array; flowerY: Float32Array }; spirit: { x: number; y: number } } }).littleForest;
+  return { flowers: Array.from({ length: meadow.flowerCount }, (_, k) => ({ x: meadow.flowerX[k]!, y: meadow.flowerY[k]! })), spirit: { x: spirit.x, y: spirit.y } };
 });
 
 const decode = (png: Buffer) =>
@@ -110,7 +110,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
-// How many pixels changed between the two pictures, and how many are the spirit's lavender, in a box around a point.
+// How many pixels changed between the two pictures, and how many are the spirit's violet, in a box around a point.
 function around(p: Point, half: number, test: (at: number) => boolean): number {
   let count = 0;
   for (let y = Math.round(p.y - half); y <= p.y + half; y += 1) {
@@ -119,8 +119,8 @@ function around(p: Point, half: number, test: (at: number) => boolean): number {
   return count;
 }
 const changed = (at: number) => Math.abs(now[at]! - was[at]!) + Math.abs(now[at + 1]! - was[at + 1]!) + Math.abs(now[at + 2]! - was[at + 2]!) > 30;
-// The spirit is a little lavender ghost: bluer and redder than green, and light.
-const lavender = (at: number) => now[at + 2]! > 150 && now[at + 2]! > now[at + 1]! + 30 && now[at]! > now[at + 1]! + 10;
+// The spirit is a violet shadow-girl: bluer and redder than green, where the forest is green.
+const violet = (at: number) => now[at + 2]! > 60 && now[at + 2]! > now[at + 1]! + 25 && now[at]! > now[at + 1]!;
 
 const failures: string[] = [];
 const check = (ok: boolean, said: string) => {
@@ -138,8 +138,8 @@ state.flowers.forEach((flower, k) => {
 });
 const last = expected[4]!;
 check(Math.hypot(state.spirit.x - last.x, state.spirit.y - last.y) < 0.01, `the spirit's position is the last tap's (${state.spirit.x.toFixed(2)}, ${state.spirit.y.toFixed(2)})`);
-const head = around(screen(state.spirit.x, state.spirit.y, state.spirit.lift + 0.46 * 1.3), 18, lavender);
-check(head >= 40, `the spirit is drawn standing there (${head} lavender pixels of its head)`);
-const start = around(screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2, 0.35 + 0.46 * 1.3), 18, lavender);
+const head = around(screen(state.spirit.x, state.spirit.y, 0.5 * 1.3), 18, violet);
+check(head >= 40, `the spirit is drawn standing there (${head} violet pixels of its head)`);
+const start = around(screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2, 0.5 * 1.3), 18, violet);
 check(start < 5, `and no longer where it started (${start})`);
 if (failures.length > 0) process.exit(1);
