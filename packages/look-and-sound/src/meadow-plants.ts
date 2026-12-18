@@ -3,10 +3,12 @@ import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Ma
 import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
 import { islandEdge } from "./island.ts";
-import { bandedMaterial, bareAt } from "./meadow-stage.ts";
+import { dirtAt } from "@little-forest/meadow/dirt";
 
-// The meadow's plants, drawn in code: a grass tuft in every cell, standing taller where the grass is lusher (and sunk
-// under a puddle), and the flowers, sized and coloured by their stage, each one she sowed in a little mound of dug soil so
+import { bandedMaterial, brownness, groundDrift, wornAt } from "./meadow-stage.ts";
+
+// The meadow's plants, drawn in code: a grass tuft in every cell of green ground, standing taller where the grass is
+// lusher (and sunk under a puddle), and the flowers, sized and coloured by their stage, each one she sowed in a little mound of dug soil so
 // where she planted shows against the grass from the moment the seed goes in, and the wild ones their seed sprouts
 // standing in the grass alone, so what she placed reads as hers. A plant in trouble leans over and fades
 // into its trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
@@ -75,9 +77,11 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
     tuftZ[cell] = Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2;
     tuftTurn[cell]!.setFromAxisAngle(up, random() * Math.PI * 2);
   }
-  // Grass grows only on the land, short of its sandy rim, and off its dirt patches and worn path; elsewhere a tuft
-  // stands at no height at all.
-  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9 && bareAt(tuftX[cell]!, tuftZ[cell]!) < 0.4);
+  // Grass grows only on the land, short of its sandy rim, and off its worn path, and only where the ground is green
+  // (ADR-0032): where its cell's ground has browned as far as the tuft's spot, it stands at no height at all.
+  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9 && wornAt(tuftX[cell]!, tuftZ[cell]!) < 0.4);
+  const tuftDirt = Float32Array.from({ length: cells }, (_, cell) => dirtAt(tuftX[cell]!, tuftZ[cell]!));
+  const tuftDrift = Float32Array.from({ length: cells }, (_, cell) => groundDrift(tuftX[cell]!, tuftZ[cell]!));
   const still = new Quaternion();
   const lean = new Quaternion();
   const sideways = new Vector3(1, 0, -1).normalize();
@@ -92,8 +96,9 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
   function update(state: Meadow, seconds = 0): void {
     let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {
-      const height = !ashore[cell] ? 0 : state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
-      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, ashore[cell] ? scale.set(1, height, 1) : scale.setScalar(0)));
+      const grows = ashore[cell] && brownness(state.ground[cell]!, tuftDirt[cell]!, tuftDrift[cell]!) < 0.5;
+      const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
+      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1) continue;
       cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, 0, Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
       cracked += 1;

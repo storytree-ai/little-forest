@@ -27,11 +27,15 @@ function run(forest: Forest, ticks: number, watch: (tick: number) => void = () =
 }
 
 for (const seed of [1, 2, 7]) {
-  test(`4.1 a balanced seeded run reads stable throughout (seed ${seed})`, () => {
+  test(`4.1 a balanced seeded run she keeps reads stable throughout (seed ${seed})`, () => {
     const forest = createForest(seed);
     const { min } = forest.meadow.glade;
     for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
-    run(forest, 15 * MINUTE, (tick) => assert.equal(forest.health.wobbling, false, `wobbling at ${tick / SECOND} s (${forest.health.health})`));
+    // She keeps it: a spell of rain every couple of minutes, so its ground stays green (ADR-0032).
+    run(forest, 15 * MINUTE, (tick) => {
+      if (tick % (2 * MINUTE) === 0) forest.meadow.startWeather("rain");
+      assert.equal(forest.health.wobbling, false, `wobbling at ${tick / SECOND} s (${forest.health.health})`);
+    });
     assert.ok(forest.bees.count > 0 && forest.rabbits.count > 0, "bees and rabbits came");
     assert.ok(forest.health.health > STEADY_ABOVE + 0.2, `and it reads well (${forest.health.health})`);
   });

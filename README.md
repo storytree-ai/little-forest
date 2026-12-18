@@ -8,6 +8,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 
 - `packages/meadow`: the living meadow, headless: a seeded, data-oriented simulation ticking at a fixed 10 Hz, in
   which grass regrows toward what water and sun let it hold and the flowers she plants grow from seedling to bloom.
+  The ground lives (ADR-0032): each cell's ground stands between brown dirt and lush green, green but for the natural
+  dirt patches (`dirt.ts`) in a fresh forest. Where she taps, the spirit greens a dirt patch's width of ground and its
+  grass. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
+  (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
   Her rain wets a disc of cells and her sun dries and warms one; each cell's water soaks slowly back to its own level.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
@@ -29,7 +33,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   the bees, hovering over the flowers or low,
   drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and
   sniffing under an empty-bowl thought when hungry, the grass painted greener or paler, cell by cell, by its biomass,
-  worn to dirt along the animals' way in and bare in natural dirt patches among the grass, puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
+  worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
+  bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
+  on it), puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
   mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain cloud and the sun, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
   over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
@@ -85,6 +91,10 @@ through the game's `paintAll`), since the painted ground wears no one exact colo
 fixed meadow: rain, then sun, each shown over every quarter of the screen against the clear sky's picture and read in
 the water of every corner of the forest in sight; a tap on the forest under rain still plants and the controls never
 do; and rain kept up spell after spell floods the forest, which soaks away again, slowly, under a clear sky.
+
+`node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
+dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
+the meadow on with no rain and checks the driest corner in sight browns, minute by minute, in both.
 
 `node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left

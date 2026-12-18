@@ -1,7 +1,9 @@
 import { TICK_SECONDS } from "./clock.ts";
+import { dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 
-// The living meadow, headless: a square of cells, each with its grass, soil water and sunlight, and a pool of the
+// The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil water
+// and sunlight, and a pool of the
 // flowers she plants and the ones they seed, each with its health and whether she sowed it. A bloom sets seed, faster the more bees visit it,
 // and its seed sprouts on free, comfortable ground nearby in the glade. Her weather, rain or sun over the whole forest, moves the water; too much or too little of it, held for a
 // while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
@@ -20,6 +22,29 @@ export const GRASS_GROWTH = 0.15;
 // How fast grass above what its ground can hold dies back, per second: slower than it grows, so trouble shows for a
 // minute or so and can be undone.
 export const GRASS_DIEBACK = 0.04;
+
+// The living ground (ADR-0032): each cell's ground is somewhere between brown dirt (0) and lush green (1), and below
+// BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the rabbits
+// find less there. A fresh forest's ground is green but for its dirt patches. Where she taps, the spirit greens a disc
+// this wide (radius, in cells), a dirt patch's width: all green out to GREEN_FULL, less so toward its edge, never
+// browning any of it, its grass lush at once.
+export const GREEN_RADIUS = 2.6;
+export const GREEN_FULL = 1.6;
+// Ground whose water is below GROUND_DRY fades toward brown, at GROUND_FADE a second for each step of water below the
+// line: very, very slowly, so a dry corner browns over minutes (ADR-0008: a slow, reversible system consequence, never
+// her doing). Ground wetter than GROUND_WET (rain kept up, a wet hollow) greens again by itself at GROUND_REGREEN the
+// same way; between the two lines it holds as it is.
+export const GROUND_DRY = 0.5;
+export const GROUND_WET = 0.7;
+export const GROUND_FADE = 1 / 90;
+export const GROUND_REGREEN = 1 / 30;
+// While it rains, all the ground greens a little more by this much a second, wherever its water stands: a spell of
+// rain greens back about what a dry corner loses in a minute or two.
+export const RAIN_GREENING = 1 / 40;
+// How brown a dirt patch starts: brownish, so the patch shows (meadow-stage.ts), but not yet browning past it. Below
+// BROWNING the ground's grass begins to die back, all of it gone by brown.
+export const DIRT_GROUND = 0.8;
+export const BROWNING = 0.8;
 
 // What water and sun suit grass best, and how far either way they still help.
 const WATER_IDEAL = 0.55;
@@ -114,6 +139,7 @@ export interface MeadowOptions {
 export interface Meadow {
   readonly size: number;
   // Per cell, row by row (cell = y * size + x), each 0..1.
+  readonly ground: Float32Array;
   readonly grass: Float32Array;
   readonly water: Float32Array;
   readonly sun: Float32Array;
@@ -146,6 +172,8 @@ export interface Meadow {
   capacity(cell: number): number;
   // Eats grass from the cell at (x, y), never below the floor.
   graze(x: number, y: number, amount: number): void;
+  // Greens the ground in a disc round (x, y), where she tapped.
+  green(x: number, y: number): void;
   // Plants a seedling at (x, y) in cell units; its index, or -1 if off the meadow or the pool is full.
   plant(x: number, y: number): number;
   stage(flower: number): FlowerStage;
@@ -164,6 +192,7 @@ export interface Meadow {
 
 export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }: MeadowOptions = {}): Meadow {
   const cells = size * size;
+  const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
   const water = new Float32Array(cells);
   const sun = new Float32Array(cells);
@@ -183,6 +212,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const flowerSeed = new Float32Array(maxFlowers);
   const flowerSown = new Uint8Array(maxFlowers);
   const bounds = glade(size);
+  const dirt = dirtCells(size);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
   let ticks = 0;
@@ -193,7 +223,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   reset(seed);
 
   // A fresh meadow is patchy: soft waves of wetter and drier, sunnier and shadier ground, the grass part-grown in
-  // each, all drawn from the seed. Nothing grows in it yet: no flower, no warmth, no puddle or cracked ground.
+  // each, all drawn from the seed, its ground green but brown in the dirt patches. Nothing grows in it yet: no flower, no warmth, no puddle or cracked ground.
   function reset(fresh: number): void {
     random = mulberry32(fresh);
     const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
@@ -202,10 +232,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
+        ground[cell] = 1 - (1 - DIRT_GROUND) * dirt[cell]!;
         water[cell] = 0.5 + 0.25 * wave(x, y, 0, 1, 2) + (random() - 0.5) * 0.04;
         restWater[cell] = water[cell]!;
         sun[cell] = 0.6 + 0.2 * wave(x, y, 3, 4, 5) + (random() - 0.5) * 0.04;
-        const grown = 0.55 + 0.4 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
+        const grown = 0.65 + 0.35 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
         grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
       }
     }
@@ -218,8 +249,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   }
 
   function capacity(cell: number): number {
-    return GRASS_FLOOR + (GRASS_MOST - GRASS_FLOOR) * suits(water[cell]!, WATER_IDEAL, WATER_SPAN) * suits(sun[cell]!, SUN_IDEAL, SUN_SPAN);
+    return GRASS_FLOOR + (GRASS_MOST - GRASS_FLOOR) * Math.min(1, ground[cell]! / BROWNING) * suits(water[cell]!, WATER_IDEAL, WATER_SPAN) * suits(sun[cell]!, SUN_IDEAL, SUN_SPAN);
   }
+
 
   function cellAt(x: number, y: number): number {
     return Math.floor(y) * size + Math.floor(x);
@@ -238,6 +270,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       water[cell] = wet + (restWater[cell]! - wet) * WATER_SETTLE * TICK_SECONDS;
       wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + TICK_SECONDS : 0;
       dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + TICK_SECONDS : 0;
+      if (weather === "rain") ground[cell] = Math.min(1, ground[cell]! + RAIN_GREENING * TICK_SECONDS);
+      if (wet < GROUND_DRY) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * TICK_SECONDS);
+      else if (wet > GROUND_WET) ground[cell] = Math.min(1, ground[cell]! + GROUND_REGREEN * (wet - GROUND_WET) * TICK_SECONDS);
       if (wetFor[cell]! >= PUDDLE_AFTER) puddle[cell] = 1;
       else if (wet < PUDDLE_GONE) puddle[cell] = 0;
       if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
@@ -342,6 +377,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
 
   return {
     size,
+    ground,
     grass,
     water,
     sun,
@@ -378,6 +414,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const cell = cellAt(x, y);
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - amount);
     },
+    green(x, y) {
+      disc(x, y, GREEN_RADIUS, (cell, share) => {
+        const away = (1 - share) * 2 * GREEN_RADIUS;
+        ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
+        grass[cell] = Math.max(grass[cell]!, capacity(cell));
+      });
+    },
     plant: (x, y) => add(x, y, 1),
     stage,
     harm: (flower) => flowerHarm[flower] as Harm,
@@ -401,6 +444,24 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   function onMeadow(x: number, y: number): boolean {
     return x >= 0 && y >= 0 && x < size && y < size;
   }
+}
+
+// How much of each cell of a meadow this many cells a side is dirt patch: the most of it found across the cell, so a
+// patch's ground is brown to its edge. The patches never depend on the seed, so it is worked out once for each size.
+const dirtBySize = new Map<number, Float32Array>();
+function dirtCells(size: number): Float32Array {
+  let dirt = dirtBySize.get(size);
+  if (dirt !== undefined) return dirt;
+  dirt = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      let most = 0;
+      for (let j = 0.125; j < 1; j += 0.25) for (let i = 0.125; i < 1; i += 0.25) most = Math.max(most, dirtAt(x + i - size / 2, y + j - size / 2));
+      dirt[y * size + x] = most;
+    }
+  }
+  dirtBySize.set(size, dirt);
+  return dirt;
 }
 
 // How well a level suits growth: 1 at the ideal, falling away to 0 a span either side.

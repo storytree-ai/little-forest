@@ -22,9 +22,11 @@ import {
 } from "three";
 
 import { forestGap } from "@little-forest/animals/gap";
-import { GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { dirtAt } from "@little-forest/meadow/dirt";
+export { dirtAt };
+import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
-import { ISLAND_HALF, islandTopGeometry } from "./island.ts";
+import { islandTopGeometry } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
 // pans or zooms it.
@@ -89,14 +91,15 @@ export interface MeadowStage {
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
-  // green a puddle, blue cracked ground.
+  // green a puddle, blue cracked ground, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
   readonly field: DataTexture;
   // The light ramp the game's toon-shaded live things wear.
   readonly ramp: Texture;
   resize(width: number, height: number): void;
   // Paints each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it,
-  // and as water where it holds a puddle, as baked earth where its ground is cracked.
-  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void;
+  // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
+  // has browned (all green, given no ground).
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
 }
 
 // How lush a cell's grass is, 0 grazed bare to 1 full.
@@ -147,7 +150,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   colour.colorSpace = SRGBColorSpace;
 
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, wornPaths()));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, bareGround()));
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -182,14 +185,14 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   resize(1280, 800);
 
-  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>): void {
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void {
     if (grass.length !== GROUND_CELLS * GROUND_CELLS) throw new RangeError(`the meadow has ${grass.length} cells, the ground ${GROUND_CELLS ** 2}`);
     const data = field.image.data as Uint8Array;
     for (let cell = 0; cell < grass.length; cell += 1) {
       data[cell * 4] = Math.round(greening(grass[cell]!) * 255);
       data[cell * 4 + 1] = puddle?.[cell] === 1 ? 255 : 0;
       data[cell * 4 + 2] = cracked?.[cell] === 1 ? 255 : 0;
-      data[cell * 4 + 3] = 255;
+      data[cell * 4 + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
     }
     field.needsUpdate = true;
   }
@@ -263,56 +266,55 @@ export function wornAt(x: number, z: number): number {
   return worn;
 }
 
-// Natural dirt patches among the grass (ADR-0032 D1): bare brown ground, in the glade and through the forest, that she
-// will green later. Set out once on a jittered grid over the land, a ragged blob at most of its points, so where they
-// lie never depends on the meadow's seed. Each is [x, z, its two reaches in cells, its turn, its edge's phase].
-const DIRT_SPACING = 4.2;
-const DIRT_PATCHES: [number, number, number, number, number, number][] = (() => {
-  let state = 20261217;
-  const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const patches: [number, number, number, number, number, number][] = [];
-  for (let gx = -ISLAND_HALF; gx <= ISLAND_HALF; gx += DIRT_SPACING) {
-    for (let gz = -ISLAND_HALF; gz <= ISLAND_HALF; gz += DIRT_SPACING) {
-      const [x, z, keep] = [gx + random() * DIRT_SPACING, gz + random() * DIRT_SPACING, random()];
-      const reach = 0.7 + random() * 1.1;
-      const [stretch, turn, phase] = [0.6 + random() * 0.8, random() * Math.PI, random() * Math.PI * 2];
-      if (keep < 0.7) patches.push([x, z, reach * stretch, reach / stretch, turn, phase]);
-    }
-  }
-  return patches;
-})();
-// How much a point is dirt patch, 0 grass to 1 bare, in world cells.
-export function dirtAt(x: number, z: number): number {
-  let dirt = 0;
-  for (const [px, pz, rx, rz, turn, phase] of DIRT_PATCHES) {
-    const [dx, dz] = [x - px, z - pz];
-    if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
-    const [u, v] = [dx * Math.cos(turn) + dz * Math.sin(turn), dz * Math.cos(turn) - dx * Math.sin(turn)];
-    const angle = Math.atan2(v / rz, u / rx);
-    // A ragged edge: its reach drifts round it, and in and out along the ground.
-    const ragged = 0.2 * Math.sin(angle * 3 + phase) + 0.1 * Math.sin(angle * 7 + phase * 2) + 0.07 * Math.sin(x * 3.1 + z * 2.3);
-    const edge = Math.min(1, Math.max(0, (1 + ragged - Math.hypot(u / rx, v / rz)) / 0.3));
-    dirt = Math.max(dirt, edge * edge * (3 - 2 * edge));
-  }
-  return dirt;
-}
-
-// How bare the ground is at a point, 0 to 1: worn along the path or a dirt patch.
+// How bare the ground is at a point, 0 to 1, in a fresh forest: worn along the path or a dirt patch.
 export function bareAt(x: number, z: number): number {
   return Math.max(wornAt(x, z), dirtAt(x, z));
 }
 
-// The bare ground, worn paths and dirt patches, as the ground's shader reads it, a texel every eighth of a cell over the
-// meadow.
+// The living ground (ADR-0032). A dirt patch shows as long as its ground is not greened: brownish ground (as the meadow
+// starts its dirt patches) shows the patch's own ragged shape, and green ground past PATCH_GREEN hides it. Ground
+// browning further, below the meadow's BROWNING (where its grass begins to die), goes dirt over the grass by a soft, uneven drift, the drift's highest spots first,
+// so brown spreads in ragged blobs; and greened again, the brown draws back the same way.
+export const PATCH_GREEN = 0.95;
+const DRIFT_LOW = 0.05;
+// Where browning ground goes dirt first: its drift, 0 to BROWNING, in world cells.
+export function groundDrift(x: number, z: number): number {
+  const wave = 0.5 + 0.22 * Math.sin(x * 1.13 + z * 0.71 + 0.3) + 0.16 * Math.sin(z * 1.91 - x * 0.83 + 1.7) + 0.12 * Math.sin(x * 2.9 - z * 2.3 + 0.4);
+  return DRIFT_LOW + (BROWNING - DRIFT_LOW) * wave;
+}
+// How brown a point is drawn, 0 to 1, where its ground stands at this shade, given how much it is dirt patch and its
+// drift: none on lush green ground, all of it once the ground is brown, soft edges between. The shader's own sum, in JS.
+const BROWN_EDGE = 0.1;
+export function brownness(ground: number, dirt: number, drift: number): number {
+  const patch = smooth((dirt - 0.15) / 0.7) * smooth((PATCH_GREEN - ground) / (PATCH_GREEN - BROWNING - 0.05));
+  return Math.max(patch, smooth((drift - ground) / BROWN_EDGE));
+}
+export function groundBrown(ground: number, x: number, z: number): number {
+  return brownness(ground, dirtAt(x, z), groundDrift(x, z));
+}
+function smooth(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: red the worn path,
+// green the dirt patches, blue the drift browning ground goes dirt by.
 const PATH_TEXELS = 8;
-function wornPaths(): DataTexture {
+function bareGround(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
   const half = GROUND_CELLS / 2;
-  const data = new Uint8Array(side * side);
+  const data = new Uint8Array(side * side * 4);
   for (let row = 0; row < side; row += 1) {
-    for (let column = 0; column < side; column += 1) data[row * side + column] = Math.round(bareAt((column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half) * 255);
+    for (let column = 0; column < side; column += 1) {
+      const [x, z] = [(column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half];
+      const texel = (row * side + column) * 4;
+      data[texel] = Math.round(wornAt(x, z) * 255);
+      data[texel + 1] = Math.round(dirtAt(x, z) * 255);
+      data[texel + 2] = Math.round(groundDrift(x, z) * 255);
+      data[texel + 3] = 255;
+    }
   }
-  const texture = new DataTexture(data, side, side, RedFormat);
+  const texture = new DataTexture(data, side, side, RGBAFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
@@ -320,7 +322,8 @@ function wornPaths(): DataTexture {
 }
 
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
-// by the meadow's field (smoothly, as the field is sampled between cells), bare dirt along the paths and in its patches,
+// by the meadow's field (smoothly, as the field is sampled between cells), bare dirt along the paths and wherever its
+// ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
 function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
@@ -369,7 +372,13 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float lush = field.r;
         // Grazed or dried, the grass pales to straw but keeps its strokes.
         vec3 grass = mix(groundStraw * paintLuma, paint, lush);
-        float bare = smoothstep(0.15, 0.85, texture2D(groundPaths, meadowUv).r + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.2);
+        vec3 bareGround = texture2D(groundPaths, meadowUv).rgb;
+        float jitter = paintLuma - ${PAINT_LUMA.toFixed(4)};
+        float bare = smoothstep(0.15, 0.85, bareGround.r + jitter * 1.2);
+        // The living ground: a dirt patch shows until its ground is greened; browning ground goes dirt where its drift
+        // stands above how green it is. Their edges are broken up by the strokes.
+        float dirtPatch = smoothstep(0.15, 0.85, bareGround.g + jitter * 1.2) * (1.0 - smoothstep(${(BROWNING + 0.05).toFixed(2)}, ${PATCH_GREEN.toFixed(2)}, field.a));
+        bare = max(bare, max(dirtPatch, smoothstep(field.a, field.a + ${BROWN_EDGE.toFixed(2)}, bareGround.b + jitter * 0.5)));
         grass = mix(grass, groundDirt * paintLuma, bare * 0.9);
         // The rim's sand, its inner edge broken up by the strokes.
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
