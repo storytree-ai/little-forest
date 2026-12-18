@@ -28,7 +28,7 @@ test("the meadow's boulders and stone heaps stand where the game's camera sees t
     const where = `the ${rock.id} at cell (${rock.x.toFixed(1)}, ${rock.y.toFixed(1)}), on screen at (${cx.toFixed(0)}, ${cy.toFixed(0)})`;
     if (cx < CLEAR_PX || cx > WIDTH - CLEAR_PX || cy < CLEAR_PX || cy > HEIGHT * (1 - BOTTOM_STRIP) - CLEAR_PX) problems.push(`${where} is off her screen`);
     const reach = TRAY_REACH_PX + CLEAR_PX;
-    if (buttons.some((button) => cx > button.x - reach && cy > button.y - reach && cy < button.y + button.height + reach)) problems.push(`${where} is under the tray`);
+    if (buttons.some((button) => cx > button.x - reach && cx < button.x + button.width + reach && cy > button.y - reach && cy < button.y + button.height + reach)) problems.push(`${where} is under the tray`);
   }
   assert.deepEqual(problems, []);
   const heaps = rocks.filter((rock) => rock.kind === "stone-heap").length;
