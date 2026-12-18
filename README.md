@@ -45,8 +45,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that floats to the tap and plants on free ground, or makes what she planted
-  wiggle. A picture-only tray of seed, rain and sun sits flush against the right edge (buttons about 2.5 cm); a tool
-  she chooses rains or shines where the spirit lands, and goes back to seed after 10 s idle. No tap ever removes or
+  wiggle. Picture-only weather controls, rain and sun, sit flush into the top-left corner (buttons about 2.5 cm); a tap
+  on one brings a spell of that weather to the whole forest, and a tap anywhere else always plants. No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge. Bees come
@@ -78,10 +78,10 @@ stands at the last tap.
 ground checks below read each cell's green between the same frame painted all lush and all bare (`ground-seen.ts`,
 through the game's `paintAll`), since the painted ground wears no one exact colour.
 
-`node packages/tablet/seen-weather.ts docs/seen/weather` plays a scripted flood and a scripted drought through the tray
-on the same fixed meadow, moves the meadow on, and checks the pictures against the game's state: every puddle and
-cracked cell on screen against the meadow's puddle and cracked arrays (and those against its water), every plant losing
-health showing its harm's colour and every healthy one not, and the drowned and dried gone at the end.
+`node packages/tablet/seen-weather.ts docs/seen/weather` taps the weather controls in the top-left corner on the same
+fixed meadow: rain, then sun, each shown over every quarter of the screen against the clear sky's picture and read in
+the water of every corner of the forest in sight; a tap on the forest under rain still plants and the controls never
+do; and rain kept up spell after spell floods the forest, which soaks away again, slowly, under a clear sky.
 
 `node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left
@@ -119,7 +119,7 @@ CPU throttled 4x and 6x), recorded. She taps eight times and the spirit floats t
 what she planted; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
 headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun weakens and
 a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then rain, sun, a flood
-and a drought through the tray, the live game hidden and shown against its tick counter, and the target and headroom
+and a drought over the whole forest from the weather controls, the live game hidden and shown against its tick counter, and the target and headroom
 crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
 
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the

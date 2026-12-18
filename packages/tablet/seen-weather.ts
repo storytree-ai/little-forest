@@ -1,13 +1,10 @@
-// Rain and sun as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and plays a
-// scripted flood and a scripted drought through Chrome's touch input. It plants seedlings in two spots and one more
-// well away, chooses rain from the tray and rains on the first spot again and again, chooses sun and shines on the
-// second again and again, then moves the meadow on (window.littleForest.advance) so the water is held there a while.
-// It screenshots the rain falling, the sun shining, the warning (puddle and cracked ground, plants drooping and
-// wilting) with the ground alone beside it, and the end. It checks the pictures against the game's own state: every
-// puddle cell and only those shows water and every cracked cell and only those shows baked earth, cell by cell
-// against the meadow's puddle and cracked arrays (themselves held against its water array); a plant losing health
-// shows its harm's colour and a healthy one does not; the drowned and the dried are gone at the end and the one in
-// good ground is not; the tray shows rain, then sun, as chosen, and seed again once left idle.
+// Whole-forest weather as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and
+// plays it through Chrome's touch input. It shoots the forest under a clear sky with the weather controls in the
+// top-left corner; taps rain there and shoots the rain falling, then moves the meadow on a spell
+// (window.littleForest.advance) and reads the water risen in every corner of the forest in sight, not one spot; taps sun
+// and does the same for the sun's warmth and drying; taps the forest under rain and sees a seed planted, the controls
+// never planting; and keeps the rain up spell after spell until the forest floods, then leaves it to soak away. It
+// checks the pictures against the clear sky's, quarter by quarter of the screen: rain and sun change every quarter.
 //
 //   node packages/tablet/seen-weather.ts [out dir] [chrome path]
 //
@@ -18,16 +15,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
-import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
-import { islandEdge, RIM_CELLS } from "@little-forest/look-and-sound/island";
-import { buildMeadowStage, GROUND_CELLS } from "@little-forest/look-and-sound/meadow-stage";
-import { CRACK_BELOW, CRACK_GONE, DROWNING, MEADOW_SIZE, PUDDLE_ABOVE, PUDDLE_GONE, WILTING } from "@little-forest/meadow/meadow";
+import { createAim } from "@little-forest/hands/aim";
+import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { createMeadow, SPELL_SECONDS, SPELL_WATER } from "@little-forest/meadow/meadow";
+import { TICK_HZ } from "@little-forest/meadow/clock";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
+const SPELL = SPELL_SECONDS * TICK_HZ;
 const out = process.argv[2] ?? ".";
 const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
 
@@ -44,7 +42,7 @@ const touch = await page.context().newCDPSession(page);
 await page.goto(`${url}?seed=7&ticks=60`);
 // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
 await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
-await page.waitForTimeout(500);
+await page.waitForTimeout(800);
 
 type Point = { x: number; y: number };
 async function tap(at: Point, settle = 2200): Promise<void> {
@@ -53,30 +51,18 @@ async function tap(at: Point, settle = 2200): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.tool);
-interface Seen {
-  water: number[];
-  puddle: number[];
-  cracked: number[];
-  flowers: { x: number; y: number; health: number; harm: number }[];
-}
-const state = (): Promise<Seen> =>
-  page.evaluate(() => {
-    const { meadow } = (window as unknown as { littleForest: { meadow: import("@little-forest/meadow/meadow").Meadow } }).littleForest;
-    return {
-      water: Array.from(meadow.water),
-      puddle: Array.from(meadow.puddle),
-      cracked: Array.from(meadow.cracked),
-      flowers: Array.from({ length: meadow.flowerCount }, (_, k) => ({ x: meadow.flowerX[k]!, y: meadow.flowerY[k]!, health: meadow.flowerHealth[k]!, harm: meadow.harm(k) })),
-    };
-  });
+type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void };
+const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
+const lit = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.weather ?? "none");
+const water = () => game<number[]>("Array.from(g.meadow.water)");
 const advance = async (ticks: number): Promise<void> => {
-  await page.evaluate((n) => (window as unknown as { littleForest: { advance(n: number): void } }).littleForest.advance(n), ticks);
+  await page.evaluate((n) => (window as unknown as { littleForest: Game }).littleForest.advance(n), ticks);
   await page.waitForTimeout(300);
 };
-const showPlants = async (shown: boolean): Promise<void> => {
-  await page.evaluate((on) => (window as unknown as { littleForest: { showPlants(on: boolean): void } }).littleForest.showPlants(on), shown);
-  await page.waitForTimeout(300);
+const shot = async (name: string): Promise<Buffer> => {
+  const png = await page.screenshot();
+  writeFileSync(path.join(out, `weather-${name}.png`), png);
+  return png;
 };
 
 const failures: string[] = [];
@@ -85,57 +71,86 @@ const check = (ok: boolean, said: string) => {
   if (!ok) failures.push(said);
 };
 
-// Where the tray's buttons are, as the game lays them out.
-const [, rainButton, sunButton] = createTray().layout(WIDTH, HEIGHT).map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
-// Rain and sun fall just above the seedlings on screen, so the spirit, standing where it acted, hides none of them.
-const FLOOD = { x: 420, y: 300 };
-const DROUGHT = { x: 830, y: 300 };
-const GOOD = { x: 620, y: 600 };
-for (const at of [
-  { x: FLOOD.x - 50, y: FLOOD.y + 45 },
-  { x: FLOOD.x + 50, y: FLOOD.y + 65 },
-  { x: DROUGHT.x - 50, y: DROUGHT.y + 45 },
-  { x: DROUGHT.x + 50, y: DROUGHT.y + 65 },
-  GOOD,
-])
-  await tap(at);
-const planted = (await state()).flowers.length;
-check(planted === 5, `five seedlings planted (${planted})`);
+// The cells of the forest in sight: the middle and a point well into each corner of the screen.
+const stage = buildMeadowStage();
+stage.resize(WIDTH, HEIGHT);
+stage.camera.updateMatrixWorld();
+const aim = createAim(stage.camera, createMeadow({ seed: 7 }));
+const SIGHTS: Point[] = [
+  { x: 640, y: 400 },
+  { x: 260, y: 260 },
+  { x: 1100, y: 160 },
+  { x: 160, y: 700 },
+  { x: 1120, y: 680 },
+];
+const cells = SIGHTS.map((at) => {
+  const cell = aim(at.x, at.y, WIDTH, HEIGHT)!;
+  return Math.floor(cell.y) * 48 + Math.floor(cell.x);
+});
 
-await tap(rainButton!, 300);
-check((await chosen()) === "rain", "the tray shows rain chosen");
-for (let k = 0; k < 4; k += 1) await tap(FLOOD);
-await tap(FLOOD, 1300);
-const raining = await page.screenshot();
-writeFileSync(path.join(out, "weather-raining.png"), raining);
+// The controls: two pictures in the top-left corner, nothing lit under a clear sky.
+const [rainButton, sunButton] = createTray().layout(WIDTH, HEIGHT).map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
+const boxes = await page.evaluate(() =>
+  Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"), (el) => ({ weather: el.dataset.weather, ...el.getBoundingClientRect().toJSON() })),
+);
+check(boxes.length === 2 && boxes.every((b) => b.top === 0 && b.left < WIDTH / 4), `two weather controls, in the top-left corner (${JSON.stringify(boxes.map((b) => [b.weather, b.left, b.top]))})`);
+check((await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-tool]").length)) === 0, "and nothing else on the page to steer by");
+check((await lit()) === "none", "under a clear sky, neither is lit");
+const clear = await shot("clear");
+
+// Rain, over the whole forest.
+let before = await water();
+await tap(rainButton!, 1500);
+check((await lit()) === "rain", "a tap on rain lights it");
+check((await game<string>("g.meadow.weather")) === "rain", "and it rains over the forest");
+const raining = await shot("raining");
+await advance(SPELL);
+let after = await water();
+check(cells.every((cell) => after[cell]! > before[cell]! + SPELL_WATER * 0.5), `a spell of rain wets the forest everywhere in sight (${cells.map((c) => `${before[c]!.toFixed(2)}→${after[c]!.toFixed(2)}`).join(", ")})`);
+check((await game<string>("g.meadow.weather")) === "clear", "then the sky clears");
+await page.waitForTimeout(1200);
+check((await lit()) === "none", "and the rain control goes back to rest");
+
+// Sun, over the whole forest.
+before = await water();
+await tap(sunButton!, 1500);
+check((await lit()) === "sun", "a tap on sun lights it");
+const shining = await shot("shining");
+await advance(SPELL);
+after = await water();
+check(cells.every((cell) => after[cell]! < before[cell]! - SPELL_WATER * 0.5), `a spell of sun dries the forest everywhere in sight (${cells.map((c) => `${before[c]!.toFixed(2)}→${after[c]!.toFixed(2)}`).join(", ")})`);
+await page.waitForTimeout(1200);
+
+// A tap on the forest still plants, rain or no rain; the controls never plant.
+const flowers = () => game<number>("g.meadow.flowerCount");
+const planted = await flowers();
+await tap(rainButton!, 400);
+await tap(sunButton!, 400);
+await tap(rainButton!, 400);
+check((await flowers()) === planted, "taps on the controls plant nothing");
+await tap({ x: 600, y: 520 });
+await tap({ x: 760, y: 470 });
+check((await flowers()) === planted + 2, `a tap on the forest, in the rain, still plants (${planted} to ${await flowers()})`);
+await shot("planting-in-rain");
+
+// Rain kept up spell after spell floods the forest; left alone, it soaks away again, slowly.
+const puddles = () => game<number>("Array.from(g.meadow.puddle).filter((p) => p === 1).length");
+let spells = 0;
+while ((await puddles()) < 400 && spells < 12) {
+  await tap(rainButton!, 200);
+  await advance(SPELL);
+  spells += 1;
+}
 await page.waitForTimeout(1500);
-await tap(sunButton!, 300);
-check((await chosen()) === "sun", "the tray shows sun chosen");
-for (let k = 0; k < 4; k += 1) await tap(DROUGHT);
-await tap(DROUGHT, 1300);
-writeFileSync(path.join(out, "weather-shining.png"), await page.screenshot());
-const lastUse = Date.now();
-// The sun's moment passes before the meadow moves on, so its warm light lies on nothing being checked.
-await page.waitForTimeout(2000);
-
-// Fifteen seconds of the meadow on: long enough for puddles to form and the ground to crack, and the plants there to
-// start drooping and wilting, not long enough for any to die.
-await advance(150);
-const warned = await state();
-const warning = await page.screenshot();
-writeFileSync(path.join(out, "weather-warning.png"), warning);
-await showPlants(false);
-const groundOnly = await page.screenshot();
-writeFileSync(path.join(out, "weather-warning-ground.png"), groundOnly);
-await showPlants(true);
-
-// Forty more seconds: the drowned and the dried are gone.
-await advance(400);
-const ended = await state();
-const end = await page.screenshot();
-writeFileSync(path.join(out, "weather-end.png"), end);
-await page.waitForTimeout(Math.max(0, 10_500 - (Date.now() - lastUse)));
-check((await chosen()) === "seed", "left idle, the tray is back to seed");
+const flooded = await puddles();
+check(flooded >= 400 && spells >= 3, `kept up for ${spells} spells, rain floods the forest (${flooded} puddle cells)`);
+await shot("flooded");
+await advance(600);
+const soaking = await puddles();
+await advance(2400);
+const left = await puddles();
+check(soaking > flooded / 4 && left < flooded / 4, `left alone under a clear sky it soaks away, slowly: ${flooded} puddle cells, ${soaking} a minute on, ${left} after five`);
+await shot("soaked-away");
 
 const decode = (png: Buffer) =>
   page.evaluate(async (data) => {
@@ -145,80 +160,25 @@ const decode = (png: Buffer) =>
     context.drawImage(bitmap, 0, 0);
     return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
   }, png.toString("base64"));
-const [ground, plants, last] = [await decode(groundOnly), await decode(warning), await decode(end)];
+const [sky, rain, sun] = [await decode(clear), await decode(raining), await decode(shining)];
 await browser.close();
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
 
-const stage = buildMeadowStage();
-stage.resize(WIDTH, HEIGHT);
-stage.camera.updateMatrixWorld();
-const screen = (x: number, y: number, lift = 0): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
-  return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
-};
-type Rgb = [number, number, number];
-const pixel = (pixels: number[], x: number, y: number): Rgb => {
-  const at = (Math.round(y) * WIDTH + Math.round(x)) * 4;
-  return [pixels[at]!, pixels[at + 1]!, pixels[at + 2]!];
-};
-// Water is blue; baked earth pale, warm and bright; the drowning violet; the dried autumn brown.
-const water = ([r, g, b]: Rgb) => b > g + 15 && g > r + 15;
-const baked = ([r, g, b]: Rgb) => r + g + b > 580 && b < g && b > 0.66 * r;
-const violet = ([r, g, b]: Rgb) => b > r + 15 && r > g + 5;
-const rust = ([r, g, b]: Rgb) => r > 70 && g < 0.47 * r && b < 0.35 * r;
-
-// The game's own state holds together: a puddle stands only on water held high, cracks only on water held low.
-const puddles = warned.puddle.flatMap((p, cell) => (p === 1 ? [cell] : []));
-const cracks = warned.cracked.flatMap((c, cell) => (c === 1 ? [cell] : []));
-check(puddles.length >= 3 && cracks.length >= 3, `the flood made puddles (${puddles.length} cells) and the drought cracked ground (${cracks.length} cells)`);
-check(puddles.every((cell) => warned.water[cell]! >= PUDDLE_GONE), `every puddle stands on high water (above ${PUDDLE_GONE}; it forms above ${PUDDLE_ABOVE})`);
-check(cracks.every((cell) => warned.water[cell]! <= CRACK_GONE), `every crack on low water (below ${CRACK_GONE}; it forms below ${CRACK_BELOW})`);
-
-// Each visible ground cell, at its middle (where the ground's field holds the cell's own state, not a blend with its
-// neighbours'), against its puddle and cracked state; off the island's rim.
-const counts = { puddle: [0, 0], cracked: [0, 0], other: [0, 0] };
-for (let j = 0; j < GROUND_CELLS; j += 1) {
-  for (let i = 0; i < GROUND_CELLS; i += 1) {
-    const cell = j * GROUND_CELLS + i;
-    if (islandEdge(i + 0.5 - MEADOW_SIZE / 2, j + 0.5 - MEADOW_SIZE / 2) > -RIM_CELLS - 0.5) continue;
-    for (const [u, v] of [[0.5, 0.5]] as const) {
-      const p = screen(i + u, j + v);
-      if (p.x < 2 || p.y < 2 || p.x >= WIDTH - 2 || p.y >= HEIGHT - 2) continue;
-      const seen = pixel(ground, p.x, p.y);
-      if (warned.puddle[cell] === 1) counts.puddle = [counts.puddle[0]! + (water(seen) ? 1 : 0), counts.puddle[1]! + 1];
-      else if (warned.cracked[cell] === 1) counts.cracked = [counts.cracked[0]! + (baked(seen) ? 1 : 0), counts.cracked[1]! + 1];
-      else counts.other = [counts.other[0]! + (water(seen) || baked(seen) ? 1 : 0), counts.other[1]! + 1];
+// How many pixels in each quarter of the screen (below the controls) differ from the clear sky's.
+function changed(pixels: number[]): number[] {
+  const quarters = [0, 0, 0, 0];
+  for (let y = 120; y < HEIGHT; y += 2) {
+    for (let x = 0; x < WIDTH; x += 2) {
+      const at = (y * WIDTH + x) * 4;
+      const off = Math.abs(pixels[at]! - sky[at]!) + Math.abs(pixels[at + 1]! - sky[at + 1]!) + Math.abs(pixels[at + 2]! - sky[at + 2]!);
+      if (off > 40) quarters[(y < HEIGHT / 2 ? 0 : 2) + (x < WIDTH / 2 ? 0 : 1)]! += 1;
     }
   }
+  return quarters;
 }
-check(counts.puddle[1]! > 0 && counts.puddle[0] === counts.puddle[1], `every puddle cell on screen shows water (${counts.puddle[0]} of ${counts.puddle[1]} points)`);
-check(counts.cracked[1]! > 0 && counts.cracked[0] === counts.cracked[1], `every cracked cell on screen shows baked earth (${counts.cracked[0]} of ${counts.cracked[1]} points)`);
-check(counts.other[0] === 0, `no other cell shows either (${counts.other[0]} of ${counts.other[1]} points)`);
-
-// Each plant, in a box around it, against its health and harm.
-function tinted(pixels: number[], x: number, y: number, test: (rgb: Rgb) => boolean): number {
-  const p = screen(x, y, 0.2);
-  let count = 0;
-  for (let py = Math.round(p.y - 30); py <= p.y + 30; py += 1) for (let px = Math.round(p.x - 30); px <= p.x + 30; px += 1) if (test(pixel(pixels, px, py))) count += 1;
-  return count;
-}
-const byHarm = { [DROWNING]: violet, [WILTING]: rust } as Record<number, (rgb: Rgb) => boolean>;
-warned.flowers.forEach((flower, k) => {
-  const showing = { violet: tinted(plants, flower.x, flower.y, violet), rust: tinted(plants, flower.x, flower.y, rust) };
-  const at = `plant ${k + 1} (health ${flower.health.toFixed(2)}, harm ${flower.harm})`;
-  if (flower.health === 1) check(showing.violet < 3 && showing.rust < 3, `${at} is healthy and shows neither harm (${showing.violet}, ${showing.rust} pixels)`);
-  else {
-    check(flower.health < 0.8 && flower.health > 0, `${at} is losing health and still alive`);
-    const own = tinted(plants, flower.x, flower.y, byHarm[flower.harm]!);
-    check(own >= 15, `${at} shows ${flower.harm === DROWNING ? "drooping, soggy violet" : "wilting, dry autumn brown"} (${own} pixels)`);
-  }
-});
-const drowned = warned.flowers.filter((f) => f.harm === DROWNING).length;
-const wilted = warned.flowers.filter((f) => f.harm === WILTING).length;
-check(drowned >= 1 && wilted >= 1, `the flood drowns ${drowned} and the drought wilts ${wilted}`);
-check(ended.flowers.length === warned.flowers.length - drowned - wilted, `at the end they are gone and the rest stand (${ended.flowers.length})`);
-check(ended.flowers.every((f) => f.health === 1), "the ones left are healthy");
-const gone = warned.flowers.filter((f) => f.harm !== 0);
-check(gone.every((f) => tinted(last, f.x, f.y, (rgb) => violet(rgb) || rust(rgb)) === 0), "and nothing of the drowned or dried still shows");
+const rainy = changed(rain);
+const sunny = changed(sun);
+check(rainy.every((n) => n > 300), `the rain shows in every quarter of the screen (${rainy.join(", ")} changed points)`);
+check(sunny.every((n) => n > 2000), `the sun's warmth shows in every quarter of the screen (${sunny.join(", ")} changed points)`);
 if (failures.length > 0) process.exit(1);

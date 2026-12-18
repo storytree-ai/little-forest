@@ -10,7 +10,7 @@ import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 import { buildEmblemTree, EMBLEM_AT, emblemPose, CLUMPS, CROWN_RADIUS, CROWN_HEIGHT } from "./emblem-tree.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
-// The tray runs down the right edge, its buttons this wide (hands' BUTTON_PX).
+// The weather controls sit side by side in the top-left corner, their buttons this wide (hands' BUTTON_PX).
 const TRAY_PX = 100;
 const levels = [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0];
 // A colour's channels as seen on screen.
@@ -49,7 +49,7 @@ test("4.1 a balanced tree sways gently; a wobbling one hangs still and heavy", (
   assert.ok(sway(0.2) < sway(1) / 2);
 });
 
-test("4.1 the tree stands in plain sight at the edge of the meadow, clear of the gap, the animals' way through it and the tray", () => {
+test("4.1 the tree stands in plain sight at the edge of the meadow, clear of the gap, the animals' way through it and the weather controls", () => {
   const stage = buildMeadowStage();
   stage.resize(1280, 800);
   stage.camera.updateMatrixWorld();
@@ -64,7 +64,7 @@ test("4.1 the tree stands in plain sight at the edge of the meadow, clear of the
   const across = CROWN_RADIUS * Math.SQRT1_2;
   const radius = Math.abs(screen(EMBLEM_AT.x - half + across, CROWN_HEIGHT, EMBLEM_AT.y - half - across).x - crown.x) * 1.15;
   assert.ok(crown.x - radius > 0 && crown.y - radius > 0 && root.y < 800, `on screen (crown at ${Math.round(crown.x)}, ${Math.round(crown.y)}, ${Math.round(radius)} px across)`);
-  assert.ok(crown.x + radius < 1280 - TRAY_PX - 40, "clear of the tray");
+  assert.ok(crown.x - radius > 2 * TRAY_PX + 40 || crown.y - radius > TRAY_PX + 40, "clear of the weather controls in the top-left corner");
   const gap = forestGap(MEADOW_SIZE);
   for (let along = 0; along <= 1; along += 0.1) {
     const x = gap.outsideX + (gap.x + 2 - gap.outsideX) * along;

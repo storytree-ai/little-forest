@@ -11,6 +11,8 @@ import {
   PUDDLE_ABOVE,
   RAIN_RADIUS,
   SHINE_RADIUS,
+  SPELL_SECONDS,
+  SPELL_WATER,
   WILTING,
   type Meadow,
 } from "./meadow.ts";
@@ -212,4 +214,62 @@ test("a fresh meadow has no puddles or cracked ground", () => {
     assert.equal(meadow.puddle.reduce((a, b) => a + b, 0), 0);
     assert.equal(meadow.cracked.reduce((a, b) => a + b, 0), 0);
   }
+});
+
+test("rain from the weather controls falls on the whole forest for a spell, then the sky clears", () => {
+  const meadow = evenMeadow(0.4);
+  const corner = cell(meadow, 0, 0);
+  const middle = cell(meadow, 8, 8);
+  const far = cell(meadow, 15, 15);
+  const held = meadow.capacity(corner);
+  assert.equal(meadow.weather, "clear");
+  meadow.startWeather("rain");
+  assert.equal(meadow.weather, "rain");
+  run(meadow, SPELL_SECONDS * SECOND - 1);
+  assert.equal(meadow.weather, "rain", "it rains for the whole spell");
+  for (const at of [corner, middle, far]) assert.ok(meadow.water[at]! > 0.4 + SPELL_WATER * 0.8, `every cell is wetter, the corners too (${meadow.water[at]})`);
+  assert.ok(Math.abs(meadow.water[corner]! - meadow.water[middle]!) < 1e-6, "and evenly: no spot of hers is singled out");
+  assert.ok(meadow.capacity(corner) > held, "the wetter ground can hold more grass everywhere");
+  run(meadow, 1);
+  assert.equal(meadow.weather, "clear", "then the sky clears");
+  const after = meadow.water[corner]!;
+  run(meadow, SECOND);
+  assert.ok(meadow.water[corner]! < after, "and the forest slowly soaks back to its own level");
+});
+
+test("sun from the weather controls dries and warms the whole forest for a spell", () => {
+  const meadow = evenMeadow(0.55);
+  meadow.startWeather("sun");
+  run(meadow, SECOND);
+  for (const [x, y] of [[0, 0], [8, 8], [15, 3]] as const) assert.ok(meadow.warmth[cell(meadow, x, y)]! > 0, `warm at (${x}, ${y})`);
+  run(meadow, SPELL_SECONDS * SECOND - SECOND);
+  for (const [x, y] of [[0, 0], [8, 8], [15, 3]] as const) assert.ok(meadow.water[cell(meadow, x, y)]! < 0.55 - SPELL_WATER * 0.8, `dry at (${x}, ${y})`);
+  assert.equal(meadow.weather, "clear");
+});
+
+test("choosing the weather again keeps it going; the other one takes over; starting over clears the sky", () => {
+  const meadow = evenMeadow(0.4);
+  meadow.startWeather("rain");
+  run(meadow, (SPELL_SECONDS - 1) * SECOND);
+  meadow.startWeather("rain");
+  run(meadow, 2 * SECOND);
+  assert.equal(meadow.weather, "rain", "a second tap keeps it raining");
+  meadow.startWeather("sun");
+  assert.equal(meadow.weather, "sun", "sun takes over from rain");
+  const wet = meadow.water[0]!;
+  run(meadow, SECOND);
+  assert.ok(meadow.water[0]! < wet, "and dries the forest");
+  meadow.reset(1);
+  assert.equal(meadow.weather, "clear");
+});
+
+test("too much rain floods the forest slowly and visibly, and it soaks away again once the sky clears", () => {
+  const meadow = evenMeadow(0.55);
+  const spells = ticksUntil(meadow, () => {
+    if (meadow.weather === "clear") meadow.startWeather("rain");
+    return meadow.puddle.every((wet) => wet === 1);
+  });
+  assert.ok(spells > 3 * SPELL_SECONDS * SECOND, `not from one shower: kept raining, the whole forest puddles (${(spells / SECOND).toFixed(0)} s)`);
+  const dried = ticksUntil(meadow, () => meadow.weather === "clear" && meadow.puddle.every((wet) => wet === 0));
+  assert.ok(dried > 10 * SECOND && dried < Infinity, `left alone, the puddles soak away, slowly (${(dried / SECOND).toFixed(0)} s)`);
 });

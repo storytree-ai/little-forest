@@ -118,8 +118,8 @@ const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.s
 const thumps = createCues(HUNGRY_RABBIT);
 let heardTick = -1;
 
-// Her hands: a tap, read forgivingly, on the tray chooses seed, rain or sun; on the meadow it sends the spirit floating
-// there to plant (or make what she planted wiggle), to rain or to shine.
+// Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
+// forest; anywhere else it sends the spirit floating there to plant (or make what she planted wiggle).
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -134,15 +134,6 @@ const play = createPlay(
   (flower) => {
     drawn = -1;
     sound.plant(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
-  },
-  (tool, x, y) => {
-    if (tool === "rain") {
-      weather.rain(x, y, seconds());
-      sound.rain(view(x, y).x);
-    } else {
-      weather.shine(x, y, seconds());
-      sound.sun(view(x, y).x);
-    }
   },
 );
 const tray = createTray();
@@ -167,10 +158,19 @@ const reader = createTapReader(
     resting,
     () => startOverButton(window.innerWidth, window.innerHeight),
     restart,
-    trayFirst(tray, (x, y, tool) => {
-      const target = aim(x, y, window.innerWidth, window.innerHeight);
-      if (target !== undefined) play.tap(target, tool);
-    }),
+    trayFirst(
+      tray,
+      (chosen) => {
+        meadow.startWeather(chosen);
+        // The weather is everywhere, so it is heard from the whole screen, not one side.
+        if (chosen === "rain") sound.rain(0);
+        else sound.sun(0);
+      },
+      (x, y) => {
+        const target = aim(x, y, window.innerWidth, window.innerHeight);
+        if (target !== undefined) play.tap(target);
+      },
+    ),
   ),
   window.innerHeight,
 );
@@ -292,7 +292,7 @@ function draw(alpha = 1): void {
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now);
   kinds.tick(now);
-  weather.update(now);
+  weather.update(now, meadow.weather);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const dusk = Math.max(health.dusk, 1 - dawn);
@@ -313,7 +313,7 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting());
-  trayView.show(tray.tool(performance.now()));
+  trayView.show(meadow.weather);
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
