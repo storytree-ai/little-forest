@@ -174,3 +174,22 @@ test("a tap on the forest still plants, whatever the weather", () => {
   assert.deepEqual(h.reacted, [0], "a tap on what she planted still makes it react");
   assert.equal(h.meadow.flowerCount, 2);
 });
+
+test("ADR-0032 where she taps, the spirit greens the brown ground as it plants; a tap on her plant greens there too", () => {
+  const h = hands();
+  h.meadow.ground.fill(0);
+  h.tap(640, 400);
+  const there = Math.floor(h.spirit.y) * MEADOW_SIZE + Math.floor(h.spirit.x);
+  assert.equal(h.meadow.ground[there], 1, "the brown patch she tapped is green");
+  assert.equal(h.meadow.ground[2 * MEADOW_SIZE + 2], 0, "and the ground far off is still brown");
+  h.meadow.ground.fill(0);
+  const flower = h.screen(h.meadow.flowerX[0]!, h.meadow.flowerY[0]!);
+  h.tap(flower.x, flower.y);
+  assert.equal(h.meadow.ground[there], 1, "a tap on what she planted greens round it again");
+
+  // Before the spirit gets there, nothing has changed.
+  h.meadow.ground.fill(0);
+  const [rain] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
+  assert.ok(h.meadow.ground.every((ground) => ground === 0), "a weather control greens nothing by itself");
+});

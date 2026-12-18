@@ -162,9 +162,27 @@ test("ADR-0032 D1 no grass tuft stands on a dirt patch or the worn path, and one
     if (islandEdge(position.x, position.z) > -1) continue;
     const bare = bareAt(position.x, position.z);
     if (bare > 0.5) (onDirt += 1), assert.equal(scale.y, 0, `no tuft on the dirt at ${position.x.toFixed(1)}, ${position.z.toFixed(1)}`);
-    if (bare < 0.05) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the grass");
+    if (bare < 0.05 && meadow.ground[cell]! > 0.9) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the green ground");
   }
   assert.ok(onDirt > 20 && onGrass > 500, `dirt (${onDirt}) and grass (${onGrass}) both`);
+});
+
+test("ADR-0032 grass tufts grow on the ground she greens and go as it browns", () => {
+  const meadow = createMeadow({ seed: 2 });
+  const plants = buildMeadowPlants(meadow);
+  const standing = () => Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y > 0);
+  meadow.ground.fill(0);
+  plants.update(meadow);
+  assert.equal(standing().filter(Boolean).length, 0, "no tuft on ground gone brown");
+  const [x, y] = [20.5, 22.5];
+  meadow.green(x, y);
+  plants.update(meadow);
+  const cell = Math.floor(y) * meadow.size + Math.floor(x);
+  assert.ok(standing()[cell], "a tuft stands where she greened it");
+  meadow.ground.fill(1);
+  plants.update(meadow);
+  const ashore = standing().filter(Boolean).length;
+  assert.ok(ashore > meadow.grass.length / 2, `and on all the land once it is green (${ashore})`);
 });
 
 test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks", () => {

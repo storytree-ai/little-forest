@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import { forestGap } from "@little-forest/animals/gap";
+import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
 import {
@@ -13,6 +14,7 @@ import {
   dirtAt,
   ELEVATION_DEGREES,
   greening,
+  groundBrown,
   GROUND_CELLS,
   grassColour,
   PUDDLE_COLOUR,
@@ -129,6 +131,7 @@ test("the land holds the glade, the gap's way and the forest round it, stays wit
   for (let x = min - 3; x <= max + 3; x += 0.5) for (let y = min - 3; y <= max + 3; y += 0.5) assert.ok(islandEdge(x - half, y - half) < -0.5, `(${x}, ${y}) is well inside the land`);
   assert.ok(islandEdge(gap.outsideX - 1 - half, gap.outsideY - half) < -0.5, "beyond the gap is still land");
   assert.ok(ISLAND_HALF < half, "the field the ground is tinted by covers all of it");
+  assert.equal(DIRT_HALF, ISLAND_HALF, "the dirt patches are set out over all the land");
   assert.ok(islandEdge(half, half) > 0 && islandEdge(-half, -half) > 0, "the meadow's far corners are past the edge");
   // Not a ruled square: how far the edge stands from the middle drifts along it.
   const reach = Array.from({ length: 72 }, (_, k) => {
@@ -268,4 +271,33 @@ test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by ce
   assert.ok(PUDDLE_COLOUR.b > PUDDLE_COLOUR.g && PUDDLE_COLOUR.g > PUDDLE_COLOUR.r, "water is blue");
   const palest = grassColour(GRASS_FLOOR);
   assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
+});
+
+test("ADR-0032 the ground wears its life: green where the meadow's ground is green, brown dirt where it is brown, smoothly, the dirt patches browning first", () => {
+  const meadow = createMeadow({ seed: 5 });
+  meadow.ground[4 * GROUND_CELLS + 9] = 0.25;
+  const stage = buildMeadowStage();
+  stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
+  const field = stage.field.image.data as Uint8Array;
+  for (let cell = 0; cell < GROUND_CELLS * GROUND_CELLS; cell += 1) assert.ok(Math.abs(field[cell * 4 + 3]! / 255 - meadow.ground[cell]!) <= 1 / 255 + 1e-6, `cell ${cell} holds its ground`);
+  stage.paintGrass(meadow.grass);
+  assert.ok((stage.field.image.data as Uint8Array).every((value, k) => k % 4 !== 3 || value === 255), "given no ground, it is all green");
+
+  // Every point of the land, an eighth of a cell at a time, and how brown it is drawn at one shade of ground.
+  const half = GROUND_CELLS / 2;
+  const points: [number, number][] = [];
+  for (let z = -half + 0.0625; z < half; z += 0.125) for (let x = -half + 0.0625; x < half; x += 0.125) points.push([x, z]);
+  const brownShare = (ground: number, among = points): number => among.filter(([x, z]) => groundBrown(ground, x, z) > 0.5).length / among.length;
+  assert.equal(brownShare(1), 0, "lush green ground shows no dirt at all");
+  assert.equal(brownShare(0), 1, "ground gone brown is dirt all over");
+  const shares = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].map((ground) => brownShare(ground));
+  for (let k = 1; k < shares.length; k += 1) assert.ok(shares[k]! >= shares[k - 1]!, "the browner the ground, the more dirt shows");
+  for (let k = 1; k < shares.length; k += 1) assert.ok(shares[k]! - shares[k - 1]! < 0.35, `and it spreads, not all at once (${shares.map((s) => s.toFixed(2)).join(", ")})`);
+  const patches = points.filter(([x, z]) => dirtAt(x, z) > 0.9);
+  const between = points.filter(([x, z]) => dirtAt(x, z) === 0);
+  assert.ok(brownShare(0.5, patches) > brownShare(0.5, between) + 0.3, "the dirt patches go brown first");
+  // A browning cell's dirt grows in ragged blobs, not as a square: along a line through it the brown comes and goes.
+  let changes = 0;
+  for (let x = -half; x < half; x += 0.125) if ((groundBrown(0.55, x, 3.1) > 0.5) !== (groundBrown(0.55, x + 0.125, 3.1) > 0.5)) changes += 1;
+  assert.ok(changes > 6, `brown and green come and go along a line (${changes} changes)`);
 });

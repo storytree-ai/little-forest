@@ -316,7 +316,7 @@ function draw(alpha = 1): void {
   trayView.show(meadow.weather);
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
-    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked);
+    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
     else stage.paintGrass(everywhere);
     plants.update(meadow, now);
     drawn = meadow.ticks;

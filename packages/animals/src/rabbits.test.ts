@@ -26,9 +26,10 @@ import {
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// A comfortable meadow the game's size, its grass grown lush.
+// A comfortable meadow the game's size, its ground all green and its grass grown lush.
 function lushMeadow(seed = 7): Meadow {
   const meadow = createMeadow({ seed });
+  meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);

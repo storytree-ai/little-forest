@@ -78,7 +78,8 @@ const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
 
-const seen = groundAgainstGrass(shots, WIDTH, HEIGHT, stage.camera, meadow.grass);
+// Ground browned to dirt (ADR-0032) is not grass: only the cells of green ground are checked.
+const seen = groundAgainstGrass(shots, WIDTH, HEIGHT, stage.camera, meadow.grass, (cell) => meadow.ground[cell]! < 0.98);
 console.log(
   `seed ${SEED}, ${TICKS} ticks: ${seen.checked} on-screen cells checked, ${seen.within} (${((100 * seen.within) / seen.checked).toFixed(1)}%) as green as their grass within ${GREENING_TOLERANCE}, the furthest ${seen.worst.toFixed(3)} off`,
 );

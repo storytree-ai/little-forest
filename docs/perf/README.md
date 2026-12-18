@@ -38,6 +38,12 @@ Every contract holds:
 - The meadow ticks 10.0 times a second in every run.
 - Both crowds held their full count from the start of each measurement to its end.
 
+With the living ground (increment_882e6c062d9a, 2026-12-18): each cell's ground in the meadow's tick, the ground's
+shader reading it with a second bare-ground texture, and the tufts hidden on brown ground. Measured back to back
+with main on a box loaded by other work (load average about 20), at 4x and 6x: every contract held on both. Main read a
+work mean of 8.3 to 13.9 ms, this branch 3.5 to 11.6 ms; the load, not the change, sets these numbers, so the table
+above stands as the quiet box's reading.
+
 The worst frame of the main thread's work (9.8 ms at p95, 100:600 at 6x; 9.6 before the wider forest, 6.1 before the
 shadow pass) still leaves most of a 33.4 ms frame free.
 Frame times come from each animation frame's own timestamp. An earlier run timed them with `performance.now()` at the

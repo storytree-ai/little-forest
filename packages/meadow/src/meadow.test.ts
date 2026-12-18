@@ -10,9 +10,11 @@ function run(meadow: Meadow, ticks: number): void {
   for (let t = 0; t < ticks; t += 1) meadow.tick();
 }
 
-// A meadow whose every cell has the same water and sun, so a test can name what the ground can hold.
+// A meadow whose every cell has the same water and sun, its ground all green, so a test can name what the ground can
+// hold.
 function evenMeadow(water: number, sun: number, grass: number): Meadow {
   const meadow = createMeadow({ seed: 1, size: 8 });
+  meadow.ground.fill(1);
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);
@@ -46,7 +48,8 @@ test("2.1 grass grows logistically toward its capacity and settles", () => {
   const shaded = evenMeadow(0.55, 0.05, GRASS_FLOOR);
   assert.ok(dry.capacity(0) < capacity / 2, "dry ground holds less grass");
   assert.ok(shaded.capacity(0) < capacity / 2, "ground without sun holds less grass");
-  run(dry, 3 * MINUTE);
+  // Dry ground browns too (ground.test.ts); held green here, to see the grass alone.
+  for (let t = 0; t < 3 * MINUTE; t += 1) dry.tick(), dry.ground.fill(1);
   assert.ok(Math.abs(dry.grass[0]! - dry.capacity(0)) < 0.02, "dry ground settles at its lower capacity");
 
   // Losses run slower than gains, so trouble shows for a while and can be undone.
@@ -54,6 +57,7 @@ test("2.1 grass grows logistically toward its capacity and settles", () => {
     let ticks = 0;
     while (!done(meadow.grass[0]!) && ticks < 10 * MINUTE) {
       meadow.tick();
+      meadow.ground.fill(1);
       ticks += 1;
     }
     return ticks;
@@ -81,6 +85,9 @@ test("2.3 grass never falls below its floor, so bare ground regrows", () => {
 
   meadow.water.fill(0.55);
   meadow.sun.fill(0.6);
+  // The dry minute browned the ground a little, and the dirt patches are brown: she greens it all.
+  for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) meadow.green(x + 0.5, y + 0.5);
+  meadow.grass.fill(GRASS_FLOOR);
   run(meadow, MINUTE);
   for (const grass of meadow.grass) assert.ok(grass > 0.6, `and greens again when the rain comes (${grass})`);
 });
