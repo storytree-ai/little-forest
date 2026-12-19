@@ -195,13 +195,15 @@ test("ADR-0013 a tap within a grown shrub or tree's spread makes it react: no se
   play.choose("plant");
   const tree = meadow.plant(20.5, 20.5, TREE);
   meadow.flowerGrowth[tree] = 1;
-  const off = (FREE_RADIUS + PLANT_SPREAD[TREE]) / 2;
+  // Inside the grown tree's spread, and just outside the free radius round a fresh sprout (a tree grows small, ADR-0038
+  // D3, so its spread may be the narrower of the two).
+  const off = Math.max(FREE_RADIUS, PLANT_SPREAD[TREE]) - 0.05;
   play.tap({ x: 20.5 + off, y: 20.5, flower: -1 });
   for (let frame = 0; frame < 4 * 60; frame += 1) spirit.step(1 / 60);
   assert.deepEqual(reacted, [tree], `${off.toFixed(2)} cells from a grown tree's root is inside it`);
   assert.equal(meadow.flowerCount, 1);
   const sapling = meadow.plant(30.5, 20.5, TREE);
-  play.tap({ x: 30.5 + off, y: 20.5, flower: -1 });
+  play.tap({ x: 30.5 + FREE_RADIUS + 0.05, y: 20.5, flower: -1 });
   for (let frame = 0; frame < 4 * 60; frame += 1) spirit.step(1 / 60);
   assert.equal(meadow.flowerCount, 3, "beside a fresh sprout there is still room");
   assert.deepEqual(reacted, [tree]);

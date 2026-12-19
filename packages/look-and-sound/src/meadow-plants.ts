@@ -34,9 +34,11 @@ export const PLANT_STATES: Record<PlantKind, readonly [string, string, string]> 
 };
 // A flower in bloom opens in one of the flower asset's three colourways, its own for good.
 export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
-// How much bigger than its asset each kind is drawn: her flower and shrub stand out over the grass and beside the
-// rabbits, not lost in it; the tree at its own size.
-const DRAWN: Record<PlantKind, number> = { [FLOWER]: 2, [SHRUB]: 1.3, [TREE]: 1 };
+// How much bigger than its asset each kind is drawn, stage by stage: her flower stands out over the grass, not lost in
+// it; her first sprouts show over their mound of dug soil; and full grown, a shrub stands a little over a flower and a
+// tree, a little over half its asset's size, clearly under the standing pines (ADR-0038 D3), so a green patch full of
+// them still reads tidy. Each kind's footprint (meadow.ts, PLANT_SPREAD) is its grown crown's.
+const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56] };
 // How much of its first stage's height a plant shows the moment the seed goes in, though never less than SPROUT_LEAST
 // cells (a little over the mound of dug soil it stands in, 0.15 tall), so her sprout shows at once.
 export const FIRST_SPROUT = 0.5;
@@ -111,10 +113,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       meshes.push(mesh);
       growing.add(mesh);
     }
-    heights[kind] = PLANT_STATES[kind].map((state) => {
+    heights[kind] = PLANT_STATES[kind].map((state, stage) => {
       const geometry = meshes[stageMesh.get(`${art}/${state}`)!]!.geometry;
       geometry.computeBoundingBox();
-      return geometry.boundingBox!.max.y * DRAWN[kind];
+      return geometry.boundingBox!.max.y * DRAWN[kind][stage]!;
     }) as [number, number, number];
   }
   const meshOf = (flower: number, kind: PlantKind, stage: number): number => {
@@ -189,7 +191,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       mesh.count += 1;
       drawnMesh[flower] = which;
       drawnIndex[flower] = index;
-      const stageHeight = heights[kind][stage] / DRAWN[kind];
+      const stageHeight = heights[kind][stage] / DRAWN[kind][stage]!;
       const grown = grownHeight(state.flowerGrowth[flower]!, heights[kind]) / (stageHeight > 0 ? stageHeight : 1);
       at.set(state.flowerX[flower]! - size / 2, 0, state.flowerY[flower]! - size / 2);
       const since = seconds - wiggledAt[flower]!;
