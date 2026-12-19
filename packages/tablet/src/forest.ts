@@ -17,16 +17,18 @@ export interface Forest {
   restart(): void;
 }
 
-// How big the pools are: the game's own sizes unless the performance harness asks for a crowd.
+// How big the pools are: the game's own sizes unless the performance harness asks for a crowd; and whether the land's
+// own water comes (the stream and the rain's pools), always in the game, which a test of something else may leave out.
 export interface ForestSizes {
   maxFlowers?: number;
   bees?: number;
   rabbits?: number;
+  landWater?: boolean;
 }
 
 export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   let seed = first;
-  const meadow = createMeadow({ seed, maxFlowers: sizes.maxFlowers });
+  const meadow = createMeadow({ seed, maxFlowers: sizes.maxFlowers, landWater: sizes.landWater });
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
   const bees = createBees(meadow, { seed, most: sizes.bees });
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });

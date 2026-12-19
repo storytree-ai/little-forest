@@ -1,4 +1,5 @@
 import { glade, type Footprint } from "@little-forest/meadow/meadow";
+import { PLANT_CLEAR, streamIn, waterDistance } from "@little-forest/meadow/water";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
@@ -141,7 +142,8 @@ export function sceneryPieces(size: number): SceneryPiece[] {
 }
 
 // Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, out from under the
-// emblem tree, and its footprint, at the most its size can be, clear of what already stands.
+// emblem tree, and its footprint, at the most its size can be, clear of the stream (as the water keeps clear of a
+// plant) and of what already stands.
 function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], kind: SceneryKind): boolean {
   const { min, max } = glade(size);
   const half = size / 2;
@@ -149,6 +151,7 @@ function fits(size: number, x: number, y: number, clear: number, pieces: readonl
   if (x > min - clear && x < max + clear && y > min - clear && y < max + clear) return false;
   if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) < CROWN_RADIUS + 0.9) return false;
   const radius = FOOTPRINT[kind] * MOST_SCALE;
+  if (waterDistance([streamIn(size)], x, y) < radius + PLANT_CLEAR) return false;
   return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + radius);
 }
 

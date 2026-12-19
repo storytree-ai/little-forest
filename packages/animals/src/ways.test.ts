@@ -14,8 +14,10 @@ import { createWays } from "./ways.ts";
 
 const MINUTE = 60 * TICK_HZ;
 
+// A lush meadow, its green growing nothing by itself, so only what the test sets stands in it, and without the land's
+// own stream and pools, so only the water it makes.
 function lushMeadow(seed = 7): Meadow {
-  const meadow = createMeadow({ seed });
+  const meadow = createMeadow({ seed, growing: false, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -36,7 +38,7 @@ function inside(meadow: Meadow, x: number, y: number): string | undefined {
     if (kind === FLOWER) continue;
     if (Math.hypot(meadow.flowerX[plant]! - x, meadow.flowerY[plant]! - y) < PLANT_SPREAD[kind]) return `a ${kind === TREE ? "tree" : "shrub"} at (${meadow.flowerX[plant]!.toFixed(2)}, ${meadow.flowerY[plant]!.toFixed(2)})`;
   }
-  if (meadow.waters.length > 0 && waterDistance(meadow.waters, x, y) < 0) return "the water";
+  if (waterDistance(meadow.allWater, x, y) < 0) return "the water";
   return undefined;
 }
 

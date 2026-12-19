@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
 import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
-import { waterDistance, type WaterBody } from "@little-forest/meadow/water";
+import { waterDistance } from "@little-forest/meadow/water";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
@@ -159,15 +159,14 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const clump = new Quaternion();
   const tint = new Color();
 
-  // Which tufts stand in the water she made, worked out again only when it changes.
+  // Which tufts stand in the water (the stream, hers and the rain's pools), worked out again only when it changes.
   const drowned = new Uint8Array(cells);
-  let watered: WaterBody | undefined;
-  let waterCount = 0;
+  let watered = -1;
 
   function update(state: Meadow, seconds = 0): void {
-    if (state.waters.length !== waterCount || state.waters.at(-1) !== watered) {
-      [waterCount, watered] = [state.waters.length, state.waters.at(-1)];
-      for (let cell = 0; cell < cells; cell += 1) drowned[cell] = waterCount > 0 && waterDistance(state.waters, tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2) < 0.05 ? 1 : 0;
+    if (state.waterChanges !== watered) {
+      watered = state.waterChanges;
+      for (let cell = 0; cell < cells; cell += 1) drowned[cell] = waterDistance(state.allWater, tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2) < 0.05 ? 1 : 0;
     }
     let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
 import { dirtAt } from "./dirt.ts";
-import { BROWNING, createMeadow, DIRT_GROUND, GREEN_RADIUS, GROUND_DRY, GROUND_WET, type Meadow } from "./meadow.ts";
+import { BROWNING, createMeadow, DIRT_GROUND, GREEN_RADIUS, GROUND_DRY, GROUND_WET, STREAM_GREEN, type Meadow } from "./meadow.ts";
+import { waterDistance } from "./water.ts";
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -13,7 +14,7 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A meadow whose every cell rests at the same water, in good sun, its ground all one shade.
 function evenGround(water: number, ground: number): Meadow {
-  const meadow = createMeadow({ seed: 1, size: 8 });
+  const meadow = createMeadow({ seed: 1, size: 8, landWater: false });
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);
@@ -32,7 +33,7 @@ test("ADR-0032 the living ground: a fresh forest's dirt patches are brown, even 
       const ground = meadow.ground[y * meadow.size + x]!;
       assert.ok(ground >= 0 && ground <= 1);
       const patch = dirtAt(x + 0.5 - half, y + 0.5 - half);
-      if (patch > 0.9 && Math.hypot(x + 0.5 - half, y + 0.5 - half) > GREEN_RADIUS) assert.ok(ground < BROWNING / 2, `a dirt patch is brown, not green (${ground.toFixed(2)})`), (dirt += 1);
+      if (patch > 0.9 && Math.hypot(x + 0.5 - half, y + 0.5 - half) > GREEN_RADIUS && waterDistance([meadow.stream!], x + 0.5, y + 0.5) > STREAM_GREEN) assert.ok(ground < BROWNING / 2, `a dirt patch is brown, not green (${ground.toFixed(2)})`), (dirt += 1);
     }
   }
   assert.ok(dirt > 20, `several cells of dirt patch (${dirt})`);

@@ -85,7 +85,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
       const kind = meadow.flowerKind[plant] as PlantKind;
       if (kind === SHRUB || kind === TREE) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
     }
-    for (const body of meadow.waters) {
+    for (const body of meadow.allWater) {
       let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
       for (let k = 0; k + 1 < body.points.length; k += 2) {
         [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];

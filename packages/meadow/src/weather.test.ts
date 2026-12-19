@@ -26,7 +26,7 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A meadow whose every cell has the same water (and soaks back to it) and the same sun.
 function evenMeadow(water: number, sun = 0.6, size = 16): Meadow {
-  const meadow = createMeadow({ seed: 1, size });
+  const meadow = createMeadow({ seed: 1, size, landWater: false });
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);

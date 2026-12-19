@@ -19,10 +19,10 @@ function keep(forest: Forest, pond = true): void {
   if (pond) forest.meadow.makeWater(min + 3, max - 2.5);
 }
 
-// A forest she has kept so, grown three minutes: bees and rabbits have come (with no pond, the rabbits came and went
-// again, thirsty).
+// A forest she has kept so, grown three minutes: bees and rabbits have come (with no pond, and without the land's own
+// stream and pools either, the rabbits came and went again, thirsty).
 function settled(seed: number, pond = true): Forest {
-  const forest = createForest(seed);
+  const forest = createForest(seed, { landWater: pond });
   keep(forest, pond);
   for (let tick = 0; tick < 3 * MINUTE; tick += 1) forest.tick();
   return forest;
@@ -107,7 +107,7 @@ test("4.2 starting over gives a fresh meadow from the next seed: nothing she pla
   run(forest, 4 * MINUTE);
   assert.equal(forest.health.collapsed, true);
   forest.restart();
-  const fresh = createMeadow({ seed: 6 });
+  const fresh = createMeadow({ seed: 6, landWater: false });
   assert.equal(forest.seed, 6);
   assert.equal(forest.meadow.flowerCount, 0);
   assert.equal(forest.bees.count, 0);

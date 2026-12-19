@@ -164,7 +164,8 @@ test("4.2 the meadow collapses only after it has been bare and empty of animals 
 });
 
 test("4.2 the health a fresh forest starts from reads calm, and the game's forest health folds a reading each tick", () => {
-  const meadow = createMeadow({ seed: 7 });
+  // Without the stream, which keeps green round it in any drought.
+  const meadow = createMeadow({ seed: 7, landWater: false });
   const health = createForestHealth();
   health.read(meadow, none, none);
   assert.equal(health.wobbling, false);
