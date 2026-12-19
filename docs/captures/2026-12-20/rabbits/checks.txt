@@ -1,0 +1,14 @@
+ok   a fresh forest left a minute draws no rabbit
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.evaluate: TypeError: g.meadow.makeWater is not a function
+    at eval (eval at <anonymous> (eval at evaluate (:302:30)), <anonymous>:3:34)
+    at eval (eval at evaluate (:302:30), <anonymous>:1:46)
+    at UtilityScript.evaluate (<anonymous>:304:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at game (/home/mickh/code/little-forest/.claude/worktrees/increment-ab6418b4bcf6-e51674/packages/tablet/seen-rabbits.ts:66:8)
+    at /home/mickh/code/little-forest/.claude/worktrees/increment-ab6418b4bcf6-e51674/packages/tablet/seen-rabbits.ts:192:14
+
+Node.js v24.24.0

@@ -1,0 +1,20 @@
+ok   desktop: the stream runs into view (9 of its points)
+ok   from past the left edge of her screen
+ok   green round the stream (100% of the ground beside it)
+ok   no pools yet
+ok   the stream shows blue on screen (0.442 blue's share)
+ok   the rain has stopped
+ok   rain pooled in the low ground in view (5 pooled cells in view, 50 in all)
+ok   the water stays thin (3.7% of the land)
+ok   a pool shows blue where there was ground (0.260 → 0.459)
+ok   three minutes on, the pools are smaller but still there (50 → 30 cells)
+ok   -tablet: the stream runs into view (9 of its points)
+ok   from past the left edge of her screen
+ok   green round the stream (100% of the ground beside it)
+ok   no pools yet
+ok   the stream shows blue on screen (0.442 blue's share)
+ok   the rain has stopped
+ok   rain pooled in the low ground in view (5 pooled cells in view, 50 in all)
+ok   the water stays thin (3.7% of the land)
+ok   a pool shows blue where there was ground (0.260 → 0.459)
+ok   three minutes on, the pools are smaller but still there (50 → 30 cells)

@@ -1,0 +1,6 @@
+FAIL rabbits about (0)
+ok   the spirit stands where it was sent
+ok   the spirit is on its way, running (25.10, 24.47)
+FAIL rabbits about (0)-tablet
+ok   the spirit stands where it was sent-tablet
+ok   the spirit is on its way, running-tablet (24.91, 24.55)
