@@ -69,7 +69,7 @@ test("the spirit is one flat shade, a shadow: unlit, no vertex colours, no light
   for (const pose of SPIRIT_POSES) {
     const material = spirit.poses[pose].material as MeshBasicMaterial;
     assert.ok(material instanceof MeshBasicMaterial, `${pose}: unlit, so no light bands it`);
-    assert.equal(material.vertexColors, false, `${pose}: its eyes, cheeks and sprout fall into the silhouette`);
+    assert.equal(material.vertexColors, false, `${pose}: its eyes and cheeks fall into the silhouette`);
     assert.equal(`#${material.color.getHexString()}`, palette["spirit-shadow"], `${pose}: in the spirit's shadow colour`);
     assert.equal(material.side, DoubleSide);
   }
@@ -168,6 +168,32 @@ test("the forest spirit is a thin, almost-2D shadow of a little girl in the spir
       const thin = pose === "stand" ? size.x : size.z;
       assert.ok(thin < size.y * 0.15, `${tool} ${pose}: a thin cut-out (${thin.toFixed(3)} thick, ${size.y.toFixed(3)} tall)`);
       if (pose !== "stand") assert.ok(size.x > size.y * 0.4, `${tool} ${pose}: side on, mid-stride (${size.x.toFixed(3)} long)`);
+    }
+  }
+});
+
+test("ADR-0038 D1 the spirit's outline is a small girl's, its crown round: no leaf or anything horn-like rising from her head, in both tools", async () => {
+  const leaf = new Color(palette["spirit-leaf"]);
+  for (const tool of ["blender", "sculta"] as const) {
+    const kinds = await assetKinds(tool);
+    for (const pose of record.states) {
+      const geometry = kinds.geometry(SPIRIT_KIND, pose, () => new BoxGeometry());
+      const colour = geometry.getAttribute("color");
+      for (let i = 0; i < colour.count; i++) {
+        const apart = Math.abs(colour.getX(i) - leaf.r) + Math.abs(colour.getY(i) - leaf.g) + Math.abs(colour.getZ(i) - leaf.b);
+        assert.ok(apart > 0.02, `${tool} ${pose}: no leaf sprout at her crown`);
+      }
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      const height = box.max.y - box.min.y;
+      // The top of her, across the cut-out's plane: along Z standing (it faces +X), along X side on.
+      const position = geometry.getAttribute("position");
+      const crown: number[] = [];
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) > box.max.y - height * 0.05) crown.push(pose === "stand" ? position.getZ(i) : position.getX(i));
+      }
+      const wide = Math.max(...crown) - Math.min(...crown);
+      assert.ok(wide > height * 0.15, `${tool} ${pose}: the top of her is a round head, not a point (${(wide / height).toFixed(2)} of her height across)`);
     }
   }
 });

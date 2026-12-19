@@ -140,8 +140,8 @@ export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: n
   return { group, poses, shadow, place };
 }
 
-// The placeholder while there is no accepted asset, in every pose: the first, round ghost, about 0.75 cells tall, its
-// feet at the origin, facing the camera.
+// The placeholder while there is no accepted asset, in every pose: the first, round ghost, about 0.6 cells tall, its
+// feet at the origin, facing the camera, nothing on its crown (ADR-0038 D1).
 export function spiritGeometry(): BufferGeometry {
   const toward = (AZIMUTH_DEGREES * Math.PI) / 180;
   const face = new Vector3(Math.sin(toward), 0, Math.cos(toward));
@@ -155,9 +155,6 @@ export function spiritGeometry(): BufferGeometry {
     // Rosy cheeks and two dark eyes, turned toward the camera.
     ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.065, 0.47, 0.021), "#2b2b33")),
     ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.1, 0.41, 0.024), "#f6b8b0")),
-    // A leaf sprouting from its crown, the forest it tends.
-    coloured(new ConeGeometry(0.07, 0.22, 4, 1).scale(1, 1, 0.35).rotateZ(-0.5).translate(0.05, 0.69, 0), "#5fb547"),
-    coloured(new ConeGeometry(0.012, 0.1, 3, 1).translate(0, 0.62, 0), "#4f8f2f"),
   ];
   return mergeGeometries(parts)!;
 }

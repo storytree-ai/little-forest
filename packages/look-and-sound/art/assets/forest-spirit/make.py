@@ -1,7 +1,8 @@
 # The forest spirit: the player's little child-form spirit, who runs to where she taps and acts there.
 # A thin, almost-2D cartoon shadow of a little girl (ADR-0032 D7): a flat cut-out in the dusky violet spirit-shadow, a
 # big round head with pigtails (a ponytail side on), a little A-line dress, thin arms and legs. Big white cartoon eyes, each with a dark
-# pupil and a shine, keep it a friendly child she finds at a glance; a small leaf at its crown keeps it the forest's.
+# pupil and a shine, keep it a friendly child she finds at a glance. Nothing rises from the crown (ADR-0038 D1): her
+# pigtails and ponytail hang low beside and behind her round head, so its top reads as a girl's, never a horn.
 # Four states: "stand", facing the camera (thin along X, its eyes on its +X face), and a three-frame run seen side on
 # (thin along Y, its eyes on both flat sides at the front of its head): "run-a" striding, "run-b" passing, "run-c" in
 # flight. The game shows one state at a time, turns the cut-out to face the camera and plays the run as it goes.
@@ -72,24 +73,19 @@ class Figure:
             for u, v in self.cheeks:
                 m.detail("cheek", self.place(u, v, face * (THIN + 0.003)), self._flat(0.018, 0.012, 0.004), "cheek-blush", subdivisions=1)
         m.paint()
-        return m.finish(sway=self.sway)
+        return m.finish()
 
     def _flat(self, ru, rv, rw):
         """A detail's radii: across the plane, up it, and toward the camera, in Blender's axes."""
         return (rw, ru, rv) if not self.side_on else (ru, rw, rv)
 
-    @staticmethod
-    def sway(part, point):
-        # Only the leaf stirs; the run is the game's, frame by frame.
-        return 0.6 if part.name == "leaf" else 0.0
-
 
 def stand():
     f = Figure("stand", side_on=False)
     f.blob("head", (0, 0.565), (0.13, 0.122))
+    # A pigtail hanging each side of her head, below its widest, falling outward a little.
     for k in (1, -1):
-        f.blob(f"bunch{'lr'[k < 0]}", (k * 0.15, 0.54), (0.042, 0.07), -k * 20)
-    f.blob("leaf", (0.02, 0.715), (0.028, 0.05), 25, "spirit-leaf")
+        f.blob(f"bunch{'lr'[k < 0]}", (k * 0.145, 0.475), (0.04, 0.08), -k * 15)
     f.blob("neck", (0, 0.435), (0.03, 0.03))
     f.blob("chest", (0, 0.375), (0.068, 0.07))
     f.blob("skirt", (0, 0.295), (0.095, 0.07))
@@ -109,9 +105,8 @@ def runner(name, legs, arms, tail):
     """A side-on running pose: the body leaning into the run, its legs and arms through their joints."""
     f = Figure(name, side_on=True)
     f.blob("head", (0.06, 0.56), (0.122, 0.122))
-    f.blob("tail", tail[0], (0.04, 0.075), tail[1])
-    f.blob("nose", (0.178, 0.545), (0.022, 0.018))
-    f.blob("leaf", (0.07, 0.71), (0.028, 0.05), 20, "spirit-leaf")
+    # Her ponytail, tied at the back of her head and falling behind her, swung by the run.
+    f.blob("tail", tail[0], (0.04, 0.08), tail[1])
     f.blob("neck", (0.035, 0.43), (0.03, 0.03))
     f.blob("chest", (0.025, 0.37), (0.06, 0.072), 12)
     f.blob("skirt", (0.0, 0.295), (0.085, 0.07), 8)
@@ -136,21 +131,21 @@ STATES = {
         "run-a",
         legs=[[HIP, (0.085, 0.145), (0.15, 0.035)], [HIP, (-0.07, 0.15), (-0.165, 0.095)]],
         arms=[[SHOULDER, (0.1, 0.345), (0.155, 0.39)], [SHOULDER, (-0.035, 0.335), (-0.1, 0.3)]],
-        tail=((-0.115, 0.55), -100),
+        tail=((-0.09, 0.51), -55),
     ),
     # Passing: the standing leg under her, the other knee coming through, its heel high behind; arms close.
     "run-b": runner(
         "run-b",
         legs=[[HIP, (0.02, 0.14), (-0.005, 0.03)], [HIP, (0.075, 0.18), (0.0, 0.12)]],
         arms=[[SHOULDER, (0.06, 0.33), (0.115, 0.355)], [SHOULDER, (-0.01, 0.33), (-0.06, 0.29)]],
-        tail=((-0.1, 0.52), -140),
+        tail=((-0.075, 0.49), -30),
     ),
     # In flight: the front knee high and reaching, the back leg kicked up behind, arms wide.
     "run-c": runner(
         "run-c",
         legs=[[HIP, (0.11, 0.2), (0.125, 0.085)], [HIP, (-0.06, 0.14), (-0.175, 0.17)]],
         arms=[[SHOULDER, (0.095, 0.36), (0.16, 0.43)], [SHOULDER, (-0.04, 0.34), (-0.115, 0.285)]],
-        tail=((-0.12, 0.585), -75),
+        tail=((-0.1, 0.525), -65),
     ),
 }
 
