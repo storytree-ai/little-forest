@@ -87,7 +87,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const edge = forestEdge(MEADOW_SIZE);
-const [rainButton, sunButton] = createTray()
+const [rainButton, sunButton, , plantButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -170,6 +170,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const { min } = createMeadow({ seed: 7 }).glade;
     const cells = Array.from({ length: 8 }, (_, k) => [min + 2.5 + (k % 4) * 2, min + 2.5 + Math.floor(k / 4) * 3] as const);
     const taps = cells.map(([x, y]) => screen(x, y));
+    // Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
+    await tap(plantButton!, 500);
     const startAt = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     await tap(taps[0]!, 0);
     await page.waitForTimeout(300 * profile.throttle ** 0.5);
@@ -192,8 +194,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.waitForTimeout(500);
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
-    const controls = await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-weather]").length);
-    check(1, controls === 2, `nothing on the page to steer by: the only controls are the two weather pictures (${controls})`);
+    const controls = await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-weather], [data-action]").length);
+    check(1, controls === 5, `nothing on the page to steer by: the only controls are the two weather pictures and her three actions (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 

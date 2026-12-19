@@ -50,11 +50,11 @@ function run(spirit: ForestSpirit, from: { x: number; y: number; t: number }, dx
   return poses;
 }
 
-test("2.2 the forest spirit is drawn through the art seam in its four poses, code-drawn figures standing in while it has no asset", async () => {
+test("2.2 the forest spirit is drawn through the art seam in its poses, code-drawn figures standing in while it has no asset", async () => {
   const kinds = await loadArtKinds([]);
   const ramp = buildMeadowStage().ramp;
   const spirit = buildForestSpirit(kinds, ramp, 48);
-  assert.deepEqual([...SPIRIT_POSES], ["stand", "run-a", "run-b", "run-c"]);
+  assert.deepEqual([...SPIRIT_POSES], ["stand", "run-a", "run-b", "run-c", "kneel", "dig", "scoop", "pat"]);
   for (const pose of SPIRIT_POSES) {
     const mesh = spirit.poses[pose];
     assert.ok(mesh instanceof InstancedMesh);
@@ -147,7 +147,7 @@ test("the forest spirit is a thin, almost-2D shadow of a little girl in the spir
       const c = new Color(palette[name]);
       return Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < 0.02;
     }) ?? `unnamed ${r.toFixed(3)},${g.toFixed(3)},${b.toFixed(3)}`;
-  assert.deepEqual(record.states, ["stand", "run-a", "run-b", "run-c"]);
+  assert.deepEqual(record.states, [...SPIRIT_POSES]);
   for (const tool of ["blender", "sculta"] as const) {
     const kinds = await assetKinds(tool);
     for (const pose of record.states) {
@@ -164,10 +164,14 @@ test("the forest spirit is a thin, almost-2D shadow of a little girl in the spir
       assert.ok(corners.has("shine") && corners.has("eye-dark"), `${tool} ${pose}: white eyes with dark pupils`);
       geometry.computeBoundingBox();
       const size = geometry.boundingBox!.getSize(new Vector3());
-      // Standing it faces +X, so it is thin along X; side on, running, it is thin along Z.
+      // Standing it faces +X, so it is thin along X; side on, running or planting, it is thin along Z.
       const thin = pose === "stand" ? size.x : size.z;
-      assert.ok(thin < size.y * 0.15, `${tool} ${pose}: a thin cut-out (${thin.toFixed(3)} thick, ${size.y.toFixed(3)} tall)`);
-      if (pose !== "stand") assert.ok(size.x > size.y * 0.4, `${tool} ${pose}: side on, mid-stride (${size.x.toFixed(3)} long)`);
+      // Against her standing height: kneeling, she is shorter, as thin as ever.
+      const tall = kinds.geometry(SPIRIT_KIND, "stand", () => new BoxGeometry());
+      tall.computeBoundingBox();
+      const standing = tall.boundingBox!.getSize(new Vector3()).y;
+      assert.ok(thin < standing * 0.15, `${tool} ${pose}: a thin cut-out (${thin.toFixed(3)} thick, ${standing.toFixed(3)} tall standing)`);
+      if (pose !== "stand") assert.ok(size.x > size.y * 0.4, `${tool} ${pose}: side on, mid-stride or kneeling (${size.x.toFixed(3)} long)`);
     }
   }
 });
@@ -215,29 +219,40 @@ test("the spirit's shade reads as a shadow and still stands out: darker than the
   }
 });
 
-test("ADR-0032 D3 planting, the spirit kneels and pats the seed in: it bows to the ground, dips twice and stands again", async () => {
+test("ADR-0038 D2 planting, the spirit kneels side on, digs a little with her hands and pats the seed in, then stands: no squat", async () => {
   const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
-  spirit.place(10, 10, 5, false);
-  const standing = shown(spirit);
-  const heightOf = (): number => {
-    const matrix = new Matrix4();
-    spirit.poses.stand.getMatrixAt(0, matrix);
-    return new Vector3().setFromMatrixScale(matrix).y;
-  };
-  const stood = heightOf();
-  const heights: number[] = [];
-  const bows: number[] = [];
-  for (let k = 0; k <= 60; k += 1) {
-    spirit.place(10, 10, 5 + k / 60, false, k / 60);
+  const at = { x: 10, y: 10, t: 5 };
+  spirit.place(at.x, at.y, at.t, false);
+  // She ran here toward the screen's right, and kneels facing the way she came.
+  run(spirit, at, right.x * 4, right.z * 4, 0.3);
+  const where = shown(spirit).at.clone().setY(0);
+  const poses: SpiritPose[] = [];
+  for (let k = 0; k <= 120; k += 1) {
+    spirit.place(at.x, at.y, at.t + k / 120, false, k / 120);
     const now = shown(spirit);
-    assert.equal(now.pose, "stand", "it plants in its standing pose, not running");
-    assert.ok(now.at.distanceTo(standing.at) < 1e-9, "where it stands");
-    heights.push(heightOf());
-    bows.push(now.y.dot(toward) - standing.y.dot(toward));
+    poses.push(now.pose);
+    assert.ok(["kneel", "dig", "scoop", "pat"].includes(now.pose), `a planting frame, never standing or running (${now.pose})`);
+    assert.ok(now.at.clone().setY(0).distanceTo(where) < 1e-9 && Math.abs(now.at.y) < 0.02, "where it stopped, on the ground");
+    assert.ok(now.z.dot(towardCamera()) > 0.999, "side on, its flat side square to the camera");
+    assert.ok(now.x.clone().setY(0).normalize().dot(right) > 0.99, "facing the way it came");
+    const matrix = new Matrix4();
+    spirit.poses[now.pose].getMatrixAt(0, matrix);
+    const scale = new Vector3().setFromMatrixScale(matrix);
+    assert.ok(Math.abs(scale.y - scale.x) < 1e-6 && Math.abs(scale.z - scale.x) < 1e-6, "drawn as it is, never squashed into a squat");
   }
-  assert.ok(Math.min(...heights) < stood * 0.85, `it crouches low (${(Math.min(...heights) / stood).toFixed(2)} of its height)`);
-  assert.ok(Math.max(...bows.slice(20, 40)) > 0.2, `it bows toward the ground in front of it (${Math.max(...bows).toFixed(2)})`);
-  const dips = heights.filter((h, k) => k > 0 && k < heights.length - 1 && h < heights[k - 1]! && h <= heights[k + 1]!).length;
-  assert.ok(dips >= 2, `it pats the soil, dipping again and again (${dips} dips)`);
-  assert.ok(Math.abs(heights.at(-1)! - stood) < 1e-6 && Math.abs(bows.at(-1)!) < 1e-6, "and stands again as it was at the end");
+  // The frames in the order they came, each run of one frame counted once.
+  const runs = poses.filter((pose, k) => k === 0 || pose !== poses[k - 1]);
+  assert.equal(runs[0], "kneel", "it kneels down first");
+  assert.equal(runs.at(-1), "kneel", "and kneels up at the end");
+  const firstPat = runs.indexOf("pat");
+  const before = runs.slice(0, firstPat);
+  assert.ok(before.filter((pose) => pose === "dig").length >= 2 && before.filter((pose) => pose === "scoop").length >= 2, `it digs, scooping again and again, before it pats (${runs.join(" ")})`);
+  assert.ok(runs.filter((pose) => pose === "pat").length >= 2, `then pats the seed in, again and again (${runs.join(" ")})`);
+  for (const pose of ["kneel", "dig", "scoop", "pat"] as const) {
+    const frames = poses.filter((each) => each === pose).length;
+    assert.ok(frames >= 8, `each frame held long enough to read (${pose}: ${frames} of 120)`);
+  }
+  // Done planting, it stands facing her again.
+  spirit.place(at.x, at.y, at.t + 1.1, false);
+  assert.equal(shown(spirit).pose, "stand");
 });

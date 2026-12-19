@@ -18,6 +18,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createAim } from "@little-forest/hands/aim";
+import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -62,6 +63,9 @@ const B = { x: 860, y: 360 };
 const C = { x: 600, y: 520 };
 const D = { x: 980, y: 360 };
 const E = { x: 700, y: 190 };
+// Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
+const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "plant")!;
+await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, { settle: 300 });
 await tap(A);
 await tap(B, { hold: 2000 });
 await tap(C, { settle: 120 });

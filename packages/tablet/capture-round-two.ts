@@ -147,7 +147,9 @@ async function session(profile: Profile): Promise<void> {
   check(dirt > 0, `the fresh forest has dirt patches among its grass (${dirt} cells)`);
   check((await page.evaluate(() => document.querySelectorAll("button, input, select, a").length)) === 0, "nothing on the page to read or steer by but the picture controls");
 
-  // 2 and 4. Her tap: the spirit runs there, kneels to plant, and the sprout comes up.
+  // 2 and 4. Plant chosen on the right-hand panel (a tap with nothing chosen only walks, ADR-0038 D2), her tap: the
+  // spirit runs there, kneels to plant, and the sprout comes up.
+  await tap(middleOf("plant"), 500);
   const first = screen(plantings[0]!.x, plantings[0]!.y);
   await tap(first, 250, false);
   check(await game<boolean>("return g.spirit.travelling"), "the spirit runs to her tap");

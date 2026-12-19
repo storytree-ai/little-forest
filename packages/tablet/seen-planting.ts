@@ -79,7 +79,9 @@ const box = (x: number, y: number, width: number, height: number, lift = 0) => {
   return { x: Math.round(Math.min(WIDTH - width, Math.max(0, at.x - width / 2))), y: Math.round(Math.min(HEIGHT - height, Math.max(0, at.y - height / 2))), width, height };
 };
 const tray = createTray().layout(WIDTH, HEIGHT);
-const corner = Math.max(...tray.map((button) => button.x + button.width));
+// Clear of the weather in the top-left corner and of her actions down the right-hand edge.
+const corner = Math.max(...tray.filter((button) => button.y === 0).map((button) => button.x + button.width));
+const panel = Math.min(...tray.filter((button) => button.y > 0).map((button) => button.x));
 
 // The same meadow, here: free ground near the middle of the screen, clear of the forest's still things by a tree's
 // width, its water and sun in the plants' comfortable band, so what she plants grows.
@@ -97,7 +99,7 @@ const free = spots
   .filter(([x, y]) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > 2.6) && comfortable(x, y))
   .filter(([x, y]) => {
     const at = screen(x, y);
-    return at.x > corner + 120 && at.x < WIDTH - 160 && at.y > 260 && at.y < HEIGHT - 140;
+    return at.x > corner + 120 && at.x < panel - 60 && at.y > 260 && at.y < HEIGHT - 140;
   })
   .sort(([ax, ay], [bx, by]) => Math.hypot(screen(ax, ay).x - WIDTH / 2, screen(ax, ay).y - HEIGHT / 2) - Math.hypot(screen(bx, by).x - WIDTH / 2, screen(bx, by).y - HEIGHT / 2));
 check(free.length > 0, `free, comfortable ground near the middle of the screen (${free.length} spots)`);
@@ -110,6 +112,10 @@ for (const spot of free) if (chosen.every(([x, y]) => Math.hypot(x - spot[0], y 
 const first = chosen.findIndex(([x, y]) => Math.hypot(x - MEADOW_SIZE / 2, y - MEADOW_SIZE / 2) > 4);
 chosen.unshift(...chosen.splice(first, 1));
 const [fx, fy] = chosen[0]!;
+// Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
+const plantButton = tray.find((button) => button.control === "plant")!;
+await press({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 });
+await page.waitForTimeout(300);
 console.log(`the first tap at (${fx}, ${fy}), on screen (${screen(fx, fy).x.toFixed(0)}, ${screen(fx, fy).y.toFixed(0)})`);
 await press(screen(fx, fy));
 await page.waitForTimeout(250);

@@ -9,7 +9,7 @@ import { createSpirit } from "@little-forest/hands/spirit";
 import { startOverButton, startOverFirst } from "@little-forest/hands/start-over";
 import { mountStartOver } from "@little-forest/hands/start-over-view";
 import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
-import { createTray, trayFirst } from "@little-forest/hands/tray";
+import { createTray, isAction, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
@@ -125,8 +125,9 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; anywhere else it sends the spirit running there to plant (or make what she planted wiggle). A tap on the
-// water control beside them readies her next tap to have the spirit make a pond or a river there.
+// forest; a tap on an action down the right-hand edge (walk, plant, water) chooses what her taps on the forest do, and
+// it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with nothing
+// chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -168,8 +169,8 @@ const reader = createTapReader(
     trayFirst(
       tray,
       (chosen) => {
-        // Water readies her next tap to make it; it brings no weather.
-        if (chosen === "water") return play.water();
+        // An action chooses what her taps on the forest do; it brings no weather.
+        if (isAction(chosen)) return play.choose(chosen);
         // Rain is heard for as long as it falls (the sound follows the meadow's weather); the sun makes no sound.
         meadow.startWeather(chosen);
       },
@@ -197,6 +198,7 @@ if (still !== undefined) {
       restart,
       spirit,
       tray,
+      play,
       sound,
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
@@ -327,7 +329,7 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting());
-  trayView.show(meadow.weather, play.armed);
+  trayView.show(meadow.weather, play.action);
   if (watersDrawn !== meadow.waters.length) {
     stage.paintWater(meadow.waters);
     watersDrawn = meadow.waters.length;

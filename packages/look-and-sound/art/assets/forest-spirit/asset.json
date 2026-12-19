@@ -6,7 +6,11 @@
     "stand",
     "run-a",
     "run-b",
-    "run-c"
+    "run-c",
+    "kneel",
+    "dig",
+    "scoop",
+    "pat"
   ],
   "size": {
     "cells": 0.7,
@@ -18,36 +22,44 @@
       "make": "make.py",
       "glb": {
         "file": "forest-spirit-blender.glb",
-        "sha256": "e3e9882386b89f4d0ed2dad77ccc58a3db06bb617250b5b5a14e73386ca9da59"
+        "sha256": "a773b921b3425c2ea1bd758ec76fd1a9342406109ed6f89f93a676b44926b19d"
       },
       "triangles": {
+        "dig": 412,
+        "kneel": 404,
+        "pat": 406,
         "run-a": 486,
         "run-b": 444,
         "run-c": 486,
+        "scoop": 400,
         "stand": 548
       },
       "note": {
         "well": "Metaballs squashed thin along one axis make a soft flat cut-out: head, pigtails, dress and the thin limbs (an ellipsoid along each bone) flow into one silhouette with no seams, and a finer metaball step (0.009) keeps the 0.056-thick figure whole. Nothing rises from its round crown (ADR-0038 D1): the pigtails and ponytail hang low, so the top of it reads as a girl's head and never a horn; the run frames read as a stride, a pass and a leap at game scale.",
         "badly": "Where parts overlap, their fields add, so the cut-out swells a little at the hip and shoulders; the first pass's ponytail stood up from the crown like a rabbit's ear and the standing bunches like a cat's, until both were hung lower; its leaf sprout read as a horn in the game's flat shade, so it went (ADR-0038 D1). The figure is flat only by its radii: Blender has no true 2D, so its edges are rounded and the toon light bands them.",
-        "animates": "It moves by frames, not by bending: four states in one GLB (stand and three run frames), one InstancedMesh each, and the game shows one at a time, ten run frames a second, bouncing the flight frame higher. Nothing sways. A smoother run would want more frames, each a new state; a wave or a planting gesture is one more state, cheap to add from the same parts."
+        "animates": "It moves by frames, not by bending: eight states in one GLB (stand, three run frames, and four side-on planting frames: kneel, dig, scoop and pat, ADR-0038 D2), one InstancedMesh each, and the game shows one at a time, ten run frames a second, bouncing the flight frame higher, and the planting frames through the gesture. Nothing sways. The planting frames are the run's parts turned forward about the hip over kneeling legs, so a new gesture is one more kneeler() call; her ponytail is hung down onto her shoulders in them, so bowing never stands it up from her crown."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "forest-spirit-sculta.glb",
-        "sha256": "32777cae82c288c4b1f732acedc9e952e8cf3c5353782bef245a3b0cb4392c0e"
+        "sha256": "c56aecf537a59593806c46d952ce9af31fd1ea36123c78304e963bec7aef12d4"
       },
       "triangles": {
+        "dig": 368,
+        "kneel": 360,
+        "pat": 362,
         "run-a": 444,
         "run-b": 400,
         "run-c": 444,
+        "scoop": 356,
         "stand": 508
       },
       "note": {
         "well": "Tubes through the joints make the thin arms and legs directly, and a fine voxel remesh (0.008) keeps the flat figure whole, so the script reads like a stick-figure drawing, part for part with make.py. The flat sides come out smoother than Blender's, with fewer faces (358 to 438 a state).",
         "badly": "A tube is round, so its limbs stand a touch prouder of the flat dress than Blender's flattened ellipsoids, and each run frame repeats its eyes and cheeks as named parts: near-identical lines where make.py needs one loop.",
-        "animates": "As Blender's: four frames as states, shown one at a time by the game, the run's bounce by its instance transform; nothing sways. Its eyes and cheeks are separate named shapes in each state, so a blink would be one more state or a part, with no rig."
+        "animates": "As Blender's: eight frames as states (stand, the run's three, and kneel, dig, scoop and pat for planting), shown one at a time by the game, the run's bounce by its instance transform; nothing sways. The planting frames take their numbers from make.py's kneeler(), one _p_upper() call each, so the two tools keep the same pose. Its eyes and cheeks are separate named shapes in each state, so a blink would be one more state or a part, with no rig."
       }
     }
   },
