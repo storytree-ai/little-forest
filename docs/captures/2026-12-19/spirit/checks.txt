@@ -1,0 +1,7 @@
+ok   rabbits about (5)
+ok   the spirit stands where it was sent
+ok   the spirit is on its way, running (24.51, 24.72)
+ok   rabbits about (5)-tablet
+ok   the spirit stands where it was sent-tablet
+ok   the spirit is on its way, running-tablet (24.15, 24.87)
+exit 0

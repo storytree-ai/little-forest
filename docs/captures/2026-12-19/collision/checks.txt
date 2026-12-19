@@ -1,0 +1,17 @@
+ok   a tap on a boulder planted
+ok   beside the boulder, not in it (1.40 cells from it)
+ok   a tap on a boulder planted
+ok   beside the boulder, not in it (1.00 cells from it)
+ok   a tap on a stone-heap planted
+ok   beside the stone-heap, not in it (1.40 cells from it)
+ok   a tap on a log planted
+ok   beside the log, not in it (0.80 cells from it)
+ok   ponds and a river in the glade
+ok   a tap on the pond planted on its shore (0.27 cells from the water)
+a busy forest: 50 plants, 3 ponds and rivers
+ok   minute 1: no rabbit inside a solid thing (10 rabbits)
+ok   minute 2: no rabbit inside a solid thing (10 rabbits)
+ok   minute 3: no rabbit inside a solid thing (10 rabbits)
+ok   rabbits came and grazed among it all (10 at once, 1474 cells hopped)
+ok   no footprint overlaps another
+exit 0

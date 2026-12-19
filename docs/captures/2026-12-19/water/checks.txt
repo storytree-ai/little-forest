@@ -1,0 +1,14 @@
+the pond at (24.5, 24.5), the river to (29, 22); its bank at cell 1174; the dry corner at cell 1073, its water resting at 0.34
+ok   the water control and a tap made water
+ok   a pond, where she tapped
+ok   and planted nothing
+ok   the pond shows blue (0.247 → 0.466 blue's share)
+ok   a second water tap beside her pond made more water
+ok   a stretch of river, running from the pond to her tap
+ok   the river shows blue along its course
+  4 minutes: bank 1.00, corner 0.57; on screen green's share by the bank 0.415, in the corner 0.388
+  8 minutes: bank 1.00, corner 0.15; on screen green's share by the bank 0.415, in the corner 0.364
+ok   eight minutes dry, the ground by the pond is still green (1.00)
+ok   while the dry corner has browned (0.15)
+ok   and on screen the pond's bank is greener than the dry corner
+exit 0
