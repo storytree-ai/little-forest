@@ -51,6 +51,16 @@ async function tap(at: Point, settle = 2200): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
+// A tap on the forest sends the spirit to run there and kneel to plant, and only her newest tap acts. The spirit moves
+// by the drawing's frames, at most a tenth of a second each: on a slow headless frame rate that takes longer than her
+// eye would see, so wait until it has done what she sent it to before the next tap.
+async function tapForest(at: Point): Promise<void> {
+  await tap(at, 300);
+  await page.waitForFunction(() => {
+    const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
+    return !spirit.travelling && spirit.planting < 0;
+  }, null, { timeout: 30_000 });
+}
 type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void };
 const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
 const lit = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.weather ?? "none");
@@ -128,8 +138,8 @@ await tap(rainButton!, 400);
 await tap(sunButton!, 400);
 await tap(rainButton!, 400);
 check((await flowers()) === planted, "taps on the controls plant nothing");
-await tap({ x: 600, y: 520 });
-await tap({ x: 760, y: 470 });
+await tapForest({ x: 600, y: 520 });
+await tapForest({ x: 760, y: 470 });
 check((await flowers()) === planted + 2, `a tap on the forest, in the rain, still plants (${planted} to ${await flowers()})`);
 await shot("planting-in-rain");
 
