@@ -5,7 +5,6 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
-import { forestGap } from "./gap.ts";
 import { createRabbits, GRAZING, LEAVING, type Rabbits } from "./rabbits.ts";
 import { createWays } from "./ways.ts";
 
@@ -39,12 +38,13 @@ function inside(meadow: Meadow, x: number, y: number): string | undefined {
   return undefined;
 }
 
-// A busy forest: rocks and a log on the way in from the gap, trees and shrubs she planted all over the glade, a pond in
+// A busy forest: rocks and a log by the glade's far-left side, trees and shrubs she planted all over the glade, a pond in
 // its middle and a river off it.
 function busyForest(): Meadow {
   const meadow = lushMeadow();
-  const gap = forestGap(meadow.size);
   const { min, max } = meadow.glade;
+  // Where the gap stood in the forest's edge before it went (ADR-0036 D3).
+  const gap = { x: min, y: min + 6 };
   meadow.standStill([
     { x: gap.x + 1.6, y: gap.y, radius: 0.5 },
     { x: gap.x - 1, y: gap.y + 0.5, radius: 0.4 },
@@ -78,7 +78,7 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
   return { problems: problems.slice(0, 10), travelled };
 }
 
-test("in a busy forest no rabbit ever walks through a solid thing: in by the gap, grazing all over, and out again", () => {
+test("in a busy forest no rabbit ever walks through a solid thing: in from the edge, grazing all over, and out again", () => {
   const meadow = busyForest();
   const rabbits = createRabbits(meadow, { seed: 3 });
   // In they come, and graze among it all for minutes.
@@ -86,7 +86,7 @@ test("in a busy forest no rabbit ever walks through a solid thing: in by the gap
   assert.ok(rabbits.count >= 4, `rabbits came (${rabbits.count})`);
   assert.ok(grazing.travelled > 100, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
   assert.deepEqual(grazing.problems, []);
-  // The grass fails: they go hungry and leave by the gap, round it all again.
+  // The grass fails: they go hungry and leave by the edge, round it all again.
   const leaving = watch(meadow, rabbits, 5 * MINUTE, 0.1);
   assert.equal(rabbits.count, 0, "every rabbit left");
   assert.deepEqual(leaving.problems, []);

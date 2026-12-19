@@ -1,13 +1,13 @@
 import { TICK_SECONDS } from "./clock.ts";
-import { dirtAt } from "./dirt.ts";
+import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 import { nearestShore, pond, river, RIVER_REACH, waterDistance, WATERS_MOST, type WaterBody } from "./water.ts";
 
 // The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil water
 // and sunlight, and a pool of the
 // plants she plants (a flower, a shrub or a sapling that grows into a tree, at random) and the flowers they seed, each
-// with its kind, its health and whether she sowed it. A flower's bloom sets seed, faster the more bees visit it,
-// and its seed sprouts on free, comfortable ground nearby in the glade. Her weather, rain or sun over the whole forest, moves the water; too much or too little of it, held for a
+// with its kind, its health and whether she sowed it. A flower's bloom sets seed, faster the more bees and butterflies
+// visit it, and its seed sprouts on free, comfortable ground nearby with enough water, greening the ground round it. Her weather, rain or sun over the whole forest, moves the water; too much or too little of it, held for a
 // while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
 // read every cell. It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -124,21 +124,31 @@ export const CRACK_AFTER = 6;
 export const HEALTH_LOSS = 1 / 30;
 export const HEALTH_GAIN = 1 / 10;
 
-// The glade: the middle of the meadow, ringed by the forest edge, GLADE_HALF cells either side of its middle. Flowers
-// spread only inside it.
+// The glade: the middle of the meadow, GLADE_HALF cells either side of its middle, where she starts and the rabbits
+// graze.
 export const GLADE_HALF = 5;
-// A bloom sets seed at SEED_RATE a second on its own, and up to 1 + POLLINATION_MOST times that as bees visit it: the
+// A bloom sets seed at SEED_RATE a second on its own, and up to 1 + POLLINATION_MOST times that as bees and butterflies
+// visit it: the
 // benefit saturates with its recent visits, 1 + b*V/(V + h) (Holland and DeAngelis), so the loop climbs then levels.
 // A visit counts 1, fading at POLLEN_FADE a second.
 export const SEED_RATE = 1 / 150;
 export const POLLINATION_MOST = 3;
 export const POLLINATION_HALF = 0.5;
 export const POLLEN_FADE = 1 / 30;
-// A set seed lands SPROUT_NEAR to SPROUT_FAR cells from its flower, and takes only on comfortable ground in the glade
-// with no flower within SPROUT_SPACING: the glade's room is what finally holds the spread.
+// A set seed lands SPROUT_NEAR to SPROUT_FAR cells from its flower, and takes only on the land, on comfortable ground
+// with no flower within SPROUT_SPACING.
 export const SPROUT_NEAR = 0.8;
 export const SPROUT_FAR = 2;
 export const SPROUT_SPACING = 1.1;
+// The forest greens itself (ADR-0032; Mick, voice.note_4b6c49323dac: "with enough water, the map should just green
+// with flowers and stuff by itself"): a seed takes only on ground with at least SPREAD_WATER of water, wetter than a dry
+// forest's middle and short of a puddle, which rain kept up, her ponds and rivers and the wet hollows give. Where one
+// takes, it greens the ground in a disc SPROUT_GREEN cells round it, lush at its middle, so a dirt patch among her
+// watered blooms greens as they spread into it. The room on wet ground holds the spread, and never more than WILD_MOST
+// wild flowers stand at once, so the forest stays a forest and the pool keeps room for what she plants.
+export const SPREAD_WATER = 0.6;
+export const SPROUT_GREEN = 1.4;
+export const WILD_MOST = 160;
 
 // How much faster a bloom with this many recent visits sets seed.
 export function pollinationBoost(visits: number): number {
@@ -298,6 +308,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const dirt = dirtCells(size);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
+  // The wild flowers (sprouted, not sown by her) as last counted.
+  let wild = 0;
   let ticks = 0;
   let weather: Weather = "clear";
   let spellLeft = 0;
@@ -434,6 +446,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     }
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
     const blooms = flowerCount;
+    wild = 0;
+    for (let flower = 0; flower < blooms; flower += 1) wild += flowerSown[flower] === 0 ? 1 : 0;
     for (let flower = 0; flower < blooms; flower += 1) {
       if (flowerKind[flower] !== FLOWER || stage(flower) !== BLOOM || harmed(flower)) continue;
       flowerSeed[flower] = flowerSeed[flower]! + SEED_RATE * pollinationBoost(flowerPollen[flower]!) * TICK_SECONDS;
@@ -477,14 +491,20 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     return flowerHarm[flower] !== HEALTHY;
   }
 
-  // A seed takes at (x, y) only on comfortable, free ground in the glade.
+  // A seed takes at (x, y) only on the land, on comfortable, free ground with enough water, and greens the ground round
+  // it.
   function sprout(x: number, y: number): void {
-    if (x < bounds.min || y < bounds.min || x >= bounds.max || y >= bounds.max) return;
+    if (wild >= WILD_MOST || Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF || !onMeadow(x, y)) return;
     const cell = cellAt(x, y);
-    if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
+    if (water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
     let crowded = false;
     flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
-    if (!crowded && fits(x, y, PLANT_SPREAD[FLOWER])) add(x, y, 0, FLOWER);
+    if (crowded || !fits(x, y, PLANT_SPREAD[FLOWER]) || add(x, y, 0, FLOWER) < 0) return;
+    wild += 1;
+    disc(x, y, SPROUT_GREEN, (near, share) => {
+      if (open[near] === 1) return;
+      ground[near] = Math.max(ground[near]!, Math.min(1, 2 * share - 0.2));
+    });
   }
 
   function plant(x: number, y: number, kind?: PlantKind): number {

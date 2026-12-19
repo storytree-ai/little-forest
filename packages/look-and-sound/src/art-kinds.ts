@@ -50,9 +50,9 @@ export interface ArtKinds {
   /** The kind's geometry in a state (its body, without its moving parts): its asset's, or the placeholder's. */
   geometry(kind: string, state: string, placeholder: () => BufferGeometry): BufferGeometry;
   /** One InstancedMesh of count things of a kind and state, in the toon material with the given light ramp (or the
-   * smooth Lambert light, if the kind's asset names it, the ramp then unused). Each of
+   * smooth Lambert light, if the kind's asset or the caller names it, the ramp then unused). Each of
    * the state's moving parts rides on it as a child InstancedMesh following its instances, in userData.parts by name. */
-  draw(kind: string, state: string, count: number, placeholder: () => BufferGeometry, ramp: Texture): InstancedMesh;
+  draw(kind: string, state: string, count: number, placeholder: () => BufferGeometry, ramp: Texture, light?: ArtLight): InstancedMesh;
   /** Move the sway on, in seconds of the game's clock. */
   tick(seconds: number): void;
 }
@@ -128,10 +128,10 @@ export async function loadArtKinds(assets: { record: ArtRecord; glb: ArrayBuffer
   return {
     has: (kind, state) => (state === undefined ? [...geometries.keys()].some((name) => name.startsWith(`${kind}/`)) : geometries.has(key(kind, state))),
     geometry: (kind, state, placeholder) => geometries.get(key(kind, state)) ?? placeholder(),
-    draw(kind, state, count, placeholder, ramp) {
+    draw(kind, state, count, placeholder, ramp, light = "toon") {
       const fromAsset = geometries.get(key(kind, state));
       let material: MeshToonMaterial | MeshLambertMaterial;
-      if (lights.get(kind) === "smooth") material = smooth ??= swaying(new MeshLambertMaterial({ vertexColors: true }), time);
+      if (light === "smooth" || lights.get(kind) === "smooth") material = smooth ??= swaying(new MeshLambertMaterial({ vertexColors: true }), time);
       else {
         if (!materials.has(ramp)) materials.set(ramp, swaying(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp }), time));
         material = materials.get(ramp)!;

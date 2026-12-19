@@ -8,7 +8,9 @@ import {
   ARRIVE_AFTER,
   ARRIVE_BLOOMS,
   BEES_MOST,
+  BEE,
   BLOOMS_PER_BEE,
+  BUTTERFLY,
   createBees,
   FLY_SPEED,
   FORAGING,
@@ -19,16 +21,17 @@ import {
   LEAVING,
   type Bees,
 } from "./bees.ts";
-import { forestGap, inGap } from "./gap.ts";
+import { forestEdge } from "./edges.ts";
 
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// A comfortable meadow the game's size, whose flowers are planted in its glade and grown at once to bloom.
+// A comfortable meadow the game's size, wet enough for its flowers to spread, whose flowers are planted in its glade
+// and grown at once to bloom.
 function meadowWith(blooms: number, seed = 7): Meadow {
   const meadow = createMeadow({ seed });
-  meadow.water.fill(0.55);
-  meadow.restWater.fill(0.55);
+  meadow.water.fill(0.65);
+  meadow.restWater.fill(0.65);
   meadow.sun.fill(0.6);
   for (let k = 0; k < blooms; k += 1) addBloom(meadow, k);
   return meadow;
@@ -128,33 +131,64 @@ test("2.1 more bees come while blooms per bee stay high, up to a soft cap tied t
   assert.equal(bees.count, Math.min(BEES_MOST, Math.floor(blooms(meadow) / BLOOMS_PER_BEE)), `${bees.count} bees for ${blooms(meadow)} blooms`);
 });
 
-test("1.1 a bee comes in only through the gap, and flies inside the forest edge", () => {
-  const meadow = meadowWith(12);
+// ADR-0036, Mick (voice.note_17664c9f21b4): "anywhere along the edge". Flying, a bee needs no way round anything.
+test("1.1 a bee comes in out of the wider forest from a random spot along its edge, and flies inside it", () => {
+  const meadow = meadowWith(30);
+  meadow.sun.fill(0.1);
   const bees = createBees(meadow, { seed: 3 });
-  const gap = forestGap(meadow.size);
-  const { min, max } = meadow.glade;
+  const edge = forestEdge(meadow.size);
+  const cameFrom: [number, number][] = [];
   const seen = new Set<number>();
-  let outside = 0;
   run(meadow, bees, 3 * MINUTE, () => {
     for (let bee = 0; bee < bees.count; bee += 1) {
       const id = bees.id[bee]!;
       const [x, y] = [bees.x[bee]!, bees.y[bee]!];
       if (!seen.has(id)) {
+        // It came in this tick, and has already flown its first step in: where it came from is where it was.
         seen.add(id);
-        assert.ok(x < min && Math.abs(y - gap.y) < 0.01, `bee ${id} appears beyond the forest, in front of the gap (${x}, ${y})`);
+        const [fromX, fromY] = [bees.lastX[bee]!, bees.lastY[bee]!];
+        const on = edge.nearest(fromX, fromY);
+        assert.ok(Math.hypot(on.x - fromX, on.y - fromY) < 0.01, `bee ${id} appears on the forest's edge (${fromX}, ${fromY})`);
+        cameFrom.push([fromX, fromY]);
       }
-      const inside = x >= min && x <= max && y >= min && y <= max;
-      if (!inside) {
-        outside += 1;
-        assert.ok(Math.abs(y - gap.y) <= gap.half && x < min + 0.5, `bee ${id} beyond the glade only in the gap's way (${x}, ${y})`);
-      }
-      // Crossing the edge: from one tick to the next it passes the edge's line only in the gap.
-      const [wasX, wasY] = [bees.lastX[bee]!, bees.lastY[bee]!];
-      if ((wasX < min) !== (x < min)) assert.ok(inGap(gap, (wasY + y) / 2), `bee ${id} crosses the edge in the gap`);
+      assert.ok(!edge.beyond(x, y), `bee ${id} flies inside the edge once in (${x}, ${y})`);
     }
   });
-  assert.ok(seen.size >= 2, `bees came (${seen.size})`);
-  assert.ok(outside > 0, "and were seen on their way in");
+  assert.ok(seen.size >= 4, `bees came (${seen.size})`);
+  const apart = Math.max(...cameFrom.map(([ax, ay]) => Math.max(...cameFrom.map(([bx, by]) => Math.hypot(ax - bx, ay - by)))));
+  assert.ok(apart > 4, `from different spots along it, not one way in (${apart.toFixed(2)} cells apart at most)`);
+});
+
+// Mick (voice.note_a9ce9328cb56): "maybe it's bees and butterflies".
+test("butterflies come with the bees: every other one that comes is a butterfly, and they work the blooms alike", () => {
+  const meadow = meadowWith(30);
+  meadow.sun.fill(0.1);
+  const bees = createBees(meadow, { seed: 3 });
+  run(meadow, bees, 3 * MINUTE);
+  const kinds = [...bees.kind.slice(0, bees.count)];
+  assert.ok(bees.count >= 4, `they came (${bees.count})`);
+  assert.equal(kinds.filter((kind) => kind === BUTTERFLY).length, Math.floor(bees.count / 2), `half are butterflies (${kinds})`);
+  for (let bee = 0; bee < bees.count; bee += 1) assert.equal(bees.kind[bee], bees.id[bee]! % 2 === 1 ? BEE : BUTTERFLY, "the first a bee, then turn and turn about");
+  let butterflyVisits = 0;
+  const before = [...meadow.flowerPollen.slice(0, meadow.flowerCount)];
+  run(meadow, bees, 20 * SECOND, () => {
+    for (let bee = 0; bee < bees.count; bee += 1) {
+      const flower = bees.target[bee]!;
+      if (bees.kind[bee] === BUTTERFLY && flower >= 0 && Math.hypot(bees.x[bee]! - meadow.flowerX[flower]!, bees.y[bee]! - meadow.flowerY[flower]!) < 1e-3) butterflyVisits += 1;
+    }
+  });
+  assert.ok(butterflyVisits > 0, "a butterfly hovers at a bloom");
+  assert.ok(meadow.flowerPollen.slice(0, meadow.flowerCount).some((pollen, flower) => pollen > before[flower]!), "and the blooms are visited");
+});
+
+test("bees work her blooms anywhere in the forest, not only in the glade", () => {
+  const meadow = meadowWith(0);
+  meadow.sun.fill(0.1);
+  for (let k = 0; k < 8; k += 1) meadow.flowerGrowth[meadow.plant(14 + (k % 4) * 1.4, 28 + Math.floor(k / 4) * 1.4, FLOWER)] = 1;
+  const bees = createBees(meadow, { seed: 2 });
+  run(meadow, bees, MINUTE);
+  assert.ok(bees.count >= 1, "a bee comes for blooms out past the glade");
+  assert.ok([...meadow.flowerPollen.slice(0, 8)].filter((pollen) => pollen > 0).length >= 3, "and works them");
 });
 
 test("2.2 bees visit the blooms, nearest first, hovering a moment at each", () => {
@@ -187,7 +221,7 @@ test("2.2 flowers spread measurably faster with bees than without, in the same s
   assert.ok(withBees >= without * 1.5 && withBees - without >= 6, `${withBees} flowers with bees, ${without} without`);
 });
 
-test("1.2 2.3 a bee with too few blooms shows its hunger, then leaves through the gap; it never dies", () => {
+test("1.2 2.3 a bee with too few blooms shows its hunger, then leaves by the nearest edge of the forest; it never dies", () => {
   const meadow = meadowWith(12);
   meadow.sun.fill(0.1);
   const bees = createBees(meadow, { seed: 6 });
@@ -195,7 +229,8 @@ test("1.2 2.3 a bee with too few blooms shows its hunger, then leaves through th
   const came = bees.count;
   assert.ok(came >= 2, `bees came (${came})`);
   loseBlooms(meadow);
-  const gap = forestGap(meadow.size);
+  const edge = forestEdge(meadow.size);
+  const setOff = new Map<number, [number, number]>();
 
   const states = new Map<number, number[]>();
   const fastest = new Map<number, number>();
@@ -209,6 +244,7 @@ test("1.2 2.3 a bee with too few blooms shows its hunger, then leaves through th
       now.set(id, [bees.x[bee]!, bees.y[bee]!]);
       const trail = states.get(id) ?? [];
       if (trail.at(-1) !== bees.state[bee]) trail.push(bees.state[bee]!);
+      if (bees.state[bee] === LEAVING && !setOff.has(id)) setOff.set(id, [bees.x[bee]!, bees.y[bee]!]);
       states.set(id, trail);
       if (bees.state[bee] === HUNGRY) {
         if (lostAt < 0) lostAt = tick;
@@ -219,7 +255,9 @@ test("1.2 2.3 a bee with too few blooms shows its hunger, then leaves through th
     for (const [id, [x, y]] of before) {
       if (now.has(id)) continue;
       gone.push(id);
-      assert.ok(x < meadow.glade.min && Math.abs(y - gap.y) <= gap.half, `bee ${id} left by the gap, from (${x}, ${y})`);
+      const near = edge.nearest(...setOff.get(id)!);
+      assert.ok(edge.beyond(x, y) || Math.hypot(near.x - x, near.y - y) < 0.2, `bee ${id} left by the forest's edge, from (${x}, ${y})`);
+      assert.ok(Math.hypot(near.x - x, near.y - y) < 0.2, `by the edge nearest where it set off (${near.x.toFixed(2)}, ${near.y.toFixed(2)})`);
     }
     before = now;
   });

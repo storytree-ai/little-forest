@@ -181,8 +181,10 @@ test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it 
   assert.equal(meadow.flowerCount, 0);
   assert.equal(meadow.ticks, 0);
   for (const column of ["grass", "water", "sun", "restWater", "warmth", "puddle", "cracked"] as const) assert.deepEqual(meadow[column], fresh[column], column);
-  // And it lives on just as the fresh one does, down to where its seeds land.
+  // And it lives on just as the fresh one does, down to where its seeds land (on ground wet enough for them to take).
   for (const m of [meadow, fresh]) {
+    m.water.fill(0.65);
+    m.restWater.fill(0.65);
     m.plant(min + 4, min + 4, FLOWER);
     m.flowerGrowth[0] = 1;
     run(m, 5 * MINUTE);

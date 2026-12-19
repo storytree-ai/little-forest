@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
-import { forestGap } from "@little-forest/animals/gap";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 import { POND_RADIUS } from "@little-forest/meadow/water";
@@ -96,12 +95,11 @@ test("ADR-0032 D1 the camera is pulled out past 18 cells across for room to play
   assert.ok(pixels * 1.5 >= 60, `${(pixels * 1.5).toFixed(0)} of the tablet's own pixels, enough for its face`);
 });
 
-test("ADR-0032 D1 on her tablet's 1280x800 the whole glade and the gap are in view, and on every screen the land runs on past every edge", () => {
+test("ADR-0032 D1 on her tablet's 1280x800 the whole glade is in view, and on every screen the land runs on past every edge", () => {
   const stage = buildMeadowStage();
   const size = GROUND_CELLS;
   const half = size / 2;
   const { min, max } = glade(size);
-  const gap = forestGap(size);
   stage.resize(1280, 800);
   stage.camera.updateMatrixWorld();
   const onScreen = (x: number, y: number) => {
@@ -109,7 +107,6 @@ test("ADR-0032 D1 on her tablet's 1280x800 the whole glade and the gap are in vi
     return Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
   };
   for (const [x, y] of [[min, min], [min, max], [max, min], [max, max]] as const) assert.ok(onScreen(x, y), `the glade's corner (${x}, ${y}) is in view`);
-  assert.ok(onScreen(gap.outsideX, gap.outsideY), "where the animals come from, beyond the gap, is in view");
 
   for (const [width, height] of SCREENS) {
     stage.resize(width, height);
@@ -126,12 +123,10 @@ test("ADR-0032 D1 on her tablet's 1280x800 the whole glade and the gap are in vi
   }
 });
 
-test("the land holds the glade, the gap's way and the forest round it, stays within the meadow's field, and its far edge is a soft, uneven line", () => {
+test("the land holds the glade and the forest round it, stays within the meadow's field, and its far edge is a soft, uneven line", () => {
   const half = GROUND_CELLS / 2;
   const { min, max } = glade(GROUND_CELLS);
-  const gap = forestGap(GROUND_CELLS);
   for (let x = min - 3; x <= max + 3; x += 0.5) for (let y = min - 3; y <= max + 3; y += 0.5) assert.ok(islandEdge(x - half, y - half) < -0.5, `(${x}, ${y}) is well inside the land`);
-  assert.ok(islandEdge(gap.outsideX - 1 - half, gap.outsideY - half) < -0.5, "beyond the gap is still land");
   assert.ok(ISLAND_HALF < half, "the field the ground is tinted by covers all of it");
   assert.equal(DIRT_HALF, ISLAND_HALF, "the dirt patches are set out over all the land");
   assert.ok(islandEdge(half, half) > 0 && islandEdge(-half, -half) > 0, "the meadow's far corners are past the edge");

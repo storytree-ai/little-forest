@@ -1,4 +1,3 @@
-import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
 import { glade, type Footprint } from "@little-forest/meadow/meadow";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
@@ -12,7 +11,7 @@ import { islandEdge } from "./island.ts";
 // Each is one of the bought kit's pieces flattened to pictures by the art factory (ADR-0031), drawn on its card with
 // its own shape for the shadow (flattened.ts); the art factory's earlier rebuilds of them are no longer drawn here.
 // Set out once, seeded by the meadow's size and never by its seed, so a capture is repeatable and a start-over keeps
-// it. All of it stands outside the glade, where she plants and the animals graze, and off the way to the gap; the tall
+// it. All of it stands outside the glade, where she plants and the animals graze; the tall
 // pines on the near sides stand off the glade's near corner, so under the fixed camera they hide nothing in it.
 export const SCENERY_KINDS = ["pine", "boulder", "stone-heap", "log", "fern", "bush"] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
@@ -39,9 +38,9 @@ export interface SceneryPiece {
 
 // The groves: where each stands, in cells across her screen (u, rightward) and down it (v, toward her) from the
 // meadow's middle, and how many pines it has. The camera shows about 11 cells either way across and 9 up and down, and
-// the glade is the diamond |u| + |v| <= 7.1; the way to the gap leaves it up and left.
+// the glade is the diamond |u| + |v| <= 7.1.
 const GROVES: { at: [number, number]; pines: number }[] = [
-  // Beyond the far sides, up the screen: either side of the gap's way and along the top, one cut by its edge.
+  // Beyond the far sides, up the screen: up the left and along the top, one cut by its edge.
   { at: [-9.8, -1.6], pines: 4 },
   { at: [-8.6, -8.1], pines: 3 },
   { at: [-2.8, -8.2], pines: 3 },
@@ -60,7 +59,7 @@ const GROVES: { at: [number, number]; pines: number }[] = [
   { at: [2.4, 9.6], pines: 3 },
   { at: [-3.4, 9.7], pines: 3 },
   { at: [-7.8, 8.6], pines: 3 },
-  // Beyond the left, below the gap's way and past its edge.
+  // Beyond the left, and past its edge.
   { at: [-9, 4.4], pines: 3 },
   { at: [-12, 0.8], pines: 3 },
   { at: [-12, -6.8], pines: 3 },
@@ -68,7 +67,7 @@ const GROVES: { at: [number, number]; pines: number }[] = [
 ];
 // The rocks: where each boulder and stone heap stands, in cells from the glade's low corner. Set by hand, as 0.2 set
 // its rocks beside its pine groves, in the ring round the glade that the fixed camera sees: by the groves at the far
-// sides and either side of the way to the gap, and along the near sides, clear of the emblem tree. None stands under
+// sides, and along the near sides, clear of the emblem tree. None stands under
 // the tray at the right of her screen or in the strip at its bottom where her wrists rest.
 const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
   { kind: "stone-heap", at: [-1.3, 8.3] },
@@ -141,15 +140,13 @@ export function sceneryPieces(size: number): SceneryPiece[] {
   return pieces;
 }
 
-// Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, off the way to the
-// gap, out from under the emblem tree, and its footprint, at the most its size can be, clear of what already stands.
+// Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, out from under the
+// emblem tree, and its footprint, at the most its size can be, clear of what already stands.
 function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], kind: SceneryKind): boolean {
   const { min, max } = glade(size);
-  const gap = forestGap(size);
   const half = size / 2;
   if (islandEdge(x - half, y - half) > -1) return false;
   if (x > min - clear && x < max + clear && y > min - clear && y < max + clear) return false;
-  if (x < gap.x + 1 && x > gap.outsideX - 3 && Math.abs(y - gap.y) < GAP_WIDTH / 2 + 0.6) return false;
   if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) < CROWN_RADIUS + 0.9) return false;
   const radius = FOOTPRINT[kind] * MOST_SCALE;
   return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + radius);

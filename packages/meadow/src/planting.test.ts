@@ -56,6 +56,9 @@ test("ADR-0032 D3 the random choice is the meadow's own, from its seed: the same
 
 test("ADR-0032 D3 what a flower seeds itself is always a flower", () => {
   const meadow = comfortable(2);
+  // Wet enough for its seed to take.
+  meadow.water.fill(0.65);
+  meadow.restWater.fill(0.65);
   const bloom = meadow.plant(12.5, 12.5, FLOWER);
   meadow.flowerGrowth[bloom] = 1;
   for (let t = 0; t < 10 * 60 * TICK_HZ && meadow.flowerCount < 6; t += 1) {

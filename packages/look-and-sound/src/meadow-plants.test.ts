@@ -225,7 +225,7 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
   assert.notDeepEqual(tint(well), tint(drowning));
 });
 
-test("ADR-0032 D1 no grass tuft stands on a dirt patch or the worn path, and one stands on the grass between", async () => {
+test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the grass between", async () => {
   const meadow = createMeadow({ seed: 2 });
   const plants = await drawn(meadow);
   let [onDirt, onGrass] = [0, 0];

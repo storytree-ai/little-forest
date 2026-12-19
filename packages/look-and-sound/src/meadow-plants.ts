@@ -7,7 +7,7 @@ import type { ArtKinds } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
-import { bandedMaterial, brownness, groundDrift, wornAt } from "./meadow-stage.ts";
+import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
 
 // The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made), standing
 // taller where the grass is lusher (and sunk under a puddle); and what she plants, a flower, a shrub or a sapling that
@@ -138,9 +138,9 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     tuftZ[cell] = Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2;
     tuftTurn[cell]!.setFromAxisAngle(up, random() * Math.PI * 2);
   }
-  // Grass grows only on the land, short of its sandy rim, and off its worn path, and only where the ground is green
+  // Grass grows only on the land, short of its sandy rim, and only where the ground is green
   // (ADR-0032): where its cell's ground has browned as far as the tuft's spot, it stands at no height at all.
-  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9 && wornAt(tuftX[cell]!, tuftZ[cell]!) < 0.4);
+  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9);
   const tuftDirt = Float32Array.from({ length: cells }, (_, cell) => dirtAt(tuftX[cell]!, tuftZ[cell]!));
   const tuftDrift = Float32Array.from({ length: cells }, (_, cell) => groundDrift(tuftX[cell]!, tuftZ[cell]!));
   const still = new Quaternion();
