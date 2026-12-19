@@ -10,20 +10,20 @@ import { createForest, type Forest } from "./forest.ts";
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// She greens the glade, plants eight flowers in it and, unless there is to be no water at all, makes a pond in it for
-// the rabbits to drink at.
-function keep(forest: Forest, pond = true): void {
+// She greens the glade, plants eight flowers in it and, unless there is to be no water at all, digs a water hole in it
+// for the rabbits to drink at, and makes it rain on it.
+function keep(forest: Forest, watered = true): void {
   const { min, max } = forest.meadow.glade;
   for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) forest.meadow.green(x, y);
   for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
-  if (pond) forest.meadow.makeWater(min + 3, max - 2.5);
+  if (watered && forest.meadow.digHole(min + 3.5, max - 2.5)) forest.meadow.rain(min + 3.5, max - 2.5);
 }
 
-// A forest she has kept so, grown three minutes: bees and rabbits have come (with no pond, and without the land's own
+// A forest she has kept so, grown three minutes: bees and rabbits have come (with no water hole, and without the land's own
 // stream and pools either, the rabbits came and went again, thirsty).
-function settled(seed: number, pond = true): Forest {
-  const forest = createForest(seed, { landWater: pond });
-  keep(forest, pond);
+function settled(seed: number, watered = true): Forest {
+  const forest = createForest(seed, { landWater: watered });
+  keep(forest, watered);
   for (let tick = 0; tick < 3 * MINUTE; tick += 1) forest.tick();
   return forest;
 }

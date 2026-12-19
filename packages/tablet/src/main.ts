@@ -249,11 +249,20 @@ if (still !== undefined) {
 }
 
 let drawn = -1;
-// The water the ground has drawn, as last changed; and each dry hole she dug, drawn as a little muddy dip.
+// The water the ground has drawn, as last changed; and each dry hole she dug, drawn as a little muddy dip: a tight
+// spiral of no width, so the ground's thin muddy edge, drawn round every course, covers the hole's middle.
 let watersDrawn = -1;
 const dips = new WeakMap<WaterBody, WaterBody>();
 const dip = (hole: WaterBody): WaterBody => {
-  if (!dips.has(hole)) dips.set(hole, { points: hole.points.slice(-2), radius: 0 });
+  if (!dips.has(hole)) {
+    const [x, y] = hole.points.slice(-2) as [number, number];
+    const points: number[] = [];
+    for (let k = 0; k <= 40; k += 1) {
+      const [turn, out] = [(k / 40) * 6 * Math.PI, (k / 40) * hole.radius];
+      points.push(x + out * Math.cos(turn), y + out * Math.sin(turn));
+    }
+    dips.set(hole, { points, radius: 0 });
+  }
   return dips.get(hole)!;
 };
 let wiggled = false;

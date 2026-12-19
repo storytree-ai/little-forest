@@ -350,17 +350,18 @@ test("the mounds of soil she plants in wear the pine-kit pictures' colours", asy
   assert.deepEqual([...mound].filter((name) => !palette.kit.includes(name)), [], "its mound in the kit's soils");
 });
 
-test("ADR-0032 no grass tuft stands in the water she made, but tufts stand on its banks; and they come back once she starts over", async () => {
+test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; and in her hole they come back once she starts over", async () => {
   const meadow = createMeadow({ seed: 5 });
   meadow.ground.fill(1);
   const plants = await drawn(meadow);
-  meadow.makeWater(24.5, 24.5);
+  assert.ok(meadow.digHole(24.5, 24.5));
+  meadow.rain(24.5, 24.5);
   plants.update(meadow);
   const half = meadow.size / 2;
   let [inWater, onBank] = [0, 0];
   for (let cell = 0; cell < meadow.grass.length; cell += 1) {
     const { position, scale } = placed(plants.tufts, cell);
-    const away = waterDistance(meadow.waters, position.x + half, position.z + half);
+    const away = waterDistance(meadow.allWater, position.x + half, position.z + half);
     if (away < 0) {
       inWater += 1;
       assert.ok(scale.y < 0.02, `no tuft stands in the water (cell ${cell})`);

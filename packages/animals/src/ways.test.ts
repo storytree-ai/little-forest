@@ -10,12 +10,12 @@ import { createWays } from "./ways.ts";
 
 // Going round things (Mick's voice note, 2026-12-17: "I can see the rabbits running into things and walking through
 // things"): a rabbit goes round every solid thing, the forest's trees, rocks, logs and bushes, the shrubs and trees she
-// planted, and her ponds and rivers, never through one. Flowers and ferns are low and soft: a rabbit may pass among them.
+// planted, and the water in her holes, never through one. Flowers and ferns are low and soft: a rabbit may pass among them.
 
 const MINUTE = 60 * TICK_HZ;
 
 // A lush meadow, its green growing nothing by itself, so only what the test sets stands in it, and without the land's
-// own stream and pools, so only the water it makes.
+// own stream and pools, so only the water it digs.
 function lushMeadow(seed = 7): Meadow {
   const meadow = createMeadow({ seed, growing: false, landWater: false });
   meadow.ground.fill(1);
@@ -26,6 +26,12 @@ function lushMeadow(seed = 7): Meadow {
   // She has greened, so rabbits come (ADR-0038 D4).
   meadow.green(2, 2);
   return meadow;
+}
+
+// A little water hole she dug at (x, y), and a shower over it to fill it.
+function waterHole(meadow: Meadow, x: number, y: number): void {
+  assert.ok(meadow.digHole(x, y), "dug");
+  meadow.rain(x, y);
 }
 
 // The solid thing a point stands inside, written out, or undefined.
@@ -42,8 +48,8 @@ function inside(meadow: Meadow, x: number, y: number): string | undefined {
   return undefined;
 }
 
-// A busy forest: rocks and a log by the glade's far-left side, trees and shrubs she planted all over the glade, a pond in
-// its middle and a river off it.
+// A busy forest: rocks and a log by the glade's far-left side, trees and shrubs she planted all over the glade, and a
+// thin channel of water holes she dug across its middle.
 function busyForest(): Meadow {
   const meadow = lushMeadow();
   const { min, max } = meadow.glade;
@@ -56,8 +62,7 @@ function busyForest(): Meadow {
     { x: min + 2, y: gap.y + 1.2, radius: 0.35, solid: false },
   ]);
   const middle = (min + max) / 2;
-  assert.equal(meadow.makeWater(middle, middle), "pond");
-  assert.equal(meadow.makeWater(middle + 3, middle + 2), "river");
+  for (let k = 0; k <= 4; k += 1) waterHole(meadow, middle + k + 0.5, middle + Math.floor((k * 2) / 3) + 0.5);
   for (let k = 0; k < 16; k += 1) {
     const kind = k % 2 === 0 ? TREE : SHRUB;
     meadow.plant(min + 1 + (k % 4) * 2.6, min + 1 + Math.floor(k / 4) * 2.6, kind);
@@ -70,6 +75,8 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
   const problems: string[] = [];
   let travelled = 0;
   for (let tick = 0; tick < ticks; tick += 1) {
+    // A shower over her water holes every two minutes keeps them full.
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const body of meadow.holes) meadow.rain(body.points[0]!, body.points[1]!);
     meadow.tick();
     if (hold !== undefined) meadow.grass.fill(hold);
     rabbits.tick();
@@ -119,13 +126,14 @@ test("a rabbit making for grass beyond a tree goes round it, not through", () =>
   assert.ok(aside > PLANT_SPREAD[TREE], `stepping aside round the tree on the way (${aside.toFixed(2)} cells)`);
 });
 
-test("water she makes where a rabbit sits: it hops straight out, and never back in", () => {
+test("a water hole she digs where a rabbit sits: it hops straight out, and never back in", () => {
   const meadow = lushMeadow();
   const { min, max } = meadow.glade;
   const middle = (min + max) / 2;
   const rabbits = createRabbits(meadow, { seed: 1 });
-  rabbits.crowdIn(middle, middle);
-  assert.equal(meadow.makeWater(middle, middle), "pond");
+  rabbits.crowdIn(middle + 0.5, middle + 0.5);
+  waterHole(meadow, rabbits.x[0]!, rabbits.y[0]!);
+  assert.notEqual(inside(meadow, rabbits.x[0]!, rabbits.y[0]!), undefined, "it sits in the water");
   let out = -1;
   for (let tick = 0; tick < 2 * MINUTE; tick += 1) {
     meadow.tick();
@@ -145,7 +153,10 @@ test("through cluttered ground every way found is clear all along, and the searc
   let seed = 5;
   const next = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   meadow.standStill(Array.from({ length: 160 }, () => ({ x: 14 + next() * 20, y: 14 + next() * 20, radius: 0.3 + next() * 0.5 })));
-  for (let k = 0; k < 4; k += 1) meadow.makeWater(16 + next() * 16, 16 + next() * 16);
+  for (let k = 0; k < 12; k += 1) {
+    const [x, y] = [16 + next() * 16, 16 + next() * 16];
+    if (meadow.digHole(x, y)) meadow.rain(x, y);
+  }
   const ways = createWays(meadow);
   let found = 0;
   for (let k = 0; k < 300; k += 1) {
