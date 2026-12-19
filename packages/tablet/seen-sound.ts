@@ -1,14 +1,11 @@
 // The sound, as heard: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, in a Chrome
 // whose autoplay policy wants a user gesture (as a tablet's does). It checks no audio runs before her first touch, nor
-// on its press, and that it runs from its release. Then, as seen-health does, it grows a stable run (eight flowers,
-// three minutes: bees and rabbits come), an overgrazed one and a drought that goes on to collapse and dusk, and in each
-// records a clip of the game's whole mix and measures each layer of the sound as it plays (the wind, the birds, the
-// insects' hum, the bees' buzz, the rabbits' munching).
-//
-// Each layer is checked against the forest-health reading of the moment: a layer is heard just when the ambience for
-// that health says it is, and between the runs each layer rises and falls as the ambience for their readings says, so
-// the bed is thick when the forest thrives and thin when it wobbles; bees buzz and rabbits munch while they are in
-// view, and are silent once gone. Last, the page is hidden: the audio context suspends, and resumes on return.
+// on its press, and that it runs from its release. Then it listens: a fresh forest is silent, with no bed and nothing
+// looping; grown a stable run (eight flowers, three minutes: bees and rabbits come), the bees in view hum softly, the
+// munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
+// while it rains and stops with it; and once a drought has emptied the forest, it is silent again. Each time it records
+// a clip of the game's whole mix and measures it, and each voice of the sound, as it plays. Last, the page is hidden:
+// the audio context suspends, and resumes on return.
 //
 //   node packages/tablet/seen-sound.ts [out dir] [chrome path]
 //
@@ -21,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 
-import { ambience } from "@little-forest/look-and-sound/sound";
+import { RUSTLE_GAP } from "@little-forest/look-and-sound/sound";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -43,16 +40,14 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 
-const LAYERS = ["wind", "birds", "insects", "bees", "munch"] as const;
+const LAYERS = ["bees", "munch", "rain"] as const;
 type Layer = (typeof LAYERS)[number];
 interface Heard {
-  health: number;
-  dusk: number;
-  wobbling: boolean;
   bees: number;
   rabbits: number;
   munching: number;
-  levels: Record<Layer, number>;
+  rustles: number;
+  levels: Record<Layer | "mix", number>;
 }
 
 const failures: string[] = [];
@@ -69,14 +64,14 @@ type Game = {
   sound: import("@little-forest/look-and-sound/sound").Soundscape;
   advance(ticks: number): void;
 };
-type Window = { littleForest: Game; heard?: { analysers: Map<string, AnalyserNode>; record(seconds: number): Promise<string> } };
+type Window = { littleForest: Game; heard?: { analysers: Map<string, AnalyserNode>; rustles: number; record(seconds: number): Promise<string> } };
 
 const soundState = () => page.evaluate(() => (window as unknown as Window).littleForest.sound.state);
 const contextState = () => page.evaluate(() => (window as unknown as Window).littleForest.sound.graph?.context.state ?? "none");
 
 // Opens the game afresh and unlocks its sound with a touch on the strip along the bottom, where a touch does nothing
 // else in the game (but its release is still a user activation); then puts an analyser on each layer, after its own
-// gain, and a recorder on the whole mix. The first time, it checks the press and the release on their own.
+// gain, one on the whole mix, a count of the rustles, and a recorder on the whole mix. The first time, it checks the press and the release on their own.
 const fingertip = { radiusX: 6, radiusY: 6 };
 async function open(first = false): Promise<void> {
   await page.goto(`${url}?seed=7&ticks=0`);
@@ -103,10 +98,21 @@ async function open(first = false): Promise<void> {
       gain.connect(analyser);
       analysers.set(part, analyser);
     }
+    const mix = context.createAnalyser();
+    mix.fftSize = 4096;
+    graph.bus.connect(mix);
+    analysers.set("mix", mix);
     const tape = context.createMediaStreamDestination();
     graph.bus.connect(tape);
+    const { sound } = w.littleForest;
+    const rustle = sound.rustle.bind(sound);
+    sound.rustle = (pan) => {
+      w.heard!.rustles += 1;
+      rustle(pan);
+    };
     w.heard = {
       analysers,
+      rustles: 0,
       record(seconds) {
         return new Promise((done) => {
           const recorder = new MediaRecorder(tape.stream, { mimeType: "audio/webm;codecs=opus" });
@@ -127,44 +133,53 @@ async function open(first = false): Promise<void> {
 }
 
 // Moves the meadow on, a tick at a time, as seen-health does.
-async function advance(ticks: number, until = ""): Promise<boolean> {
-  return page.evaluate(
+async function advance(ticks: number, until = ""): Promise<void> {
+  await page.evaluate(
     ([n, stop]) => {
-      const { health, advance } = (window as unknown as Window).littleForest;
-      let wobbled = false;
+      const { health, rabbits, advance } = (window as unknown as Window).littleForest;
       for (let t = 0; t < n; t += 1) {
         advance(1);
-        wobbled ||= health.wobbling;
-        if (stop === "wobbling" && health.wobbling) break;
         if (stop === "collapsed" && health.collapsed && health.dusk >= 1) break;
+        if (stop === "rabbit" && rabbits.count > 0) break;
       }
-      return wobbled;
     },
     [ticks, until] as const,
   );
 }
 
-// Opens a fresh game, plants eight flowers across the glade and grows it three minutes, as seen-health does.
-async function settledRun(first = false): Promise<void> {
+// Moves the meadow on in real time (ten ticks a second), so each tick is drawn and heard, for the seconds given.
+async function play(seconds: number): Promise<void> {
+  await page.evaluate(async (n) => {
+    const { advance } = (window as unknown as Window).littleForest;
+    for (let t = 0; t < n; t += 1) {
+      advance(1);
+      await new Promise((wait) => setTimeout(wait, 100));
+    }
+  }, seconds * 10);
+}
+
+// Opens a fresh game, plants eight flowers across the glade and grows it three minutes (or until a rabbit has come).
+async function settledRun(first = false, until = ""): Promise<void> {
   await open(first);
   await page.evaluate(() => {
     const { meadow } = (window as unknown as Window).littleForest;
     const { min } = meadow.glade;
     for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
   });
-  await advance(1800);
+  await advance(1800, until);
 }
 
-// Lets the sound settle on the meadow as it now stands, records a clip of the whole mix, and measures each layer's
-// level (RMS) over the same seconds.
-async function listen(name: string): Promise<Heard> {
-  await page.waitForTimeout(4000);
-  const clip = page.evaluate((seconds) => (window as unknown as Window).heard!.record(seconds), 5);
-  const levels = await page.evaluate(async () => {
+// Records a clip of the whole mix over the seconds given, while the meadow plays on in real time, and measures the mix's
+// and each voice's level (RMS) over the same seconds, and the rustles heard.
+async function listen(name: string, seconds = 5): Promise<Heard> {
+  await page.evaluate(() => ((window as unknown as Window).heard!.rustles = 0));
+  const clip = page.evaluate((s) => (window as unknown as Window).heard!.record(s), seconds);
+  const moving = play(seconds);
+  const levels = await page.evaluate(async (n) => {
     const { analysers } = (window as unknown as Window).heard!;
     const sums = new Map<string, number>();
     const buffer = new Float32Array(4096);
-    for (let k = 0; k < 40; k += 1) {
+    for (let k = 0; k < n; k += 1) {
       for (const [part, analyser] of analysers) {
         analyser.getFloatTimeDomainData(buffer);
         let sum = 0;
@@ -173,19 +188,20 @@ async function listen(name: string): Promise<Heard> {
       }
       await new Promise((wait) => setTimeout(wait, 100));
     }
-    return Object.fromEntries([...sums].map(([part, sum]) => [part, Math.sqrt(sum / 40)]));
-  });
+    return Object.fromEntries([...sums].map(([part, sum]) => [part, Math.sqrt(sum / n)]));
+  }, seconds * 10);
+  await moving;
   writeFileSync(path.join(out, `sound-${name}.webm`), Buffer.from(await clip, "base64"));
   const reading = await page.evaluate(() => {
-    const { health, bees, rabbits } = (window as unknown as Window).littleForest;
+    const { bees, rabbits } = (window as unknown as Window).littleForest;
     let munching = 0;
     for (let k = 0; k < rabbits.count; k += 1) munching += rabbits.munching[k]!;
-    return { health: health.health, dusk: health.dusk, wobbling: health.wobbling, bees: bees.count, rabbits: rabbits.count, munching };
+    return { bees: bees.count, rabbits: rabbits.count, munching, rustles: (window as unknown as Window).heard!.rustles };
   });
-  const heard = { ...reading, levels: levels as Record<Layer, number> };
+  const heard = { ...reading, levels: levels as Heard["levels"] };
   const db = (level: number) => (level > 0 ? `${(20 * Math.log10(level)).toFixed(0)} dB` : "silent");
   console.log(
-    `     ${name}: health ${heard.health.toFixed(2)}${heard.wobbling ? " wobbling" : ""}${heard.dusk > 0 ? ` dusk ${heard.dusk.toFixed(2)}` : ""}, ${heard.bees} bees, ${heard.rabbits} rabbits (${heard.munching} munching); heard ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
+    `     ${name}: ${heard.bees} bees, ${heard.rabbits} rabbits (${heard.munching} munching), ${heard.rustles} rustles; heard the whole mix ${db(heard.levels.mix)}, ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
   );
   return heard;
 }
@@ -193,43 +209,40 @@ async function listen(name: string): Promise<Heard> {
 // Heard is a level a child could hear in the mix (above -60 dBFS); silent, under -75.
 const HEARD = 10 ** (-60 / 20);
 const SILENT = 10 ** (-75 / 20);
-const BED = ["wind", "birds", "insects"] as const;
-function bedAgainstHealth(name: string, heard: Heard): void {
-  const bed = ambience(heard.health, heard.dusk);
-  for (const layer of BED) {
-    if (bed[layer] > 0.05) check(heard.levels[layer] > HEARD, `${name}: the ${layer} is heard, as the ambience for health ${heard.health.toFixed(2)} says`);
-    else if (bed[layer] < 0.01) check(heard.levels[layer] < SILENT, `${name}: the ${layer} is silent, as the ambience for health ${heard.health.toFixed(2)} says`);
-  }
-}
-// Between two runs each bed layer moves as the ambience for their readings says: one quieter by a third or more for
-// the reading is quieter as heard.
-function bedInOrder(names: [string, string], runs: [Heard, Heard]): void {
-  const [a, b] = runs.map((run) => ambience(run.health, run.dusk));
-  for (const layer of BED) {
-    if (a![layer] > 0.05 && b![layer] < a![layer] * 0.67) check(runs[1].levels[layer] < runs[0].levels[layer] * 0.8, `the ${layer} is quieter in ${names[1]} than in ${names[0]}, as their health says`);
-  }
-  const thickness = (heard: Heard) => BED.filter((layer) => heard.levels[layer] > HEARD).length;
-  const expected = (bed: ReturnType<typeof ambience>) => BED.filter((layer) => bed[layer] > 0.05).length;
-  if (expected(a!) > expected(b!)) check(thickness(runs[0]) > thickness(runs[1]), `the bed is thicker in ${names[0]} (${thickness(runs[0])} layers) than in ${names[1]} (${thickness(runs[1])})`);
-}
+const silent = (name: string, heard: Heard) => {
+  check(heard.levels.mix < SILENT, `${name}: the whole mix is silent`);
+  for (const layer of LAYERS) check(heard.levels[layer] < SILENT, `${name}: no ${layer} plays`);
+};
 
-// Stable: the bed is thick, bees buzz and rabbits munch.
-await settledRun(true);
-const stable = await listen("stable");
-check(!stable.wobbling && stable.health > 0.85, `the stable run reads stable (${stable.health.toFixed(2)})`);
-bedAgainstHealth("stable", stable);
-check(stable.bees > 0 && stable.levels.bees > HEARD, `stable: the ${stable.bees} bees in view are heard buzzing`);
-check(stable.munching === 0 || stable.levels.munch > HEARD, `stable: the ${stable.munching} munching rabbits are heard`);
+// Fresh: nothing is in the forest yet, so nothing is heard; no bed, nothing looping.
+await open(true);
+const fresh = await listen("fresh", 6);
+check(fresh.bees + fresh.rabbits === 0, "a fresh forest holds no animals");
+silent("a fresh forest", fresh);
 
-// Overgrazed: the sun weakens, the same rabbits are too many, and the forest wobbles.
+// Stable: bees hum softly where they are, and the munching rabbits are heard.
 await settledRun();
-await page.evaluate(() => (window as unknown as Window).littleForest.meadow.sun.fill(0.15));
-await advance(1200, "wobbling");
-await advance(600);
-const overgrazed = await listen("overgrazed");
-check(overgrazed.wobbling, `the overgrazed run reads wobbling (${overgrazed.health.toFixed(2)})`);
-bedAgainstHealth("overgrazed", overgrazed);
-bedInOrder(["the stable run", "the overgrazed run"], [stable, overgrazed]);
+const stable = await listen("stable", 12);
+check(stable.bees > 0 && stable.levels.bees > HEARD, `stable: the ${stable.bees} bees in view are heard humming`);
+check(stable.levels.bees < 10 ** (-20 / 20), "stable: the bees' hum is soft");
+check(stable.munching === 0 || stable.levels.munch > HEARD, `stable: the ${stable.munching} munching rabbits are heard`);
+check(stable.levels.rain < SILENT, "stable: no rain, no rain heard");
+
+// Rabbits: grown until the first rabbits come in, they run through the grass and rustle, softly and now and then.
+await settledRun(false, "rabbit");
+const running = await listen("rabbits", 12);
+check(running.rabbits > 0 && running.rustles > 0, `rabbits: a rabbit running through grass rustles (${running.rustles} from ${running.rabbits} rabbits in 12 s)`);
+check(running.rustles <= running.rabbits * Math.ceil(12 / RUSTLE_GAP + 1), `rabbits: gently and slowly, never a patter (at most one each ${RUSTLE_GAP} s)`);
+check(running.levels.mix < 10 ** (-20 / 20), "rabbits: the whole mix stays soft");
+
+// Rain: heard while it falls, gone when it stops.
+await page.evaluate(() => (window as unknown as Window).littleForest.meadow.startWeather("rain"));
+const rain = await listen("rain", 4);
+check(rain.levels.rain > HEARD, "while it rains, the rain is heard");
+await advance(200);
+await page.waitForTimeout(8000);
+const after = await listen("after-rain", 3);
+check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
 // Drought, on to collapse and dusk.
 await settledRun();
@@ -238,18 +251,11 @@ await page.evaluate(() => {
   meadow.water.fill(0);
   meadow.restWater.fill(0);
 });
-await advance(600, "wobbling");
-await advance(150);
-const drought = await listen("drought");
-check(drought.wobbling, `the drought reads wobbling (${drought.health.toFixed(2)})`);
-bedAgainstHealth("drought", drought);
-bedInOrder(["the stable run", "the drought"], [stable, drought]);
-await advance(6000, "collapsed");
-const collapsed = await listen("collapsed");
-check(collapsed.dusk >= 1, "the meadow has collapsed and dusk has fallen");
-bedAgainstHealth("collapsed", collapsed);
-bedInOrder(["the drought", "the collapse"], [drought, collapsed]);
-check(collapsed.bees + collapsed.rabbits === 0 && collapsed.levels.bees < SILENT && collapsed.levels.munch < SILENT, "with every animal gone, no buzz and no munching");
+await advance(6750, "collapsed");
+await page.waitForTimeout(3000);
+const collapsed = await listen("collapsed", 4);
+check(collapsed.bees + collapsed.rabbits === 0, "the drought has emptied the forest of animals");
+silent("an empty forest", collapsed);
 
 // Hidden: the audio context suspends with the meadow, and resumes on return.
 const setHidden = (hidden: boolean) =>

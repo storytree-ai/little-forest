@@ -2,33 +2,6 @@
   "about": "Every sound file the game plays, where it came from, who made it and its licence. Each is cut from the source's public preview and loudness-normalised by make.ts, as its edit says. Only CC0 (or credited CC-BY) sound may be committed: the repository is public.",
   "sounds": [
     {
-      "file": "wind-in-grass.mp3",
-      "title": "GRASS IN THE WIND.wav",
-      "source": "https://freesound.org/people/ciccarelli/sounds/135870/",
-      "author": "ciccarelli",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/135/135870_1672196-hq.mp3",
-      "edit": { "start": 9.5, "length": 16, "loop": true, "filter": "highpass=f=80" }
-    },
-    {
-      "file": "meadow-birds.mp3",
-      "title": "Meadow.wav",
-      "source": "https://freesound.org/people/PuzzleAudio/sounds/440807/",
-      "author": "PuzzleAudio",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/440/440807_8523759-hq.mp3",
-      "edit": { "start": 2, "length": 30, "loop": true, "filter": "highpass=f=200,lowpass=f=9000" }
-    },
-    {
-      "file": "meadow-insects.mp3",
-      "title": "Meadow with many insects chirps atmo field recording",
-      "source": "https://freesound.org/people/Garuda1982/sounds/529573/",
-      "author": "Garuda1982",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/529/529573_2061858-hq.mp3",
-      "edit": { "start": 10, "length": 24, "loop": true, "filter": "highpass=f=200,lowpass=f=10000" }
-    },
-    {
       "file": "bees.mp3",
       "title": "Bees in lavender",
       "source": "https://freesound.org/people/MarekWojtaszek/sounds/315966/",
@@ -56,6 +29,15 @@
       "edit": { "start": 3.78, "length": 0.7, "loop": false, "filter": "lowpass=f=3000" }
     },
     {
+      "file": "grass-rustle.mp3",
+      "title": "Rustling Grass",
+      "source": "https://freesound.org/people/alegemaate/sounds/364712/",
+      "author": "alegemaate",
+      "licence": "CC0-1.0",
+      "preview": "https://cdn.freesound.org/previews/364/364712_2531187-hq.mp3",
+      "edit": { "start": 2.5, "length": 1.0, "loop": false, "filter": "highpass=f=150,lowpass=f=6000" }
+    },
+    {
       "file": "gentle-rain.mp3",
       "title": "Gentle Rain.wav",
       "source": "https://freesound.org/people/shelbyshark/sounds/501243/",
@@ -63,24 +45,6 @@
       "licence": "CC0-1.0",
       "preview": "https://cdn.freesound.org/previews/501/501243_8644110-hq.mp3",
       "edit": { "start": 20, "length": 8, "loop": true, "filter": "highpass=f=100,lowpass=f=9000" }
-    },
-    {
-      "file": "sun-bell.mp3",
-      "title": "ambientBell.wav",
-      "source": "https://freesound.org/people/Divinux/sounds/198416/",
-      "author": "Divinux",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/198/198416_3581173-hq.mp3",
-      "edit": { "start": 0.3, "length": 3.5, "loop": false, "filter": "lowpass=f=7000" }
-    },
-    {
-      "file": "planting-chime.mp3",
-      "title": "Windchime soft",
-      "source": "https://freesound.org/people/Vendarro/sounds/399538/",
-      "author": "Vendarro",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/399/399538_4519159-hq.mp3",
-      "edit": { "start": 13.85, "length": 1.8, "loop": false, "filter": "lowpass=f=9000" }
     }
   ]
 }

@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
-// How the little forest sounds: a looped meadow bed (wind in the grass, birds, the hum of the meadow's insects) whose
-// layers thicken as the forest thrives and thin as it wobbles; bees buzzing over the flowers and rabbits munching,
-// each heard from its side of the screen while it is in view; a rabbit's thump as it comes in through the gap and when
-// it goes hungry; soft rain, a warm bell for the sun, and a gentle chime for planting. Every file is CC0, listed with
-// its source in sounds/manifest.json.
+// How the little forest sounds: quiet, like a real forest, with every sound coming from something in it. A fresh
+// forest is silent: there is no bed of wind, birds or insects, and no music. Bees hum softly where they are and rabbits
+// munch, each heard from its side of the screen while it is in view; a rabbit running through grass makes a very soft
+// rustle, now and then, never a steady patter; a rabbit thumps as it comes in through the gap and when it goes hungry;
+// rain is heard while it rains, and water she makes washes in where it is made. Planting and the sun make no sound of
+// their own. Every file is CC0, listed with its source in sounds/manifest.json.
 //
 // One AudioContext, made and resumed only on the release of her first tap (a touch's press is no user activation, its
 // release is), suspended while the page is hidden. The whole mix is kept low and runs through a soft limiter, for a
@@ -11,15 +12,11 @@
 
 /** Each part of the soundscape, and the file it plays (in packages/look-and-sound/sounds/). */
 export const SOUNDS = {
-  wind: "wind-in-grass.mp3",
-  birds: "meadow-birds.mp3",
-  insects: "meadow-insects.mp3",
   bees: "bees.mp3",
   munch: "rabbit-munch.mp3",
   thump: "rabbit-thump.mp3",
+  rustle: "grass-rustle.mp3",
   rain: "gentle-rain.mp3",
-  sun: "sun-bell.mp3",
-  chime: "planting-chime.mp3",
 } as const;
 export type SoundPart = keyof typeof SOUNDS;
 
@@ -37,25 +34,19 @@ export interface SoundEntry {
 // The whole mix, before the limiter: low, for a child.
 export const MASTER = 0.5;
 // Each part's own level in the mix (the files are loudness-normalised alike, so these are the balance).
-const MIX: Record<SoundPart, number> = { wind: 0.55, birds: 0.5, insects: 0.4, bees: 0.45, munch: 0.7, thump: 0.6, rain: 0.55, sun: 0.4, chime: 0.35 };
-// How quickly the bed follows the forest's health, and an animal's voice follows the animals, in seconds.
-const BED_SECONDS = 0.8;
-const VOICE_SECONDS = 0.15;
-// Rain sounds as long as the cloud shows (weather.ts's WEATHER_SECONDS), fading in and out.
-const RAIN_SECONDS = 2.5;
+// Every voice is soft: the bees a low hum, a rabbit's rustle barely there.
+const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, rain: 0.45 };
+// The parts that play for as long as what makes them is there (each silent until it is), and the rest one-shots.
+const LAYERS = ["bees", "munch", "rain"] as const;
+// How gently a voice follows the animals, and the rain the weather, in seconds: slow, so nothing starts sharply.
+const VOICE_SECONDS = 0.4;
+const RAIN_SECONDS = 1.5;
 const WATER_SECONDS = 1.5;
-
-/** The meadow bed's layers for the forest's health (0 to 1) and how far dusk has fallen over a collapsed one (0 to 1).
- * The wind in the grass is always there while it lives; birds join as it steadies and the insects' hum as it thrives.
- * As it wobbles they leave in the reverse order, and at dusk all but a faint wind fall quiet. */
-export function ambience(health: number, dusk: number): { wind: number; birds: number; insects: number } {
-  const day = 1 - clamp(dusk);
-  return {
-    wind: 0.6 * (1 - 0.7 * clamp(dusk)),
-    birds: smooth(0.35, 0.8, health) * day,
-    insects: smooth(0.6, 0.92, health) * day,
-  };
-}
+// A rabbit running through grass rustles at most this often (seconds), and only through grass this long or longer.
+export const RUSTLE_GAP = 1.8;
+export const RUSTLE_GRASS = 0.3;
+// Each rustle a little lower than the recording, and never quite the same, so it is slow and soft and no patter.
+const RUSTLE_RATES = [0.92, 0.86, 0.97, 0.89, 0.95];
 
 /** An animal voice: how loud (0 to 1) and where across the screen (-1 left to 1 right). */
 export interface Voice {
@@ -63,12 +54,11 @@ export interface Voice {
   pan: number;
 }
 
-/** What the soundscape hears each frame: the forest's health and dusk, and the bees' and munching rabbits' voices. */
+/** What the soundscape hears each frame: the bees' and munching rabbits' voices, and whether it is raining. */
 export interface Heard {
-  health: number;
-  dusk: number;
   bees: Voice;
   munching: Voice;
+  raining: boolean;
 }
 
 /** How the first count animals (at xs, ys in meadow cells) sound together: each is heard as loud as loud(k) says (0
@@ -106,6 +96,27 @@ export function createCues(cue: number): (count: number, ids: ArrayLike<number>,
   };
 }
 
+/** Of the rabbits now (first count of ids), which rustle: each running (moved(k), how far it went this tick in meadow
+ * cells) through grass (grass(k), the grass under it, 0 to 1), at most once every RUSTLE_GAP seconds (now, in seconds). */
+export function createRustles(gap = RUSTLE_GAP): (count: number, ids: ArrayLike<number>, moved: (k: number) => number, grass: (k: number) => number, now: number) => number[] {
+  let last = new Map<number, number>();
+  return (count, ids, moved, grass, now) => {
+    const kept = new Map<number, number>();
+    const rustling: number[] = [];
+    for (let k = 0; k < count; k += 1) {
+      const id = ids[k]!;
+      let at = last.get(id);
+      if (moved(k) > 0.01 && grass(k) >= RUSTLE_GRASS && (at === undefined || now - at >= gap)) {
+        rustling.push(k);
+        at = now;
+      }
+      if (at !== undefined) kept.set(id, at);
+    }
+    last = kept;
+    return rustling;
+  };
+}
+
 // What the soundscape uses of a Web Audio context (a real AudioContext has all of it; a test's fake has just this).
 export type AudioLike = Pick<
   AudioContext,
@@ -115,24 +126,21 @@ export type AudioLike = Pick<
 export interface Soundscape {
   /** "locked" until her first tap's release; then running, or suspended while the page is hidden. */
   readonly state: "locked" | "running" | "suspended";
-  /** Resolves once the sounds are decoded and the bed is playing (at once while locked). */
+  /** Resolves once the sounds are decoded and the voices are ready (at once while locked). */
   readonly ready: Promise<void>;
-  /** For a check of what is heard: the context, once made, the mix's bus, and each looped part's own gain. */
+  /** For a check of what is heard: the context, once made, the mix's bus, and each looped voice's own gain. */
   readonly graph: { context: AudioLike; bus: GainNode; layers: ReadonlyMap<SoundPart, GainNode> } | undefined;
-  /** The levels last set: the master, the bed's layers, and the animals' voices. */
-  readonly levels: { master: number; ambience: ReturnType<typeof ambience>; bees: Voice; munching: Voice };
+  /** The levels last set: the master, the animals' voices and the rain. */
+  readonly levels: { master: number; bees: Voice; munching: Voice; rain: number };
   /** On the release of a tap (a user activation): makes the one AudioContext, or resumes it. */
   unlock(): void;
   /** The page hid or showed: suspend the sound with the simulation, or resume it. */
   hidden(hidden: boolean): void;
-  /** Each frame: the forest's health and the animals in view. */
+  /** Each frame: the animals in view and the weather. */
   hear(heard: Heard): void;
   /** One-shots, each at its place across the screen (-1 to 1). */
-  plant(pan?: number): void;
-  wiggle(pan?: number): void;
   thump(pan?: number): void;
-  rain(pan?: number): void;
-  sun(pan?: number): void;
+  rustle(pan?: number): void;
   // Water she made: the rain's wash, lower and shorter, from where it was made.
   water(pan?: number): void;
 }
@@ -148,7 +156,8 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
   let ready = Promise.resolve();
   let isHidden = false;
   const layers = new Map<SoundPart, { gain: GainNode; pan?: StereoPannerNode }>();
-  const levels = { master: MASTER, ambience: ambience(1, 0), bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 } };
+  const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, rain: 0 };
+  let rustles = 0;
 
   // The mix: everything into one low gain, then a soft limiter (a compressor with a wide knee and a high ratio), so
   // nothing sudden is ever loud.
@@ -162,10 +171,10 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     limiter.attack.value = 0.005;
     limiter.release.value = 0.3;
     bus.connect(limiter).connect(audio.destination);
-    for (const part of ["wind", "birds", "insects", "bees", "munch"] as const) {
+    for (const part of LAYERS) {
       const gain = audio.createGain();
       gain.gain.value = 0;
-      if (part === "bees" || part === "munch") {
+      if (part !== "rain") {
         const pan = audio.createStereoPanner();
         gain.connect(pan).connect(bus);
         layers.set(part, { gain, pan });
@@ -216,9 +225,7 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
       layer.gain.gain.setTargetAtTime(level * MIX[part], now, seconds);
       layer.pan?.pan.setTargetAtTime(pan, now, seconds);
     };
-    set("wind", levels.ambience.wind, BED_SECONDS);
-    set("birds", levels.ambience.birds, BED_SECONDS);
-    set("insects", levels.ambience.insects, BED_SECONDS);
+    set("rain", levels.rain, RAIN_SECONDS);
     set("bees", levels.bees.gain, VOICE_SECONDS, levels.bees.pan);
     set("munch", levels.munching.gain, VOICE_SECONDS, levels.munching.pan);
   }
@@ -288,26 +295,18 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
       if (hidden) void context.suspend();
       else void context.resume();
     },
-    hear({ health, dusk, bees, munching }) {
-      levels.ambience = ambience(health, dusk);
+    hear({ bees, munching, raining }) {
       levels.bees = bees;
       levels.munching = munching;
+      levels.rain = raining ? 1 : 0;
       apply();
-    },
-    plant(pan) {
-      once("chime", pan);
-    },
-    wiggle(pan) {
-      once("chime", pan, 1.5, 0.5);
     },
     thump(pan) {
       once("thump", pan);
     },
-    rain(pan) {
-      once("rain", pan, 1, 1, RAIN_SECONDS);
-    },
-    sun(pan) {
-      once("sun", pan);
+    rustle(pan) {
+      once("rustle", pan, RUSTLE_RATES[rustles % RUSTLE_RATES.length]);
+      rustles += 1;
     },
     water(pan) {
       once("rain", pan, 0.8, 1, WATER_SECONDS);
@@ -333,8 +332,3 @@ function clamp(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-// 0 below edge0, 1 above edge1, smoothly between.
-function smooth(edge0: number, edge1: number, value: number): number {
-  const t = clamp((value - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}

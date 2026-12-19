@@ -6,7 +6,7 @@
 // and the spirit runs to each tap and plants there (1); a barrage of stray taps lands on what she planted (7); the
 // meadow grows (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against the same
 // meadow grown headlessly without bees (4); with a pond made for them to drink at, rabbits walk in from the forest's
-// edge and graze, set against it without rabbits (5); the sound plays its bed and the animals' voices (9); the sun
+// edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed (9); the sun
 // weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest edge
 // (6); the stable reading before and the wobbling one after are shot side by side (10).
 // Then, each on its own page: rain and sun over the whole forest from the weather controls, a flood and a drought (2); the live game hidden and
@@ -349,11 +349,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(5, glade(settled.grass) < glade(noRabbits.meadow.grass) - 0.02, `they eat the grass: the glade's grass ${glade(settled.grass).toFixed(2)} against ${glade(noRabbits.meadow.grass).toFixed(2)} with no rabbits`);
     result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithoutBees: noBees.meadow.flowerCount, bees: settled.bees, rabbits: settled.rabbits, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
 
-    // 9. The sound: the bed and the animals' voices live while they are in view.
+    // 9. The sound: no bed, only the animals' voices while they are in view.
     const loaded = await game(page, (g) => Promise.race([g.sound.ready.then(() => true), new Promise((done) => setTimeout(() => done(false), 5000))]));
     const heard = await game(page, (g) => ({ state: g.sound.state, levels: g.sound.levels }));
     check(9, heard.state === "running" && loaded === true, `the audio context runs and the sounds are loaded (${heard.state})`);
-    check(9, heard.levels.ambience.wind > 0 && heard.levels.ambience.birds > 0 && heard.levels.ambience.insects > 0, `the ambience plays: wind ${heard.levels.ambience.wind.toFixed(2)}, birds ${heard.levels.ambience.birds.toFixed(2)}, insects ${heard.levels.ambience.insects.toFixed(2)}`);
+    check(9, heard.levels.rain === 0, "no bed plays: nothing is heard but what is in the forest");
     check(9, heard.levels.bees.gain > 0 && heard.levels.munching.gain > 0, `the animals are heard: bees ${heard.levels.bees.gain.toFixed(2)}, munching ${heard.levels.munching.gain.toFixed(2)}`);
     result.readings.sound = heard;
 
