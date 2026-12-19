@@ -301,6 +301,34 @@ test("a pond, then the water control and a tap near it: a river runs from the po
   assert.equal(h.meadow.flowerCount, 0);
 });
 
+test("once the water is made the spirit steps out of it onto the nearest free bank, not standing in it", () => {
+  const h = hands();
+  const settle = () => {
+    for (let frame = 0; frame < 6 * 60; frame += 1) h.spirit.step(1 / 60);
+  };
+  const out = (what: string) => {
+    const shore = h.meadow.nearestWater(h.spirit.x, h.spirit.y)!;
+    assert.ok(!h.spirit.travelling, `${what}: it has stopped`);
+    assert.ok(shore.distance >= 0, `${what}: out of the water (${shore.distance.toFixed(2)} from its edge)`);
+    assert.ok(shore.distance < 1, `${what}: on the bank beside it, not off somewhere (${shore.distance.toFixed(2)})`);
+  };
+  const pond = h.screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
+  water(h, pond.x, pond.y);
+  settle();
+  assert.deepEqual(h.made, ["pond"]);
+  out("after the pond");
+  const beside = h.screen(MEADOW_SIZE / 2 + POND_RADIUS + 3, MEADOW_SIZE / 2 + 1);
+  water(h, beside.x, beside.y);
+  settle();
+  assert.deepEqual(h.made, ["pond", "river"]);
+  out("after the river");
+  // A water tap on her water makes none, and the spirit does not stay standing in it either.
+  water(h, pond.x, pond.y);
+  settle();
+  assert.deepEqual(h.made, ["pond", "river"]);
+  out("after a water tap on her pond");
+});
+
 test("a water tap on what she planted makes no water over it, and loses nothing", () => {
   const h = hands();
   h.tap(640, 400);

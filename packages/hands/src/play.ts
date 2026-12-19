@@ -7,13 +7,16 @@ import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
 // planting gesture and plants what the meadow chooses at random, a flower, a shrub or a sapling (ADR-0032 D3); on
 // something she planted it makes it react (a wiggle), never plants over it; on a still thing or the water, it plants on
 // the nearest free ground beside it. After the water control, her next tap has the spirit make water there instead: a
-// pond, or a river from water she made nearby (water.ts), never over anything she planted; the tap after plants again.
+// pond, or a river from water she made nearby (water.ts), never over anything she planted; then it steps out of the
+// water onto the nearest free bank rather than stand in it. The tap after plants again.
 // Rain and sun are not the spirit's: they are the whole forest's weather, from the weather controls. No tap of hers
 // removes or replaces anything: there is nothing here that can. The system (grazing, drowning, drought) may still harm
 // her plants.
 
 // A seed goes in only where no plant stands this close, in cells, nor inside a shrub's or tree's spread.
 export const FREE_RADIUS = 0.5;
+// How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
+export const BANK_RADIUS = 0.3;
 
 export interface Play {
   tap(target: Aim): void;
@@ -59,6 +62,9 @@ export function createPlay(
         spirit.goTo(x, y, () => {
           const kind = meadow.makeWater(x, y);
           if (kind !== undefined) made(kind, x, y);
+          const shore = meadow.nearestWater(x, y);
+          const bank = shore !== undefined && shore.distance < BANK_RADIUS ? meadow.room(x, y, BANK_RADIUS) : undefined;
+          if (bank !== undefined) spirit.goTo(bank.x, bank.y, () => {});
         });
         return;
       }
