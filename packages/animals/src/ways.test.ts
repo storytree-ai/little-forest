@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, TREE_AFTER, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { createRabbits, GRAZING, LEAVING, type Rabbits } from "./rabbits.ts";
@@ -179,4 +179,36 @@ test("through cluttered ground every way found is clear all along, and the searc
   assert.ok(found > 150, `most places can be reached (${found} of 300)`);
   // Each search may look at up to 6000 points before it gives up; these look at a few hundred each, on average.
   assert.ok(ways.looked() < 300 * 1000, `300 ways looked at ${ways.looked()} grid points`);
+});
+
+// What the green grows by itself (increment_9aab0ee9a8c4: a busy forest once saw a shrub come up round a rabbit): a
+// shrub, or a shrub grown up into a tree, never comes up where a rabbit stands, and the green grows on elsewhere.
+test("the green grows nothing solid by itself round a rabbit: a field of rabbits stays clear while it grows round them", () => {
+  const meadow = createMeadow({ seed: 7, landWater: false });
+  meadow.ground.fill(1);
+  meadow.water.fill(0.55);
+  meadow.restWater.fill(0.55);
+  meadow.sun.fill(0.6);
+  // Lush long enough already for shrubs and trees.
+  meadow.lushFor.fill(TREE_AFTER + 1);
+  const middle = meadow.size / 2;
+  const rabbits = createRabbits(meadow, { seed: 1, most: 1200 });
+  // A field of rabbits half a cell apart, held still where they sit, over the west half of the dirt's middle.
+  for (let y = middle - 12; y < middle + 12; y += 0.5) for (let x = middle - 12; x < middle; x += 0.5) rabbits.crowdIn(x, y);
+  let [elsewhere, read] = [0, meadow.changes];
+  for (let tick = 0; tick < 10 * MINUTE; tick += 1) {
+    meadow.tick();
+    if (read === meadow.changes) continue;
+    read = meadow.changes;
+    for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
+      const kind = meadow.flowerKind[plant] as PlantKind;
+      if (kind !== SHRUB && kind !== TREE) continue;
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        const off = Math.hypot(meadow.flowerX[plant]! - rabbits.x[rabbit]!, meadow.flowerY[plant]! - rabbits.y[rabbit]!);
+        assert.ok(off >= PLANT_SPREAD[kind], `tick ${tick}: a ${kind === TREE ? "tree" : "shrub"} came up round rabbit ${rabbit} (${off.toFixed(2)} off)`);
+      }
+    }
+  }
+  for (let plant = 0; plant < meadow.flowerCount; plant += 1) if (meadow.flowerKind[plant] === SHRUB || meadow.flowerKind[plant] === TREE) elsewhere += 1;
+  assert.ok(elsewhere > 0, `the green grew shrubs round them (${elsewhere})`);
 });
