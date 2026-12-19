@@ -43,6 +43,10 @@ export const GRASS_GROWTH = 0.15;
 // How fast grass above what its ground can hold dies back, per second: slower than it grows, so trouble shows for a
 // minute or so and can be undone.
 export const GRASS_DIEBACK = 0.04;
+// Grass eaten goes back to dirt (ADR-0038 D4; Mick, voice.note_1c3e09182658: "when the bunnies eat the grass, the grass
+// disappears"): the ground browns by GRAZED_BROWNS for each of grass eaten, so a lush cell eaten to its floor is dirt.
+// It greens again only as green does: from the green beside it where there is water, or by her greening.
+export const GRAZED_BROWNS = 1 / (GRASS_MOST - GRASS_FLOOR);
 
 // The living ground (ADR-0032, ADR-0038 D3): each cell's ground is somewhere between brown dirt (0) and lush green (1),
 // and below BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the
@@ -288,10 +292,12 @@ export interface Meadow {
   reset(seed: number): void;
   // What a cell's water and sun let its grass grow to.
   capacity(cell: number): number;
-  // Eats grass from the cell at (x, y), never below the floor.
+  // Eats grass from the cell at (x, y), never below the floor, and browns its ground by as much as it ate.
   graze(x: number, y: number, amount: number): void;
   // Greens the ground in a disc round (x, y), where she tapped, and plants nothing.
   green(x: number, y: number): void;
+  // How many times she has greened since the meadow started (the green it starts with not among them).
+  readonly greened: number;
   // Seconds each cell has been lush, toward what it grows by itself.
   readonly lushFor: Float32Array;
   // Makes water where she tapped: a pond, or a river running from water she made nearby; undefined for none (on her
@@ -389,6 +395,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   let trees = 0;
   let tries = 0;
   let ticks = 0;
+  let greened = 0;
   let weather: Weather = "clear";
   let spellLeft = 0;
 
@@ -435,6 +442,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     burrows.length = 0;
     flowerCount = 0;
     ticks = 0;
+    greened = 0;
     weather = "clear";
     spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
@@ -835,9 +843,18 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     graze(x, y, amount) {
       if (!onMeadow(x, y)) return;
       const cell = cellAt(x, y);
-      grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - amount);
+      const eaten = Math.min(amount, grass[cell]! - GRASS_FLOOR);
+      if (eaten <= 0) return;
+      grass[cell] = grass[cell]! - eaten;
+      ground[cell] = Math.max(0, ground[cell]! - eaten * GRAZED_BROWNS);
     },
-    green,
+    green(x, y) {
+      green(x, y);
+      greened += 1;
+    },
+    get greened() {
+      return greened;
+    },
     makeWater,
     standStill(things) {
       still = [...things];
