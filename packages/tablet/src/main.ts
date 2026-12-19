@@ -21,9 +21,9 @@ import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
+import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
-import { createClock } from "@little-forest/meadow/clock";
+import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { crowdForest, readCrowd } from "./crowd.ts";
@@ -120,6 +120,8 @@ const view = (x: number, y: number): { x: number; y: number } => {
 const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
 // A rabbit thumps as it comes in from the edge, and as it goes hungry.
 const thumps = createCues(HUNGRY_RABBIT);
+// A rabbit running through grass rustles, softly and now and then.
+const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
@@ -132,13 +134,9 @@ const aim = createAim(stage.camera, meadow);
 const play = createPlay(
   meadow,
   spirit,
-  (flower) => {
-    plants.wiggle(flower, seconds());
-    sound.wiggle(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
-  },
-  (flower) => {
+  (flower) => plants.wiggle(flower, seconds()),
+  () => {
     drawn = -1;
-    sound.plant(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
   },
   (_kind, x, y) => {
     drawn = -1;
@@ -172,10 +170,8 @@ const reader = createTapReader(
       (chosen) => {
         // Water readies her next tap to make it; it brings no weather.
         if (chosen === "water") return play.water();
+        // Rain is heard for as long as it falls (the sound follows the meadow's weather); the sun makes no sound.
         meadow.startWeather(chosen);
-        // The weather is everywhere, so it is heard from the whole screen, not one side.
-        if (chosen === "rain") sound.rain(0);
-        else sound.sun(0);
       },
       (x, y) => {
         const target = aim(x, y, window.innerWidth, window.innerHeight);
@@ -311,10 +307,9 @@ function draw(alpha = 1): void {
   const dusk = Math.max(health.dusk, 1 - dawn);
   applyMood(stage.scene, forestMood(shown, dusk));
   emblem.update(shown, now);
-  // The sound follows the same reading: the bed as thick as the forest's health, the animals in view.
+  // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
   sound.hear({
-    health: shown,
-    dusk,
+    raining: meadow.weather === "rain",
     bees: heardAnimals(bees.count, bees.x, bees.y, view, buzz),
     munching: heardAnimals(rabbits.count, rabbits.x, rabbits.y, view, (rabbit) => rabbits.munching[rabbit]!),
   });
@@ -323,6 +318,12 @@ function draw(alpha = 1): void {
     for (const rabbit of thumps(rabbits.count, rabbits.id, rabbits.state)) {
       const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
       if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.thump(at.x);
+    }
+    const moved = (rabbit: number): number => Math.hypot(rabbits.x[rabbit]! - rabbits.lastX[rabbit]!, rabbits.y[rabbit]! - rabbits.lastY[rabbit]!);
+    const grass = (rabbit: number): number => meadow.grass[Math.floor(rabbits.y[rabbit]!) * meadow.size + Math.floor(rabbits.x[rabbit]!)] ?? 0;
+    for (const rabbit of rustles(rabbits.count, rabbits.id, moved, grass, meadow.ticks * TICK_SECONDS)) {
+      const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
+      if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.rustle(at.x);
     }
   }
   startOver.show(resting());

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { ambience, createCues, createSoundscape, heardAnimals, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
+import { createCues, createRustles, createSoundscape, heardAnimals, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
 
 // A Web Audio context the test can see into: every node it made, each param's last target, and its state.
 interface FakeParam {
@@ -14,7 +14,7 @@ interface FakeContext extends AudioLike {
   resumed: number;
   suspended: number;
   gains: { gain: FakeParam }[];
-  started: { buffer: unknown; loop: boolean }[];
+  started: { buffer: unknown; loop: boolean; playbackRate: FakeParam }[];
 }
 const param = (value = 1): FakeParam => ({
   value,
@@ -85,9 +85,9 @@ test("3.1 no audio context is made or resumed before her first tap is released",
     made.push(context);
     return context;
   }, fetchNothing);
-  sound.hear({ health: 1, dusk: 0, bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 } });
-  sound.plant();
-  sound.rain(0);
+  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, raining: true });
+  sound.rustle(0);
+  sound.water(0);
   sound.hidden(true);
   sound.hidden(false);
   assert.equal(made.length, 0, "nothing made before a user activation");
@@ -134,42 +134,67 @@ test("2.2 a tap released while hidden does not start the sound; it waits for the
   assert.equal(context.state, "running");
 });
 
-test("3.3 the ambience thickens as the forest thrives and thins as it wobbles", () => {
-  const audible = (layers: Record<string, number>) => Object.values(layers).filter((gain) => gain > 0.05).length;
-  const total = (layers: Record<string, number>) => Object.values(layers).reduce((sum, gain) => sum + gain, 0);
-  const levels = [1, 0.9, 0.75, 0.6, 0.45, 0.3, 0.1, 0];
-  const beds = levels.map((health) => ambience(health, 0));
-  for (let k = 1; k < beds.length; k += 1) {
-    for (const layer of Object.keys(beds[k]!) as (keyof (typeof beds)[0])[]) assert.ok(beds[k]![layer] <= beds[k - 1]![layer] + 1e-9, `${layer} no louder at ${levels[k]}`);
-  }
-  assert.equal(audible(ambience(0.95, 0)), 3, "a thriving forest: wind, birds and the meadow's insects");
-  assert.ok(audible(ambience(0.4, 0)) < audible(ambience(0.95, 0)), "a wobbling one has fewer layers");
-  assert.ok(total(ambience(0.4, 0)) < total(ambience(0.95, 0)) * 0.6, "and is thinner");
-  assert.ok(ambience(0.4, 0).wind > 0.05, "the wind in the grass never stops while it lives");
-  assert.ok(total(ambience(0.4, 1)) < total(ambience(0.4, 0)) * 0.5, "dusk over a collapsed meadow is quieter still");
-});
+const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, raining: false };
 
-test("3.3 the soundscape sets its layers from the forest's health", async () => {
+test("a quiet forest: a fresh game is silent, with no bed of wind, birds or insects, nor any music", async () => {
+  for (const part of ["wind", "birds", "insects", "sun", "chime"]) assert.ok(!(part in SOUNDS), `no ${part}`);
+  for (const file of Object.values(SOUNDS)) assert.doesNotMatch(file, /wind|bird|insect|bell|chime|music/, file);
   const context = fakeContext();
   const sound = createSoundscape(() => context, fetchNothing);
   sound.unlock();
   await sound.ready;
-  sound.hear({ health: 0.95, dusk: 0, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 } });
-  const thriving = { ...sound.levels };
-  sound.hear({ health: 0.35, dusk: 0, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 } });
-  assert.deepEqual(thriving.ambience, ambience(0.95, 0));
-  assert.deepEqual(sound.levels.ambience, ambience(0.35, 0));
-  assert.ok(context.started.filter((source) => source.loop).length >= 3, "the meadow bed loops, layer by layer");
+  sound.hear(quiet);
+  for (const [part, gain] of sound.graph!.layers) assert.equal(gain.gain.value, 0, `${part} is silent with nothing in the forest`);
 });
 
-test("rain with the sound on plays, and the game goes on: its timed cue is started before it is told to stop", async () => {
+test("a quiet forest: each looped voice is heard only while what makes it is there, and falls silent when it goes", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  const layers = sound.graph!.layers;
+  sound.hear({ ...quiet, bees: { gain: 0.6, pan: 0.2 } });
+  assert.ok(layers.get("bees")!.gain.value > 0, "bees in view hum");
+  assert.ok(layers.get("bees")!.gain.value <= 0.3, "softly");
+  sound.hear({ ...quiet, raining: true });
+  assert.equal(layers.get("bees")!.gain.value, 0, "the bees gone, their hum goes");
+  assert.ok(layers.get("rain")!.gain.value > 0, "rain is heard while it rains");
+  sound.hear(quiet);
+  assert.equal(layers.get("rain")!.gain.value, 0, "and stops with it");
+});
+
+test("a quiet forest: planting, a wiggle and the sun make no sound of their own", () => {
+  const sound = createSoundscape(fakeContext, fetchNothing) as unknown as Record<string, unknown>;
+  for (const cue of ["plant", "wiggle", "sun", "rain"]) assert.equal(sound[cue], undefined, cue);
+});
+
+test("a rabbit running through grass rustles very softly, from its side, at a gentle pitch", async () => {
   const context = fakeContext();
   const sound = createSoundscape(() => context, fetchNothing);
   sound.unlock();
   await sound.ready;
   const before = context.started.length;
-  assert.doesNotThrow(() => sound.rain(0.5));
-  assert.equal(context.started.length, before + 1, "the rain is heard");
+  sound.rustle(0.3);
+  assert.equal(context.started.length, before + 1, "the rustle is heard");
+  const rate = context.started.at(-1)!.playbackRate.value;
+  assert.ok(rate <= 1 && rate >= 0.8, `slow, never sped up (${rate})`);
+  assert.ok(context.gains.at(-1)!.gain.value <= 0.2, `very soft (${context.gains.at(-1)!.gain.value})`);
+});
+
+test("a rabbit rustles only while it runs through grass, and slowly: never more than once in a while each", () => {
+  const rustles = createRustles();
+  const ids = [1, 2, 3];
+  // Rabbit 0 runs through long grass, 1 runs over bare dirt, 2 sits still in the grass.
+  const moved = [0.05, 0.05, 0];
+  const grass = [0.8, 0.05, 0.8];
+  const heard = new Map<number, number>();
+  for (let tick = 0; tick < 100; tick += 1) {
+    for (const k of rustles(3, ids, (k) => moved[k]!, (k) => grass[k]!, tick * 0.1)) heard.set(k, (heard.get(k) ?? 0) + 1);
+  }
+  assert.ok((heard.get(0) ?? 0) >= 2, "the one running through grass rustles");
+  assert.ok((heard.get(0) ?? 0) <= 8, `gently and slowly: ${heard.get(0)} in ten seconds`);
+  assert.equal(heard.get(1), undefined, "on bare dirt there is nothing to rustle");
+  assert.equal(heard.get(2), undefined, "a rabbit sitting still makes no sound");
 });
 
 test("water she makes is heard where it is made: a short wash of water, its own pitch, from its side of the screen", async () => {
@@ -190,7 +215,7 @@ test("a sound fault never reaches the game: a one-shot that the audio refuses is
   context.createBufferSource = () => {
     throw new Error("the audio refused");
   };
-  for (const cue of [sound.plant, sound.wiggle, sound.thump, sound.rain, sound.sun]) assert.doesNotThrow(() => cue(0));
+  for (const cue of [sound.rustle, sound.thump, sound.water]) assert.doesNotThrow(() => cue(0));
 });
 
 // The camera's view: a point in the meadow to screen x and y, -1 to 1 across the view.
@@ -212,8 +237,8 @@ test("3.4 a bee or a rabbit in view is heard, panned to its side; one out of vie
   assert.ok(many.gain <= 1, "a crowd never gets loud");
 });
 
-test("3.4 every sound the game plays has a part: bees, munching, a thump, rain, sun, the planting chime and the bed", () => {
-  for (const part of ["wind", "birds", "insects", "bees", "munch", "thump", "rain", "sun", "chime"]) assert.ok(part in SOUNDS, part);
+test("3.4 every sound the game plays has a part, each from something in the forest: bees, munching, a thump, a rustle, rain", () => {
+  for (const part of ["bees", "munch", "thump", "rustle", "rain"]) assert.ok(part in SOUNDS, part);
 });
 
 test("for a child: the whole mix stays low and goes through a soft limiter", () => {
