@@ -128,15 +128,17 @@ test("water stays thin: rain kept up fills each hollow only so far, never floodi
   assert.ok(wet / land < 0.08, `the water stays a thin part of the land (${wet} of ${land} cells)`);
 });
 
-test("a pool dries very slowly, visibly shrinking: still there minutes later, smaller, and gone in the end", () => {
+// Mick (voice.note_07a3646ccda7): "make the drying up really really slow ... you just want to make it rain every once
+// in a while": one spell of rain's pools outlast a play session, shrinking as they go.
+test("a pool dries really, really slowly, visibly shrinking: one spell's pools still there fifteen minutes on, and gone in the end", () => {
   const meadow = createMeadow({ seed: 2 });
-  rain(meadow, 3);
+  rain(meadow, 1);
   const full = pooled(meadow);
   assert.ok(full > 0);
-  run(meadow, 2 * MINUTE);
+  run(meadow, 15 * MINUTE);
   const later = pooled(meadow);
-  assert.ok(later > 0 && later < full, `two minutes on, smaller but still there (${full} then ${later})`);
-  assert.ok(POOL_DRY <= 1 / 60, "no faster than a cell of water a minute");
+  assert.ok(later > 0 && later < full, `fifteen minutes on, smaller but still there (${full} then ${later})`);
+  assert.ok(POOL_DRY <= 1 / 300, "no faster than a cell of water every five minutes");
   run(meadow, 15 * MINUTE);
   assert.equal(pooled(meadow), 0, "dried up in the end");
   assert.ok(meadow.allWater.length === 1, "only the stream is left");
