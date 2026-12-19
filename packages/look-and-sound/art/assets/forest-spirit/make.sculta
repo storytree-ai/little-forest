@@ -1,16 +1,16 @@
 # The forest spirit in Sculta: the player's little child-form spirit, who runs to where she taps and acts there.
 # The same parts, sizes and colours as make.py: a thin, almost-2D cartoon shadow of a little girl (ADR-0032 D7), a flat
 # cut-out in the dusky violet spirit-shadow, with big white cartoon eyes (a dark pupil and a shine in each), rosy cheeks
-# and a small leaf at its crown. "stand" faces +X, thin along X; the three run frames are side on, thin along Y, their
+# and nothing rising from its round crown (ADR-0038 D1): pigtails and a ponytail hang low. "stand" faces +X, thin along X; the three run frames are side on, thin along Y, their
 # eyes on both flat sides: "run-a" striding, "run-b" passing, "run-c" in flight.
 #   pnpm art make forest-spirit sculta
 # In modelling units about 0.75 tall standing, the size state; the library fits it to 0.7 cells and the run frames at
 # the same rate. The cut-out is 0.056 thick, so it is remeshed finer than a round animal.
 
-# Standing, facing +X: a big round head with a pigtail each side, an A-line dress, thin arms and legs.
+# Standing, facing +X: a big round head with a pigtail hanging each side, an A-line dress, thin arms and legs.
 _k_head = [blob(0.028, 0.13, 0.122, 0, 0, 0.565),
-           blob(0.028, 0.042, 0.07, 0, 0, 0) | rot(20, 0, 0) | move(0, 0.15, 0.54),
-           blob(0.028, 0.042, 0.07, 0, 0, 0) | rot(-20, 0, 0) | move(0, -0.15, 0.54)]
+           blob(0.028, 0.04, 0.08, 0, 0, 0) | rot(15, 0, 0) | move(0, 0.145, 0.475),
+           blob(0.028, 0.04, 0.08, 0, 0, 0) | rot(-15, 0, 0) | move(0, -0.145, 0.475)]
 _k_dress = [blob(0.028, 0.03, 0.03, 0, 0, 0.435), blob(0.028, 0.068, 0.07, 0, 0, 0.375),
             blob(0.028, 0.095, 0.07, 0, 0, 0.295), blob(0.028, 0.15, 0.035, 0, 0, 0.24)]
 def _k_side(k) = union([
@@ -21,8 +21,6 @@ def _k_side(k) = union([
 
 stand_body = union(_k_head) | add(union(_k_dress)) | add(_k_side(1)) | add(_k_side(-1))
   | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("stand")
-stand_leaf = blob(0.028, 0.028, 0.05, 0, 0, 0) | rot(-25, 0, 0) | move(0, 0.02, 0.715)
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-leaf") | group("stand")
 stand_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
   | decimate(faces=40) | flat() | paint("shine") | group("stand")
 stand_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
@@ -32,12 +30,11 @@ stand_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.00
 stand_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
   | decimate(faces=20) | flat() | paint("cheek-blush") | group("stand")
 
-# Side on, leaning into the run: the head with a button nose, the ponytail flying behind it at its own angle, the
+# Side on, leaning into the run: the head, the ponytail falling behind it at its own angle, the
 # flared dress.
 def _r_upper(tx, tz, tilt) = union([
     blob(0.122, 0.028, 0.122, 0.06, 0, 0.56),
-    blob(0.04, 0.028, 0.075, 0, 0, 0) | rot(0, tilt, 0) | move(tx, 0, tz),
-    blob(0.022, 0.028, 0.018, 0.178, 0, 0.545),
+    blob(0.04, 0.028, 0.08, 0, 0, 0) | rot(0, tilt, 0) | move(tx, 0, tz),
     blob(0.03, 0.028, 0.03, 0.035, 0, 0.43),
     blob(0.06, 0.028, 0.072, 0, 0, 0) | rot(0, 12, 0) | move(0.025, 0, 0.37),
     blob(0.085, 0.028, 0.07, 0, 0, 0) | rot(0, 8, 0) | move(0, 0, 0.295),
@@ -48,19 +45,15 @@ def _r_arm(ex, ez, hx, hz) = tube([(0.035, 0, 0.405), (ex, 0, ez), (hx, 0, hz)],
 # Its face's details, on both flat sides at the front of the head.
 def _r_two(sx, sz, x, y, z) = [blob(sx, 0.006, sz, x, y, z), blob(sx, 0.006, sz, x, -y, z)]
 
-run_a_body = _r_upper(-0.115, 0.55, -100) | add(_r_leg(0.085, 0.145, 0.15, 0.035)) | add(_r_leg(-0.07, 0.15, -0.165, 0.095))
+run_a_body = _r_upper(-0.09, 0.51, -55) | add(_r_leg(0.085, 0.145, 0.15, 0.035)) | add(_r_leg(-0.07, 0.15, -0.165, 0.095))
   | add(_r_arm(0.1, 0.345, 0.155, 0.39)) | add(_r_arm(-0.035, 0.335, -0.1, 0.3))
   | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-a")
-run_b_body = _r_upper(-0.1, 0.52, -140) | add(_r_leg(0.02, 0.14, -0.005, 0.03)) | add(_r_leg(0.075, 0.18, 0.0, 0.12))
+run_b_body = _r_upper(-0.075, 0.49, -30) | add(_r_leg(0.02, 0.14, -0.005, 0.03)) | add(_r_leg(0.075, 0.18, 0.0, 0.12))
   | add(_r_arm(0.06, 0.33, 0.115, 0.355)) | add(_r_arm(-0.01, 0.33, -0.06, 0.29))
   | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-b")
-run_c_body = _r_upper(-0.12, 0.585, -75) | add(_r_leg(0.11, 0.2, 0.125, 0.085)) | add(_r_leg(-0.06, 0.14, -0.175, 0.17))
+run_c_body = _r_upper(-0.1, 0.525, -65) | add(_r_leg(0.11, 0.2, 0.125, 0.085)) | add(_r_leg(-0.06, 0.14, -0.175, 0.17))
   | add(_r_arm(0.095, 0.36, 0.16, 0.43)) | add(_r_arm(-0.04, 0.34, -0.115, 0.285))
   | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-c")
-
-run_a_leaf = blob(0.028, 0.028, 0.05, 0, 0, 0) | rot(0, 20, 0) | move(0.07, 0, 0.71) | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-leaf") | group("run-a")
-run_b_leaf = blob(0.028, 0.028, 0.05, 0, 0, 0) | rot(0, 20, 0) | move(0.07, 0, 0.71) | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-leaf") | group("run-b")
-run_c_leaf = blob(0.028, 0.028, 0.05, 0, 0, 0) | rot(0, 20, 0) | move(0.07, 0, 0.71) | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-leaf") | group("run-c")
 
 run_a_whites = _r_two(0.027, 0.036, 0.125, 0.03, 0.575) | decimate(faces=40) | flat() | paint("shine") | group("run-a")
 run_a_eyes = _r_two(0.016, 0.022, 0.133, 0.035, 0.571) | decimate(faces=30) | flat() | paint("eye-dark") | group("run-a")
@@ -74,6 +67,3 @@ run_c_whites = _r_two(0.027, 0.036, 0.125, 0.03, 0.575) | decimate(faces=40) | f
 run_c_eyes = _r_two(0.016, 0.022, 0.133, 0.035, 0.571) | decimate(faces=30) | flat() | paint("eye-dark") | group("run-c")
 run_c_shines = _r_two(0.006, 0.006, 0.139, 0.039, 0.581) | decimate(faces=20) | flat() | paint("shine") | group("run-c")
 run_c_cheeks = _r_two(0.018, 0.012, 0.13, 0.031, 0.52) | decimate(faces=20) | flat() | paint("cheek-blush") | group("run-c")
-
-# Only the leaf stirs; the run is the game's, frame by frame.
-#| sway stand_leaf,run_a_leaf,run_b_leaf,run_c_leaf z 0.66 0.76
