@@ -28,6 +28,7 @@ import {
   lushness,
   NEAR_SIDE,
   RABBIT_GRASS,
+  RABBIT_GREENINGS,
   RABBITS_MOST,
   RESTING,
   THIRSTY,
@@ -40,16 +41,16 @@ const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
 // A comfortable meadow the game's size, its ground all green and its grass grown lush (its green growing nothing by
-// itself, so only her flowers stand in it): by default she has greened it, so a rabbit may come, and dug a water hole
-// in its far corner for them to drink at.
-function lushMeadow(seed = 7, { greened = true, planted = 0, hole = true }: { greened?: boolean; planted?: number; hole?: boolean } = {}): Meadow {
+// itself, so only her flowers stand in it): by default she has greened it as many times as the most rabbits want, so
+// the glade's green and water decide, and dug a water hole in its far corner for them to drink at.
+function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(-1)!, planted = 0, hole = true }: { greened?: boolean; greenings?: number; planted?: number; hole?: boolean } = {}): Meadow {
   const meadow = createMeadow({ seed, growing: false, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
-  if (greened) meadow.green(2, 2);
+  if (greened) for (let k = 0; k < greenings; k += 1) meadow.green(2, 2);
   const { min, max } = meadow.glade;
   for (let k = 0; k < planted; k += 1) meadow.plant(min + 1.5 + (k % 4) * 2.2, max - 2.5 - Math.floor(k / 4) * 1.8, FLOWER);
   if (hole) waterHole(meadow, min + 2, min + 2);
@@ -173,6 +174,50 @@ test("ADR-0038 D4 the second rabbit is hard to earn: only once much more of the 
     if (arrived < 0 && rabbits.count > 1) arrived = tick;
   }, levelFor(meadow, RABBIT_GRASS[1] + 2));
   assert.ok(arrived >= 0 && Math.abs((arrived + 1) * TICK_SECONDS - LATER_AFTER) <= TICK_SECONDS, `the second came once the green held ${LATER_AFTER} s (${((arrived + 1) * TICK_SECONDS).toFixed(1)} s)`);
+});
+
+test("ADR-0038 D4 the second rabbit wants her effort: a glade lush and watered by itself, greened only a few times, draws one", () => {
+  assert.ok(RABBIT_GREENINGS[0] === 1, "the first comes once she has greened at all");
+  assert.ok(RABBIT_GREENINGS[1] >= 2 * 3 + 1, `the second wants far more greening than the third round's play of three (${RABBIT_GREENINGS[1]})`);
+  for (let k = 1; k < RABBIT_GREENINGS.length; k += 1) assert.ok(RABBIT_GREENINGS[k]! > RABBIT_GREENINGS[k - 1]!, "each further one more again");
+  assert.equal(RABBIT_GREENINGS.length, RABBIT_GRASS.length);
+  const meadow = lushMeadow(7, { greenings: 3 });
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  run(meadow, rabbits, 10 * MINUTE, () => assert.ok(rabbits.count <= 1, "never a second"), GRASS_MOST);
+  assert.equal(rabbits.count, 1, "the first came, and stays alone, however lush and wet");
+  for (let k = 3; k < RABBIT_GREENINGS[1]; k += 1) meadow.green(4 + k, 4);
+  let arrived = -1;
+  run(meadow, rabbits, (LATER_AFTER + 1) * SECOND, (tick) => {
+    if (arrived < 0 && rabbits.count > 1) arrived = tick;
+  }, GRASS_MOST);
+  assert.ok(arrived >= 0, `she greened ${RABBIT_GREENINGS[1]} times in all, and a second came`);
+});
+
+// The third round's play (increment_ab6418b4bcf6, capture-round-three.ts; Mick, voice.note_cddf0e712b5a): the game's
+// own forest, seed 7, its stream and hollows; three greenings by the stream, one small hole dug and one tap of rain.
+test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit, and no second within five minutes", () => {
+  const meadow = createMeadow({ seed: 7 });
+  const rabbits = createRabbits(meadow, { seed: 7 });
+  for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
+  assert.ok(meadow.digHole(25.5, 22.5), "dug");
+  meadow.startWeather("rain");
+  const came = new Map<number, number>();
+  const tick = (ticks: number) => {
+    const watch = watchArrivals(rabbits, came);
+    for (let t = 0; t < ticks; t += 1) {
+      meadow.tick();
+      rabbits.tick();
+      watch(meadow.ticks);
+    }
+  };
+  tick(5 * MINUTE);
+  assert.equal(came.size, 1, `one rabbit in five minutes (came at ${[...came.values()].map((t) => (t / TICK_HZ).toFixed(0))} s)`);
+  // She greens much more of the glade and makes it rain again: a second comes.
+  const { min } = meadow.glade;
+  for (let k = 0; k < RABBIT_GREENINGS[1]; k += 1) meadow.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5));
+  meadow.startWeather("rain");
+  tick(3 * MINUTE);
+  assert.ok(came.size >= 2, `once she greened and watered much more, a second came (${came.size})`);
 });
 
 test("ADR-0038 D4 the second rabbit wants her water too: green and watered", () => {

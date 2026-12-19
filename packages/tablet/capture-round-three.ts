@@ -320,7 +320,8 @@ async function session(profile: Profile): Promise<void> {
   check(most <= 3, `never a horde: at most ${most} at once over ${Math.round(seconds / 60)} minutes`);
   const second = rabbitsCame.find(([c]) => c === 2);
   const first = rabbitsCame.find(([c]) => c === 1);
-  check(first !== undefined && (second === undefined || second[1] - first[1] > MINUTE), `a second, if one comes, comes well after the first (${first ? Math.round(first[1] / TICK_HZ) : "-"} s, ${second ? Math.round(second[1] / TICK_HZ) : "never"} s)`);
+  // Her three greenings, one hole and one tap of rain are not the real effort a second wants (increment_abea1f9c6697).
+  check(first !== undefined && (second === undefined || second[1] - first[1] > 5 * MINUTE), `no second within five minutes of the first (${first ? Math.round(first[1] / TICK_HZ) : "-"} s, ${second ? Math.round(second[1] / TICK_HZ) : "never"} s)`);
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
   await context.close();
 }

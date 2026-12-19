@@ -5,7 +5,7 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, TREE_AFTER, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
-import { createRabbits, GRAZING, LEAVING, type Rabbits } from "./rabbits.ts";
+import { createRabbits, GRAZING, LEAVING, RABBIT_GREENINGS, type Rabbits } from "./rabbits.ts";
 import { createWays } from "./ways.ts";
 
 // Going round things (Mick's voice note, 2026-12-17: "I can see the rabbits running into things and walking through
@@ -23,8 +23,8 @@ function lushMeadow(seed = 7): Meadow {
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
-  // She has greened, so rabbits come (ADR-0038 D4).
-  meadow.green(2, 2);
+  // She has greened, as many times as the most rabbits want, so rabbits come (ADR-0038 D4).
+  for (let k = 0; k < RABBIT_GREENINGS.at(-1)!; k += 1) meadow.green(2, 2);
   return meadow;
 }
 

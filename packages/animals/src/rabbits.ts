@@ -8,8 +8,8 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // forest as she greens it (Mick, 2026-12-17: "you attract the rabbits from the wider area by making your area of the
 // forest look nice"), walking in from a random spot along the edge of what she sees (edges.ts, ADR-0036 D1). They come
 // slowly (ADR-0038 D4; Mick, voice.note_cddf0e712b5a: "one bunny ... just to get the game going. But your second bunny
-// should be relatively hard"): one soon after she first greens, the next only once much more of the glade is green and
-// there is water besides the stream (a hole she dug holding water, or rain pooled in the land's hollows), and each
+// should be relatively hard"): one soon after she first greens, the next only once she has greened much more of the
+// glade, with water besides the stream (a hole she dug holding water, or rain pooled in the land's hollows), and each
 // further one harder again; never a horde. They hop to the best grass near them and munch it down, and the grass they
 // eat goes back to dirt (voice.note_1c3e09182658), greening again only where grass spreads from grass by water, or
 // where she greens it: her greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
@@ -27,8 +27,14 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // RABBIT_GRASS[n] (n the rabbits staying already) for ARRIVE_AFTER seconds, the first, or n times LATER_AFTER, every
 // later one, and every later one only once there is water besides the stream: the first soon, the second only once more
 // than half of the glade is green and watered and stays so for a minute, each further one harder again. Never more than
-// RABBIT_GRASS has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare.
+// RABBIT_GRASS has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare. One tap of rain greens
+// nearly all the glade by itself (its green grows from her few greenings to some 70 in three minutes), so the glade's
+// green alone cannot tell her effort: each rabbit also wants her to have greened RABBIT_GREENINGS[n] times since the
+// forest started, the first once, the second many more times than a first few greenings by the stream
+// (increment_abea1f9c6697: three greenings, a hole and a tap of rain had brought a second at 83 s), each further one
+// more again.
 export const RABBIT_GRASS = [8, 50, 62, 70] as const;
+export const RABBIT_GREENINGS = [1, 8, 16, 24] as const;
 export const ARRIVE_AFTER = 4;
 export const LATER_AFTER = 60;
 export const RABBITS_MOST = 10;
@@ -474,7 +480,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     const watered = meadow.allWater.length > (meadow.stream === undefined ? 0 : 1);
     if (meadow.allWater.length > 0) parched = false;
 
-    const inviting = meadow.greened > 0 && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
+    const inviting = meadow.greened >= (RABBIT_GREENINGS[staying] ?? Infinity) && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
     fedTicks = inviting && count < most ? fedTicks + 1 : 0;
     if (fedTicks >= (staying === 0 ? ARRIVE_AFTER : LATER_AFTER * staying) * TICK_HZ) {
       fedTicks = 0;
