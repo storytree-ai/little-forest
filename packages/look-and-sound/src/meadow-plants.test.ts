@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs";
 
 import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
-import { createMeadow, DROWNING, FLOWER, PLANT_KINDS, type Meadow } from "@little-forest/meadow/meadow";
+import { createMeadow, DROWNING, FLOWER, MEADOW_SIZE, PLANT_KINDS, PLANT_SPREAD, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowPlants, HARM_TINT, type MeadowPlants } from "./meadow-plants.ts";
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
+import { sceneryPieces } from "./scenery.ts";
+import type { Flattened } from "../art/flatten/checks.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
   const matrix = new Matrix4();
@@ -111,7 +113,32 @@ test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up t
   }
   const [flower, shrub, tree] = full;
   assert.ok(flower! > 0.5, `a flower in bloom stands well above the grass, bigger than the old little daisy's head (${flower!.toFixed(2)} cells)`);
-  assert.ok(flower! < shrub! && shrub! < tree! && tree! >= 2.4, `a shrub grows taller than a flower, a tree tallest (${full.map((h) => h.toFixed(2))})`);
+  assert.ok(flower! < shrub! && shrub! < tree!, `a shrub grows taller than a flower, a tree tallest (${full.map((h) => h.toFixed(2))})`);
+});
+
+test("ADR-0038 D3 a grown tree stands clearly smaller than the pines, a grown shrub smaller than it was, each on a footprint its size", async () => {
+  const meadow = createMeadow({ seed: 2, size: 24 });
+  const plants = PLANT_KINDS.map((kind, k) => meadow.plant(4.5 + 7 * k, 12.5, kind));
+  for (const plant of plants) meadow.flowerGrowth[plant] = 1;
+  const drawing = await drawn(meadow, true);
+  const grown = plants.map((plant) => {
+    const { mesh, index } = drawing.drawnAt(plant);
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox!;
+    const scale = placed(mesh, index).scale.y;
+    return { height: scale * box.max.y, across: (scale * Math.max(box.max.x - box.min.x, box.max.z - box.min.z)) / 2 };
+  });
+  const record = JSON.parse(readFileSync(new URL("../art/flattened/flattened.json", import.meta.url), "utf8")) as Flattened;
+  const pineHeight = (id: string): number => record.pieces.find((piece) => piece.id === id)!.cells[1];
+  const pines = sceneryPieces(MEADOW_SIZE).filter((piece) => piece.kind === "pine").map((pine) => pineHeight(pine.id) * pine.scale);
+  const shortest = Math.min(...pines);
+  const [shrub, tree] = [grown[SHRUB]!, grown[TREE]!];
+  assert.ok(tree.height < 0.75 * shortest, `a grown tree (${tree.height.toFixed(2)} cells) stands clearly under the shortest pine (${shortest.toFixed(2)})`);
+  assert.ok(shrub.height < 0.9, `a grown shrub (${shrub.height.toFixed(2)} cells) stands smaller than the 1.04 it grew to`);
+  for (const kind of [SHRUB, TREE] as const) {
+    const ratio = PLANT_SPREAD[kind] / grown[kind]!.across;
+    assert.ok(ratio > 0.6 && ratio < 1, `kind ${kind}'s footprint (${PLANT_SPREAD[kind]}) matches its grown crown (${grown[kind]!.across.toFixed(2)} cells round its root)`);
+  }
 });
 
 test("ADR-0032 D3 her flowers open in all the bloom's colours, each keeping its own", async () => {

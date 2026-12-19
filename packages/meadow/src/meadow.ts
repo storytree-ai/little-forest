@@ -78,8 +78,9 @@ export const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
 // at half grown: slowly, in sight, a flower in under half a minute, a tree in a minute and a half.
 export const GROWTH_SECONDS = [25, 45, 90] as const;
 // How far round its root each kind spreads at full size, in cells: its footprint, where nothing else goes in. A
-// sapling's is the tree it grows into, so nothing grows inside anything else.
-export const PLANT_SPREAD = [0.25, 0.45, 0.8] as const;
+// sapling's is the tree it grows into, so nothing grows inside anything else. A shrub and a tree grow small (ADR-0038
+// D3), and their footprints with them.
+export const PLANT_SPREAD = [0.25, 0.36, 0.45] as const;
 // Where her tap lands on something, the plant goes to the nearest free ground up to this far off, in cells, looking
 // every ROOM_STEP outward.
 export const ROOM_REACH = 4;
