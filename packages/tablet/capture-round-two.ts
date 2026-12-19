@@ -21,7 +21,7 @@ import { type CDPSession, chromium, type Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { LEAVING, PLANTED_TO_ATTRACT, RESTING } from "@little-forest/animals/rabbits";
+import { LEAVING, RESTING } from "@little-forest/animals/rabbits";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";

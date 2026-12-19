@@ -7,6 +7,7 @@ import {
   createMeadow,
   DIRT_GROUND,
   FLOWER,
+  GRASS_FLOOR,
   GREEN_GROUND,
   GROUND_WET,
   LONG_GRASS,
@@ -140,4 +141,34 @@ test("ADR-0038 D3 a flower goes in only on green ground: on dirt, nothing", () =
   assert.ok(flower >= 0, "a flower on green");
   assert.equal(meadow.flowerKind[flower], FLOWER);
   assert.equal(meadow.flowerSown[flower], 1);
+});
+
+test("ADR-0038 D4 grass eaten goes back to dirt: eaten to its floor a cell is brown, half eaten half browned", () => {
+  const meadow = dirt(0.55);
+  meadow.ground.fill(1);
+  for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  const [whole, half, left] = [5 * 24 + 5, 5 * 24 + 8, 5 * 24 + 11];
+  meadow.graze(5.5, 5.5, 5);
+  assert.equal(meadow.grass[whole], GRASS_FLOOR, "never below the floor");
+  assert.ok(meadow.ground[whole]! <= DIRT_GROUND + 0.05, `eaten to its floor, it is dirt (${meadow.ground[whole]!.toFixed(2)})`);
+  meadow.graze(8.5, 5.5, (meadow.grass[half]! - GRASS_FLOOR) / 2);
+  assert.ok(Math.abs(meadow.ground[half]! - 0.5) < 0.05, `half eaten, half browned (${meadow.ground[half]!.toFixed(2)})`);
+  assert.equal(meadow.ground[left], 1, "the ground beside it uneaten");
+  // Left as it is, a dirt cell holds no more than dirt's grass; with water it greens back from the green round it.
+  run(meadow, MINUTE);
+  assert.ok(meadow.ground[whole]! < GREEN_GROUND && meadow.grass[whole]! < 0.3, "dry, it stays dirt");
+  meadow.water.fill(0.85);
+  meadow.restWater.fill(0.85);
+  run(meadow, MINUTE);
+  assert.ok(meadow.ground[whole]! >= GREEN_GROUND, `watered, grass spreads back over it (${meadow.ground[whole]!.toFixed(2)})`);
+});
+
+test("ADR-0038 D4 the meadow counts her greenings since it started, the forest's own start not among them", () => {
+  const meadow = createMeadow({ seed: 3 });
+  assert.equal(meadow.greened, 0);
+  meadow.green(10, 10);
+  meadow.green(30, 30);
+  assert.equal(meadow.greened, 2);
+  meadow.reset(4);
+  assert.equal(meadow.greened, 0, "a start-over starts the count again");
 });

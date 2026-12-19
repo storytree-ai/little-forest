@@ -1,17 +1,19 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { BURROW_RADIUS, GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
+import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
 import { CLEARANCE, createWays } from "./ways.ts";
 
 // The rabbits: the meadow's grazing loop. Never placed by her and never there at the start, they come out of the wider
-// forest once she has planted enough and the glade's grass has been lush for a while (Mick, 2026-12-17: "you attract
-// the rabbits from the wider area by making your area of the forest look nice"), walking in from a random spot along
-// the edge of what she sees (edges.ts, ADR-0036 D1). They hop to the best grass near them and munch it down (it regrows
-// from its floor, so the roots survive), and more come while there is grass for each. Too many for the grass eat it
-// past what it can regrow (Noy-Meir 1975's tipping point): patches go pale and bare, and when the glade stays bare a
-// rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off by the nearest edge; one by one they
-// go until the grass comes back. Every so often a rabbit gets thirsty and hops to her water to drink at its edge; with
+// forest as she greens it (Mick, 2026-12-17: "you attract the rabbits from the wider area by making your area of the
+// forest look nice"), walking in from a random spot along the edge of what she sees (edges.ts, ADR-0036 D1). They come
+// slowly (ADR-0038 D4; Mick, voice.note_cddf0e712b5a: "one bunny ... just to get the game going. But your second bunny
+// should be relatively hard"): one soon after she first greens, the next only once much more of the glade is green and
+// she has made water, and each further one harder again; never a horde. They hop to the best grass near them and munch
+// it down, and the grass they eat goes back to dirt (voice.note_1c3e09182658), greening again only where grass spreads
+// from grass by water, or where she greens it: her greening and their grazing balance. Grazed past what is left of it
+// (Noy-Meir 1975's tipping point), the glade goes bare, and a rabbit shows its hunger, thin and slow, sniffing at bare
+// ground, then wanders off by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to her water to drink at its edge; with
 // none to drink at it shows its thirst and wanders off too, and no more come till there is water. A rabbit well fed
 // and watered for a while digs a burrow in the glade, which stays its home: it goes back to rest there after a drink.
 // Nothing shows how fed or watered a rabbit is but what it does (no bar, no number). They eat grass, never her
@@ -19,19 +21,22 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // one. Structure of arrays, packed (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate,
 // seeded.
 
-// Rabbits come only once she has planted PLANTED_TO_ATTRACT plants (her own, not those the forest seeds itself) that
-// still grow. Then the first comes once the glade's lushness (its mean grass) has held at ARRIVE_LUSHNESS for
-// ARRIVE_AFTER seconds; another each time it holds that long while there is GRASS_PER_RABBIT of the glade's grass for
-// every rabbit and one more, up to RABBITS_MOST.
-export const PLANTED_TO_ATTRACT = 4;
-export const ARRIVE_LUSHNESS = 0.6;
+// What they come and go by is the glade's green (gladeGreen): its grass over the floor where they graze, in lush cells'
+// worth, 0 to the 81 cells they graze. Once she has greened, a rabbit comes when the glade's green has held at
+// RABBIT_GRASS[n] (n the rabbits staying already) for ARRIVE_AFTER seconds, the first, or n times LATER_AFTER, every
+// later one, and every later one only once she has made water: the first soon, the second only once more than half of
+// the glade is green and watered and stays so for a minute, each further one harder again. Never more than RABBIT_GRASS
+// has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare.
+export const RABBIT_GRASS = [8, 50, 62, 70] as const;
 export const ARRIVE_AFTER = 4;
-export const GRASS_PER_RABBIT = 7;
+export const LATER_AFTER = 60;
 export const RABBITS_MOST = 10;
-// Rabbits go hungry when lushness falls below LEAVE_LUSHNESS, held for HUNGRY_AFTER seconds: then one rabbit shows its
-// hunger for HUNGRY_SECONDS and leaves, and the count starts again. The leaving line is well under the arriving line, so
-// rabbits never flicker in and out; a hungry rabbit whose meadow comes back over the arriving line grazes again.
-export const LEAVE_LUSHNESS = 0.3;
+// Rabbits go hungry when the glade's green falls below HUNGRY_GRASS for each staying, held for HUNGRY_AFTER seconds:
+// then one rabbit shows its hunger for HUNGRY_SECONDS and leaves, and the count starts again. A rabbit is well fed at
+// FED_GRASS for each, well over the hungry line, so rabbits never flicker in and out: a hungry rabbit whose green comes
+// back to it grazes again.
+export const HUNGRY_GRASS = 4;
+export const FED_GRASS = 10;
 export const HUNGRY_AFTER = 5;
 export const HUNGRY_SECONDS = 6;
 // How far a rabbit looks for grass, in cells, and how much less a cell's grass seems for each cell further off.
@@ -40,20 +45,19 @@ export const GRAZE_REACH = 3;
 export const NEAR_SIDE = 1;
 const FURTHER_COSTS = 0.05;
 // A rabbit munches a cell for up to MUNCH_SECONDS, eating EAT_RATE of its grass a second, and moves on sooner once it
-// has eaten it down to EATEN_DOWN.
-export const MUNCH_SECONDS = 3;
-export const EAT_RATE = 0.3;
+// has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in about MUNCH_SECONDS, so one rabbit eats a few cells
+// of her green back to dirt a minute.
+export const MUNCH_SECONDS = 12;
+export const EAT_RATE = 0.06;
 const EATEN_DOWN = 0.12;
 // A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to her water to drink at its
 // edge for DRINK_SECONDS. With no water it can get to, it shows its thirst for THIRSTY_SECONDS, then wanders off.
 export const THIRSTY_AFTER = 60;
 export const DRINK_SECONDS = 3;
 export const THIRSTY_SECONDS = 10;
-// A rabbit well fed (the glade's lushness over WELL_FED_LUSHNESS: halfway between the leaving and arriving lines, for
-// once rabbits have come, they graze it down to about the arriving line and hold it there) and watered (it has drunk, and is not yet thirsty) for
-// HAPPY_AFTER seconds makes a home: a burrow with room (each holds BURROW_HOLDS rabbits), or else it digs one, for
+// A rabbit well fed (the glade's green at FED_GRASS for each staying) and watered (it has drunk, and is not yet thirsty)
+// for HAPPY_AFTER seconds makes a home: a burrow with room (each holds BURROW_HOLDS rabbits), or else it digs one, for
 // DIG_SECONDS, up to BURROWS_MOST in the glade. After each drink it goes home and rests there for REST_SECONDS.
-export const WELL_FED_LUSHNESS = 0.45;
 export const HAPPY_AFTER = 45;
 export const BURROW_HOLDS = 3;
 export const BURROWS_MOST = 3;
@@ -132,6 +136,14 @@ export function lushness(meadow: Meadow): number {
   return gladeGrass(meadow) / (meadow.glade.max - meadow.glade.min) ** 2;
 }
 
+// The glade's green: the grass over the floor where rabbits graze in it (clear of its near sides), in lush cells' worth.
+export function gladeGreen(meadow: Meadow): number {
+  const { min, max } = meadow.glade;
+  let sum = 0;
+  for (let y = min; y < max - NEAR_SIDE; y += 1) for (let x = min; x < max - NEAR_SIDE; x += 1) sum += meadow.grass[y * meadow.size + x]! - GRASS_FLOOR;
+  return sum / (GRASS_MOST - GRASS_FLOOR);
+}
+
 function gladeGrass(meadow: Meadow): number {
   const { min, max } = meadow.glade;
   let sum = 0;
@@ -181,7 +193,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   let count = 0;
   let nextId = 1;
   let lush = 0;
-  // Ticks the glade has held over the arriving line, and under the leaving line.
+  // Ticks the glade has held green enough for another rabbit, and under the hungry line.
   let fedTicks = 0;
   let hungryTicks = 0;
   // Whether a rabbit has gone thirsty here since there was last water: then no more come till there is.
@@ -444,21 +456,20 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   }
 
   function tick(): void {
-    const grass = gladeGrass(meadow);
-    lush = grass / (max - min) ** 2;
+    lush = lushness(meadow);
+    const green = gladeGreen(meadow);
     let staying = 0;
     for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING) staying += 1;
-    let planted = 0;
-    for (let plant = 0; plant < meadow.flowerCount; plant += 1) planted += meadow.flowerSown[plant]!;
-    if (meadow.waters.length > 0) parched = false;
+    const watered = meadow.waters.length > 0;
+    if (watered) parched = false;
 
-    const inviting = planted >= PLANTED_TO_ATTRACT && !parched && lush >= ARRIVE_LUSHNESS;
-    fedTicks = inviting && grass >= GRASS_PER_RABBIT * (staying + 1) && count < most ? fedTicks + 1 : 0;
-    if (fedTicks >= ARRIVE_AFTER * TICK_HZ) {
+    const inviting = meadow.greened > 0 && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
+    fedTicks = inviting && count < most ? fedTicks + 1 : 0;
+    if (fedTicks >= (staying === 0 ? ARRIVE_AFTER : LATER_AFTER * staying) * TICK_HZ) {
       fedTicks = 0;
       arrive();
     }
-    hungryTicks = staying > 0 && lush < LEAVE_LUSHNESS ? hungryTicks + 1 : 0;
+    hungryTicks = staying > 0 && green < HUNGRY_GRASS * staying ? hungryTicks + 1 : 0;
     if (hungryTicks >= HUNGRY_AFTER * TICK_HZ) {
       hungryTicks = 0;
       for (let rabbit = 0; rabbit < count; rabbit += 1) {
@@ -467,8 +478,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
         break;
       }
     }
-    const wellFed = lush >= ARRIVE_LUSHNESS;
-    const happy = lush >= WELL_FED_LUSHNESS;
+    const wellFed = green >= FED_GRASS * Math.max(1, staying);
 
     for (let rabbit = count - 1; rabbit >= 0; rabbit -= 1) {
       lastX[rabbit] = x[rabbit]!;
@@ -476,7 +486,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       picked[rabbit] = 0;
       const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING;
       if (settled) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
-      content[rabbit] = settled && happy && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
+      content[rabbit] = settled && wellFed && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       switch (state[rabbit]) {
         case ARRIVING:
           if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED) !== MOVING) graze(rabbit);
