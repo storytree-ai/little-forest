@@ -1,16 +1,17 @@
-import type { Meadow } from "@little-forest/meadow/meadow";
+import { PLANT_SPREAD, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 
 import type { Aim } from "./aim.ts";
-import type { Spirit } from "./spirit.ts";
+import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
 
-// What a tap on the forest does: the spirit runs there and greens the ground (ADR-0032), and, on free ground, plants;
+// What a tap on the forest does: the spirit runs there and greens the ground (ADR-0032), and, on free ground, plays its
+// planting gesture and plants what the meadow chooses at random, a flower, a shrub or a sapling (ADR-0032 D3);
 // on something she planted it makes it react (a wiggle), never plants over it. After the water control, her next tap
 // has the spirit make water there instead: a pond, or a river from water she made nearby (water.ts), never over
 // anything she planted; the tap after plants again. Rain and sun are not the spirit's: they are the whole forest's weather,
 // from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The system
 // (grazing, drowning, drought) may still harm her plants.
 
-// A seed goes in only where no plant stands this close, in cells.
+// A seed goes in only where no plant stands this close, in cells, nor inside a shrub's or tree's spread.
 export const FREE_RADIUS = 0.5;
 
 export interface Play {
@@ -29,13 +30,14 @@ export function createPlay(
   made: (kind: "pond" | "river", x: number, y: number) => void = () => {},
 ): Play {
   let armed = false;
-  // The plant standing nearest (x, y) within the free radius, or -1.
+  // The plant standing nearest (x, y) within the free radius or its own spread as far as it has grown, or -1.
   function standing(x: number, y: number): number {
     let nearest = -1;
-    let reach = FREE_RADIUS * FREE_RADIUS;
-    meadow.flowersNear(x, y, FREE_RADIUS, (flower) => {
-      const off = (meadow.flowerX[flower]! - x) ** 2 + (meadow.flowerY[flower]! - y) ** 2;
-      if (off <= reach) {
+    let reach = Infinity;
+    meadow.flowersNear(x, y, Math.max(FREE_RADIUS, ...PLANT_SPREAD), (flower) => {
+      const off = Math.hypot(meadow.flowerX[flower]! - x, meadow.flowerY[flower]! - y);
+      const spread = Math.max(FREE_RADIUS, PLANT_SPREAD[meadow.flowerKind[flower] as PlantKind] * meadow.flowerGrowth[flower]!);
+      if (off <= spread && off < reach) {
         reach = off;
         nearest = flower;
       }
@@ -66,13 +68,18 @@ export function createPlay(
         });
         return;
       }
-      spirit.goTo(x, y, () => {
-        meadow.green(x, y);
-        const there = standing(x, y);
-        if (there >= 0) return react(there);
-        const seed = meadow.plant(x, y);
-        if (seed >= 0) planted(seed);
-      });
+      spirit.goTo(
+        x,
+        y,
+        () => {
+          meadow.green(x, y);
+          const there = standing(x, y);
+          if (there >= 0) return react(there);
+          const seed = meadow.plant(x, y);
+          if (seed >= 0) planted(seed);
+        },
+        standing(x, y) >= 0 ? 0 : PLANT_SECONDS,
+      );
     },
   };
 }

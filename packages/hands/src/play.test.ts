@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { Vector3 } from "three";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
 import { REACH_PX, createAim } from "./aim.ts";
-import { createPlay } from "./play.ts";
-import { createSpirit } from "./spirit.ts";
+import { createPlay, FREE_RADIUS } from "./play.ts";
+import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, trayFirst, type Choice } from "./tray.ts";
 import { POND_RADIUS } from "@little-forest/meadow/water";
@@ -99,6 +99,71 @@ test("3.1 a tap with nothing selected plants a seedling on free ground, where th
   assert.equal(Math.floor(h.meadow.flowerY[flower]!), Math.floor(h.spirit.y));
   h.tap(500, 500);
   assert.equal(h.meadow.flowerCount, 2, "and another, somewhere else");
+});
+
+test("ADR-0032 D3 her tap plants what the meadow chooses, at random: tap after tap brings flowers, shrubs and saplings", () => {
+  const h = hands();
+  const spots = [[300, 250], [500, 250], [700, 250], [900, 250], [300, 450], [500, 450], [700, 450], [900, 450], [400, 600], [800, 600], [600, 350], [600, 550]];
+  for (const [x, y] of spots) h.tap(x!, y!);
+  assert.equal(h.meadow.flowerCount, spots.length);
+  const kinds = new Set(Array.from(h.meadow.flowerKind.slice(0, h.meadow.flowerCount)));
+  assert.deepEqual([...kinds].sort(), [FLOWER, SHRUB, TREE], "all three kinds come up, none of them picked");
+});
+
+test("ADR-0032 D3 the spirit plants with a gesture: the seed goes in after it, never before", () => {
+  const h = hands();
+  h.tap(640, 400, { settle: 0 });
+  let seconds = 0;
+  while (h.spirit.travelling) h.spirit.step(1 / 60), (seconds += 1 / 60);
+  h.spirit.step(1 / 60);
+  assert.ok(h.spirit.planting >= 0, "landed, it is planting");
+  assert.equal(h.meadow.flowerCount, 0, "and nothing is in the ground yet");
+  for (let frame = 0; frame < PLANT_SECONDS * 60 + 2; frame += 1) h.spirit.step(1 / 60);
+  assert.equal(h.meadow.flowerCount, 1, "then the seed goes in");
+  assert.equal(h.spirit.planting, -1);
+  // A tap on what she planted only wiggles it, with no gesture.
+  const at = h.screen(h.meadow.flowerX[0]!, h.meadow.flowerY[0]!);
+  h.tap(at.x, at.y, { settle: 0 });
+  while (h.spirit.travelling) h.spirit.step(1 / 60);
+  assert.equal(h.spirit.planting, -1);
+  assert.deepEqual(h.reacted, [0]);
+});
+
+test("ADR-0013 a tap within a grown shrub or tree's spread makes it react: no seed goes in inside another plant", () => {
+  const meadow = createMeadow({ seed: 3 });
+  const spirit = createSpirit(10, 10);
+  const reacted: number[] = [];
+  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
+  const tree = meadow.plant(20.5, 20.5, TREE);
+  meadow.flowerGrowth[tree] = 1;
+  const off = (FREE_RADIUS + PLANT_SPREAD[TREE]) / 2;
+  play.tap({ x: 20.5 + off, y: 20.5, flower: -1 });
+  for (let frame = 0; frame < 4 * 60; frame += 1) spirit.step(1 / 60);
+  assert.deepEqual(reacted, [tree], `${off.toFixed(2)} cells from a grown tree's root is inside it`);
+  assert.equal(meadow.flowerCount, 1);
+  const sapling = meadow.plant(30.5, 20.5, TREE);
+  play.tap({ x: 30.5 + off, y: 20.5, flower: -1 });
+  for (let frame = 0; frame < 4 * 60; frame += 1) spirit.step(1 / 60);
+  assert.equal(meadow.flowerCount, 3, "beside a fresh sprout there is still room");
+  assert.deepEqual(reacted, [tree]);
+  assert.equal(meadow.flowerX[sapling], 30.5);
+});
+
+test("ADR-0013 a tap on a grown tree's crown, high over its root on the screen, is a tap on the tree", () => {
+  const h = hands();
+  const tree = h.meadow.plant(24.5, 24.5, TREE);
+  h.meadow.flowerGrowth[tree] = 1;
+  const crown = h.screen(24.5, 24.5, 2.2);
+  const root = h.screen(24.5, 24.5);
+  assert.ok(Math.hypot(crown.x - root.x, crown.y - root.y) > REACH_PX + 15, "the crown stands well clear of the root on the screen");
+  assert.equal(h.aim(crown.x, crown.y, WIDTH, HEIGHT)!.flower, tree);
+  h.tap(crown.x, crown.y);
+  assert.deepEqual(h.reacted, [tree], "it wiggles");
+  assert.equal(h.meadow.flowerCount, 1, "and nothing is planted behind it");
+  const flower = h.meadow.plant(30.5, 24.5, FLOWER);
+  const over = h.screen(30.5, 24.5, 2.2);
+  assert.equal(h.aim(over.x, over.y, WIDTH, HEIGHT)!.flower, -1, "while the air over a low flower is free ground");
+  assert.equal(h.meadow.flowerKind[flower], FLOWER);
 });
 
 test("3.1 a held tap of up to 5 s plants on release; a drag, a double tap and a second pointer do not plant extra", () => {

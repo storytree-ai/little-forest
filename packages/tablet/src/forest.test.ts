@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { COLLAPSE_AFTER, STEADY_ABOVE } from "@little-forest/meadow/health";
-import { createMeadow } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { createForest, type Forest } from "./forest.ts";
 
@@ -14,7 +14,7 @@ const MINUTE = 60 * TICK_HZ;
 function settled(seed: number): Forest {
   const forest = createForest(seed);
   const { min } = forest.meadow.glade;
-  for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+  for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
   for (let tick = 0; tick < 3 * MINUTE; tick += 1) forest.tick();
   return forest;
 }
@@ -30,7 +30,7 @@ for (const seed of [1, 2, 7]) {
   test(`4.1 a balanced seeded run she keeps reads stable throughout (seed ${seed})`, () => {
     const forest = createForest(seed);
     const { min } = forest.meadow.glade;
-    for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+    for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
     // She keeps it: a spell of rain every couple of minutes, so its ground stays green (ADR-0032).
     run(forest, 15 * MINUTE, (tick) => {
       if (tick % (2 * MINUTE) === 0) forest.meadow.startWeather("rain");

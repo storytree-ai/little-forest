@@ -1,5 +1,5 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { BLOOM, HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
+import { BLOOM, FLOWER, HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestGap } from "./gap.ts";
 
@@ -99,8 +99,9 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
   let hungryTicks = 0;
 
   const inGlade = (fx: number, fy: number): boolean => fx >= min && fy >= min && fx < max && fy < max;
+  // A bee's food is a healthy flower in bloom in the glade; her shrubs and trees are not flowers.
   const food = (flower: number): boolean =>
-    flower >= 0 && flower < meadow.flowerCount && meadow.stage(flower) === BLOOM && meadow.harm(flower) === HEALTHY && inGlade(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+    flower >= 0 && flower < meadow.flowerCount && meadow.flowerKind[flower] === FLOWER && meadow.stage(flower) === BLOOM && meadow.harm(flower) === HEALTHY && inGlade(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
 
   function countBlooms(): number {
     let found = 0;

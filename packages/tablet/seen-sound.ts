@@ -150,7 +150,7 @@ async function settledRun(first = false): Promise<void> {
   await page.evaluate(() => {
     const { meadow } = (window as unknown as Window).littleForest;
     const { min } = meadow.glade;
-    for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+    for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
   });
   await advance(1800);
 }

@@ -87,7 +87,7 @@ async function settledRun(): Promise<void> {
   await page.evaluate(() => {
     const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
     const { min } = meadow.glade;
-    for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3);
+    for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
   });
   const wobbled = await advance(1800);
   check(!wobbled, "the forest never read wobbling while it grew and the animals came");

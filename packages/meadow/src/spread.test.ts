@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { BLOOM, createMeadow, glade, GLADE_HALF, pollinationBoost, POLLINATION_MOST, SPROUT_SPACING, type Meadow } from "./meadow.ts";
+import { BLOOM, createMeadow, FLOWER, glade, GLADE_HALF, pollinationBoost, POLLINATION_MOST, SPROUT_SPACING, type Meadow } from "./meadow.ts";
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -12,7 +12,7 @@ function blooming(seed = 3): Meadow {
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);
-  for (const [x, y] of [[6.5, 6.5], [9.5, 6.5], [6.5, 9.5], [9.5, 9.5]] as const) meadow.plant(x, y);
+  for (const [x, y] of [[6.5, 6.5], [9.5, 6.5], [6.5, 9.5], [9.5, 9.5]] as const) meadow.plant(x, y, FLOWER);
   for (let t = 0; t < 30 * TICK_HZ; t += 1) meadow.tick();
   for (let flower = 0; flower < 4; flower += 1) assert.equal(meadow.stage(flower), BLOOM);
   return meadow;

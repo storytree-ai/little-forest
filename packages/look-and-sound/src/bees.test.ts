@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { createBees, FORAGING, HUNGRY, LEAVING } from "@little-forest/animals/bees";
-import { createMeadow } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { BEE_KIND, buildBees, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
@@ -27,7 +27,7 @@ function placed(mesh: InstancedMesh, index: number): { position: Vector3; turn: 
 function threeBees() {
   const meadow = createMeadow({ seed: 1 });
   const bees = createBees(meadow);
-  for (let flower = 0; flower < 12; flower += 1) meadow.flowerGrowth[meadow.plant(20 + (flower % 4) * 2, 20 + Math.floor(flower / 4) * 2)] = 1;
+  for (let flower = 0; flower < 12; flower += 1) meadow.flowerGrowth[meadow.plant(20 + (flower % 4) * 2, 20 + Math.floor(flower / 4) * 2, FLOWER)] = 1;
   for (let tick = 0; tick < 3000 && bees.count < 3; tick += 1) {
     meadow.tick();
     bees.tick();

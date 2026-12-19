@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { BLOOM, CRACK_AFTER, createMeadow, type Meadow } from "@little-forest/meadow/meadow";
+import { BLOOM, CRACK_AFTER, createMeadow, FLOWER, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
 
 import {
   ARRIVE_AFTER,
@@ -34,10 +34,10 @@ function meadowWith(blooms: number, seed = 7): Meadow {
   return meadow;
 }
 
-// The k-th bloom (up to 42): on a grid across the glade, grown at once.
-function addBloom(meadow: Meadow, k: number): number {
+// The k-th bloom (up to 42): a flower on a grid across the glade, grown at once.
+function addBloom(meadow: Meadow, k: number, kind: typeof FLOWER | typeof SHRUB | typeof TREE = FLOWER): number {
   const { min } = meadow.glade;
-  const flower = meadow.plant(min + 0.8 + (k % 7) * 1.4, min + 0.8 + Math.floor(k / 7) * 1.4);
+  const flower = meadow.plant(min + 0.8 + (k % 7) * 1.4, min + 0.8 + Math.floor(k / 7) * 1.4, kind);
   meadow.flowerGrowth[flower] = 1;
   return flower;
 }
@@ -76,6 +76,17 @@ test("2.1 no bee comes while fewer than about six flowers bloom, however long", 
   meadow.sun.fill(0.1); // too dark for the blooms' seed to grow into more blooms
   const bees = createBees(meadow, { seed: 1 });
   run(meadow, bees, 5 * MINUTE, () => assert.equal(bees.count, 0));
+});
+
+test("ADR-0032 D3 bees work flowers only: however many shrubs and trees stand full grown, no bee comes for them", () => {
+  const meadow = meadowWith(ARRIVE_BLOOMS - 1);
+  meadow.sun.fill(0.1); // too dark for the blooms' seed to grow into more blooms
+  for (let k = ARRIVE_BLOOMS - 1; k < ARRIVE_BLOOMS + 11; k += 1) addBloom(meadow, k, k % 2 === 0 ? SHRUB : TREE);
+  const bees = createBees(meadow, { seed: 1 });
+  run(meadow, bees, MINUTE, () => assert.equal(bees.count, 0));
+  addBloom(meadow, ARRIVE_BLOOMS + 11);
+  run(meadow, bees, 10 * SECOND);
+  assert.equal(bees.count, 1, "and one comes once a sixth flower blooms");
 });
 
 test("1.1 2.1 once six blooms hold for a few seconds, a bee comes, and only then", () => {

@@ -71,6 +71,7 @@ larger faces still read as the same family; the consistency pass judges it.
 | log (fallen) | 1 | length (x) | `scenery` |
 | fern | 0.45 | height (y) | `plant` |
 | bush (leafy) | 0.7 | height (y) | `scenery` |
+| shrub (grown, one she plants) | 0.8 | height (y) | `tree` |
 
 The rabbit, bee, flower and tree come from the investigation; the spirit and the grass tuft are this factory's first
 guesses, for their sessions to try against the line-up. The bee was 0.25 until Mick found it too large beside the
@@ -84,6 +85,8 @@ the round tree, with the same three growth states (`sapling`, `young`, `grown`; 
 under two rabbits long, the stone heap a few stones together, a little bigger. The fern is a low rosette that sways.
 The bush is scenery, not a plant: a leafy mound 0.7 cells tall has far more surface than 400 faces of the family's size,
 so under the plant ceiling its faces would come out too big to sit with the round tree's crown.
+The shrub is one she plants (ADR-0032 D3), so it grows: `sprout`, `young` and `grown`, sized by `grown`, a
+flowering shrub a little taller than the bush, under the tree ceiling for the same reason.
 
 ## Motion and growth
 

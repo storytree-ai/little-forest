@@ -22,7 +22,9 @@ import { coloured } from "./shapes.ts";
 // dusky violet spirit-shadow with big white eyes, that stands facing the camera and runs about. Drawn through the art
 // seam in four poses, one shown at a time: "stand", and the run's three frames, played over and over while it moves.
 // Standing, its face (+X) is turned to the camera; running, its flat side is, its +X the way it goes across the
-// screen. Either way it leans back a little, so it reads flat, like a drawing, under the high camera.
+// screen. Either way it leans back a little, so it reads flat, like a drawing, under the high camera. Planting
+// (ADR-0032 D3), it kneels in its standing pose: it bows toward the ground in front of it and crouches, patting the
+// seed in with a few quick dips, then stands again.
 export const SPIRIT_KIND = "spirit";
 export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c"] as const;
 export type SpiritPose = (typeof SPIRIT_POSES)[number];
@@ -39,13 +41,20 @@ const LEAN_BACK = (25 * Math.PI) / 180;
 const RUN_FRAMES = 10;
 // How high each run frame bounces it, in cells: off the ground passing, higher in flight.
 const BOUNCE: Partial<Record<SpiritPose, number>> = { "run-b": 0.03, "run-c": 0.07 };
+// Planting: how far it bows toward the camera at the deepest (radians), how low it crouches (a share of its height),
+// and how many pats it dips through the gesture, each a little deeper.
+const PLANT_BOW = 0.6;
+const PLANT_CROUCH = 0.18;
+const PLANT_PATS = 3;
+const PLANT_PAT = 0.07;
 
 export interface ForestSpirit {
   readonly group: Group;
   readonly poses: Readonly<Record<SpiritPose, InstancedMesh>>;
   readonly shadow: Mesh;
-  // Puts it at (x, y) in meadow cells at this many seconds of real time, running on its way somewhere or standing.
-  place(x: number, y: number, seconds: number, running: boolean): void;
+  // Puts it at (x, y) in meadow cells at this many seconds of real time, running on its way somewhere or standing, or
+  // planting, this far through its gesture (0 to 1; -1 for not).
+  place(x: number, y: number, seconds: number, running: boolean, planting?: number): void;
 }
 
 export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number): ForestSpirit {
@@ -74,12 +83,14 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   const matrix = new Matrix4();
   const at = new Vector3();
   const size = new Vector3().setScalar(SPIRIT_SCALE);
+  const bow = new Quaternion();
+  const kneel = new Quaternion();
   let last: { x: number; y: number; seconds: number } | undefined;
   // How long it has been running, in seconds, and which way across the screen.
   let ran = 0;
   let goingLeft = false;
 
-  function place(x: number, y: number, seconds: number, running: boolean): void {
+  function place(x: number, y: number, seconds: number, running: boolean, planting = -1): void {
     if (running && last !== undefined) {
       ran += Math.max(0, seconds - last.seconds);
       const across = (x - last.x) * right.x + (y - last.y) * right.z;
@@ -89,7 +100,16 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
     const pose: SpiritPose = running ? RUN[Math.floor(ran * RUN_FRAMES) % RUN.length]! : "stand";
     for (const each of SPIRIT_POSES) poses[each].visible = each === pose;
     at.set(x - half, BOUNCE[pose] ?? 0, y - half);
-    poses[pose].setMatrixAt(0, matrix.compose(at, pose === "stand" ? facing.stand : goingLeft ? facing.left : facing.right, size));
+    let turn = pose === "stand" ? facing.stand : goingLeft ? facing.left : facing.right;
+    size.setScalar(SPIRIT_SCALE);
+    if (!running && planting >= 0) {
+      // Eased into and out of, the pats on top.
+      const deep = Math.sin(Math.PI * Math.min(1, planting));
+      const pat = Math.abs(Math.sin(Math.PI * PLANT_PATS * Math.min(1, planting)));
+      turn = kneel.copy(facing.stand).premultiply(bow.setFromAxisAngle(right, PLANT_BOW * deep));
+      size.y = SPIRIT_SCALE * (1 - PLANT_CROUCH * deep - PLANT_PAT * deep * pat);
+    }
+    poses[pose].setMatrixAt(0, matrix.compose(at, turn, size));
     poses[pose].instanceMatrix.needsUpdate = true;
     shadow.position.set(at.x, 0.1, at.z);
   }

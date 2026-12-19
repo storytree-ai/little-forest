@@ -14,7 +14,8 @@
     "pine": { "cells": 2.6, "along": "height" },
     "log": { "cells": 1.0, "along": "length" },
     "fern": { "cells": 0.45, "along": "height" },
-    "bush": { "cells": 0.7, "along": "height" }
+    "bush": { "cells": 0.7, "along": "height" },
+    "shrub": { "cells": 0.8, "along": "height" }
   },
   "categories": {
     "rabbit": "animal",
@@ -28,7 +29,8 @@
     "pine": "tree",
     "log": "scenery",
     "fern": "plant",
-    "bush": "scenery"
+    "bush": "scenery",
+    "shrub": "tree"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }
