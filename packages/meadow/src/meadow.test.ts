@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { BLOOM, BUD, createMeadow, GRASS_FLOOR, SEEDLING, type Meadow } from "./meadow.ts";
+import { BLOOM, BUD, createMeadow, FLOWER, GRASS_FLOOR, SEEDLING, type Meadow } from "./meadow.ts";
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -94,7 +94,7 @@ test("2.3 grass never falls below its floor, so bare ground regrows", () => {
 
 test("2.2 a planted flower grows seedling, bud, bloom in comfortable water and sun, and stalls outside the band", () => {
   const meadow = evenMeadow(0.55, 0.6, 0.5);
-  const flower = meadow.plant(2.5, 4.5);
+  const flower = meadow.plant(2.5, 4.5, FLOWER);
   assert.ok(flower >= 0);
   assert.equal(meadow.flowerCount, 1);
   assert.equal(meadow.stage(flower), SEEDLING);
@@ -183,7 +183,7 @@ test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it 
   for (const column of ["grass", "water", "sun", "restWater", "warmth", "puddle", "cracked"] as const) assert.deepEqual(meadow[column], fresh[column], column);
   // And it lives on just as the fresh one does, down to where its seeds land.
   for (const m of [meadow, fresh]) {
-    m.plant(min + 4, min + 4);
+    m.plant(min + 4, min + 4, FLOWER);
     m.flowerGrowth[0] = 1;
     run(m, 5 * MINUTE);
   }

@@ -6,6 +6,7 @@ import {
   BLOOM,
   createMeadow,
   CRACK_BELOW,
+  FLOWER,
   DROWNING,
   HEALTHY,
   PUDDLE_ABOVE,
@@ -185,7 +186,7 @@ test("3.3 a wilting flower recovers if rain comes before it dies, faster than it
 
 test("2.2 flowers in the comfortable band reach bloom and stay healthy", () => {
   const meadow = evenMeadow(0.55);
-  const flowers = [meadow.plant(3.5, 3.5), meadow.plant(9.5, 4.5), meadow.plant(12.5, 12.5)];
+  const flowers = [meadow.plant(3.5, 3.5, FLOWER), meadow.plant(9.5, 4.5, FLOWER), meadow.plant(12.5, 12.5, FLOWER)];
   run(meadow, 60 * SECOND);
   for (const flower of flowers) {
     assert.equal(meadow.stage(flower), BLOOM);
