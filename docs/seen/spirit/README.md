@@ -1,23 +1,25 @@
-# The forest spirit becomes a running shadow-girl, 2026-12-18
+# The forest spirit becomes a flat shadow of a little girl, 2026-12-19
 
-For increment_b0c10a9d8caf (ADR-0032 D7, its shade ADR-0035, amending ADR-0028): the round lavender ghost becomes a
-thin, almost-2D cartoon shadow of a little girl that runs about. Captured on its branch, built and played on the box
-(RTX 2060 through ANGLE, Chrome headless), on seed 7 with the glade grown lush until rabbits came, by
-`node packages/tablet/seen-spirit.ts <out>`, at 1280x800 on a desktop (1x); the close-ups are as big as her tablet
-draws them (1.5 device pixel ratio).
+For increment_50efcca8697c (ADR-0037, amending ADR-0035): Mick said the spirit "still looks like a Play-Doh ... more
+2D, more flat ... it looks like a shadow". PR 61's cut-out was lit and shaded by the game's toon light, with white
+eyes, cheeks and a leaf, and leaned back only 25 degrees, so its edges and thickness showed. Now it is one flat
+shade. Captured on its branch, built and played on the box (RTX 2060 through ANGLE, Chrome headless), on seed 7 with
+the glade grown lush until rabbits came, by `node packages/tablet/seen-spirit.ts <out>`, at 1280x800 on a desktop
+(1x); the close-ups are as big as her tablet draws them (1.5 device pixel ratio).
 
 | what the increment asks | seen |
 |---|---|
-| a thin, almost-2D shadow of a little girl | a flat cut-out, 0.056 cells thick, in a dusky violet of its own (`spirit-shadow`, #4b4378): a big round head with pigtails (a ponytail side on), an A-line dress, thin arms and legs, white cartoon eyes and a leaf sprout |
-| cartoony, not Play-Doh | standing, it faces the camera and leans back 25 degrees so it reads flat, like a drawing; no round, soft body |
-| it runs about | on its way to her tap it plays three run frames (stride, pass, flight) at ten a second, side on, facing the way it runs, bouncing higher in flight; it runs along the ground (the hover and floating arc are gone) |
-| found at a glance | the only dark violet thing in the forest: darker than every green and ground colour, its hue far from the greens and the trees' shade, its white eyes the brightest marks on it |
-| beside the old one | [before and now](spirit-beside-old.png): the old ghost cropped from [docs/seen/forest](../forest/play-desktop-600.png) |
+| beside the PR 61 spirit | [PR 61 above, now below](spirit-beside-pr61.png), standing and running |
+| one flat shade, no shading, highlights or 3D volume | drawn unlit (`MeshBasicMaterial`, no vertex colours) in `spirit-shadow` (#4b4378): one flat violet, no light bands, no white eyes, cheeks or leaf; it lies square to the camera's line of sight (leaning back 50 degrees, the camera's own), standing and running, so no thickness shows |
+| a little girl's outline | the art factory's outline: head with pigtails (a ponytail side on), A-line dress, thin arms and legs |
+| runs about | as before: three run frames at ten a second toward her tap, facing the way it goes, bouncing in flight ([the frames](spirit-run-frames.png)) |
+| found at a glance | the only dark violet thing in the forest, darker than every green and ground; [standing among the rabbits and flowers](spirit-standing.png) and [mid-run](spirit-running.png) |
 
-- [standing among the rabbits and her flowers](spirit-standing.png) and [mid-run](spirit-running.png)
-- [the run's frames as the tablet draws them](spirit-run-frames.png)
-- the factory's renders, both tools: `packages/look-and-sound/art/assets/forest-spirit/renders/` (`forest-spirit-states-close.png` shows the four poses; the factory's renderer turns each asset a quarter turn, so the standing cut-out is seen edge-on there)
+Lying back, its head is over the ground behind its feet, where a flower there would poke through it, so it is drawn
+at the depth of its feet, sorting like a drawing standing where its feet are; and it casts no sun shadow (a shadow
+casts none), its soft spot staying under it.
 
-The frame budget, measured on the tablet's count with the new spirit (`node packages/tablet/perf.ts`): every contract
-holds (p95 16.7 ms at 50:300 and 100:600, CPU 1x and 4x; 59.3 to 60 fps at 6x). The spirit draws about 476
-triangles, half the old ghost's 978, one of its four poses at a time.
+- [the round ghost before it all, beside now](spirit-beside-old.png)
+
+The frame budget, measured on the tablet's count with the flat spirit (`node packages/tablet/perf.ts`): every check
+passed (p95 16.7 ms at 50:300 and 100:600 under 4x throttling; 58.1 to 60 fps at 6x).

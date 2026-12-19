@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshToonMaterial, Quaternion, Vector3 } from "three";
+import { BoxGeometry, Color, DoubleSide, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, ShaderLib, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { SPIRIT_KIND, SPIRIT_POSES, buildForestSpirit, type ForestSpirit, type SpiritPose } from "./forest-spirit.ts";
@@ -60,9 +60,27 @@ test("2.2 the forest spirit is drawn through the art seam in its four poses, cod
     assert.ok(mesh instanceof InstancedMesh);
     assert.equal(mesh.count, 1);
     assert.equal(mesh.userData.fromAsset, false, `no ${SPIRIT_KIND} asset: the placeholder`);
-    assert.equal((mesh.material as MeshToonMaterial).gradientMap, ramp, "in the game's toon material");
   }
   assert.equal(shown(spirit).pose, "stand", "it starts standing");
+});
+
+test("the spirit is one flat shade, a shadow: unlit, no vertex colours, no light, shading or highlight, seen from either side", async () => {
+  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
+  for (const pose of SPIRIT_POSES) {
+    const material = spirit.poses[pose].material as MeshBasicMaterial;
+    assert.ok(material instanceof MeshBasicMaterial, `${pose}: unlit, so no light bands it`);
+    assert.equal(material.vertexColors, false, `${pose}: its eyes, cheeks and sprout fall into the silhouette`);
+    assert.equal(`#${material.color.getHexString()}`, palette["spirit-shadow"], `${pose}: in the spirit's shadow colour`);
+    assert.equal(material.side, DoubleSide);
+  }
+});
+
+test("lying square to the camera, the spirit is drawn at the depth of its feet, as a drawing is: what stands behind them never pokes through it", async () => {
+  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
+  const material = spirit.poses.stand.material as MeshBasicMaterial;
+  const shader = { vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  material.onBeforeCompile(shader as never, undefined as never);
+  assert.match(shader.vertexShader, /#include <project_vertex>[\s\S]*instanceMatrix \* vec4\( 0\.0, 0\.0, 0\.0, 1\.0 \)[\s\S]*gl_Position\.z =/, "every corner takes the depth of its feet");
 });
 
 test("2.2 the spirit stands where the hands put it, on the ground over its soft spot", async () => {
@@ -76,13 +94,12 @@ test("2.2 the spirit stands where the hands put it, on the ground over its soft 
   assert.ok(spirit.shadow.position.y < 0.2, "its soft spot lies on the ground under it");
 });
 
-test("standing, the cut-out faces the camera, leaning back a little so it reads flat, like a drawing", async () => {
+test("standing, the cut-out lies square to the camera's line of sight, so no thickness shows: a flat drawing", async () => {
   const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
   spirit.place(20, 20, 1, false);
   const { x, y } = shown(spirit);
-  const facing = x.clone().setY(0).normalize();
-  assert.ok(facing.dot(toward) > 0.99, "its face (+X) turned to the camera");
-  assert.ok(y.dot(toward) < -0.2 && y.dot(toward) > -0.6, `leaning back, away from the camera, but still standing (${y.dot(toward).toFixed(2)})`);
+  assert.ok(x.dot(towardCamera()) > 0.999, `its face (+X) square to the camera (${x.dot(towardCamera()).toFixed(4)})`);
+  assert.ok(y.y > 0.5, "head up, feet down");
 });
 
 test("going to her tap, the spirit runs: the three run frames over and over, side on to the camera, facing the way it goes", async () => {
@@ -100,10 +117,12 @@ test("going to her tap, the spirit runs: the three run frames over and over, sid
   assert.ok(changes >= 6 && changes <= 20, `a cartoon's frame rate, neither frozen nor a flicker (${changes} changes a second)`);
   const goingRight = shown(spirit);
   assert.ok(goingRight.x.clone().setY(0).normalize().dot(right) > 0.99, "running to the right, it faces right");
-  assert.ok(goingRight.z.clone().setY(0).normalize().dot(toward) > 0.99, "its flat side to the camera");
+  assert.ok(goingRight.z.dot(towardCamera()) > 0.999, `its flat side square to the camera (${goingRight.z.dot(towardCamera()).toFixed(4)})`);
 
   run(spirit, at, -right.x * 4, -right.z * 4, 0.2);
-  assert.ok(shown(spirit).x.clone().setY(0).normalize().dot(right) < -0.99, "running to the left, it faces left");
+  const goingLeft = shown(spirit);
+  assert.ok(goingLeft.x.clone().setY(0).normalize().dot(right) < -0.99, "running to the left, it faces left");
+  assert.ok(Math.abs(goingLeft.z.dot(towardCamera())) > 0.999, "its flat side square to the camera that way too");
   // Arrived: it stops, and stands facing her again.
   spirit.place(at.x, at.y, at.t + 1 / 60, false);
   assert.equal(shown(spirit).pose, "stand");
@@ -122,7 +141,7 @@ test("the run bounces: higher in flight than in its stride, never sinking into t
   assert.ok(heights.get("run-a")! >= 0 && heights.get("run-c")! > heights.get("run-a")! + 0.03, `flight ${heights.get("run-c")?.toFixed(3)} over stride ${heights.get("run-a")?.toFixed(3)}`);
 });
 
-test("the forest spirit is a thin, almost-2D shadow of a little girl in the spirit's own shadow colour, with white cartoon eyes, in both tools", async () => {
+test("the forest spirit is a thin, almost-2D shadow of a little girl in the spirit's own shadow colour, in both tools", async () => {
   const named = (r: number, g: number, b: number): string =>
     Object.keys(palette).find((name) => {
       const c = new Color(palette[name]);
