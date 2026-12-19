@@ -17,4 +17,4 @@ Two other checks fail in this run, in both browsers. Neither is about when rabbi
   increment_aaab1dd8297e. On main it passed only because its first reading fell at 5.4 minutes, while the pools were
   still drying. A lone rabbit takes longer to graze in sight, so the reading now falls at 6.0 minutes.
 - `the grass it ate is dirt again (0.99 → 0.35)`: one rabbit alone leaves its cell at ground 0.35, short of the
-  check's 0.3. On main, other rabbits grazed it lower. This is queued as its own increment.
+  check's 0.3. On main, other rabbits grazed it lower. This is queued as increment_9245b83560b6.
