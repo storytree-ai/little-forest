@@ -21,7 +21,7 @@ import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
+import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardStream, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -309,11 +309,13 @@ function draw(alpha = 1): void {
   const dusk = Math.max(health.dusk, 1 - dawn);
   applyMood(stage.scene, forestMood(shown, dusk));
   emblem.update(shown, now);
-  // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
+  // The sound comes only from what is in the forest: the animals in view, the stream in view and near her, and the rain
+  // while it rains.
   sound.hear({
     raining: meadow.weather === "rain",
     bees: heardAnimals(bees.count, bees.x, bees.y, view, buzz),
     munching: heardAnimals(rabbits.count, rabbits.x, rabbits.y, view, (rabbit) => rabbits.munching[rabbit]!),
+    stream: meadow.stream === undefined ? { gain: 0, pan: 0 } : heardStream(meadow.stream.points, view, spirit.x, spirit.y),
   });
   if (heardTick !== meadow.ticks) {
     heardTick = meadow.ticks;

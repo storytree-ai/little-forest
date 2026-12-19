@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 // How the little forest sounds: quiet, like a real forest, with every sound coming from something in it. A fresh
-// forest is silent: there is no bed of wind, birds or insects, and no music. Bees hum softly where they are and rabbits
-// munch, each heard from its side of the screen while it is in view; a rabbit running through grass makes a very soft
-// rustle, now and then, never a steady patter; a rabbit thumps as it comes in through the gap and when it goes hungry;
-// rain is heard while it rains, and water she makes washes in where it is made. Planting and the sun make no sound of
-// their own. Every file is CC0, listed with its source in sounds/manifest.json.
+// forest has no bed of wind, birds or insects, and no music: only its stream, trickling softly from its side, fainter
+// the further she is from it. Bees hum softly where they are and rabbits munch, each heard from its side of the screen
+// while it is in view; a rabbit running through grass makes a very soft rustle, now and then, never a steady patter; a
+// rabbit thumps as it comes in through the gap and when it goes hungry; rain is heard while it rains, and water she
+// makes washes in where it is made. Planting and the sun make no sound of their own. Every file is CC0, listed with its
+// source in sounds/manifest.json.
 //
 // One AudioContext, made and resumed only on the release of her first tap (a touch's press is no user activation, its
 // release is), suspended while the page is hidden. The whole mix is kept low and runs through a soft limiter, for a
@@ -17,6 +18,7 @@ export const SOUNDS = {
   thump: "rabbit-thump.mp3",
   rustle: "grass-rustle.mp3",
   rain: "gentle-rain.mp3",
+  trickle: "stream-trickle.mp3",
 } as const;
 export type SoundPart = keyof typeof SOUNDS;
 
@@ -34,16 +36,19 @@ export interface SoundEntry {
 // The whole mix, before the limiter: low, for a child.
 export const MASTER = 0.5;
 // Each part's own level in the mix (the files are loudness-normalised alike, so these are the balance).
-// Every voice is soft: the bees a low hum, a rabbit's rustle barely there.
-const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, rain: 0.45 };
+// Every voice is soft: the bees a low hum, a rabbit's rustle and the stream's trickle barely there.
+const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, rain: 0.45, trickle: 0.2 };
 // The parts that play for as long as what makes them is there (each silent until it is), and the rest one-shots.
-const LAYERS = ["bees", "munch", "rain"] as const;
-// How gently a voice follows the animals, and the rain the weather, in seconds: slow, so nothing starts sharply.
+const LAYERS = ["bees", "munch", "rain", "trickle"] as const;
+// How gently a voice follows the animals, the trickle the stream, and the rain the weather, in seconds: slow, so nothing starts sharply.
 const VOICE_SECONDS = 0.4;
 const RAIN_SECONDS = 1.5;
 const WATER_SECONDS = 1.5;
+const STREAM_SECONDS = 1;
 // A rabbit running through grass rustles at most this often (seconds), and only through grass this long or longer.
 export const RUSTLE_GAP = 1.8;
+// The stream is heard out to this many meadow cells from her, fading all the way.
+export const STREAM_HEARD = 16;
 export const RUSTLE_GRASS = 0.3;
 // Each rustle a little lower than the recording, and never quite the same, so it is slow and soft and no patter.
 const RUSTLE_RATES = [0.92, 0.86, 0.97, 0.89, 0.95];
@@ -54,10 +59,11 @@ export interface Voice {
   pan: number;
 }
 
-/** What the soundscape hears each frame: the bees' and munching rabbits' voices, and whether it is raining. */
+/** What the soundscape hears each frame: the bees', munching rabbits' and stream's voices, and whether it is raining. */
 export interface Heard {
   bees: Voice;
   munching: Voice;
+  stream: Voice;
   raining: boolean;
 }
 
@@ -77,6 +83,26 @@ export function heardAnimals(count: number, xs: ArrayLike<number>, ys: ArrayLike
   }
   if (sum <= 0) return { gain: 0, pan: 0 };
   return { gain: sum <= 1 ? 0.6 * sum : Math.min(1, 0.6 + 0.1 * (sum - 1)), pan: 0.7 * Math.max(-1, Math.min(1, side / sum)) };
+}
+
+/** How the stream sounds (its course, x and y in turn, in meadow cells) to her where she stands (x, y), where view puts a
+ * meadow point on screen (-1 to 1 across and down): heard from its point nearest her, softly, fading the further off she
+ * is until, STREAM_HEARD cells away, it is silent; silent too once the whole stream is past the screen's edge; panned to
+ * the side it is on. */
+export function heardStream(course: ArrayLike<number>, view: (x: number, y: number) => { x: number; y: number }, x: number, y: number): Voice {
+  let best = 0;
+  let pan = 0;
+  for (let k = 0; k + 1 < course.length; k += 2) {
+    const at = view(course[k]!, course[k + 1]!);
+    const inView = clamp((1.25 - Math.max(Math.abs(at.x), Math.abs(at.y))) / 0.35);
+    const near = inView * clamp(1 - Math.hypot(course[k]! - x, course[k + 1]! - y) / STREAM_HEARD);
+    if (near > best) {
+      best = near;
+      pan = at.x;
+    }
+  }
+  if (best <= 0) return { gain: 0, pan: 0 };
+  return { gain: 0.6 * best, pan: 0.7 * Math.max(-1, Math.min(1, pan)) };
 }
 
 /** Of the animals now (first count of ids and states), which have just come (an id not heard before) or just gone into
@@ -130,13 +156,13 @@ export interface Soundscape {
   readonly ready: Promise<void>;
   /** For a check of what is heard: the context, once made, the mix's bus, and each looped voice's own gain. */
   readonly graph: { context: AudioLike; bus: GainNode; layers: ReadonlyMap<SoundPart, GainNode> } | undefined;
-  /** The levels last set: the master, the animals' voices and the rain. */
-  readonly levels: { master: number; bees: Voice; munching: Voice; rain: number };
+  /** The levels last set: the master, the animals' and the stream's voices and the rain. */
+  readonly levels: { master: number; bees: Voice; munching: Voice; stream: Voice; rain: number };
   /** On the release of a tap (a user activation): makes the one AudioContext, or resumes it. */
   unlock(): void;
   /** The page hid or showed: suspend the sound with the simulation, or resume it. */
   hidden(hidden: boolean): void;
-  /** Each frame: the animals in view and the weather. */
+  /** Each frame: the animals and the stream in view, and the weather. */
   hear(heard: Heard): void;
   /** One-shots, each at its place across the screen (-1 to 1). */
   thump(pan?: number): void;
@@ -156,7 +182,7 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
   let ready = Promise.resolve();
   let isHidden = false;
   const layers = new Map<SoundPart, { gain: GainNode; pan?: StereoPannerNode }>();
-  const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, rain: 0 };
+  const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, stream: { gain: 0, pan: 0 }, rain: 0 };
   let rustles = 0;
 
   // The mix: everything into one low gain, then a soft limiter (a compressor with a wide knee and a high ratio), so
@@ -228,6 +254,7 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     set("rain", levels.rain, RAIN_SECONDS);
     set("bees", levels.bees.gain, VOICE_SECONDS, levels.bees.pan);
     set("munch", levels.munching.gain, VOICE_SECONDS, levels.munching.pan);
+    set("trickle", levels.stream.gain, STREAM_SECONDS, levels.stream.pan);
   }
 
   // A one-shot at a place across the screen, at a rate (pitch), lasting its whole length or the seconds given. It is
@@ -295,9 +322,10 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
       if (hidden) void context.suspend();
       else void context.resume();
     },
-    hear({ bees, munching, raining }) {
+    hear({ bees, munching, stream, raining }) {
       levels.bees = bees;
       levels.munching = munching;
+      levels.stream = stream;
       levels.rain = raining ? 1 : 0;
       apply();
     },
