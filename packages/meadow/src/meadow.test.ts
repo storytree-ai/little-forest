@@ -153,11 +153,8 @@ test("the same seed gives the same forest after N ticks", () => {
     run(meadow, MINUTE);
     return meadow;
   }
-  const started = performance.now();
   const a = grown(7);
   const b = grown(7);
-  const elapsed = performance.now() - started;
-  assert.ok(elapsed < 1000, `two forests of a minute each ran in ${elapsed.toFixed(0)} ms`);
   assert.equal(a.ticks, MINUTE);
   for (const key of ["grass", "water", "sun", "puddle", "cracked", "flowerGrowth", "flowerHealth", "flowerX", "flowerY"] as const) assert.deepEqual(a[key], b[key], `${key} is the same`);
   assert.notDeepEqual(grown(8).grass, a.grass, "another seed gives another meadow");
@@ -165,6 +162,27 @@ test("the same seed gives the same forest after N ticks", () => {
   const fresh = createMeadow({ seed: 7 });
   const spread = new Set(Array.from(fresh.grass, (g) => Math.round(g * 10)));
   assert.ok(spread.size >= 3, "a new meadow is patchy, not one flat value");
+});
+
+// A minute of forest stays cheap. The first minute pays for compiling the tick, so it is run once untimed, and the
+// fastest of three warm minutes is what is held to the bound: the test suite runs its files in parallel on every core,
+// and a slow minute there is the machine being busy, not the tick being dear. Alone a warm minute takes about 70 ms.
+test("a minute of forest stays cheap", () => {
+  function minute(): void {
+    const meadow = createMeadow({ seed: 7 });
+    meadow.plant(10.5, 12.5);
+    meadow.plant(20.5, 22.5);
+    meadow.graze(5, 5, 1);
+    run(meadow, MINUTE);
+  }
+  minute();
+  let fastest = Infinity;
+  for (let i = 0; i < 3; i += 1) {
+    const started = performance.now();
+    minute();
+    fastest = Math.min(fastest, performance.now() - started);
+  }
+  assert.ok(fastest < 400, `the fastest warm minute of forest ran in ${fastest.toFixed(0)} ms`);
 });
 
 test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it is given, with nothing she planted left", () => {
