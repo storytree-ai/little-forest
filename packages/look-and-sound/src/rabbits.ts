@@ -1,6 +1,7 @@
 import {
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   Euler,
   Group,
@@ -15,7 +16,8 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { HUNGRY, LEAVING, RABBITS_MOST, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
@@ -23,12 +25,16 @@ import { coloured } from "./shapes.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
 // rabbit while there is none. A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
-// down in the grass. A hungry rabbit (and one on its way out, which left because it was hungry) shows it without
-// words: thin, nose down sniffing at bare ground, its colours dulled to a sad grey, and over it a thought bubble with
-// an empty bowl in it. One instanced mesh for each, and a soft shadow under every rabbit so she sees it leave the
-// ground when it hops.
+// down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; and at
+// home it sits down in its burrow, its head and ears showing. A hungry or thirsty rabbit (and one on its way out, which
+// left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
+// grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
+// only so: never a bar or a number. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
+// the ground when it hops, and each burrow a hole in a little mound of dug earth.
 export const RABBIT_KIND = "rabbit";
 export const THOUGHT_KIND = "hunger-thought";
+export const THIRST_KIND = "thirst-thought";
+export const BURROW_KIND = "burrow";
 
 // A hop's top, in cells.
 export const HOP_HEIGHT = 0.22;
@@ -42,6 +48,16 @@ const SNIFF_BOB = 0.05;
 const SNIFF_SPEED = 14;
 const THIN = 0.7;
 const SAGS = 0.9;
+// Drinking: the nose down to the water, lapping quickly. Digging: head down, scrabbling, the body bobbing.
+const LAP = -0.42;
+const LAP_BOB = 0.08;
+const LAP_SPEED = 12;
+const DIG = -0.5;
+const DIG_BOB = 0.15;
+const DIG_SPEED = 18;
+const DIG_LIFT = 0.03;
+// At home, how far down in its burrow it sits.
+export const IN_BURROW = 0.16;
 export const HUNGRY_TINT = new Color("#c4c0cc");
 // The thought bubble floats over the ears, bobbing slowly.
 export const THOUGHT_HEIGHT = 1.2;
@@ -52,9 +68,12 @@ export interface DrawnRabbits {
   readonly grazing: InstancedMesh;
   readonly hungry: InstancedMesh;
   readonly thoughts: InstancedMesh;
+  readonly thirsts: InstancedMesh;
   readonly shadows: InstancedMesh;
-  // Draws the rabbits as they are, alpha of the way from their last tick to this one, at this many seconds of real time.
-  place(rabbits: Rabbits, alpha: number, seconds: number): void;
+  readonly burrows: InstancedMesh;
+  // Draws the rabbits as they are, alpha of the way from their last tick to this one, at this many seconds of real time,
+  // and the burrows they dug.
+  place(rabbits: Rabbits, alpha: number, seconds: number, burrows?: readonly Footprint[]): void;
 }
 
 // Room for the game's most rabbits, or for `most` (the performance harness's crowd).
@@ -62,17 +81,19 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
   const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
   const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
+  const thirsts = kinds.draw(THIRST_KIND, "default", most, thirstGeometry, ramp);
+  const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_MOST, burrowGeometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.24, 14).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
     most,
   );
-  for (const mesh of [grazing, hungry, thoughts, shadows]) {
+  for (const mesh of [grazing, hungry, thoughts, thirsts, shadows, burrows]) {
     mesh.count = 0;
     mesh.frustumCulled = false;
   }
   const group = new Group();
-  group.add(shadows, grazing, hungry, thoughts);
+  group.add(burrows, shadows, grazing, hungry, thoughts, thirsts);
 
   const half = meadowSize / 2;
   const matrix = new Matrix4();
@@ -82,18 +103,31 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const size = new Vector3();
   const flat = new Vector3(1, 1, 1);
 
-  function place(rabbits: Rabbits, alpha: number, seconds: number): void {
+  function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = []): void {
     let well = 0;
     let sad = 0;
+    let bowls = 0;
+    let drops = 0;
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
       const x = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha - half;
       const z = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha - half;
       const phase = rabbits.id[rabbit]! * 1.7;
-      const low = rabbits.state[rabbit] === HUNGRY || rabbits.state[rabbit] === LEAVING;
+      const state = rabbits.state[rabbit];
+      const low = state === HUNGRY || state === THIRSTY || state === LEAVING;
       const hop = rabbits.hop[rabbit]!;
-      // A hungry rabbit's hops are half as high.
-      const lift = Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1);
-      const nose = low ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase) : rabbits.munching[rabbit] === 1 ? NIBBLE + NIBBLE_BOB * Math.sin(seconds * NIBBLE_SPEED + phase) : 0;
+      const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
+      // A hungry or thirsty rabbit's hops are half as high; at home it sits down in its burrow.
+      const home = state === RESTING && hop === 0 && rabbits.home[rabbit]! >= 0;
+      const lift = Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - (home ? IN_BURROW : 0);
+      const nose = low
+        ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
+        : rabbits.munching[rabbit] === 1
+          ? NIBBLE + NIBBLE_BOB * Math.sin(seconds * NIBBLE_SPEED + phase)
+          : rabbits.drinking[rabbit] === 1
+            ? LAP + LAP_BOB * Math.sin(seconds * LAP_SPEED + phase)
+            : digging
+              ? DIG + DIG_BOB * Math.sin(seconds * DIG_SPEED + phase)
+              : 0;
       turn.setFromEuler(euler.set(0, -rabbits.heading[rabbit]!, nose));
       // Stretched a little long in the air, as a hop does.
       const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
@@ -101,7 +135,9 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       if (low) {
         hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
-        thoughts.setMatrixAt(sad, matrix.compose(at.set(x, THOUGHT_HEIGHT + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat));
+        const over = matrix.compose(at.set(x, THOUGHT_HEIGHT + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
+        if (rabbits.thirsty[rabbit] === 1) thirsts.setMatrixAt(drops++, over);
+        else thoughts.setMatrixAt(bowls++, over);
         sad += 1;
       } else {
         grazing.setMatrixAt(well, matrix);
@@ -109,15 +145,21 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       }
       shadows.setMatrixAt(rabbit, matrix.compose(at.set(x, 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
     }
+    const shown = Math.min(dug.length, BURROWS_MOST);
+    for (let burrow = 0; burrow < shown; burrow += 1) {
+      burrows.setMatrixAt(burrow, matrix.compose(at.set(dug[burrow]!.x - half, 0, dug[burrow]!.y - half), turn.identity(), flat));
+    }
     grazing.count = well;
     hungry.count = sad;
-    thoughts.count = sad;
+    thoughts.count = bowls;
+    thirsts.count = drops;
     shadows.count = rabbits.count;
-    for (const mesh of [grazing, hungry, thoughts, shadows]) mesh.instanceMatrix.needsUpdate = true;
+    burrows.count = shown;
+    for (const mesh of [grazing, hungry, thoughts, thirsts, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
     if (hungry.instanceColor) hungry.instanceColor.needsUpdate = true;
   }
 
-  return { group, grazing, hungry, thoughts, shadows, place };
+  return { group, grazing, hungry, thoughts, thirsts, shadows, burrows, place };
 }
 
 // A round little rabbit, three quarters of a cell long, its feet at the origin and its face at +X: a fawn body and
@@ -150,4 +192,32 @@ export function thoughtGeometry(): BufferGeometry {
     coloured(new CylinderGeometry(0.16, 0.09, 0.09, 12, 1, true).translate(bowl.x, bowl.y, bowl.z), "#9a7652"),
     coloured(new CylinderGeometry(0.09, 0.09, 0.01, 12).translate(bowl.x, bowl.y - 0.04, bowl.z), "#6b4a35"),
   ])!;
+}
+
+// The thirsty thought: the same bubble, and in front of it a drop of water, a blue teardrop. Facing the fixed camera.
+export function thirstGeometry(): BufferGeometry {
+  const front = towardCamera().multiplyScalar(0.27);
+  return mergeGeometries([
+    coloured(new IcosahedronGeometry(0.28, 1).scale(1, 0.85, 1), "#ffffff"),
+    coloured(new IcosahedronGeometry(0.07, 0).translate(0.06, -0.33, 0.06), "#ffffff"),
+    coloured(new IcosahedronGeometry(0.04, 0).translate(0.1, -0.46, 0.1), "#ffffff"),
+    coloured(new IcosahedronGeometry(0.1, 2).translate(front.x, front.y - 0.05, front.z), "#4fa3e0"),
+    coloured(new ConeGeometry(0.087, 0.14, 12, 1, true).translate(front.x, front.y + 0.07, front.z), "#4fa3e0"),
+    coloured(new IcosahedronGeometry(0.025, 0).translate(front.x - 0.03, front.y - 0.03, front.z + 0.06), "#d8f0ff"),
+  ])!;
+}
+
+// A burrow: a low mound of dug earth, its footprint wide, with a dark hole in its middle and a few clods thrown out.
+export function burrowGeometry(): BufferGeometry {
+  return mergeGeometries([
+    coloured(new CylinderGeometry(BURROW_RADIUS * 0.62, BURROW_RADIUS, 0.07, 16).translate(0, 0.035, 0), "#8a6440"),
+    coloured(new CircleGeometry(BURROW_RADIUS * 0.45, 16).rotateX(-Math.PI / 2).translate(0, 0.072, 0), "#2b1d14"),
+    ...[0.4, 2.3, 4.4].map((turn) => coloured(new IcosahedronGeometry(0.05, 0).translate(Math.cos(turn) * BURROW_RADIUS * 0.9, 0.03, Math.sin(turn) * BURROW_RADIUS * 0.9), "#7a5636")),
+  ])!;
+}
+
+function towardCamera(): Vector3 {
+  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
+  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
+  return new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
 }

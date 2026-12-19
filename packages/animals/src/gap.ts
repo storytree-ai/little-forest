@@ -1,10 +1,11 @@
 import { glade } from "@little-forest/meadow/meadow";
 
 // The gap: the one opening in the forest edge that rings the glade, on its back-left side (the glade's low-x edge, up
-// and left on her screen). Animals arrive only through it and leave only through it (Dungeon Keeper's portal; for a
-// small meadow, the way back in that keeps it from staying empty: Huffaker 1958). The forest edge is drawn from the
-// same numbers: along that side two edge pieces, then the gap's piece GAP_WIDTH cells wide, then edge pieces, which puts
-// the gap well up the left of her screen.
+// and left on her screen). The rabbits no longer use it: they walk in from anywhere along the forest's edge (edges.ts,
+// ADR-0036 D1), and the gap retires once the bees do the same. The bees arrive only through it and leave only through
+// it (Dungeon Keeper's portal; for a small meadow, the way back in that keeps it from staying empty: Huffaker 1958).
+// The worn path and the scenery's clearing are drawn from the same numbers, which put the gap well up the left of her
+// screen.
 export const GAP_WIDTH = 3;
 // How far from the gap's middle along the edge an animal may pass through it: the opening under the arch.
 export const GAP_HALF = 0.6;

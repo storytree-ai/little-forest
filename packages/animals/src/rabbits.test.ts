@@ -2,39 +2,66 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { createMeadow, GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
 
-import { forestGap, inGap } from "./gap.ts";
+import { forestEdge } from "./edges.ts";
 import {
   ARRIVE_AFTER,
   ARRIVE_LUSHNESS,
+  BURROWS_MOST,
   createRabbits,
+  DIGGING,
+  DRINK_SECONDS,
+  DRINKING,
   GRAZE_REACH,
   GRAZING,
+  HAPPY_AFTER,
   HOP_SPEED,
   HUNGRY,
   HUNGRY_AFTER,
   HUNGRY_SPEED,
   LEAVE_LUSHNESS,
+  LEAVE_SPEED,
   LEAVING,
   lushness,
   NEAR_SIDE,
+  PLANTED_TO_ATTRACT,
   RABBITS_MOST,
+  RESTING,
+  THIRSTY,
+  THIRSTY_AFTER,
+  THIRSTY_SECONDS,
+  WELL_FED_LUSHNESS,
   type Rabbits,
 } from "./rabbits.ts";
 
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// A comfortable meadow the game's size, its ground all green and its grass grown lush.
-function lushMeadow(seed = 7): Meadow {
+// A comfortable meadow the game's size, its ground all green and its grass grown lush: by default she has planted
+// enough flowers in its glade to draw rabbits, and made a pond in its far corner for them to drink at.
+function lushMeadow(seed = 7, { planted = PLANTED_TO_ATTRACT, pond = true }: { planted?: number; pond?: boolean } = {}): Meadow {
   const meadow = createMeadow({ seed });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  const { min, max } = meadow.glade;
+  for (let k = 0; k < planted; k += 1) meadow.plant(min + 1.5 + (k % 4) * 2.2, max - 2.5 - Math.floor(k / 4) * 1.8, FLOWER);
+  if (pond) meadow.makeWater(min + 2, min + 2);
   return meadow;
+}
+
+// Where each rabbit was when it was last seen, by its id; and calls gone with each one that has left since.
+function watchLeaving(rabbits: Rabbits): (gone: (id: number, x: number, y: number) => void) => void {
+  let before = new Map<number, [number, number]>();
+  return (gone) => {
+    const now = new Map<number, [number, number]>();
+    for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) now.set(rabbits.id[rabbit]!, [rabbits.x[rabbit]!, rabbits.y[rabbit]!]);
+    for (const [id, [x, y]] of before) if (!now.has(id)) gone(id, x, y);
+    before = now;
+  };
 }
 
 // Ticks the meadow and its rabbits together, as the game does, calling watch after each tick. With hold, the glade's
@@ -59,6 +86,31 @@ test("3.1 lushness is the mean grass over the glade", () => {
   assert.ok(Math.abs(lushness(meadow) - 0.4) < 1e-6);
   meadow.grass[(meadow.glade.min + 2) * meadow.size + meadow.glade.min + 3] = 0.4 + 100 * 0.1;
   assert.ok(Math.abs(lushness(meadow) - 0.5) < 1e-5, "one cell of a hundred, a hundred times as lush");
+});
+
+test("no rabbit at the start: a fresh forest, lush as it opens, draws none however long until she plants", () => {
+  const meadow = createMeadow({ seed: 7 });
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  let lushest = 0;
+  run(meadow, rabbits, 5 * MINUTE, () => {
+    lushest = Math.max(lushest, lushness(meadow));
+    assert.equal(rabbits.count, 0);
+  });
+  assert.ok(lushest >= ARRIVE_LUSHNESS, `its grass is lush (${lushest.toFixed(2)}): only her planting is missing`);
+});
+
+test("rabbits come only once she has planted enough: lush grass alone draws none", () => {
+  assert.ok(PLANTED_TO_ATTRACT >= 3 && PLANTED_TO_ATTRACT <= 6, `a few plants (${PLANTED_TO_ATTRACT})`);
+  const meadow = lushMeadow(7, { planted: PLANTED_TO_ATTRACT - 1 });
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  run(meadow, rabbits, 2 * MINUTE, () => assert.equal(rabbits.count, 0), 0.9);
+  // The self-sown flowers her plants seed are the forest's own doing, not hers: they do not count.
+  meadow.plant(meadow.glade.min + 5, meadow.glade.min + 5, FLOWER);
+  let arrived = -1;
+  run(meadow, rabbits, (ARRIVE_AFTER + 1) * SECOND, (tick) => {
+    if (arrived < 0 && rabbits.count > 0) arrived = tick;
+  }, 0.9);
+  assert.ok(arrived >= 0 && Math.abs((arrived + 1) * TICK_SECONDS - ARRIVE_AFTER) <= TICK_SECONDS, `one more plant, and a rabbit comes ${ARRIVE_AFTER} s on`);
 });
 
 test("3.1 no rabbit comes while the meadow is under the lushness line, however long", () => {
@@ -114,32 +166,37 @@ test("3.1 more rabbits come while there is grass for each, up to a soft cap", ()
   assert.equal(many.count, RABBITS_MOST);
 });
 
-test("1.1 a rabbit comes in only through the gap, and hops inside the forest edge", () => {
+test("ADR-0036 D1 a rabbit walks in from a random spot along the edge, out of the wider forest, into the glade", () => {
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 3 });
-  const gap = forestGap(meadow.size);
+  const edge = forestEdge(meadow.size);
   const { min, max } = meadow.glade;
-  const seen = new Set<number>();
-  let outside = 0;
+  const firsts = new Map<number, [number, number]>();
+  const grazedInside = new Set<number>();
   run(meadow, rabbits, 3 * MINUTE, () => {
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
       const id = rabbits.id[rabbit]!;
       const [x, y] = [rabbits.x[rabbit]!, rabbits.y[rabbit]!];
-      if (!seen.has(id)) {
-        seen.add(id);
-        assert.ok(x < min && Math.abs(y - gap.y) < 0.01, `rabbit ${id} appears beyond the forest, in front of the gap (${x}, ${y})`);
+      if (!firsts.has(id)) {
+        // Where it was the tick it came, before its first hop.
+        const [fromX, fromY] = [rabbits.lastX[rabbit]!, rabbits.lastY[rabbit]!];
+        firsts.set(id, [fromX, fromY]);
+        const near = edge.nearest(fromX, fromY);
+        assert.ok(Math.hypot(near.x - fromX, near.y - fromY) < 0.01, `rabbit ${id} appears on the edge, out of sight (${fromX.toFixed(2)}, ${fromY.toFixed(2)})`);
       }
-      const inside = x >= min && x <= max && y >= min && y <= max;
-      if (!inside) {
-        outside += 1;
-        assert.ok(Math.abs(y - gap.y) <= gap.half && x < min + 0.5, `rabbit ${id} beyond the glade only in the gap's way (${x}, ${y})`);
+      if (rabbits.munching[rabbit] === 1) {
+        assert.ok(x >= min && y >= min && x <= max && y <= max, "it grazes in the glade");
+        grazedInside.add(id);
       }
-      const [wasX, wasY] = [rabbits.lastX[rabbit]!, rabbits.lastY[rabbit]!];
-      if ((wasX < min) !== (x < min)) assert.ok(inGap(gap, (wasY + y) / 2), `rabbit ${id} crosses the edge in the gap`);
     }
   });
-  assert.ok(seen.size >= 2, `rabbits came (${seen.size})`);
-  assert.ok(outside > 0, "and were seen on their way in");
+  assert.ok(firsts.size >= 5, `rabbits came (${firsts.size})`);
+  assert.ok(grazedInside.size >= 3, "and made their way in to graze");
+  // From all round, not one way in: the spots they came from are spread over the edge.
+  const spots = [...firsts.values()];
+  let widest = 0;
+  for (const [ax, ay] of spots) for (const [bx, by] of spots) widest = Math.max(widest, Math.hypot(ax - bx, ay - by));
+  assert.ok(widest > 10, `they came from far apart along the edge (${widest.toFixed(1)} cells)`);
 });
 
 test("3.2 a rabbit hops to the best grass nearby and munches it down; the cell regrows from its floor", () => {
@@ -242,19 +299,20 @@ test("3.2 too many rabbits for the grass overgraze it: the meadow falls bare, ra
   assert.ok(lushness(grazed.meadow) > LEAVE_LUSHNESS, `and once enough have gone it recovers (${lushness(grazed.meadow).toFixed(2)})`);
 });
 
-test("1.2 3.3 a hungry rabbit shows it, sniffing slowly at bare ground, then hops out through the gap; it never dies", () => {
+test("1.2 3.3 a hungry rabbit shows it, sniffing slowly at bare ground, then wanders off by the nearest edge; it never dies", () => {
   assert.equal(LEAVE_LUSHNESS, 0.3);
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 7 });
   run(meadow, rabbits, MINUTE, () => {}, 0.9);
   const came = rabbits.count;
   assert.ok(came >= 2, `rabbits came (${came})`);
-  const gap = forestGap(meadow.size);
+  const edge = forestEdge(meadow.size);
 
   const states = new Map<number, number[]>();
   const fastest = new Map<number, number>();
   const gone: number[] = [];
   let before = new Map<number, [number, number]>();
+  const setOff = new Map<number, [number, number]>();
   let lostAt = -1;
   run(
     meadow,
@@ -268,6 +326,7 @@ test("1.2 3.3 a hungry rabbit shows it, sniffing slowly at bare ground, then hop
         const trail = states.get(id) ?? [];
         if (trail.at(-1) !== rabbits.state[rabbit]) trail.push(rabbits.state[rabbit]!);
         states.set(id, trail);
+        if (rabbits.state[rabbit] === LEAVING && !setOff.has(id)) setOff.set(id, [rabbits.x[rabbit]!, rabbits.y[rabbit]!]);
         if (rabbits.state[rabbit] === HUNGRY) {
           if (lostAt < 0) lostAt = tick;
           const step = Math.hypot(rabbits.x[rabbit]! - rabbits.lastX[rabbit]!, rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) / TICK_SECONDS;
@@ -278,7 +337,9 @@ test("1.2 3.3 a hungry rabbit shows it, sniffing slowly at bare ground, then hop
       for (const [id, [x, y]] of before) {
         if (now.has(id)) continue;
         gone.push(id);
-        assert.ok(x < meadow.glade.min && Math.abs(y - gap.y) <= gap.half, `rabbit ${id} left by the gap, from (${x}, ${y})`);
+        const [fromX, fromY] = setOff.get(id)!;
+        const near = edge.nearest(fromX, fromY);
+        assert.ok(Math.hypot(near.x - x, near.y - y) <= LEAVE_SPEED * TICK_SECONDS + 0.01, `rabbit ${id} left by the edge nearest where it set off, at (${x.toFixed(2)}, ${y.toFixed(2)})`);
       }
       before = now;
     },
@@ -357,4 +418,171 @@ test("4.2 rabbits start over with a fresh meadow: none left, and they come again
   const after = trail(meadow, rabbits);
   assert.ok(after.some((step) => step !== ""), "rabbits came again");
   assert.deepEqual(after.map((step) => step.replace(/\d+:/g, "")), trail(again, fresh).map((step) => step.replace(/\d+:/g, "")), "just as fresh rabbits would");
+});
+
+test("drinking: a thirsty rabbit hops to her water and drinks at its edge, nose to it, and grazes on", () => {
+  assert.ok(THIRSTY_AFTER >= 30 && THIRSTY_AFTER <= 120, `thirsty after a while (${THIRSTY_AFTER} s)`);
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 11 });
+  const arrivedAt = new Map<number, number>();
+  const drank = new Map<number, number>();
+  let sips = 0;
+  run(
+    meadow,
+    rabbits,
+    4 * MINUTE,
+    (tick) => {
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        const id = rabbits.id[rabbit]!;
+        if (!arrivedAt.has(id)) arrivedAt.set(id, tick);
+        assert.notEqual(rabbits.state[rabbit], THIRSTY, "with water to drink at, none is left thirsty");
+        assert.ok(rabbits.thirst[rabbit]! < THIRSTY_AFTER + 30, "thirst never runs on: it goes and drinks");
+        if (rabbits.drinking[rabbit] !== 1) continue;
+        sips += 1;
+        assert.equal(rabbits.state[rabbit], DRINKING);
+        const [x, y] = [rabbits.x[rabbit]!, rabbits.y[rabbit]!];
+        const shore = meadow.nearestWater(x, y)!;
+        assert.ok(shore.distance > 0 && shore.distance < 0.6, `it drinks at the water's edge, not in it (${shore.distance.toFixed(2)})`);
+        const toward = Math.atan2(shore.y - y, shore.x - x);
+        assert.ok(Math.cos(toward - rabbits.heading[rabbit]!) > 0.7, "facing the water");
+        if (!drank.has(id)) drank.set(id, tick);
+      }
+    },
+    0.9,
+  );
+  assert.ok(sips >= DRINK_SECONDS * SECOND, `they drank (${sips} ticks of sipping)`);
+  for (const [id, at] of arrivedAt) {
+    if (4 * MINUTE - at < (THIRSTY_AFTER + 30) * SECOND) continue;
+    assert.ok(drank.has(id), `rabbit ${id}, in the forest long enough, drank`);
+  }
+  for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) assert.ok(rabbits.state[rabbit] !== LEAVING, "and none left: fed and watered");
+});
+
+test("thirst: with no water to drink, a rabbit shows it slowly, wanders off by the nearest edge, and none comes back till there is water", () => {
+  const meadow = lushMeadow(7, { pond: false });
+  const rabbits = createRabbits(meadow, { seed: 12 });
+  const edge = forestEdge(meadow.size);
+  const watch = watchLeaving(rabbits);
+  const arrivedAt = new Map<number, number>();
+  const trails = new Map<number, number[]>();
+  const setOff = new Map<number, [number, number]>();
+  const gone: number[] = [];
+  let lastLeft = -1;
+  run(
+    meadow,
+    rabbits,
+    4 * MINUTE,
+    (tick) => {
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        const id = rabbits.id[rabbit]!;
+        if (!arrivedAt.has(id)) arrivedAt.set(id, tick);
+        const trail = trails.get(id) ?? [];
+        if (trail.at(-1) !== rabbits.state[rabbit]) trail.push(rabbits.state[rabbit]!);
+        trails.set(id, trail);
+        if (rabbits.state[rabbit] === THIRSTY) {
+          assert.ok((tick - arrivedAt.get(id)!) * TICK_SECONDS >= THIRSTY_AFTER - 1, "thirsty only after a while");
+          assert.equal(rabbits.thirsty[rabbit], 1, "it shows its thirst");
+          const step = Math.hypot(rabbits.x[rabbit]! - rabbits.lastX[rabbit]!, rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) / TICK_SECONDS;
+          assert.ok(step <= HUNGRY_SPEED + 1e-3, "and hops slowly");
+        }
+        if (rabbits.state[rabbit] === LEAVING) {
+          assert.equal(rabbits.thirsty[rabbit], 1, "still showing why it goes");
+          if (!setOff.has(id)) setOff.set(id, [rabbits.x[rabbit]!, rabbits.y[rabbit]!]);
+        }
+      }
+      watch((id, x, y) => {
+        gone.push(id);
+        lastLeft = tick;
+        const near = edge.nearest(...setOff.get(id)!);
+        assert.ok(Math.hypot(near.x - x, near.y - y) <= LEAVE_SPEED * TICK_SECONDS + 0.01, `rabbit ${id} left by the nearest edge, its last hop from it`);
+      });
+    },
+    0.9,
+  );
+  assert.ok(gone.length >= 1, "a thirsty rabbit wandered off");
+  for (const id of gone) {
+    const trail = trails.get(id)!;
+    assert.deepEqual(trail.slice(-2), [THIRSTY, LEAVING], `rabbit ${id} was thirsty before it left (${trail})`);
+    assert.ok(trail.indexOf(THIRSTY) >= 0);
+  }
+  assert.equal(rabbits.count, 0, "with no water, none stays");
+  assert.ok(lastLeft >= 0 && 4 * MINUTE - lastLeft > MINUTE, "and, gone, none came back while there was none");
+  // She makes a pond: rabbits come again.
+  meadow.makeWater(meadow.glade.min + 2, meadow.glade.min + 2);
+  run(meadow, rabbits, (ARRIVE_AFTER + 2) * SECOND, () => {}, 0.9);
+  assert.ok(rabbits.count > 0, "with water, rabbits come again");
+  // ...and a thirsty rabbit's wait is short enough to see: it leaves within its spell of thirst.
+  assert.ok(THIRSTY_SECONDS >= 4 && THIRSTY_SECONDS <= 20);
+});
+
+test("the burrow: a rabbit well fed and watered for a while digs one, which stays its home", () => {
+  assert.ok(HAPPY_AFTER >= 20 && HAPPY_AFTER <= 120, `a while (${HAPPY_AFTER} s)`);
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 13 });
+  const { min, max } = meadow.glade;
+  let firstDrink = -1;
+  let dugAt = -1;
+  let rested = 0;
+  let digging = 0;
+  run(
+    meadow,
+    rabbits,
+    5 * MINUTE,
+    (tick) => {
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        if (firstDrink < 0 && rabbits.drinking[rabbit] === 1) firstDrink = tick;
+        if (rabbits.state[rabbit] === DIGGING && rabbits.digging[rabbit] === 1) digging += 1;
+        const home = rabbits.home[rabbit]!;
+        if (home < 0) continue;
+        assert.ok(home < meadow.burrows.length, "its home is a burrow");
+        if (rabbits.state[rabbit] === RESTING && rabbits.hop[rabbit] === 0) {
+          const burrow = meadow.burrows[home]!;
+          if (Math.hypot(burrow.x - rabbits.x[rabbit]!, burrow.y - rabbits.y[rabbit]!) < 0.15) rested += 1;
+        }
+      }
+      if (dugAt < 0 && meadow.burrows.length > 0) dugAt = tick;
+    },
+    0.9,
+  );
+  assert.ok(dugAt >= 0, "a burrow was dug");
+  assert.ok(firstDrink >= 0 && (dugAt - firstDrink) * TICK_SECONDS >= HAPPY_AFTER - 1, `only once a rabbit was fed and watered a while (${((dugAt - firstDrink) * TICK_SECONDS).toFixed(1)} s after the first drink)`);
+  assert.ok(digging > 0, "it was seen digging");
+  assert.ok(meadow.burrows.length <= BURROWS_MOST, "a few burrows at the most");
+  for (const burrow of meadow.burrows) assert.ok(burrow.x >= min && burrow.y >= min && burrow.x <= max && burrow.y <= max, "dug in the glade");
+  assert.ok(rested > 0, "and a rabbit rests at home in it");
+
+  // When the forest dries, the rabbits wander off, but the burrow stays; rabbits that come again move into it.
+  const burrows = meadow.burrows.length;
+  run(meadow, rabbits, 4 * MINUTE, () => {}, 0.2);
+  assert.equal(rabbits.count, 0, "they wandered off");
+  assert.equal(meadow.burrows.length, burrows, "the burrow stays");
+  let movedIn = false;
+  run(meadow, rabbits, 5 * MINUTE, () => {
+    for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) if (rabbits.home[rabbit]! >= 0 && rabbits.home[rabbit]! < burrows) movedIn = true;
+  }, 0.9);
+  assert.ok(movedIn, "rabbits that came again made it their home");
+});
+
+test("the burrow: no rabbit digs one while it goes thirsty or hungry", () => {
+  const dry = lushMeadow(7, { pond: false });
+  const thirsty = createRabbits(dry, { seed: 13 });
+  run(dry, thirsty, 5 * MINUTE, () => {}, 0.9);
+  assert.equal(dry.burrows.length, 0, "never watered, never happy");
+  const bare = lushMeadow();
+  const hungry = createRabbits(bare, { seed: 13 });
+  run(bare, hungry, (ARRIVE_AFTER + 1) * SECOND, () => {}, 0.9);
+  run(bare, hungry, 4 * MINUTE, () => {}, 0.4);
+  assert.equal(bare.burrows.length, 0, "never well fed, never happy");
+});
+
+test("the burrow: in a forest left to the rabbits' own grazing, which holds about the arriving line, they still dig one", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 14 });
+  const lows: number[] = [];
+  run(meadow, rabbits, 6 * MINUTE, (tick) => {
+    if (tick > 2 * MINUTE && tick % SECOND === 0) lows.push(lushness(meadow));
+  });
+  assert.ok(Math.min(...lows) < ARRIVE_LUSHNESS, `grazed down below the arriving line now and then (${Math.min(...lows).toFixed(2)})`);
+  assert.ok(meadow.burrows.length > 0, "and a burrow is dug all the same");
+  assert.ok(Math.min(...lows) >= WELL_FED_LUSHNESS && WELL_FED_LUSHNESS > LEAVE_LUSHNESS, "well fed, never near hungry");
 });

@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, GRAZING, HUNGRY, LEAVING } from "@little-forest/animals/rabbits";
-import { createMeadow } from "@little-forest/meadow/meadow";
+import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, THIRSTY } from "@little-forest/animals/rabbits";
+import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT } from "./rabbits.ts";
+import { buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -29,11 +29,7 @@ function fourRabbits() {
   const meadow = createMeadow({ seed: 1 });
   meadow.grass.fill(0.9);
   const rabbits = createRabbits(meadow);
-  for (let tick = 0; tick < 3000 && rabbits.count < 4; tick += 1) {
-    meadow.tick();
-    meadow.grass.fill(0.9);
-    rabbits.tick();
-  }
+  for (let k = 0; k < 4; k += 1) rabbits.crowdIn(22, 22);
   assert.equal(rabbits.count, 4);
   const at: [number, number, number, number, number][] = [
     [22, 22, GRAZING, 1, 0],
@@ -106,4 +102,73 @@ test("2.4 rabbits draw through the art seam: the accepted rabbit asset in both s
   const drawn = buildRabbits(kinds, ramp(), 48);
   assert.equal(drawn.grazing.userData.fromAsset, true);
   assert.equal(drawn.hungry.geometry, drawn.grazing.geometry, "a hungry rabbit is the same rabbit, posed, thinned and tinted");
+});
+
+// Four more set by hand: one thirsty, one drinking facing +x, one digging, and one resting at home in its burrow.
+function fourMore() {
+  const { meadow, rabbits } = fourRabbits();
+  const at: [number, number, number][] = [
+    [26, 26, THIRSTY],
+    [23, 25, DRINKING],
+    [21, 21, DIGGING],
+    [24.5, 22.5, RESTING],
+  ];
+  at.forEach(([x, y, state], k) => {
+    const rabbit = rabbits.crowdIn(x, y);
+    rabbits.state[rabbit] = state;
+    rabbits.thirsty[rabbit] = state === THIRSTY ? 1 : 0;
+    rabbits.drinking[rabbit] = state === DRINKING ? 1 : 0;
+    rabbits.digging[rabbit] = state === DIGGING ? 1 : 0;
+    rabbits.home[rabbit] = state === RESTING ? 0 : -1;
+    rabbits.heading[rabbit] = 0;
+    assert.equal(rabbit, 4 + k);
+  });
+  meadow.dig(24.5, 22.5);
+  meadow.dig(20, 26);
+  return { meadow, rabbits };
+}
+
+test("a thirsty rabbit shows it as a hungry one does, but over it a pictured drop of water, never a bar", async () => {
+  const { meadow, rabbits } = fourMore();
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0, meadow.burrows);
+  assert.notEqual(THIRST_KIND, THOUGHT_KIND);
+  assert.equal(drawn.hungry.count, 3, "thin and dulled: the hungry, the thirsty and the one leaving");
+  assert.equal(drawn.thoughts.count, 2, "an empty bowl over each hungry one");
+  assert.equal(drawn.thirsts.count, 1, "a drop of water over the thirsty one");
+  const thirsty = placed(drawn.hungry, 2);
+  assert.ok(Math.abs(thirsty.position.x - 2) < 0.01 && Math.abs(thirsty.position.z - 2) < 0.01, "the thirsty rabbit, drawn sad");
+  const drop = placed(drawn.thirsts, 0);
+  assert.ok(Math.hypot(drop.position.x - 2, drop.position.z - 2) < 0.5 && drop.position.y > THOUGHT_HEIGHT - 0.1, "the drop is over it");
+});
+
+test("drinking, digging and resting at home are told by what the rabbit does", async () => {
+  const { meadow, rabbits } = fourMore();
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  // The well rabbits in order: the munching one, the hopping one, then drinking, digging and resting.
+  assert.equal(drawn.grazing.count, 5);
+  const drinking = placed(drawn.grazing, 2);
+  const nose = new Vector3(1, 0, 0).applyEuler(drinking.turn);
+  assert.ok(nose.x > 0.5 && nose.y < -0.2, `nose down to the water it faces (${nose.toArray()})`);
+  const digging = placed(drawn.grazing, 3);
+  const down = new Vector3(1, 0, 0).applyEuler(digging.turn);
+  assert.ok(down.y < -0.2, `digging, head down (${down.toArray()})`);
+  const resting = placed(drawn.grazing, 4);
+  assert.ok(Math.abs(resting.position.x - 0.5) < 0.01 && Math.abs(resting.position.z + 1.5) < 0.01, "at its burrow");
+  assert.ok(resting.position.y < -0.08, `down in it, its head and ears showing (${resting.position.y})`);
+});
+
+test("the burrows are drawn where the meadow holds them, each a hole in a little mound of dug earth", async () => {
+  const { meadow, rabbits } = fourMore();
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0, meadow.burrows);
+  assert.equal(drawn.burrows.count, 2);
+  const second = placed(drawn.burrows, 1);
+  assert.ok(Math.abs(second.position.x + 4) < 0.01 && Math.abs(second.position.z - 2) < 0.01);
+  drawn.burrows.geometry.computeBoundingBox();
+  const box = drawn.burrows.geometry.boundingBox!;
+  assert.ok(box.max.x - box.min.x <= 2 * BURROW_RADIUS + 0.2 && box.max.x - box.min.x >= 2 * BURROW_RADIUS - 0.1, "its footprint's size");
+  assert.ok(box.max.y < 0.15, "low: nothing a rabbit cannot step over");
+  assert.ok(drawn.group.children.includes(drawn.burrows));
 });

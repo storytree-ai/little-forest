@@ -102,8 +102,9 @@ for (const group of [hopping.group, flying.group, emblem.group, plants.growing, 
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
 shadowed(plants.cracks, false);
-// The soft spots under the animals and the spirit, and a hungry rabbit's thought, are drawn marks, not things in the sun.
-for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts]) mark.castShadow = mark.receiveShadow = false;
+// The soft spots under the animals and the spirit, and a hungry or thirsty rabbit's thought, are drawn marks, not things
+// in the sun.
+for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts, hopping.thirsts]) mark.castShadow = mark.receiveShadow = false;
 document.body.append(renderer.domElement);
 
 // The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with
@@ -117,7 +118,7 @@ const view = (x: number, y: number): { x: number; y: number } => {
 };
 // A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
 const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
-// A rabbit thumps as it comes in by the gap, and as it goes hungry.
+// A rabbit thumps as it comes in from the edge, and as it goes hungry.
 const thumps = createCues(HUNGRY_RABBIT);
 let heardTick = -1;
 
@@ -302,7 +303,7 @@ function draw(alpha = 1): void {
   figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.planting);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
-  hopping.place(rabbits, still === undefined ? alpha : 1, now);
+  hopping.place(rabbits, still === undefined ? alpha : 1, now, meadow.burrows);
   kinds.tick(now);
   weather.update(now, meadow.weather);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));

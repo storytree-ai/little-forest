@@ -151,6 +151,10 @@ export function glade(size: number): { min: number; max: number } {
   return { min: size / 2 - half, max: size / 2 + half };
 }
 
+// A rabbit's burrow (rabbits.ts): a hole with its mound, this wide (radius, in cells). Low and soft, a rabbit goes into
+// it, but nothing she plants or makes goes in it.
+export const BURROW_RADIUS = 0.35;
+
 // What is harming a plant, or last harmed it while it is still recovering.
 export const HEALTHY = 0;
 export const DROWNING = 1;
@@ -224,6 +228,10 @@ export interface Meadow {
   // and makes to keep clear of; kept through a start-over.
   standStill(things: readonly Footprint[]): void;
   readonly still: readonly Footprint[];
+  // The burrows the rabbits dug, oldest first: each stays until a start-over.
+  readonly burrows: readonly Footprint[];
+  // Digs a burrow at (x, y) if its footprint is free; whether it did.
+  dig(x: number, y: number): boolean;
   // Counts each change to where things stand (a plant in or gone, water made, the still things set, a start-over), so
   // what is worked out from them (the animals' ways round) knows when to work it out again.
   readonly changes: number;
@@ -274,6 +282,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const fed = new Float32Array(cells);
   const waters: WaterBody[] = [];
   let still: readonly Footprint[] = [];
+  const burrows: Footprint[] = [];
   let changes = 0;
   let nextKind: PlantKind = FLOWER;
   const flowerX = new Float32Array(maxFlowers);
@@ -320,6 +329,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     }
     for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed]) column.fill(0);
     waters.length = 0;
+    burrows.length = 0;
     flowerCount = 0;
     ticks = 0;
     weather = "clear";
@@ -336,6 +346,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
     if (waters.length > 0 && waterDistance(waters, x, y) < radius) return false;
     for (const thing of still) if (Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
+    for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
     let free = true;
     flowers.query(x, y, radius + PLANT_SPREAD[TREE], (flower) => {
       if (Math.hypot(flowerX[flower]! - x, flowerY[flower]! - y) < radius + PLANT_SPREAD[flowerKind[flower] as PlantKind]) free = false;
@@ -508,8 +519,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     if (!onMeadow(x, y) || waters.length >= WATERS_MOST) return undefined;
     const shore = nearestShore(waters, x, y);
     if (shore !== undefined && shore.distance <= 0) return undefined;
-    // Clear of every footprint: the still things' and each plant's as it will be full grown.
-    const plants: number[] = still.flatMap((thing) => [thing.x, thing.y, thing.radius]);
+    // Clear of every footprint: the still things' and burrows', and each plant's as it will be full grown.
+    const plants: number[] = [...still, ...burrows].flatMap((thing) => [thing.x, thing.y, thing.radius]);
     for (let flower = 0; flower < flowerCount; flower += 1) plants.push(flowerX[flower]!, flowerY[flower]!, PLANT_SPREAD[flowerKind[flower] as PlantKind]);
     const kind = shore !== undefined && shore.distance <= RIVER_REACH ? "river" : "pond";
     const body = kind === "river" ? river(waters[shore!.body]!, x, y, plants) : pond(x, y, plants);
@@ -575,6 +586,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     },
     get still() {
       return still;
+    },
+    burrows,
+    dig(x, y) {
+      if (!fits(x, y, BURROW_RADIUS)) return false;
+      burrows.push({ x, y, radius: BURROW_RADIUS, solid: false });
+      changes += 1;
+      return true;
     },
     get changes() {
       return changes;
