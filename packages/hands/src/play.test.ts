@@ -11,13 +11,13 @@ import { createPlay, FREE_RADIUS } from "./play.ts";
 import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, isAction, trayFirst, type Action, type Choice } from "./tray.ts";
-import { POND_RADIUS } from "@little-forest/meadow/water";
+import { HOLE_RADIUS } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 
 // Her hands end to end, as the game wires them: the tap reader, aimed through the game's own camera, driving the
-// spirit, which walks, greens, plants a flower or makes water where it lands, as her chosen action says; the action
+// spirit, which walks, greens, digs a little hole or plants a flower where it lands, as her chosen action says; the action
 // panel on the right-hand edge, which chooses it; and the weather controls, which bring weather to the whole forest.
 // Given an action, she has chosen it on the panel first.
 function hands(action?: Action) {
@@ -30,7 +30,7 @@ function hands(action?: Action) {
   const weather: Choice[] = [];
   const made: string[] = [];
   const aim = createAim(stage.camera, meadow);
-  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower), undefined, (kind) => made.push(kind));
+  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower), undefined, (x, y) => made.push(`${Math.floor(x)},${Math.floor(y)}`));
   const tray = createTray();
   tray.layout(WIDTH, HEIGHT);
   const reader = createTapReader(
@@ -108,7 +108,7 @@ test("ADR-0038 D2 a tap with nothing chosen walks the spirit there and does noth
   }
   assert.equal(h.meadow.flowerCount, 0, "nothing planted");
   assert.ok(h.meadow.ground.every((ground) => ground === 0), "nothing greened");
-  assert.equal(h.meadow.waters.length, 0, "no water made");
+  assert.equal(h.meadow.holes.length, 0, "nothing dug");
 });
 
 test("ADR-0038 D2 a tap with nothing chosen on what she planted walks the spirit to it and makes it wiggle, nothing more", () => {
@@ -121,12 +121,13 @@ test("ADR-0038 D2 a tap with nothing chosen on what she planted walks the spirit
   assert.ok(Math.hypot(h.spirit.x - 30.5, h.spirit.y - 24.5) < 1e-6, "she went to it");
 });
 
-test("ADR-0038 D2 a walk onto her pond stops the spirit on its bank, not in the water", () => {
+test("ADR-0038 D2 a walk onto water stops the spirit on its bank, not in the water", () => {
   const h = hands();
-  assert.equal(h.meadow.makeWater(28, 28), "pond");
-  const pond = h.screen(28, 28);
-  h.tap(pond.x, pond.y, { settle: 6 });
-  assert.equal(h.meadow.waters.length, 1);
+  assert.ok(h.meadow.digHole(28, 28));
+  h.meadow.rain(28, 28);
+  const water = h.screen(28.5, 28.5);
+  h.tap(water.x, water.y, { settle: 6 });
+  assert.equal(h.meadow.holes.length, 1, "nothing more dug");
   const shore = h.meadow.nearestWater(h.spirit.x, h.spirit.y)!;
   assert.ok(shore.distance >= 0 && shore.distance < 1, `on the bank (${shore.distance.toFixed(2)} from the edge)`);
 });
@@ -342,82 +343,71 @@ test("with green chosen, a tap on her plant greens round it and makes it react",
   assert.equal(h.meadow.flowerCount, 1);
 });
 
-// The water action, chosen on the panel, and then a tap on the forest.
-function water(h: ReturnType<typeof hands>, x: number, y: number): void {
-  h.choose("water");
-  h.tap(x, y);
+// The dig action, chosen on the panel, and then a tap on the forest.
+function dig(h: ReturnType<typeof hands>, x: number, y: number): void {
+  h.choose("dig");
+  h.tap(x, y, { settle: 6 });
 }
 
-test("with water chosen on the panel, her tap sends the spirit to make a pond there, not to plant; with flowers chosen, a tap plants", () => {
+test("ADR-0038 D5 with dig chosen on the panel, her tap sends the spirit to dig a very small hole there, with its planting gesture, not to plant", () => {
   const h = hands();
-  h.choose("water");
-  assert.equal(h.play.action, "water", "the water action is lit");
+  h.choose("dig");
+  assert.equal(h.play.action, "dig", "the dig action is lit");
   assert.ok(!h.spirit.travelling && h.spirit.x === MEADOW_SIZE / 2, "the control itself sends the spirit nowhere");
-  assert.equal(h.meadow.waters.length, 0, "and makes no water by itself");
   h.tap(400, 300, { settle: 0 });
-  assert.equal(h.play.action, "water", "it stays chosen");
-  assert.equal(h.meadow.waters.length, 0, "the water comes when the spirit gets there, not before");
-  for (let frame = 0; frame < 3 * 60; frame += 1) h.spirit.step(1 / 60);
+  assert.equal(h.play.action, "dig", "it stays chosen");
+  assert.equal(h.meadow.holes.length, 0, "the hole comes when the spirit gets there, not before");
+  let gestured = false;
+  for (let frame = 0; frame < 4 * 60; frame += 1) {
+    h.spirit.step(1 / 60);
+    gestured ||= h.spirit.planting >= 0;
+  }
+  assert.ok(gestured, "it played its digging gesture");
   const there = h.aim(400, 300, WIDTH, HEIGHT)!;
-  assert.deepEqual(h.made, ["pond"]);
-  assert.ok(Math.hypot(h.meadow.waters[0]!.points[0]! - there.x, h.meadow.waters[0]!.points[1]! - there.y) < 1e-6, "a pond where she tapped");
+  assert.deepEqual(h.made, [`${Math.floor(there.x)},${Math.floor(there.y)}`]);
+  assert.deepEqual(h.meadow.holes[0]!.points, [Math.floor(there.x) + 0.5, Math.floor(there.y) + 0.5], "a hole in the cell she tapped");
   assert.equal(h.meadow.flowerCount, 0, "and nothing planted");
   h.meadow.ground.fill(1);
   h.choose("flowers");
   h.tap(900, 300);
   assert.equal(h.meadow.flowerCount, 1, "with flowers chosen, the next tap on green plants");
-  assert.equal(h.meadow.waters.length, 1);
+  assert.equal(h.meadow.holes.length, 1);
 });
 
-test("a pond, then the water control and a tap near it: a river runs from the pond to her tap", () => {
+test("ADR-0038 D5 a dig tap beside the stream digs a hole that fills from it, and the spirit steps out of it onto dry ground", () => {
   const h = hands();
-  const pond = h.screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
-  water(h, pond.x, pond.y);
-  const beside = h.screen(MEADOW_SIZE / 2 + POND_RADIUS + 3, MEADOW_SIZE / 2 + 1);
-  water(h, beside.x, beside.y);
-  assert.deepEqual(h.made, ["pond", "river"]);
-  assert.equal(h.meadow.flowerCount, 0);
+  const stream = h.meadow.stream!;
+  const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
+  const at = h.screen(ex + 1, ey + 0.2);
+  dig(h, at.x, at.y);
+  assert.equal(h.made.length, 1, "dug");
+  h.meadow.tick();
+  const hole = h.meadow.holes[0]!;
+  assert.ok(h.meadow.allWater.includes(hole), "full from the stream");
+  assert.ok(hole.radius === HOLE_RADIUS, "thin");
+  assert.ok(!h.spirit.travelling, "it has stopped");
+  const shore = h.meadow.nearestWater(h.spirit.x, h.spirit.y)!;
+  assert.ok(shore.distance >= 0, `out of the water (${shore.distance.toFixed(2)} from its edge)`);
+  assert.ok(Math.hypot(h.spirit.x - (Math.floor(ex + 1) + 0.5), h.spirit.y - (Math.floor(ey + 0.2) + 0.5)) < 2, "on the bank beside it, not off somewhere");
+  // A dig tap in the water digs nothing, and the spirit does not stay standing in it either.
+  const water = h.screen(hole.points.at(-2)!, hole.points.at(-1)!);
+  dig(h, water.x, water.y);
+  assert.equal(h.made.length, 1, "nothing more dug");
+  assert.ok(h.meadow.nearestWater(h.spirit.x, h.spirit.y)!.distance >= 0, "out of the water");
 });
 
-test("once the water is made the spirit steps out of it onto the nearest free bank, not standing in it", () => {
-  const h = hands();
-  const settle = () => {
-    for (let frame = 0; frame < 6 * 60; frame += 1) h.spirit.step(1 / 60);
-  };
-  const out = (what: string) => {
-    const shore = h.meadow.nearestWater(h.spirit.x, h.spirit.y)!;
-    assert.ok(!h.spirit.travelling, `${what}: it has stopped`);
-    assert.ok(shore.distance >= 0, `${what}: out of the water (${shore.distance.toFixed(2)} from its edge)`);
-    assert.ok(shore.distance < 1, `${what}: on the bank beside it, not off somewhere (${shore.distance.toFixed(2)})`);
-  };
-  const pond = h.screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
-  water(h, pond.x, pond.y);
-  settle();
-  assert.deepEqual(h.made, ["pond"]);
-  out("after the pond");
-  const beside = h.screen(MEADOW_SIZE / 2 + POND_RADIUS + 3, MEADOW_SIZE / 2 + 1);
-  water(h, beside.x, beside.y);
-  settle();
-  assert.deepEqual(h.made, ["pond", "river"]);
-  out("after the river");
-  // A water tap on her water makes none, and the spirit does not stay standing in it either.
-  water(h, pond.x, pond.y);
-  settle();
-  assert.deepEqual(h.made, ["pond", "river"]);
-  out("after a water tap on her pond");
-});
-
-test("a water tap on what she planted makes no water over it, and loses nothing", () => {
+test("a dig tap on what she planted digs nothing under it, and loses nothing", () => {
   const h = hands("flowers");
   h.meadow.ground.fill(1);
   h.tap(640, 400);
   const flower = h.screen(h.meadow.flowerX[0]!, h.meadow.flowerY[0]!);
-  water(h, flower.x, flower.y);
+  dig(h, flower.x, flower.y);
   assert.equal(h.meadow.flowerCount, 1);
-  for (const body of h.meadow.waters) assert.ok(Math.hypot(body.points[0]! - h.meadow.flowerX[0]!, body.points[1]! - h.meadow.flowerY[0]!) > body.radius, "no water over her plant");
+  assert.equal(h.meadow.holes.length, 0, "no hole under her plant");
+  assert.deepEqual(h.reacted, [0], "it wiggles");
 });
 
-test("with flowers chosen, a tap on a rock or on her pond: the spirit runs to the nearest free ground beside it and plants there", () => {
+test("with flowers chosen, a tap on a rock or on the water: the spirit runs to the nearest free ground beside it and plants there", () => {
   const meadow = createMeadow({ seed: 3 });
   meadow.ground.fill(1);
   meadow.standStill([{ x: 20, y: 20, radius: 0.5 }]);
@@ -432,9 +422,10 @@ test("with flowers chosen, a tap on a rock or on her pond: the spirit runs to th
   const [px, py] = [meadow.flowerX[0]!, meadow.flowerY[0]!];
   assert.ok(Math.hypot(px - 20, py - 20) >= 0.5 + PLANT_SPREAD[kind] - 1e-4, "beside the rock, not in it");
   assert.ok(Math.hypot(spirit.x - px, spirit.y - py) < 0.05, "where the spirit knelt");
-  assert.equal(meadow.makeWater(28, 28), "pond");
-  play.tap({ x: 28, y: 28, flower: -1 });
+  assert.ok(meadow.digHole(28, 28));
+  meadow.rain(28, 28);
+  play.tap({ x: 28.5, y: 28.5, flower: -1 });
   for (let frame = 0; frame < 8 * 60; frame += 1) spirit.step(1 / 60);
   assert.equal(meadow.flowerCount, 2);
-  assert.ok(Math.hypot(meadow.flowerX[1]! - 28, meadow.flowerY[1]! - 28) >= POND_RADIUS, "on the shore");
+  assert.ok(Math.hypot(meadow.flowerX[1]! - 28.5, meadow.flowerY[1]! - 28.5) >= HOLE_RADIUS, "on the shore");
 });

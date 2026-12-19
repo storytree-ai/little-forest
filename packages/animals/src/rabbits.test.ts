@@ -40,9 +40,9 @@ const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
 // A comfortable meadow the game's size, its ground all green and its grass grown lush (its green growing nothing by
-// itself, so only her flowers stand in it): by default she has greened it, so a rabbit may come, and made a pond in
-// its far corner for them to drink at.
-function lushMeadow(seed = 7, { greened = true, planted = 0, pond = true }: { greened?: boolean; planted?: number; pond?: boolean } = {}): Meadow {
+// itself, so only her flowers stand in it): by default she has greened it, so a rabbit may come, and dug a water hole
+// in its far corner for them to drink at.
+function lushMeadow(seed = 7, { greened = true, planted = 0, hole = true }: { greened?: boolean; planted?: number; hole?: boolean } = {}): Meadow {
   const meadow = createMeadow({ seed, growing: false, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
@@ -52,8 +52,14 @@ function lushMeadow(seed = 7, { greened = true, planted = 0, pond = true }: { gr
   if (greened) meadow.green(2, 2);
   const { min, max } = meadow.glade;
   for (let k = 0; k < planted; k += 1) meadow.plant(min + 1.5 + (k % 4) * 2.2, max - 2.5 - Math.floor(k / 4) * 1.8, FLOWER);
-  if (pond) meadow.makeWater(min + 2, min + 2);
+  if (hole) waterHole(meadow, min + 2, min + 2);
   return meadow;
+}
+
+// A little water hole she dug at (x, y), and a shower over it to fill it.
+function waterHole(meadow: Meadow, x: number, y: number): void {
+  assert.ok(meadow.digHole(x, y), "dug");
+  meadow.rain(x, y);
 }
 
 // Where each rabbit was when it was last seen, by its id; and calls gone with each one that has left since.
@@ -67,10 +73,12 @@ function watchLeaving(rabbits: Rabbits): (gone: (id: number, x: number, y: numbe
   };
 }
 
-// Ticks the meadow and its rabbits together, as the game does, calling watch after each tick. With hold, the glade's
-// grass is held at that level every tick, whatever the rabbits eat.
+// Ticks the meadow and its rabbits together, as the game does, calling watch after each tick, with a shower over each
+// water hole she dug every two minutes to keep it full. With hold, the glade's grass is held at that level every tick,
+// whatever the rabbits eat.
 function run(meadow: Meadow, rabbits: Rabbits, ticks: number, watch: (tick: number) => void = () => {}, hold?: number): void {
   for (let tick = 0; tick < ticks; tick += 1) {
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const body of meadow.holes) meadow.rain(body.points[0]!, body.points[1]!);
     meadow.tick();
     if (hold !== undefined) holdGrass(meadow, hold);
     rabbits.tick();
@@ -168,11 +176,11 @@ test("ADR-0038 D4 the second rabbit is hard to earn: only once much more of the 
 });
 
 test("ADR-0038 D4 the second rabbit wants her water too: green and watered", () => {
-  const meadow = lushMeadow(7, { pond: false });
+  const meadow = lushMeadow(7, { hole: false });
   const rabbits = createRabbits(meadow, { seed: 1 });
   run(meadow, rabbits, 45 * SECOND, () => assert.ok(rabbits.count <= 1), GRASS_MOST);
   assert.equal(rabbits.count, 1);
-  meadow.makeWater(meadow.glade.min + 2, meadow.glade.min + 2);
+  waterHole(meadow, meadow.glade.min + 2, meadow.glade.min + 2);
   run(meadow, rabbits, (LATER_AFTER + 1) * SECOND, () => {}, GRASS_MOST);
   assert.equal(rabbits.count, 2, "with water, a second comes");
 });
@@ -303,10 +311,10 @@ test("3.2 rabbits eat grass, never her flowers", () => {
 });
 
 test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the glade goes bare and they wander off one by one; she greens it and one comes again", () => {
-  // Her pond well off in the forest, so its water greens none of the glade.
-  const meadow = lushMeadow(9, { pond: false });
+  // Her water hole well off in the forest, so its water greens none of the glade.
+  const meadow = lushMeadow(9, { hole: false });
   const { min, max } = meadow.glade;
-  meadow.makeWater(min - 8, (min + max) / 2);
+  waterHole(meadow, min - 8, (min + max) / 2);
   const rabbits = createRabbits(meadow, { seed: 6 });
   run(meadow, rabbits, 4 * MINUTE, () => {}, GRASS_MOST);
   const came = rabbits.count;
@@ -499,7 +507,7 @@ test("drinking: a thirsty rabbit hops to her water and drinks at its edge, nose 
 });
 
 test("thirst: with no water to drink, a rabbit shows it slowly, wanders off by the nearest edge, and none comes back till there is water", () => {
-  const meadow = lushMeadow(7, { pond: false });
+  const meadow = lushMeadow(7, { hole: false });
   const rabbits = createRabbits(meadow, { seed: 12 });
   const edge = forestEdge(meadow.size);
   const watch = watchLeaving(rabbits);
@@ -547,8 +555,8 @@ test("thirst: with no water to drink, a rabbit shows it slowly, wanders off by t
   }
   assert.equal(rabbits.count, 0, "with no water, none stays");
   assert.ok(lastLeft >= 0 && 4 * MINUTE - lastLeft > MINUTE, "and, gone, none came back while there was none");
-  // She makes a pond: rabbits come again.
-  meadow.makeWater(meadow.glade.min + 2, meadow.glade.min + 2);
+  // She digs a water hole and it rains on it: rabbits come again.
+  waterHole(meadow, meadow.glade.min + 2, meadow.glade.min + 2);
   run(meadow, rabbits, (ARRIVE_AFTER + 2) * SECOND, () => {}, 0.9);
   assert.ok(rabbits.count > 0, "with water, rabbits come again");
   // ...and a thirsty rabbit's wait is short enough to see: it leaves within its spell of thirst.
@@ -604,7 +612,7 @@ test("the burrow: a rabbit well fed and watered for a while digs one, which stay
 });
 
 test("the burrow: no rabbit digs one while it goes thirsty or hungry", () => {
-  const dry = lushMeadow(7, { pond: false });
+  const dry = lushMeadow(7, { hole: false });
   const thirsty = createRabbits(dry, { seed: 13 });
   run(dry, thirsty, 5 * MINUTE, () => {}, 0.9);
   assert.equal(dry.burrows.length, 0, "never watered, never happy");
@@ -615,7 +623,7 @@ test("the burrow: no rabbit digs one while it goes thirsty or hungry", () => {
   assert.equal(bare.burrows.length, 0, "never well fed, never happy");
 });
 
-test("the burrow: in a forest left to the rabbits' own grazing beside her pond, they still dig one", () => {
+test("the burrow: in a forest left to the rabbits' own grazing beside her water hole, they still dig one", () => {
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 14 });
   run(meadow, rabbits, 6 * MINUTE);

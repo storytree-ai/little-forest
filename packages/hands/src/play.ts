@@ -1,4 +1,5 @@
 import { FLOWER, GREEN_GROUND, PLANT_SPREAD, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { waterDistance } from "@little-forest/meadow/water";
 
 import type { Aim } from "./aim.ts";
 import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
@@ -14,8 +15,10 @@ import type { Action } from "./tray.ts";
 //   something she planted it makes it react, never plants over it; on a still thing or the water, it plants on the
 //   nearest free ground beside it. On dirt it only walks there: no flower, nothing wrong. No tap plants a shrub or a
 //   tree: lush green grows those by itself.
-// - Water: the spirit makes water there: a pond, or a river from water she made nearby (water.ts), never over anything
-//   she planted; then it steps out of the water onto the nearest free bank.
+// - Dig: the spirit runs there, plays its planting gesture as a dig and digs a very small hole in that cell (ADR-0038
+//   D5; water.ts), run from the water beside it if any, never under anything she planted or a still thing; on
+//   something she planted it makes it react and digs nothing. Then it steps out onto the nearest free ground, never
+//   standing in the hole or the water.
 // Rain and sun are not the spirit's: they are the whole forest's weather, from the weather controls. No tap of hers
 // removes or replaces anything: there is nothing here that can. The system (grazing, drowning, drought) may still harm
 // her plants.
@@ -32,14 +35,14 @@ export interface Play {
   readonly action: Action;
 }
 
-// react: a plant she tapped; planted: a flower went in (its index), or -1 where she greened; made: water was made at
+// react: a plant she tapped; planted: a flower went in (its index), or -1 where she greened; dug: a hole was dug at
 // (x, y).
 export function createPlay(
   meadow: Meadow,
   spirit: Spirit,
   react: (flower: number) => void,
   planted: (flower: number) => void = () => {},
-  made: (kind: "pond" | "river", x: number, y: number) => void = () => {},
+  dug: (x: number, y: number) => void = () => {},
 ): Play {
   let action: Action = "walk";
   // The plant standing nearest (x, y) within the free radius or its own spread as far as it has grown, or -1.
@@ -63,6 +66,13 @@ export function createPlay(
     return i >= 0 && j >= 0 && i < meadow.size && j < meadow.size && meadow.ground[j * meadow.size + i]! >= GREEN_GROUND;
   }
 
+  // Standing at (x, y) in the water or a hole, the spirit steps out onto the nearest free ground beside it.
+  function clear(x: number, y: number): void {
+    if (waterDistance(meadow.holes, x, y) >= BANK_RADIUS) return ashore(x, y);
+    const bank = meadow.room(x, y, BANK_RADIUS);
+    if (bank !== undefined) spirit.goTo(bank.x, bank.y, () => {});
+  }
+
   // Standing at (x, y) in the water, the spirit steps out onto the nearest free bank.
   function ashore(x: number, y: number): void {
     const shore = meadow.nearestWater(x, y);
@@ -78,12 +88,21 @@ export function createPlay(
       action = chosen;
     },
     tap({ x, y, flower }) {
-      if (action === "water") {
-        spirit.goTo(x, y, () => {
-          const kind = meadow.makeWater(x, y);
-          if (kind !== undefined) made(kind, x, y);
-          ashore(x, y);
-        });
+      if (flower < 0 && action === "dig") {
+        // On the water or a hole, there is nothing to dig: she walks to its bank.
+        if ((meadow.nearestWater(x, y)?.distance ?? 1) <= 0 || waterDistance(meadow.holes, x, y) <= 0) {
+          spirit.goTo(x, y, () => clear(x, y));
+          return;
+        }
+        spirit.goTo(
+          x,
+          y,
+          () => {
+            if (meadow.digHole(x, y)) dug(x, y);
+            clear(x, y);
+          },
+          PLANT_SECONDS,
+        );
         return;
       }
       if (flower >= 0) {
@@ -111,7 +130,7 @@ export function createPlay(
         return;
       }
       if (action === "walk" || !green(x, y)) {
-        spirit.goTo(x, y, () => ashore(x, y));
+        spirit.goTo(x, y, () => clear(x, y));
         return;
       }
       // On free green ground the spirit plants where she tapped; where her tap lands on something (a rock, a log, the

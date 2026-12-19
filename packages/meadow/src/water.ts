@@ -1,35 +1,14 @@
-// The water she makes (ADR-0032): little ponds and stretches of river, each a course of points with a width, so a pond
-// is one point and its radius, and a river a meandering line of points, narrower. The meadow marks the cells they cover
-// as open water and feeds the ground round them; the ground's drawing paints them from the same shapes, so what is
-// drawn is what the meadow holds. In meadow cells.
-//
-// How she makes each with taps alone (drag is hard for her): the water control, then a tap. Away from any water, the
-// tap makes a pond there; within RIVER_REACH of water she made, a river runs from that water to her tap. So a pond is
-// one tap, and a river is a pond and then a tap beside it, and each tap further on runs the river on.
+// The water in the forest: the stream, rain's pools and the little holes she digs, each a course of points with a
+// width, so a pool or a lone hole is one point and its radius, and the stream or a channel she dug from water a line of
+// points. The meadow marks the cells they cover as open water and feeds the ground round them; the ground's drawing
+// paints them from the same shapes, so what is drawn is what the meadow holds. In meadow cells.
 
 export interface WaterBody {
-  // Its course, x and y in turn: one point for a pond, many along a river, from its source to its end.
+  // Its course, x and y in turn: one point for a pool or a lone hole, a line of them along the stream or a channel.
   readonly points: readonly number[];
   // How far either side of its course the water reaches.
   readonly radius: number;
 }
-
-// A little pond: about a dirt patch across.
-export const POND_RADIUS = 1.3;
-// A river: narrower, running from water she made to her tap up to this far from it, with a gentle meander of up to
-// MEANDER cells either side, a point every RIVER_STEP along it.
-export const RIVER_RADIUS = 0.55;
-export const RIVER_REACH = 7;
-export const MEANDER = 0.5;
-const RIVER_STEP = 0.5;
-// Water keeps clear of every footprint (a plant's, full grown, or a still thing's), and at least this clear of where
-// any stands, beyond its own edge: a pond shrinks to keep it clear, down to POND_LEAST, and a river stops short; with no
-// room, there is no water.
-export const PLANT_CLEAR = 0.45;
-export const POND_LEAST = 0.7;
-const RIVER_LEAST = 1;
-// The most ponds and rivers the meadow holds, so the forest stays a forest.
-export const WATERS_MOST = 24;
 
 // How far (x, y) lies from the water's edge: negative inside it.
 export function waterDistance(waters: readonly WaterBody[], x: number, y: number): number {
@@ -66,44 +45,31 @@ export function nearestShore(waters: readonly WaterBody[], x: number, y: number)
   return found;
 }
 
-// How far water keeps clear of a footprint this wide.
-function clearOf(radius: number): number {
-  return Math.max(PLANT_CLEAR, radius);
-}
+// The forest's still things stand at least this clear of the stream, beyond their own edge.
+export const PLANT_CLEAR = 0.45;
 
-// A pond at (x, y), shrunk to keep clear of the footprints at `plants` (x, y and radius in turn); undefined with no
-// room for one.
-export function pond(x: number, y: number, plants: readonly number[]): WaterBody | undefined {
-  let radius = POND_RADIUS;
-  for (let k = 0; k + 2 < plants.length; k += 3) radius = Math.min(radius, Math.hypot(plants[k]! - x, plants[k + 1]! - y) - clearOf(plants[k + 2]!));
-  return radius < POND_LEAST ? undefined : { points: [x, y], radius };
-}
+// Her holes (ADR-0038 D5; Mick, voice.note_bdc3cb7e8dc9: "make it a small radius. Something really small ... our
+// rivers and streams are thin, and watering holes are thin"): a tap with dig chosen lowers the ground of the one cell
+// she tapped by HOLE_DEPTH, a hole HOLE_RADIUS wide at its middle, about as thin as the stream. Dug within HOLE_JOIN of
+// the water's edge (the stream's, a pool's or another hole's), it runs from that water's course to her cell, so a line
+// of holes dug out from the stream is a thin channel off it. Rain fills a hole, HOLE_FILL of it a second, and it shows
+// as water once past HOLE_WET; left alone it dries very slowly, HOLE_DRY a second (SUN_DRYING times as fast under her
+// sun). A hole dug from the stream, or from a pool while the pool lasts, stays full from it, and holes dug from one
+// another fill and dry together. No more than HOLES_MOST, so the forest never floods.
+export const HOLE_RADIUS = 0.45;
+export const HOLE_DEPTH = 0.2;
+export const HOLE_JOIN = 1;
+export const HOLE_FILL = 0.25;
+export const HOLE_DRY = 1 / 300;
+export const HOLE_WET = 0.15;
+export const HOLES_MOST = 40;
 
-// A river from the body `from` to (x, y): rising just inside that water, meandering gently, and stopping short of any
-// footprint in its way (x, y and radius in turn); undefined if too short to be a river.
-export function river(from: WaterBody, x: number, y: number, plants: readonly number[]): WaterBody | undefined {
-  const on = nearestOnCourse(from, x, y);
-  const into = Math.max(0, from.radius - RIVER_RADIUS);
-  const away = on.distance || 1;
-  const [sx, sy] = [on.x + ((x - on.x) / away) * into, on.y + ((y - on.y) / away) * into];
-  const length = Math.hypot(x - sx, y - sy);
-  const steps = Math.max(4, Math.ceil(length / RIVER_STEP));
-  // Bends: about one every four cells, the meander falling to nothing at both its ends.
-  const bends = Math.max(1, Math.round(length / 4));
-  const [nx, ny] = [-(y - sy) / (length || 1), (x - sx) / (length || 1)];
-  const points: number[] = [];
-  for (let step = 0; step <= steps; step += 1) {
-    const t = step / steps;
-    const off = MEANDER * Math.sin(Math.PI * t * bends) * Math.sin(Math.PI * t);
-    const [px, py] = [sx + (x - sx) * t + nx * off, sy + (y - sy) * t + ny * off];
-    let clear = true;
-    for (let k = 0; k + 2 < plants.length; k += 3) if (Math.hypot(plants[k]! - px, plants[k + 1]! - py) < RIVER_RADIUS + clearOf(plants[k + 2]!)) clear = false;
-    if (!clear) break;
-    points.push(px, py);
-  }
-  if (points.length < 4) return undefined;
-  const run = Math.hypot(points.at(-2)! - sx, points.at(-1)! - sy);
-  return run < RIVER_LEAST ? undefined : { points, radius: RIVER_RADIUS };
+// A hole dug at the middle of the cell (x, y) is in: alone, or run from the body of water `from` it joins.
+export function hole(x: number, y: number, from?: WaterBody): WaterBody {
+  const [cx, cy] = [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
+  if (from === undefined) return { points: [cx, cy], radius: HOLE_RADIUS };
+  const on = nearestOnCourse(from, cx, cy);
+  return { points: [on.x, on.y, cx, cy], radius: HOLE_RADIUS };
 }
 
 // The land's gentle heights and the water that comes by itself (ADR-0038 D5; Mick, voice.note_07a3646ccda7: "when it

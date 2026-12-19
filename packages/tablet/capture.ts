@@ -302,9 +302,12 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       check(4, Math.hypot(near.x - firstBee.first.x, near.y - firstBee.first.y) < 0.3, `it flew in from the forest's edge (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
     }
 
-    // 5. With her plants grown and a pond made in the glade for them to drink at, rabbits walk in from the forest's edge
-    // once the meadow is lush, and graze.
-    await game(page, (g) => g.meadow.makeWater(g.meadow.glade.min + 2, g.meadow.glade.min + 2));
+    // 5. With her plants grown and a water hole dug in the glade and rained on for them to drink at, rabbits walk in from
+    // the forest's edge once the meadow is lush, and graze.
+    await game(page, (g) => {
+      const at = g.meadow.glade.min + 2.5;
+      if (g.meadow.digHole(at, at)) g.meadow.rain(at, at);
+    });
     await step(1500, "rabbit");
     await step(15, "");
     await snapshot("05-rabbit-arriving");
@@ -334,7 +337,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const twin = (sizes: { bees?: number; rabbits?: number }) => {
       const forest = createForest(7, sizes);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
-      forest.meadow.makeWater(forest.meadow.glade.min + 2, forest.meadow.glade.min + 2);
+      const at = forest.meadow.glade.min + 2.5;
+      if (forest.meadow.digHole(at, at)) forest.meadow.rain(at, at);
       for (let t = 0; t < settled.ticks; t += 1) forest.tick();
       return forest;
     };

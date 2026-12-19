@@ -88,25 +88,31 @@ test("and no water, no spread without flowers: wet ground with no bloom sprouts 
   assert.equal(flowers(meadow), 0);
 });
 
-test("the water she makes is enough water: on dry ground, blooms by her pond spread and blooms far from it do not", () => {
+test("the water she digs is enough water: on dry ground, blooms by a channel she dug from the stream spread and blooms far from it do not", () => {
   const meadow = createMeadow({ seed: 4 });
   meadow.water.fill(0.45);
   meadow.restWater.fill(0.45);
   meadow.sun.fill(0.6);
   meadow.ground.fill(1);
-  assert.equal(meadow.makeWater(16, 24), "pond");
+  // A short channel dug on from the stream's end, toward the blooms by it.
+  const stream = meadow.stream!;
+  const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
+  const [px, py] = [stream.points.at(-4)!, stream.points.at(-3)!];
+  const along = Math.hypot(ex - px, ey - py);
+  for (let k = 1; k <= 3; k += 1) meadow.digHole(ex + ((ex - px) / along) * k, ey + ((ey - py) / along) * k);
+  assert.ok(meadow.holes.length >= 2, "a channel dug");
   const near = [[18.6, 23], [18.6, 25], [19.6, 24]] as const;
   const far = [[31, 23], [31, 25], [32, 24]] as const;
   for (const [x, y] of [...near, ...far]) meadow.flowerGrowth[meadow.plant(x, y, FLOWER)] = 1;
   run(meadow, 6 * MINUTE, 1);
-  let byPond = 0;
+  let byChannel = 0;
   for (let flower = 6; flower < meadow.flowerCount; flower += 1) {
     if (meadow.flowerKind[flower] !== FLOWER) continue;
     const x = meadow.flowerX[flower]!;
-    assert.ok(x < 24, `a sprout comes up by the pond, never out by the dry blooms (${x.toFixed(2)}, ${meadow.flowerY[flower]!.toFixed(2)})`);
-    byPond += 1;
+    assert.ok(x < 24, `a sprout comes up by the channel, never out by the dry blooms (${x.toFixed(2)}, ${meadow.flowerY[flower]!.toFixed(2)})`);
+    byChannel += 1;
   }
-  assert.ok(byPond >= 4, `the blooms by the pond spread (${byPond} sprouts)`);
+  assert.ok(byChannel >= 4, `the blooms by the channel spread (${byChannel} sprouts)`);
 });
 
 test("rain kept up is enough water: blooms on dry ground spread once it has rained a while", () => {

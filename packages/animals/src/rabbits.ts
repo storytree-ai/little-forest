@@ -9,25 +9,25 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // forest look nice"), walking in from a random spot along the edge of what she sees (edges.ts, ADR-0036 D1). They come
 // slowly (ADR-0038 D4; Mick, voice.note_cddf0e712b5a: "one bunny ... just to get the game going. But your second bunny
 // should be relatively hard"): one soon after she first greens, the next only once much more of the glade is green and
-// she has made water (a pond, a river or rain pooled in the land's hollows), and each further one harder again; never a
-// horde. They hop to the best grass near them and munch it down, and the grass they eat goes back to dirt
-// (voice.note_1c3e09182658), greening again only where grass spreads from grass by water, or where she greens it: her
-// greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping point), the glade goes
-// bare, and a rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off by the nearest edge;
-// one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to the nearest water
-// (the stream, hers or a rain pool) to drink at its edge; with none to drink at it shows its thirst and wanders off
-// too, and no more come till there is water. A rabbit well fed and watered for a while digs a burrow in the glade,
-// which stays its home: it goes back to rest there after a drink. Nothing shows how fed or watered a rabbit is but what
-// it does (no bar, no number). They eat grass, never her flowers, and they never die. Wherever they hop they go round
-// the solid things in the way (ways.ts), never through one. Structure of arrays, packed (the last rabbit takes a
-// leaver's place), ticked with the meadow at its fixed rate, seeded.
+// there is water besides the stream (a hole she dug holding water, or rain pooled in the land's hollows), and each
+// further one harder again; never a horde. They hop to the best grass near them and munch it down, and the grass they
+// eat goes back to dirt (voice.note_1c3e09182658), greening again only where grass spreads from grass by water, or
+// where she greens it: her greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
+// point), the glade goes bare, and a rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off
+// by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to
+// the nearest water (the stream, a hole she dug or a rain pool) to drink at its edge; with none to drink at it shows
+// its thirst and wanders off too, and no more come till there is water. A rabbit well fed and watered for a while digs
+// a burrow in the glade, which stays its home: it goes back to rest there after a drink. Nothing shows how fed or
+// watered a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
+// Wherever they hop they go round the solid things in the way (ways.ts), never through one. Structure of arrays, packed
+// (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate, seeded.
 
 // What they come and go by is the glade's green (gladeGreen): its grass over the floor where they graze, in lush cells'
 // worth, 0 to the 81 cells they graze. Once she has greened, a rabbit comes when the glade's green has held at
 // RABBIT_GRASS[n] (n the rabbits staying already) for ARRIVE_AFTER seconds, the first, or n times LATER_AFTER, every
-// later one, and every later one only once she has made water: the first soon, the second only once more than half of
-// the glade is green and watered and stays so for a minute, each further one harder again. Never more than RABBIT_GRASS
-// has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare.
+// later one, and every later one only once there is water besides the stream: the first soon, the second only once more
+// than half of the glade is green and watered and stays so for a minute, each further one harder again. Never more than
+// RABBIT_GRASS has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare.
 export const RABBIT_GRASS = [8, 50, 62, 70] as const;
 export const ARRIVE_AFTER = 4;
 export const LATER_AFTER = 60;
@@ -461,7 +461,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     const green = gladeGreen(meadow);
     let staying = 0;
     for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING) staying += 1;
-    const watered = meadow.waters.length + meadow.pools.length > 0;
+    const watered = meadow.allWater.length > (meadow.stream === undefined ? 0 : 1);
     if (meadow.allWater.length > 0) parched = false;
 
     const inviting = meadow.greened > 0 && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
