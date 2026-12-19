@@ -40,9 +40,8 @@ export function crowdForest(seed: number, crowd: Crowd): Forest {
     return [middle + r * Math.cos(a), middle + r * Math.sin(a)];
   };
   for (let k = 0; k < crowd.plants; k += 1) {
-    const flower = meadow.plant(...spiral(k, crowd.plants, 0), FLOWER);
+    const flower = meadow.crowdIn(...spiral(k, crowd.plants, 0), FLOWER);
     meadow.flowerGrowth[flower] = 1;
-    meadow.flowerSown[flower] = 0;
   }
   for (let k = 0; k < crowd.animals; k += 1) {
     const at = spiral(k, crowd.animals, 1);

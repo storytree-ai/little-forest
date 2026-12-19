@@ -16,6 +16,8 @@ export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
 // The middle of its crown above the ground, and the crown's reach, in cells.
 export const CROWN_HEIGHT = 1.9;
 export const CROWN_RADIUS = 1.05;
+// Its footprint (meadow.ts), the ground under its trunk and low crown where nothing else goes in, in cells.
+export const EMBLEM_FOOTPRINT = 0.8;
 // Its crown is this many clumps of leaves; a wobbling tree loses up to LOSES of them.
 export const CLUMPS = 7;
 const LOSES = 4;

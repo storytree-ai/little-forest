@@ -77,8 +77,13 @@ export const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
 // Seconds each kind takes in comfortable ground from its first sprout (0) to full size (1), through its middle stage
 // at half grown: slowly, in sight, a flower in under half a minute, a tree in a minute and a half.
 export const GROWTH_SECONDS = [25, 45, 90] as const;
-// How far round its root each kind spreads at full size, in cells: where nothing else goes in.
+// How far round its root each kind spreads at full size, in cells: its footprint, where nothing else goes in. A
+// sapling's is the tree it grows into, so nothing grows inside anything else.
 export const PLANT_SPREAD = [0.25, 0.45, 0.8] as const;
+// Where her tap lands on something, the plant goes to the nearest free ground up to this far off, in cells, looking
+// every ROOM_STEP outward.
+export const ROOM_REACH = 4;
+const ROOM_STEP = 0.2;
 
 export const SEEDLING = 0;
 export const BUD = 1;
@@ -152,6 +157,15 @@ export const DROWNING = 1;
 export const WILTING = 2;
 export type Harm = typeof HEALTHY | typeof DROWNING | typeof WILTING;
 
+// A thing's footprint: the disc round where it stands, in cells, that nothing else goes in. A solid one the animals go
+// round too; a soft one (a fern) they pass through.
+export interface Footprint {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly solid?: boolean;
+}
+
 export interface MeadowOptions {
   seed?: number;
   size?: number;
@@ -206,14 +220,29 @@ export interface Meadow {
   // Makes water where she tapped: a pond, or a river running from water she made nearby; undefined for none (on her
   // water already, no room clear of her plants, or the meadow holds all the water it can).
   makeWater(x: number, y: number): "pond" | "river" | undefined;
-  // The forest's still things (its trees, rocks and logs), x and y in turn, for the water to keep clear of; kept
-  // through a start-over.
-  standStill(points: readonly number[]): void;
+  // The forest's still things (its trees, rocks, logs, ferns and bushes), each with its footprint, for what she plants
+  // and makes to keep clear of; kept through a start-over.
+  standStill(things: readonly Footprint[]): void;
+  readonly still: readonly Footprint[];
+  // Counts each change to where things stand (a plant in or gone, water made, the still things set, a start-over), so
+  // what is worked out from them (the animals' ways round) knows when to work it out again.
+  readonly changes: number;
+  // Whether a footprint this wide at (x, y) is free: on the meadow, out of the water and clear of every other
+  // footprint.
+  fits(x: number, y: number, radius: number): boolean;
+  // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none.
+  room(x: number, y: number, radius: number): { x: number; y: number } | undefined;
+  // The kind her next plant will be, drawn already.
+  readonly nextKind: PlantKind;
   // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
   nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
-  // Plants a seedling at (x, y) in cell units, of the kind given or else one chosen at random, as her tap does; its
-  // index, or -1 if off the meadow, in open water or the pool is full.
+  // Plants a seedling at (x, y) in cell units, of the kind given or else her next kind, as her tap does: there if its
+  // footprint is free, else on the nearest free ground; its index, or -1 if off the meadow, with no room near or the
+  // pool full.
   plant(x: number, y: number, kind?: PlantKind): number;
+  // For the performance harness only, never her play: a wild plant of this kind just at (x, y), packed closer than
+  // footprints allow, to measure the frame rate at a crowd. Its index, or -1 if off the meadow or the pool is full.
+  crowdIn(x: number, y: number, kind: PlantKind): number;
   stage(flower: number): FlowerStage;
   // What is harming the flower, or last harmed it while it recovers; HEALTHY at full health.
   harm(flower: number): Harm;
@@ -244,7 +273,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const open = new Uint8Array(cells);
   const fed = new Float32Array(cells);
   const waters: WaterBody[] = [];
-  let still: readonly number[] = [];
+  let still: readonly Footprint[] = [];
+  let changes = 0;
+  let nextKind: PlantKind = FLOWER;
   const flowerX = new Float32Array(maxFlowers);
   const flowerY = new Float32Array(maxFlowers);
   const flowerGrowth = new Float32Array(maxFlowers);
@@ -272,6 +303,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   function reset(fresh: number): void {
     random = mulberry32(fresh);
     choose = mulberry32(fresh ^ 0x9e3779b9);
+    nextKind = drawKind();
     const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     const wave = (x: number, y: number, a: number, b: number, c: number): number =>
       (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
@@ -293,6 +325,36 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     weather = "clear";
     spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
+    changes += 1;
+  }
+
+  function drawKind(): PlantKind {
+    return PLANT_KINDS[Math.floor(choose() * PLANT_KINDS.length)]!;
+  }
+
+  function fits(x: number, y: number, radius: number): boolean {
+    if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
+    if (waters.length > 0 && waterDistance(waters, x, y) < radius) return false;
+    for (const thing of still) if (Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
+    let free = true;
+    flowers.query(x, y, radius + PLANT_SPREAD[TREE], (flower) => {
+      if (Math.hypot(flowerX[flower]! - x, flowerY[flower]! - y) < radius + PLANT_SPREAD[flowerKind[flower] as PlantKind]) free = false;
+    });
+    return free;
+  }
+
+  // Rings outward from (x, y), nearest first, each point round a ring in turn: the first that fits.
+  function room(x: number, y: number, radius: number): { x: number; y: number } | undefined {
+    if (fits(x, y, radius)) return { x, y };
+    for (let away = ROOM_STEP; away <= ROOM_REACH + 1e-9; away += ROOM_STEP) {
+      const around = Math.ceil((2 * Math.PI * away) / ROOM_STEP);
+      for (let k = 0; k < around; k += 1) {
+        const turn = (k / around) * 2 * Math.PI;
+        const [px, py] = [x + Math.cos(turn) * away, y + Math.sin(turn) * away];
+        if (fits(px, py, radius)) return { x: px, y: py };
+      }
+    }
+    return undefined;
   }
 
   function capacity(cell: number): number {
@@ -378,7 +440,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       for (const column of [flowerX, flowerY, flowerGrowth, flowerHealth, flowerHarm, flowerPollen, flowerSeed, flowerSown, flowerKind]) column[flower] = column[flowerCount]!;
       removed = true;
     }
-    if (removed) flowers.rebuild(flowerCount, flowerX, flowerY);
+    if (removed) {
+      flowers.rebuild(flowerCount, flowerX, flowerY);
+      changes += 1;
+    }
     if (weather !== "clear") {
       spellLeft -= TICK_SECONDS;
       if (spellLeft <= 1e-9) weather = "clear";
@@ -408,7 +473,17 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
     let crowded = false;
     flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
-    if (!crowded) add(x, y, 0, FLOWER);
+    if (!crowded && fits(x, y, PLANT_SPREAD[FLOWER])) add(x, y, 0, FLOWER);
+  }
+
+  function plant(x: number, y: number, kind?: PlantKind): number {
+    const chosen = kind ?? nextKind;
+    if (!onMeadow(x, y)) return -1;
+    const spot = room(x, y, PLANT_SPREAD[chosen]);
+    if (spot === undefined) return -1;
+    const flower = add(spot.x, spot.y, 1, chosen);
+    if (flower >= 0 && kind === undefined) nextKind = drawKind();
+    return flower;
   }
 
   function add(x: number, y: number, sown: number, kind: PlantKind): number {
@@ -425,6 +500,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     flowerKind[flower] = kind;
     flowerCount += 1;
     flowers.rebuild(flowerCount, flowerX, flowerY);
+    changes += 1;
     return flower;
   }
 
@@ -432,12 +508,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     if (!onMeadow(x, y) || waters.length >= WATERS_MOST) return undefined;
     const shore = nearestShore(waters, x, y);
     if (shore !== undefined && shore.distance <= 0) return undefined;
-    const plants: number[] = [...still];
-    for (let flower = 0; flower < flowerCount; flower += 1) plants.push(flowerX[flower]!, flowerY[flower]!);
+    // Clear of every footprint: the still things' and each plant's as it will be full grown.
+    const plants: number[] = still.flatMap((thing) => [thing.x, thing.y, thing.radius]);
+    for (let flower = 0; flower < flowerCount; flower += 1) plants.push(flowerX[flower]!, flowerY[flower]!, PLANT_SPREAD[flowerKind[flower] as PlantKind]);
     const kind = shore !== undefined && shore.distance <= RIVER_REACH ? "river" : "pond";
     const body = kind === "river" ? river(waters[shore!.body]!, x, y, plants) : pond(x, y, plants);
     if (body === undefined) return undefined;
     waters.push(body);
+    changes += 1;
     // The cells it covers open, and the ground round it is fed: worked out over the water's reach alone.
     let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let k = 0; k + 1 < body.points.length; k += 2) {
@@ -495,6 +573,17 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     get weather() {
       return weather;
     },
+    get still() {
+      return still;
+    },
+    get changes() {
+      return changes;
+    },
+    get nextKind() {
+      return nextKind;
+    },
+    fits,
+    room,
     startWeather(chosen) {
       weather = chosen;
       spellLeft = SPELL_SECONDS;
@@ -515,14 +604,16 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       });
     },
     makeWater,
-    standStill(points) {
-      still = [...points];
+    standStill(things) {
+      still = [...things];
+      changes += 1;
     },
     nearestWater(x, y) {
       const shore = nearestShore(waters, x, y);
       return shore === undefined ? undefined : { x: shore.x, y: shore.y, distance: shore.distance };
     },
-    plant: (x, y, kind) => add(x, y, 1, kind ?? PLANT_KINDS[Math.floor(choose() * PLANT_KINDS.length)]!),
+    plant,
+    crowdIn: (x, y, kind) => add(x, y, 0, kind),
     stage,
     harm: (flower) => flowerHarm[flower] as Harm,
     pollinate(flower) {
