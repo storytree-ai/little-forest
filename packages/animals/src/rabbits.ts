@@ -1,21 +1,29 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
+import { BURROW_RADIUS, GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
 
-import { forestGap } from "./gap.ts";
-import { createWays } from "./ways.ts";
+import { forestEdge } from "./edges.ts";
+import { CLEARANCE, createWays } from "./ways.ts";
 
-// The rabbits: the meadow's grazing loop. Never placed by her, they hop in through the gap once the glade's grass has
-// been lush for a while, hop to the best grass near them and munch it down (it regrows from its floor, so the roots
-// survive), and more come while there is grass for each. Too many for the grass eat it past what it can regrow (Noy-Meir
-// 1975's tipping point): patches go pale and bare, and when the glade stays bare a rabbit shows its hunger, thin and
-// slow, sniffing at bare ground, then hops out by the gap; one by one they go until the grass comes back. They eat
-// grass, never her flowers, and they never die. Wherever they hop they go round the solid things in the way (ways.ts),
-// never through one. Structure of arrays, packed (the last rabbit takes a leaver's place), ticked with the meadow at
-// its fixed rate, seeded.
+// The rabbits: the meadow's grazing loop. Never placed by her and never there at the start, they come out of the wider
+// forest once she has planted enough and the glade's grass has been lush for a while (Mick, 2026-12-17: "you attract
+// the rabbits from the wider area by making your area of the forest look nice"), walking in from a random spot along
+// the edge of what she sees (edges.ts, ADR-0036 D1). They hop to the best grass near them and munch it down (it regrows
+// from its floor, so the roots survive), and more come while there is grass for each. Too many for the grass eat it
+// past what it can regrow (Noy-Meir 1975's tipping point): patches go pale and bare, and when the glade stays bare a
+// rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off by the nearest edge; one by one they
+// go until the grass comes back. Every so often a rabbit gets thirsty and hops to her water to drink at its edge; with
+// none to drink at it shows its thirst and wanders off too, and no more come till there is water. A rabbit well fed
+// and watered for a while digs a burrow in the glade, which stays its home: it goes back to rest there after a drink.
+// Nothing shows how fed or watered a rabbit is but what it does (no bar, no number). They eat grass, never her
+// flowers, and they never die. Wherever they hop they go round the solid things in the way (ways.ts), never through
+// one. Structure of arrays, packed (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate,
+// seeded.
 
-// The first rabbit comes once the glade's lushness (its mean grass) has held at ARRIVE_LUSHNESS for ARRIVE_AFTER
-// seconds; another each time it holds that long while there is GRASS_PER_RABBIT of the glade's grass for every rabbit and
-// one more, up to RABBITS_MOST.
+// Rabbits come only once she has planted PLANTED_TO_ATTRACT plants (her own, not those the forest seeds itself) that
+// still grow. Then the first comes once the glade's lushness (its mean grass) has held at ARRIVE_LUSHNESS for
+// ARRIVE_AFTER seconds; another each time it holds that long while there is GRASS_PER_RABBIT of the glade's grass for
+// every rabbit and one more, up to RABBITS_MOST.
+export const PLANTED_TO_ATTRACT = 4;
 export const ARRIVE_LUSHNESS = 0.6;
 export const ARRIVE_AFTER = 4;
 export const GRASS_PER_RABBIT = 7;
@@ -36,8 +44,23 @@ const FURTHER_COSTS = 0.05;
 export const MUNCH_SECONDS = 3;
 export const EAT_RATE = 0.3;
 const EATEN_DOWN = 0.12;
-// Hopping speeds, in cells a second: brisk while grazing, slow and short when hungry, a tired pace on the way out. Each
-// hop takes HOP_SECONDS.
+// A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to her water to drink at its
+// edge for DRINK_SECONDS. With no water it can get to, it shows its thirst for THIRSTY_SECONDS, then wanders off.
+export const THIRSTY_AFTER = 60;
+export const DRINK_SECONDS = 3;
+export const THIRSTY_SECONDS = 10;
+// A rabbit well fed (the glade's lushness over WELL_FED_LUSHNESS: halfway between the leaving and arriving lines, for
+// once rabbits have come, they graze it down to about the arriving line and hold it there) and watered (it has drunk, and is not yet thirsty) for
+// HAPPY_AFTER seconds makes a home: a burrow with room (each holds BURROW_HOLDS rabbits), or else it digs one, for
+// DIG_SECONDS, up to BURROWS_MOST in the glade. After each drink it goes home and rests there for REST_SECONDS.
+export const WELL_FED_LUSHNESS = 0.45;
+export const HAPPY_AFTER = 45;
+export const BURROW_HOLDS = 3;
+export const BURROWS_MOST = 3;
+export const DIG_SECONDS = 4;
+export const REST_SECONDS = 5;
+// Hopping speeds, in cells a second: brisk while grazing, slow and short when hungry or thirsty, a tired pace on the way
+// out. Each hop takes HOP_SECONDS.
 export const HOP_SPEED = 1.5;
 export const HUNGRY_SPEED = 0.35;
 export const LEAVE_SPEED = 0.9;
@@ -47,10 +70,14 @@ export const ARRIVING = 0;
 export const GRAZING = 1;
 export const HUNGRY = 2;
 export const LEAVING = 3;
-export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING;
+export const THIRSTY = 4;
+export const DRINKING = 5;
+export const DIGGING = 6;
+export const RESTING = 7;
+export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING;
 
-// How far beyond the glade's sides the rabbits' ways run, in cells: out past where they wait beyond the gap.
-const WAYS_BEYOND = 4;
+// How many points round the edge a leaving rabbit looks over for the nearest it can get to.
+const EDGE_LOOKS = 400;
 // How a rabbit's going along its way stands.
 const ARRIVED = 0;
 const MOVING = 1;
@@ -79,9 +106,16 @@ export interface Rabbits {
   readonly munching: Uint8Array;
   readonly picked: Uint8Array;
   readonly hop: Float32Array;
+  // Seconds since it last drank (or came in); 1 while it sips at the water's edge; 1 while it shows its thirst, or goes
+  // because of it; 1 while it digs; the burrow that is its home (meadow.burrows), -1 for none yet.
+  readonly thirst: Float32Array;
+  readonly drinking: Uint8Array;
+  readonly thirsty: Uint8Array;
+  readonly digging: Uint8Array;
+  readonly home: Int32Array;
   // The glade's lushness, as last measured.
   readonly lushness: number;
-  // How many are hungry or on their way out, for the forest's health.
+  // How many are hungry, thirsty or on their way out, for the forest's health.
   readonly hungry: number;
   // The most rabbits the pool holds.
   readonly most: number;
@@ -117,10 +151,17 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const munching = new Uint8Array(most);
   const picked = new Uint8Array(most);
   const hop = new Float32Array(most);
-  // A munching rabbit's time at its cell, or a hungry rabbit's time left; the leg of its way out (0 to the gap, 1
-  // beyond it); where in its cell it sits to munch.
+  const thirst = new Float32Array(most);
+  const drinking = new Uint8Array(most);
+  const thirsty = new Uint8Array(most);
+  const digging = new Uint8Array(most);
+  const home = new Int32Array(most);
+  // How long it has been well fed and watered, in seconds, and whether it has drunk since it came.
+  const content = new Float32Array(most);
+  const drank = new Uint8Array(most);
+  // A munching, sipping, digging or resting rabbit's time at it, or a hungry or thirsty rabbit's time left; where it
+  // makes for: in its cell to munch, at the water's edge, its burrow or the edge of the forest.
   const timer = new Float32Array(most);
-  const leg = new Uint8Array(most);
   const spotX = new Float32Array(most);
   const spotY = new Float32Array(most);
   // The way each is following round things: the place it leads to, the meadow's changes it was worked out for, its
@@ -131,9 +172,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const along = new Int32Array(most);
   const avoid = new Int32Array(most).fill(-1);
   const route: number[][] = Array.from({ length: most }, () => []);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, timer, leg, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
-  const ways = createWays(meadow, { min: meadow.glade.min - WAYS_BEYOND, max: meadow.glade.max + 1 });
-  const gap = forestGap(meadow.size);
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
+  const edge = forestEdge(meadow.size);
+  const ways = createWays(meadow, edge.reach);
   const { size } = meadow;
   const { min, max } = meadow.glade;
   let random = mulberry32(seed);
@@ -143,6 +184,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   // Ticks the glade has held over the arriving line, and under the leaving line.
   let fedTicks = 0;
   let hungryTicks = 0;
+  // Whether a rabbit has gone thirsty here since there was last water: then no more come till there is.
+  let parched = false;
 
   // Hops rabbit toward (tx, ty) at speed, a hop at a time; whether it is there (and has landed).
   function hopTo(rabbit: number, tx: number, ty: number, speed: number): boolean {
@@ -205,7 +248,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
 
   // The best grass in reach of the rabbit that no other rabbit is at or making for, a little less for being further
   // off; -1 if there is none.
-  function bestGrass(rabbit: number, worth: (cell: number) => number): number {
+  function bestGrass(rabbit: number, worth: (cell: number) => number, reach = GRAZE_REACH): number {
     const cx = Math.floor(x[rabbit]!);
     const cy = Math.floor(y[rabbit]!);
     const last = max - 1 - NEAR_SIDE;
@@ -213,8 +256,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     const reached = ways.regionOf(x[rabbit]!, y[rabbit]!);
     let best = -1;
     let bestScore = -Infinity;
-    for (let j = Math.max(min, cy - GRAZE_REACH); j <= Math.min(last, cy + GRAZE_REACH); j += 1) {
-      for (let i = Math.max(min, cx - GRAZE_REACH); i <= Math.min(last, cx + GRAZE_REACH); i += 1) {
+    for (let j = Math.max(min, cy - reach); j <= Math.min(last, cy + reach); j += 1) {
+      for (let i = Math.max(min, cx - reach); i <= Math.min(last, cx + reach); i += 1) {
         const cell = j * size + i;
         if (cell === avoid[rabbit] || taken(rabbit, cell) || !ways.open(i + 0.5, j + 0.5) || ways.regionOf(i + 0.5, j + 0.5) !== reached) continue;
         const score = worth(cell) - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!) + random() * 0.01;
@@ -224,6 +267,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
         }
       }
     }
+    // Out of reach of the glade's grass (back from a drink at water beyond it): the best anywhere in the glade.
+    if (best < 0 && reach < max - min) return bestGrass(rabbit, worth, max - min);
     return best;
   }
 
@@ -241,8 +286,19 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     if (cell >= 0 && !ways.open(spotX[rabbit]!, spotY[rabbit]!)) [spotX[rabbit], spotY[rabbit]] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
   }
 
+  // A rabbit comes out of the wider forest: from a random spot along the edge it can get from to somewhere in the
+  // glade, making for that.
   function arrive(): void {
-    enter(gap.outsideX, gap.outsideY, ARRIVING);
+    for (let tries = 0; tries < 30; tries += 1) {
+      const [gx, gy] = [min + random() * (max - min - NEAR_SIDE), min + random() * (max - min - NEAR_SIDE)];
+      if (!ways.open(gx, gy)) continue;
+      const from = ways.nearestOpen(...pointOf(edge.along(random())));
+      if (from === undefined || ways.regionOf(from.x, from.y) !== ways.regionOf(gx, gy)) continue;
+      const rabbit = enter(from.x, from.y, ARRIVING);
+      [spotX[rabbit], spotY[rabbit]] = [gx, gy];
+      thirst[rabbit] = random() * 10;
+      return;
+    }
   }
 
   function enter(at: number, on: number, as: RabbitState): number {
@@ -259,14 +315,122 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     picked[rabbit] = 0;
     hop[rabbit] = 0;
     timer[rabbit] = 0;
-    leg[rabbit] = 0;
+    thirst[rabbit] = 0;
+    drinking[rabbit] = 0;
+    thirsty[rabbit] = 0;
+    digging[rabbit] = 0;
+    home[rabbit] = -1;
+    content[rabbit] = 0;
+    drank[rabbit] = 0;
     wayFor[rabbit] = -1;
     avoid[rabbit] = -1;
     return rabbit;
   }
 
+  // Off it goes, out of the forest by the nearest edge it can get to.
+  function leave(rabbit: number): void {
+    state[rabbit] = LEAVING;
+    target[rabbit] = -1;
+    munching[rabbit] = drinking[rabbit] = digging[rabbit] = 0;
+    const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
+    const near = edge.nearest(x[rabbit]!, y[rabbit]!);
+    let best = Infinity;
+    [spotX[rabbit], spotY[rabbit]] = [near.x, near.y];
+    if (ways.open(near.x, near.y) && ways.regionOf(near.x, near.y) === region) return;
+    for (let look = 0; look < EDGE_LOOKS; look += 1) {
+      const out = ways.nearestOpen(...pointOf(edge.along(look / EDGE_LOOKS)));
+      if (out === undefined || ways.regionOf(out.x, out.y) !== region) continue;
+      const away = Math.hypot(out.x - x[rabbit]!, out.y - y[rabbit]!);
+      if (away < best) [best, spotX[rabbit], spotY[rabbit]] = [away, out.x, out.y];
+    }
+  }
+
+  // Where a thirsty rabbit drinks: just out of the water from its nearest edge, toward the rabbit; undefined with no
+  // water it can get to.
+  function drinkingSpot(rabbit: number): { x: number; y: number } | undefined {
+    const shore = meadow.nearestWater(x[rabbit]!, y[rabbit]!);
+    if (shore === undefined) return undefined;
+    const away = Math.max(1e-6, shore.distance);
+    const out = CLEARANCE + 0.08;
+    const spot = ways.nearestOpen(shore.x + ((x[rabbit]! - shore.x) / away) * out, shore.y + ((y[rabbit]! - shore.y) / away) * out);
+    if (spot === undefined || ways.regionOf(spot.x, spot.y) !== ways.regionOf(x[rabbit]!, y[rabbit]!)) return undefined;
+    return spot;
+  }
+
+  function getThirsty(rabbit: number): void {
+    munching[rabbit] = 0;
+    target[rabbit] = -1;
+    const spot = drinkingSpot(rabbit);
+    if (spot !== undefined) {
+      state[rabbit] = DRINKING;
+      timer[rabbit] = 0;
+      [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+      return;
+    }
+    state[rabbit] = THIRSTY;
+    thirsty[rabbit] = 1;
+    timer[rabbit] = THIRSTY_SECONDS;
+    parched = true;
+    // It hops slowly about, looking for water that is not there.
+    aimAt(rabbit, bestGrass(rabbit, () => 0));
+  }
+
+  // A happy rabbit makes its home: the nearest burrow with room, or a new one dug nearby; whether it found one.
+  function makeHome(rabbit: number): boolean {
+    let nearest = -1;
+    let nearestAway = Infinity;
+    meadow.burrows.forEach((burrow, k) => {
+      let living = 0;
+      for (let other = 0; other < count; other += 1) if (home[other] === k) living += 1;
+      const away = Math.hypot(burrow.x - x[rabbit]!, burrow.y - y[rabbit]!);
+      if (living < BURROW_HOLDS && away < nearestAway && ways.regionOf(burrow.x, burrow.y) === ways.regionOf(x[rabbit]!, y[rabbit]!)) [nearest, nearestAway] = [k, away];
+    });
+    if (nearest >= 0) {
+      home[rabbit] = nearest;
+      goHome(rabbit);
+      return true;
+    }
+    let dug = meadow.burrows.length;
+    for (let other = 0; other < count; other += 1) if (state[other] === DIGGING) dug += 1;
+    if (dug >= BURROWS_MOST) return false;
+    // Free ground near it in the glade, clear of its near sides, that it can get to.
+    const last = max - NEAR_SIDE - 0.6;
+    const [cx, cy] = [Math.min(last, Math.max(min + 0.6, x[rabbit]!)), Math.min(last, Math.max(min + 0.6, y[rabbit]!))];
+    for (let tries = 0; tries < 12; tries += 1) {
+      const turn = random() * Math.PI * 2;
+      const reach = tries === 0 ? 0 : 0.5 + random() * 2;
+      const spot = meadow.room(cx + Math.cos(turn) * reach, cy + Math.sin(turn) * reach, BURROW_RADIUS + 0.1);
+      if (spot === undefined || spot.x < min + 0.5 || spot.y < min + 0.5 || spot.x > last || spot.y > last) continue;
+      if (!ways.open(spot.x, spot.y) || ways.regionOf(spot.x, spot.y) !== ways.regionOf(x[rabbit]!, y[rabbit]!)) continue;
+      state[rabbit] = DIGGING;
+      target[rabbit] = -1;
+      munching[rabbit] = 0;
+      timer[rabbit] = 0;
+      [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+      return true;
+    }
+    return false;
+  }
+
+  function goHome(rabbit: number): void {
+    const burrow = meadow.burrows[home[rabbit]!]!;
+    state[rabbit] = RESTING;
+    target[rabbit] = -1;
+    munching[rabbit] = 0;
+    timer[rabbit] = 0;
+    [spotX[rabbit], spotY[rabbit]] = [burrow.x, burrow.y];
+  }
+
+  function graze(rabbit: number): void {
+    state[rabbit] = GRAZING;
+    target[rabbit] = -1;
+    munching[rabbit] = drinking[rabbit] = digging[rabbit] = 0;
+    hop[rabbit] = 0;
+  }
+
   function goHungry(rabbit: number): void {
     state[rabbit] = HUNGRY;
+    content[rabbit] = 0;
     timer[rabbit] = HUNGRY_SECONDS;
     munching[rabbit] = 0;
     // It hops slowly to the barest ground near it and sniffs there.
@@ -284,8 +448,12 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     lush = grass / (max - min) ** 2;
     let staying = 0;
     for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING) staying += 1;
+    let planted = 0;
+    for (let plant = 0; plant < meadow.flowerCount; plant += 1) planted += meadow.flowerSown[plant]!;
+    if (meadow.waters.length > 0) parched = false;
 
-    fedTicks = lush >= ARRIVE_LUSHNESS && grass >= GRASS_PER_RABBIT * (staying + 1) && count < most ? fedTicks + 1 : 0;
+    const inviting = planted >= PLANTED_TO_ATTRACT && !parched && lush >= ARRIVE_LUSHNESS;
+    fedTicks = inviting && grass >= GRASS_PER_RABBIT * (staying + 1) && count < most ? fedTicks + 1 : 0;
     if (fedTicks >= ARRIVE_AFTER * TICK_HZ) {
       fedTicks = 0;
       arrive();
@@ -300,16 +468,26 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       }
     }
     const wellFed = lush >= ARRIVE_LUSHNESS;
+    const happy = lush >= WELL_FED_LUSHNESS;
 
     for (let rabbit = count - 1; rabbit >= 0; rabbit -= 1) {
       lastX[rabbit] = x[rabbit]!;
       lastY[rabbit] = y[rabbit]!;
       picked[rabbit] = 0;
+      const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING;
+      if (settled) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
+      content[rabbit] = settled && happy && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       switch (state[rabbit]) {
         case ARRIVING:
-          if (go(rabbit, gap.x + 0.5, gap.y, HOP_SPEED) !== MOVING) state[rabbit] = GRAZING;
+          if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED) !== MOVING) graze(rabbit);
           break;
         case GRAZING: {
+          // Between mouthfuls it sees to its thirst, and, happy a while, to its home.
+          if (munching[rabbit] === 0 && thirst[rabbit]! >= THIRSTY_AFTER) {
+            getThirsty(rabbit);
+            break;
+          }
+          if (munching[rabbit] === 0 && home[rabbit]! < 0 && content[rabbit]! >= HAPPY_AFTER && makeHome(rabbit)) break;
           if (target[rabbit]! < 0) {
             aimAt(rabbit, bestGrass(rabbit, (cell) => meadow.grass[cell]!));
             picked[rabbit] = 1;
@@ -337,30 +515,91 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           }
           break;
         }
-        case HUNGRY: {
-          if (wellFed) {
-            state[rabbit] = GRAZING;
-            target[rabbit] = -1;
-            hop[rabbit] = 0;
+        case DRINKING: {
+          if (drinking[rabbit] === 0) {
+            const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
+            // The water it made for has gone, or something stands in the way: it looks again.
+            if (went === STUCK) getThirsty(rabbit);
+            if (went !== ARRIVED) break;
+            drinking[rabbit] = 1;
+            timer[rabbit] = 0;
+          }
+          // Nose to the water.
+          const shore = meadow.nearestWater(x[rabbit]!, y[rabbit]!);
+          if (shore !== undefined) heading[rabbit] = Math.atan2(shore.y - y[rabbit]!, shore.x - x[rabbit]!);
+          hop[rabbit] = 0;
+          timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
+          if (timer[rabbit]! + 1e-6 < DRINK_SECONDS) break;
+          thirst[rabbit] = 0;
+          drank[rabbit] = 1;
+          drinking[rabbit] = 0;
+          if (home[rabbit]! >= 0) goHome(rabbit);
+          else graze(rabbit);
+          break;
+        }
+        case THIRSTY: {
+          const spot = drinkingSpot(rabbit);
+          if (spot !== undefined) {
+            thirsty[rabbit] = 0;
+            getThirsty(rabbit);
             break;
           }
           timer[rabbit] = timer[rabbit]! - TICK_SECONDS;
           if (timer[rabbit]! <= 0) {
-            state[rabbit] = LEAVING;
-            target[rabbit] = -1;
-            leg[rabbit] = 0;
+            leave(rabbit);
+            break;
+          }
+          if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
+          break;
+        }
+        case DIGGING: {
+          if (digging[rabbit] === 0) {
+            const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
+            if (went === STUCK) graze(rabbit);
+            if (went !== ARRIVED) break;
+            digging[rabbit] = 1;
+            timer[rabbit] = 0;
+          }
+          hop[rabbit] = 0;
+          timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
+          if (timer[rabbit]! + 1e-6 < DIG_SECONDS) break;
+          digging[rabbit] = 0;
+          // Something went in there while it dug: it tries again later.
+          if (!meadow.dig(spotX[rabbit]!, spotY[rabbit]!)) {
+            graze(rabbit);
+            break;
+          }
+          home[rabbit] = meadow.burrows.length - 1;
+          goHome(rabbit);
+          break;
+        }
+        case RESTING: {
+          if (timer[rabbit] === 0) {
+            const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
+            if (went === STUCK) graze(rabbit);
+            if (went !== ARRIVED) break;
+          }
+          hop[rabbit] = 0;
+          timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
+          if (timer[rabbit]! + 1e-6 >= REST_SECONDS) graze(rabbit);
+          break;
+        }
+        case HUNGRY: {
+          if (wellFed) {
+            graze(rabbit);
+            break;
+          }
+          timer[rabbit] = timer[rabbit]! - TICK_SECONDS;
+          if (timer[rabbit]! <= 0) {
+            leave(rabbit);
             break;
           }
           if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
           break;
         }
         case LEAVING:
-          // Back to the middle of the gap's mouth inside the edge, through it, and on beyond the forest.
-          if (leg[rabbit] === 0) {
-            if (go(rabbit, gap.x + 0.5, gap.y, LEAVE_SPEED) !== MOVING) leg[rabbit] = 1;
-          } else if (go(rabbit, gap.outsideX, gap.outsideY, LEAVE_SPEED) !== MOVING) {
-            remove(rabbit);
-          }
+          // On out of the forest by the nearest edge, where it is gone.
+          if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED) !== MOVING) remove(rabbit);
           break;
       }
     }
@@ -381,12 +620,17 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     munching,
     picked,
     hop,
+    thirst,
+    drinking,
+    thirsty,
+    digging,
+    home,
     get lushness() {
       return lush;
     },
     get hungry() {
       let hungry = 0;
-      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === HUNGRY || state[rabbit] === LEAVING) hungry += 1;
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING) hungry += 1;
       return hungry;
     },
     most,
@@ -398,8 +642,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       lush = 0;
       fedTicks = 0;
       hungryTicks = 0;
+      parched = false;
     },
   };
+}
+
+function pointOf({ x, y }: { x: number; y: number }): [number, number] {
+  return [x, y];
 }
 
 function mulberry32(seed: number): () => number {

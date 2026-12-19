@@ -10,11 +10,19 @@ import { createForest, type Forest } from "./forest.ts";
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// A forest she has planted eight flowers in, grown three minutes: bees and rabbits have come and settled.
-function settled(seed: number): Forest {
-  const forest = createForest(seed);
-  const { min } = forest.meadow.glade;
+// She plants eight flowers in the glade and, unless there is to be no water at all, makes a pond in it for the rabbits
+// to drink at.
+function keep(forest: Forest, pond = true): void {
+  const { min, max } = forest.meadow.glade;
   for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
+  if (pond) forest.meadow.makeWater(min + 3, max - 2.5);
+}
+
+// A forest she has kept so, grown three minutes: bees and rabbits have come (with no pond, the rabbits came and went
+// again, thirsty).
+function settled(seed: number, pond = true): Forest {
+  const forest = createForest(seed);
+  keep(forest, pond);
   for (let tick = 0; tick < 3 * MINUTE; tick += 1) forest.tick();
   return forest;
 }
@@ -29,8 +37,7 @@ function run(forest: Forest, ticks: number, watch: (tick: number) => void = () =
 for (const seed of [1, 2, 7]) {
   test(`4.1 a balanced seeded run she keeps reads stable throughout (seed ${seed})`, () => {
     const forest = createForest(seed);
-    const { min } = forest.meadow.glade;
-    for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
+    keep(forest);
     // She keeps it: a spell of rain every couple of minutes, so its ground stays green (ADR-0032).
     run(forest, 15 * MINUTE, (tick) => {
       if (tick % (2 * MINUTE) === 0) forest.meadow.startWeather("rain");
@@ -57,7 +64,7 @@ for (const seed of [1, 2, 7]) {
   });
 
   test(`4.1 4.2 a drought run reads wobbling within seconds, and collapses only after the meadow has stayed bare and empty (seed ${seed})`, () => {
-    const forest = settled(seed);
+    const forest = settled(seed, false);
     forest.meadow.water.fill(0);
     forest.meadow.restWater.fill(0);
     let wobbledAt = -1;
@@ -81,7 +88,7 @@ for (const seed of [1, 2, 7]) {
 }
 
 test("4.2 a dry spell she mends is not a collapse: the forest wobbles, then steadies", () => {
-  const forest = settled(7);
+  const forest = settled(7, false);
   // The ground dries for a while but its water comes back by itself.
   forest.meadow.water.fill(0.1);
   let wobbled = false;
@@ -92,7 +99,7 @@ test("4.2 a dry spell she mends is not a collapse: the forest wobbles, then stea
 });
 
 test("4.2 starting over gives a fresh meadow from the next seed: nothing she planted, no animals, calm", () => {
-  const forest = settled(5);
+  const forest = settled(5, false);
   forest.meadow.water.fill(0);
   forest.meadow.restWater.fill(0);
   run(forest, 4 * MINUTE);
@@ -109,7 +116,10 @@ test("4.2 starting over gives a fresh meadow from the next seed: nothing she pla
   assert.equal(forest.health.collapsed, false);
   assert.equal(forest.health.dusk, 0);
   assert.equal(forest.health.wobbling, false);
-  // And it lives as a fresh forest does: rabbits come again.
+  // And it lives as a fresh forest does: no rabbit till she plants, and then they come again.
+  run(forest, 2 * MINUTE);
+  assert.equal(forest.rabbits.count, 0, "none at the start");
+  keep(forest);
   run(forest, 2 * MINUTE);
   assert.ok(forest.rabbits.count > 0, "rabbits come again");
   assert.equal(forest.health.wobbling, false);
