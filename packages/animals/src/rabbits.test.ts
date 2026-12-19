@@ -42,7 +42,7 @@ const MINUTE = 60 * TICK_HZ;
 // itself, so only her flowers stand in it): by default she has planted enough flowers in its glade to draw rabbits, and
 // made a pond in its far corner for them to drink at.
 function lushMeadow(seed = 7, { planted = PLANTED_TO_ATTRACT, pond = true }: { planted?: number; pond?: boolean } = {}): Meadow {
-  const meadow = createMeadow({ seed, growing: false });
+  const meadow = createMeadow({ seed, growing: false, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);

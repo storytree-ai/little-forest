@@ -29,7 +29,7 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A meadow all dirt, its every cell resting at this water in good sun.
 function dirt(water: number, size = 24, seed = 1): Meadow {
-  const meadow = createMeadow({ seed, size });
+  const meadow = createMeadow({ seed, size, landWater: false });
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);

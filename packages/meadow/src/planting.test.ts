@@ -11,7 +11,7 @@ const KINDS = [FLOWER, SHRUB, TREE] as const;
 
 // A meadow whose every cell suits a plant: water and sun in its comfortable band, its ground green.
 function comfortable(seed = 1, maxFlowers = 256): Meadow {
-  const meadow = createMeadow({ seed, size: 24, maxFlowers });
+  const meadow = createMeadow({ seed, size: 24, maxFlowers, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);

@@ -24,7 +24,7 @@ import {
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { waterDistance, type WaterBody } from "@little-forest/meadow/water";
+import { heightAt, waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
 import { islandTopGeometry } from "./island.ts";
 
@@ -106,8 +106,8 @@ export interface MeadowStage {
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground).
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
-  // Draws the ponds and rivers she made from their own shapes, smoothly: the water, its muddy edge and the lush grass
-  // round it.
+  // Draws the water from its own shapes, smoothly (the stream, the ponds and rivers she made and the rain's pools): the
+  // water, its muddy edge and the lush grass round it.
   paintWater(waters: readonly WaterBody[]): void;
 }
 
@@ -207,23 +207,38 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     field.needsUpdate = true;
   }
 
+  // Each body's drawing, worked out once: the water that stays (the stream, hers) is drawn again from it as the rain's
+  // pools come and go.
+  const shapes = new WeakMap<WaterBody, { row: number; column: number; columns: number; shades: Uint8Array }>();
+  function shapeOf(body: WaterBody, side: number): { row: number; column: number; columns: number; shades: Uint8Array } {
+    let shape = shapes.get(body);
+    if (shape !== undefined) return shape;
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k + 1 < body.points.length; k += 2) {
+      [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
+      [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
+    }
+    const reach = body.radius + WATER_DRAWN_REACH;
+    const [row, column] = [Math.max(0, Math.floor((minY - reach) * PATH_TEXELS)), Math.max(0, Math.floor((minX - reach) * PATH_TEXELS))];
+    const [rows, columns] = [Math.max(0, Math.min(side, Math.ceil((maxY + reach) * PATH_TEXELS)) - row), Math.max(0, Math.min(side, Math.ceil((maxX + reach) * PATH_TEXELS)) - column)];
+    const shades = new Uint8Array(rows * columns);
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < columns; i += 1) shades[j * columns + i] = Math.round(waterShade(waterDistance([body], (column + i + 0.5) / PATH_TEXELS, (row + j + 0.5) / PATH_TEXELS)) * 255);
+    }
+    shape = { row, column, columns, shades };
+    shapes.set(body, shape);
+    return shape;
+  }
+
   function paintWater(waters: readonly WaterBody[]): void {
     const data = paths.image.data as Uint8Array;
     const side = paths.image.width;
     for (let texel = 3; texel < data.length; texel += 4) data[texel] = 0;
     for (const body of waters) {
-      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (let k = 0; k + 1 < body.points.length; k += 2) {
-        [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
-        [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
-      }
-      const reach = body.radius + WATER_DRAWN_REACH;
-      for (let row = Math.max(0, Math.floor((minY - reach) * PATH_TEXELS)); row < Math.min(side, Math.ceil((maxY + reach) * PATH_TEXELS)); row += 1) {
-        for (let column = Math.max(0, Math.floor((minX - reach) * PATH_TEXELS)); column < Math.min(side, Math.ceil((maxX + reach) * PATH_TEXELS)); column += 1) {
-          const shade = Math.round(waterShade(waterDistance([body], (column + 0.5) / PATH_TEXELS, (row + 0.5) / PATH_TEXELS)) * 255);
-          const texel = (row * side + column) * 4 + 3;
-          data[texel] = Math.max(data[texel]!, shade);
-        }
+      const { row, column, columns, shades } = shapeOf(body, side);
+      for (let k = 0; k < shades.length; k += 1) {
+        const texel = ((row + Math.floor(k / columns)) * side + column + (k % columns)) * 4 + 3;
+        data[texel] = Math.max(data[texel]!, shades[k]!);
       }
     }
     paths.needsUpdate = true;
@@ -308,7 +323,28 @@ export function waterDistanceDrawn(shade: number): number {
   return (0.5 - shade / 255) * 2 * WATER_DRAWN_REACH;
 }
 
-// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: green the dirt patches, blue the drift browning ground goes dirt by, alpha the water she made (paintWater).
+// The land's gentle heights (ADR-0038 D5), drawn subtly so the forest still reads as flat ground: the ground a touch
+// darker in its hollows and lighter on its rises, by HOLLOW_LIGHT for each step of height from the land's middling
+// height, and a touch lighter where it slopes toward the low sun, darker where it slopes away, by SLOPE_LIGHT for each
+// step of height a cell. Held in the bare ground's texture as LIGHT_LOW to LIGHT_LOW + LIGHT_SPAN.
+const HOLLOW_LIGHT = 0.12;
+const MIDDLING_HEIGHT = 0.45;
+const SLOPE_LIGHT = 0.35;
+const LIGHT_LOW = 0.85;
+const LIGHT_SPAN = 0.3;
+// How the land's light falls at (x, z), in world cells: 1 on flat ground of middling height.
+export function landLight(x: number, z: number): number {
+  const step = 0.25;
+  const [slopeX, slopeZ] = [(heightAt(x + step, z) - heightAt(x - step, z)) / (2 * step), (heightAt(x, z + step) - heightAt(x, z - step)) / (2 * step)];
+  const light = 1 + HOLLOW_LIGHT * (heightAt(x, z) - MIDDLING_HEIGHT) - SLOPE_LIGHT * (slopeX * SUN_FROM.x + slopeZ * SUN_FROM.z);
+  return Math.min(LIGHT_LOW + LIGHT_SPAN, Math.max(LIGHT_LOW, light));
+}
+export function landLightDrawn(shade: number): number {
+  return LIGHT_LOW + (LIGHT_SPAN * shade) / 255;
+}
+
+// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: red the land's
+// light (landLight), green the dirt patches, blue the drift browning ground goes dirt by, alpha the water (paintWater).
 const PATH_TEXELS = 8;
 function bareGround(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
@@ -318,6 +354,7 @@ function bareGround(): DataTexture {
     for (let column = 0; column < side; column += 1) {
       const [x, z] = [(column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half];
       const texel = (row * side + column) * 4;
+      data[texel] = Math.round(((landLight(x, z) - LIGHT_LOW) / LIGHT_SPAN) * 255);
       data[texel + 1] = Math.round(dirtAt(x, z) * 255);
       data[texel + 2] = Math.round(groundDrift(x, z) * 255);
     }
@@ -401,6 +438,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         grass = mix(grass, groundDirt * paintLuma * 0.8, (1.0 - smoothstep(0.02, 0.2, shore)) * 0.7);
         float openWater = 1.0 - smoothstep(-0.07, 0.0, shore);
         grass = mix(grass, mix(groundWater * 1.05, groundDeep * 0.85, smoothstep(-0.1, -0.9, shore)), openWater);
+        // The lie of the land: its hollows and slopes, subtly, on the ground but not on the water.
+        grass *= mix(${LIGHT_LOW.toFixed(2)} + ${LIGHT_SPAN.toFixed(2)} * bareSample.r, 1.0, openWater);
         diffuseColor.rgb *= grass;
         `,
       )

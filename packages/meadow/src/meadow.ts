@@ -1,7 +1,24 @@
 import { TICK_SECONDS } from "./clock.ts";
 import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
-import { nearestShore, pond, river, RIVER_REACH, waterDistance, WATERS_MOST, type WaterBody } from "./water.ts";
+import {
+  heightAt,
+  hollowsOf,
+  nearestShore,
+  POOL_CELL,
+  POOL_DRY,
+  POOL_FILL,
+  POOL_MOST,
+  poolCells,
+  pond,
+  river,
+  RIVER_REACH,
+  streamIn,
+  SUN_DRYING,
+  waterDistance,
+  WATERS_MOST,
+  type WaterBody,
+} from "./water.ts";
 
 // The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil
 // water and sunlight, and a pool of plants: the flowers she plants on green and the flowers they seed, and the long
@@ -62,6 +79,10 @@ export const FEED_REACH = 5;
 export const FED_WATER = 0.8;
 export const FEED_RATE = 1 / 6;
 export const WATER_GREENING = 1 / 60;
+// The stream (water.ts) is green round it from the start: all green out to STREAM_GREEN_FULL cells from its edge, less
+// so out to STREAM_GREEN, its grass lush.
+export const STREAM_GREEN = 2.6;
+const STREAM_GREEN_FULL = 1.6;
 
 // What water and sun suit grass best, and how far either way they still help.
 const WATER_IDEAL = 0.55;
@@ -210,6 +231,9 @@ export interface MeadowOptions {
   // Whether lush green grows plants by itself (ADR-0038 D3): always in the game; a test of something else may turn it
   // off, so only the plants it sets stand.
   growing?: boolean;
+  // Whether the land's own water comes (ADR-0038 D5): the stream, and rain pooling in its hollows. Always in the game;
+  // a test of something else may do without it, so only the water it makes stands.
+  landWater?: boolean;
 }
 
 export interface Meadow {
@@ -231,6 +255,17 @@ export interface Meadow {
   readonly fed: Float32Array;
   // The ponds and rivers she made, oldest first.
   readonly waters: readonly WaterBody[];
+  // The land's height at each cell (water.ts's heightAt), and its hollows (cells), where rain pools.
+  readonly height: Float32Array;
+  readonly hollows: readonly number[];
+  // The stream flowing in from the land's edge, which never dries (undefined without the land's own water); and the
+  // rain's pools, a disc of water a pooled cell.
+  readonly stream: WaterBody | undefined;
+  readonly pools: readonly WaterBody[];
+  // All the water the forest holds: the stream, hers and the rain's pools.
+  readonly allWater: readonly WaterBody[];
+  // Counts each change to the water the forest holds, so its drawing knows when to draw it again.
+  readonly waterChanges: number;
   // Per flower, the first flowerCount of each.
   readonly flowerX: Float32Array;
   readonly flowerY: Float32Array;
@@ -302,7 +337,7 @@ export interface Meadow {
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
-export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, growing = true }: MeadowOptions = {}): Meadow {
+export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, growing = true, landWater = true }: MeadowOptions = {}): Meadow {
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
@@ -318,6 +353,17 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   const open = new Uint8Array(cells);
   const fed = new Float32Array(cells);
   const waters: WaterBody[] = [];
+  // The land is the same in every game, so its heights, hollows and stream are set once.
+  const height = new Float32Array(cells);
+  for (let cell = 0; cell < cells; cell += 1) height[cell] = heightAt((cell % size) + 0.5 - size / 2, Math.floor(cell / size) + 0.5 - size / 2);
+  const hollows = landWater ? hollowsOf(height, size) : [];
+  const stream = landWater ? streamIn(size) : undefined;
+  // How many cells of water each hollow holds, and how many its pool covers as last laid out.
+  const poolHeld = new Float32Array(hollows.length);
+  const poolShown = new Uint8Array(hollows.length);
+  let pools: WaterBody[] = [];
+  let allWater: readonly WaterBody[] = [];
+  let waterChanges = 0;
   let still: readonly Footprint[] = [];
   const burrows: Footprint[] = [];
   let changes = 0;
@@ -373,11 +419,19 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
         grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
       }
     }
-    // And green where she starts, in the middle: one greening's worth, to begin from.
+    // And green where she starts, in the middle: one greening's worth, to begin from; and round the stream.
     green(size / 2, size / 2);
-    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
+    for (let cell = 0; stream !== undefined && cell < cells; cell += 1) {
+      const away = waterDistance([stream], (cell % size) + 0.5, Math.floor(cell / size) + 0.5);
+      if (away >= STREAM_GREEN) continue;
+      ground[cell] = Math.max(ground[cell]!, Math.min(1, (STREAM_GREEN - away) / (STREAM_GREEN - STREAM_GREEN_FULL)));
+      grass[cell] = Math.max(grass[cell]!, capacity(cell));
+    }
+    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed, lushFor, poolHeld, poolShown]) column.fill(0);
     tries = 0;
     waters.length = 0;
+    pools = [];
+    rewater();
     burrows.length = 0;
     flowerCount = 0;
     ticks = 0;
@@ -397,7 +451,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
   function fits(x: number, y: number, radius: number): boolean {
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
-    if (waters.length > 0 && waterDistance(waters, x, y) < radius) return false;
+    if (waterDistance(allWater, x, y) < radius) return false;
     for (const thing of still) if (Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
     for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
     let free = true;
@@ -435,6 +489,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const raining = weather === "rain" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
     const drying = weather === "sun" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
     before.set(ground);
+    fillPools();
     for (let cell = 0; cell < cells; cell += 1) {
       if (weather === "rain") water[cell] = Math.min(1, water[cell]! + raining);
       else if (weather === "sun") {
@@ -631,8 +686,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
   function makeWater(x: number, y: number): "pond" | "river" | undefined {
     if (!onMeadow(x, y) || waters.length >= WATERS_MOST) return undefined;
+    if (waterDistance(allWater, x, y) <= 0) return undefined;
     const shore = nearestShore(waters, x, y);
-    if (shore !== undefined && shore.distance <= 0) return undefined;
     // Clear of every footprint: the still things' and burrows', and each plant's as it will be full grown.
     const plants: number[] = [...still, ...burrows].flatMap((thing) => [thing.x, thing.y, thing.radius]);
     for (let flower = 0; flower < flowerCount; flower += 1) plants.push(flowerX[flower]!, flowerY[flower]!, PLANT_SPREAD[flowerKind[flower] as PlantKind]);
@@ -640,8 +695,54 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const body = kind === "river" ? river(waters[shore!.body]!, x, y, plants) : pond(x, y, plants);
     if (body === undefined) return undefined;
     waters.push(body);
+    rewater();
+    return kind;
+  }
+
+  // Rain fills each hollow's pool, and with no rain it dries, very slowly; where a pool comes to cover more or fewer
+  // cells, the pools are laid out again.
+  function fillPools(): void {
+    let moved = false;
+    for (let hollow = 0; hollow < hollows.length; hollow += 1) {
+      const held = poolHeld[hollow]!;
+      if (weather === "rain") poolHeld[hollow] = Math.min(POOL_MOST, held + POOL_FILL * TICK_SECONDS);
+      else if (held > 0) poolHeld[hollow] = Math.max(0, held - POOL_DRY * (weather === "sun" ? SUN_DRYING : 1) * TICK_SECONDS);
+      const shown = Math.round(poolHeld[hollow]!);
+      if (shown !== poolShown[hollow]) [poolShown[hollow], moved] = [shown, true];
+    }
+    if (!moved) return;
+    // Each pool keeps to the land, out of the stream and her water, and clear of every footprint: what stands there,
+    // the burrows and each plant as it will be full grown.
+    const fixed = stream === undefined ? waters : [stream, ...waters];
+    const half = size / 2;
+    const free = (cell: number): boolean => {
+      const [x, y] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
+      if (Math.abs(x - half) > DIRT_HALF || Math.abs(y - half) > DIRT_HALF || waterDistance(fixed, x, y) <= 0) return false;
+      for (const thing of [...still, ...burrows]) if (Math.hypot(thing.x - x, thing.y - y) < POOL_CELL + thing.radius) return false;
+      let clear = true;
+      flowers.query(x, y, POOL_CELL + PLANT_SPREAD[TREE], (plant) => {
+        if (Math.hypot(flowerX[plant]! - x, flowerY[plant]! - y) < POOL_CELL + PLANT_SPREAD[flowerKind[plant] as PlantKind]) clear = false;
+      });
+      return clear;
+    };
+    pools = hollows.flatMap((hollow, k) =>
+      poolCells(height, size, hollow, poolShown[k]!, free).map((cell) => ({ points: [(cell % size) + 0.5, Math.floor(cell / size) + 0.5], radius: POOL_CELL })),
+    );
+    rewater();
+  }
+
+  // Works out again which cells are open water and how the ground round the water is fed, from all of it.
+  function rewater(): void {
+    allWater = stream === undefined ? [...waters, ...pools] : [stream, ...waters, ...pools];
+    open.fill(0);
+    fed.fill(0);
+    for (const body of allWater) soak(body);
+    waterChanges += 1;
     changes += 1;
-    // The cells it covers open, and the ground round it is fed: worked out over the water's reach alone.
+  }
+
+  // The cells a body of water covers open, and the ground round it is fed: worked out over the water's reach alone.
+  function soak(body: WaterBody): void {
     let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let k = 0; k + 1 < body.points.length; k += 2) {
       [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
@@ -659,7 +760,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
         if (away < FEED_REACH) fed[cell] = Math.max(fed[cell]!, FED_WATER - (FED_WATER - GROUND_DRY) * (Math.max(0, away) / FEED_REACH));
       }
     }
-    return kind;
   }
 
   function stage(flower: number): FlowerStage {
@@ -680,6 +780,18 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     open,
     fed,
     waters,
+    height,
+    hollows,
+    stream,
+    get pools() {
+      return pools;
+    },
+    get allWater() {
+      return allWater;
+    },
+    get waterChanges() {
+      return waterChanges;
+    },
     flowerX,
     flowerY,
     flowerGrowth,
@@ -732,7 +844,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       changes += 1;
     },
     nearestWater(x, y) {
-      const shore = nearestShore(waters, x, y);
+      const shore = nearestShore(allWater, x, y);
       return shore === undefined ? undefined : { x: shore.x, y: shore.y, distance: shore.distance };
     },
     plant: (x, y, kind) => plant(x, y, kind),
