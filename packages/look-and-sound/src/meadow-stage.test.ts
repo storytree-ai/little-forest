@@ -5,7 +5,7 @@ import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "thre
 
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { POND_RADIUS } from "@little-forest/meadow/water";
+import { heightAt, POND_RADIUS } from "@little-forest/meadow/water";
 
 import {
   buildMeadowStage,
@@ -17,6 +17,8 @@ import {
   groundBrown,
   GROUND_CELLS,
   grassColour,
+  landLight,
+  landLightDrawn,
   PUDDLE_COLOUR,
   RABBIT_CELLS,
   SUN_ELEVATION_DEGREES,
@@ -324,4 +326,28 @@ test("ADR-0032 the ponds and rivers she makes are drawn from their own shapes, s
   const mid = river.points.length / 2 - (river.points.length / 2) % 2;
   assert.ok(at(river.points[mid]!, river.points[mid + 1]!) < 0, "the river is drawn along its course");
   assert.ok(at(5, 20) > 1.9, "and the ground away from the water is dry land");
+});
+
+test("ADR-0038 D5 the land's gentle heights are drawn subtly on its ground: hollows a touch darker, slopes toward the low sun a touch lighter, so it still reads as flat", () => {
+  const stage = buildMeadowStage();
+  const data = stage.paths.image.data as Uint8Array;
+  const side = stage.paths.image.width;
+  const half = GROUND_CELLS / 2;
+  // The land's light as drawn, at (x, z) in world cells: an eighth of a cell a texel.
+  const drawn = (x: number, z: number): number => landLightDrawn(data[(Math.floor((z + half) * 8) * side + Math.floor((x + half) * 8)) * 4]!);
+  let [low, high] = [[0, 0, Infinity], [0, 0, -Infinity]];
+  let [darkest, lightest] = [Infinity, -Infinity];
+  for (let z = -DIRT_HALF; z <= DIRT_HALF; z += 0.5) {
+    for (let x = -DIRT_HALF; x <= DIRT_HALF; x += 0.5) {
+      const height = heightAt(x, z);
+      if (height < low[2]!) low = [x, z, height];
+      if (height > high[2]!) high = [x, z, height];
+      const light = landLight(x, z);
+      [darkest, lightest] = [Math.min(darkest, light), Math.max(lightest, light)];
+      assert.ok(Math.abs(drawn(x, z) - light) < 0.01, "the ground's texture holds the land's light");
+    }
+  }
+  assert.ok(landLight(low[0]!, low[1]!) < landLight(high[0]!, high[1]!), "the lowest hollow is darker than the highest rise");
+  assert.ok(darkest > 0.88 && lightest < 1.12, `subtly: never more than about a tenth darker or lighter (${darkest.toFixed(3)} to ${lightest.toFixed(3)})`);
+  assert.ok(lightest - darkest > 0.06, "but enough to see the lie of the land");
 });

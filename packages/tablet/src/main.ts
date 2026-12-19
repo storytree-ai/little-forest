@@ -248,7 +248,7 @@ if (still !== undefined) {
 
 let drawn = -1;
 // How many ponds and rivers the ground has drawn (none again after she starts over).
-let watersDrawn = 0;
+let watersDrawn = -1;
 let wiggled = false;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
@@ -330,9 +330,9 @@ function draw(alpha = 1): void {
   }
   startOver.show(resting());
   trayView.show(meadow.weather, play.action);
-  if (watersDrawn !== meadow.waters.length) {
-    stage.paintWater(meadow.waters);
-    watersDrawn = meadow.waters.length;
+  if (watersDrawn !== meadow.waterChanges) {
+    stage.paintWater(meadow.allWater);
+    watersDrawn = meadow.waterChanges;
   }
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
