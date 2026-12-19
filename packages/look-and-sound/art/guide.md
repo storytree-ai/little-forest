@@ -69,10 +69,10 @@ outside tool, nothing of it ships) and headless Chrome.
    the rabbit (`<id>-<tool>-growth.png`); for modular scenery, each version framing a meadow at game scale and in a
    straight run closer (`<id>-<tool>-frame.png`, `<id>-<tool>-run.png`, below); and the drawn one beside the line-up.
    Open the pictures and look.
-   - **Modular scenery** (pieces that tile, as the forest edge) declares its `layout` in `asset.json`, so the renderer
-     can lay the pieces out: each state runs along its z with its meadow side to +X and takes its `pitch` in cells
-     along that z; `run` is the piece that repeats, `corner` closes a corner, `opening` is the way through. The
-     forest edge's: `{"pitch": {"gap": 3, "edge": 2, "edge-corner": 1}, "run": "edge", "corner": "edge-corner",
+   - **Modular scenery** (pieces that tile, as the forest edge's gap did before it went) declares its `layout` in
+     `asset.json`, so the renderer can lay the pieces out: each state runs along its z with its meadow side to +X and takes its `pitch` in cells
+     along that z; `run` is the piece that repeats, `corner` closes a corner, `opening` is the way through. That
+     edge's was: `{"pitch": {"gap": 3, "edge": 2, "edge-corner": 1}, "run": "edge", "corner": "edge-corner",
      "opening": "gap"}`. Judge seams and where the eye goes at the edge by the frame and the run, not by one piece.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.

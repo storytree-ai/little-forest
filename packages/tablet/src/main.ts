@@ -14,7 +14,6 @@ import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
 import { buildEmblemTree, EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
-import { buildForestEdge } from "@little-forest/look-and-sound/forest-edge";
 import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
@@ -37,7 +36,7 @@ import { guardPage } from "./toddler-page.ts";
 guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
-// there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, forest edge, scenery,
+// there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
 // spirit and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
@@ -71,9 +70,8 @@ const ramp = stage.ramp;
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
-const edge = buildForestEdge(kinds, ramp, MEADOW_SIZE);
-// The still scenery, the bought kit's pieces flattened to pictures: the edge's bushes and ferns, and pine groves,
-// rocks, logs, ferns and bushes round the glade, set out once, so a start-over keeps it.
+// The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
+// the glade, set out once, so a start-over keeps it. Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
 const scenery = buildScenery(flatSources, MEADOW_SIZE);
 // The water she makes keeps clear of them, and of the emblem tree.
 meadow.standStill([...sceneryPieces(MEADOW_SIZE).flatMap(({ x, y }) => [x, y]), EMBLEM_AT.x, EMBLEM_AT.y]);
@@ -82,7 +80,7 @@ const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(MEADOW_SIZE);
-if (!ground) stage.scene.add(edge.group, scenery.group, hopping.group, flying.group, emblem.group);
+if (!ground) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather(MEADOW_SIZE);
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
@@ -98,7 +96,7 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [figure.group, edge.group, hopping.group, flying.group, emblem.group, plants.flowers, plants.mounds]) shadowed(group);
+for (const group of [figure.group, hopping.group, flying.group, emblem.group, plants.flowers, plants.mounds]) shadowed(group);
 shadowed(plants.tufts, false);
 shadowed(plants.cracks, false);
 // The soft spots under the animals and the spirit, and a hungry rabbit's thought, are drawn marks, not things in the sun.
@@ -203,9 +201,9 @@ if (still !== undefined) {
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
       },
-      // Hides or shows the tufts, flowers, animals, forest edge, scenery, emblem tree, spirit and tray, to see the ground's own colours.
+      // Hides or shows the tufts, flowers, animals, scenery, emblem tree, spirit and tray, to see the ground's own colours.
       showPlants(shown: boolean) {
-        plants.group.visible = figure.group.visible = edge.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = emblem.group.visible = shown;
+        plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = emblem.group.visible = shown;
         trayView.visible(shown);
       },
       // Freezes the drawing's clock (every sway and bob) at its present moment, or lets it run again.
