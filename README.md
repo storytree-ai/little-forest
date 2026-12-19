@@ -140,7 +140,7 @@ starting over gave a fresh, calm meadow.
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
 time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
-grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
+greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
 once each every couple of seconds; rain is heard while it falls and not after; a drought's emptied forest is silent
 again; and the audio context is suspended while the page is hidden.
 
