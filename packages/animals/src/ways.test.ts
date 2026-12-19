@@ -134,6 +134,8 @@ test("water she makes where a rabbit sits: it hops straight out, and never back 
   assert.notEqual(rabbits.state[0], LEAVING);
 });
 
+// Quickly is counted in the search's work, the grid points it looks at, not in wall-clock time: a busy machine (a full
+// test run beside a browser) slows the clock, not the search.
 test("through cluttered ground every way found is clear all along, and the search always ends, quickly", { timeout: 20_000 }, () => {
   const meadow = lushMeadow();
   let seed = 5;
@@ -142,7 +144,6 @@ test("through cluttered ground every way found is clear all along, and the searc
   for (let k = 0; k < 4; k += 1) meadow.makeWater(16 + next() * 16, 16 + next() * 16);
   const ways = createWays(meadow);
   let found = 0;
-  const started = performance.now();
   for (let k = 0; k < 300; k += 1) {
     const [x, y, tx, ty] = [14 + next() * 20, 14 + next() * 20, 14 + next() * 20, 14 + next() * 20];
     const start = ways.nearestOpen(x, y)!;
@@ -160,7 +161,7 @@ test("through cluttered ground every way found is clear all along, and the searc
       [ax, ay] = [bx, by];
     }
   }
-  const elapsed = performance.now() - started;
   assert.ok(found > 150, `most places can be reached (${found} of 300)`);
-  assert.ok(elapsed < 3000, `300 ways in ${elapsed.toFixed(0)} ms`);
+  // Each search may look at up to 6000 points before it gives up; these look at a few hundred each, on average.
+  assert.ok(ways.looked() < 300 * 1000, `300 ways looked at ${ways.looked()} grid points`);
 });

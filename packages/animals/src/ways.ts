@@ -35,6 +35,8 @@ export interface Ways {
   // open point if it is not open. If (x, y) is inside something, the way starts by stepping straight out of it.
   // undefined when there is no way there.
   way(x: number, y: number, tx: number, ty: number): number[] | undefined;
+  // How many grid points the searches for ways have looked at, in all: the work they have done.
+  looked(): number;
 }
 
 // The square of the meadow the ways run over: cells from min to max on both axes.
@@ -58,6 +60,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
   const seen = new Uint32Array(side * side);
   const done = new Uint32Array(side * side);
   let search = 0;
+  let lookedInAll = 0;
   const heap: number[] = [];
   const heapCost: number[] = [];
   let read = -1;
@@ -202,6 +205,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
       if (done[point] === search) continue;
       done[point] = search;
       looked += 1;
+      lookedInAll += 1;
       if (point === goal) {
         const points: number[] = [];
         for (let k = goal; k >= 0; k = from[k]!) points.push(k);
@@ -278,6 +282,9 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
         k = far;
       }
       return way;
+    },
+    looked() {
+      return lookedInAll;
     },
   };
 }
