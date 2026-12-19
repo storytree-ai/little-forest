@@ -1,11 +1,14 @@
-// Bees as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and grows twelve
-// flowers to bloom in the glade through the game's own state (planting by her touch is seen-hands' check). It moves
-// the meadow on (window.littleForest.advance) and screenshots it before any bee could come, as the first bee comes in
-// through the gap, once the bees have come, once a drought has left one hungry, and when they have all gone. Each
-// picture with bees is set against the same held frame with the bees hidden: what differs must be the bees, each where
-// the animal arrays put it, at the height its state says (the drawing's clock frozen for the pair, so no sway differs) (hovering over the flowers, or low and drooping when hungry).
-// And from the game's state: no bee before the blooms have held a few seconds, each bee coming in by the gap, and each
-// one gone out by it.
+// Bees and butterflies as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and
+// grows twelve flowers to bloom in the glade through the game's own state (planting by her touch is seen-hands'
+// check). It moves the meadow on (window.littleForest.advance) and screenshots it before any bee could come, as the
+// first bee flies in from the forest's edge, once the bees and butterflies have come, as a wet spell lets the flowers
+// spread and green a dirt patch among them, once a drought has left one hungry, and when they have all gone. Each
+// picture with them is set against the same held frame with them hidden: what differs must be the bees and
+// butterflies, each where the animal arrays put it, at the height its kind and state say (the drawing's clock frozen
+// for the pair, so no sway differs) (hovering over the flowers, or low and drooping when hungry). And from the game's
+// state: no bee before the blooms have held a few seconds, each one coming in from a spot on the forest's edge and
+// going out by it, and the dirt patch among the blooms greened by the spread while one away from any flower stays
+// brown.
 //
 //   node packages/tablet/seen-bees.ts [out dir] [chrome path]
 //
@@ -19,11 +22,13 @@ import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { ARRIVE_AFTER, HUNGRY, HUNGRY_AFTER, LEAVING } from "@little-forest/animals/bees";
-import { forestGap } from "@little-forest/animals/gap";
-import { FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
+import { ARRIVE_AFTER, BUTTERFLY, FLY_SPEED, HUNGRY, HUNGRY_AFTER, LEAVE_SPEED, LEAVING } from "@little-forest/animals/bees";
+import { forestEdge } from "@little-forest/animals/edges";
+import { createTray } from "@little-forest/hands/tray";
+import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
 import { buildMeadowStage, shadowOnGround } from "@little-forest/look-and-sound/meadow-stage";
-import { CRACK_AFTER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { CRACK_AFTER, MEADOW_SIZE, SPREAD_WATER } from "@little-forest/meadow/meadow";
+import { TICK_SECONDS } from "@little-forest/meadow/clock";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -56,30 +61,36 @@ interface Bee {
   x: number;
   y: number;
   state: number;
+  kind: number;
 }
 const bees = (): Promise<Bee[]> =>
   page.evaluate(() => {
     const { bees } = (window as unknown as { littleForest: Game }).littleForest;
-    return Array.from({ length: bees.count }, (_, k) => ({ id: bees.id[k]!, x: bees.x[k]!, y: bees.y[k]!, state: bees.state[k]! }));
+    return Array.from({ length: bees.count }, (_, k) => ({ id: bees.id[k]!, x: bees.x[k]!, y: bees.y[k]!, state: bees.state[k]!, kind: bees.kind[k]! }));
   });
 // Moves the meadow on a tick at a time, noting each bee's every position, so comings and goings can be checked.
-const gap = forestGap(MEADOW_SIZE);
+const edge = forestEdge(MEADOW_SIZE);
+const tray = createTray().layout(WIDTH, HEIGHT);
+// How far a point is from the forest's edge.
+const offEdge = (at: { x: number; y: number }) => {
+  const near = edge.nearest(at.x, at.y);
+  return Math.hypot(near.x - at.x, near.y - at.y);
+};
 const trail = new Map<number, { x: number; y: number }[]>();
 const gone = new Map<number, { x: number; y: number }>();
 async function advance(ticks: number, until?: string): Promise<void> {
   const seen = await page.evaluate(
-    ([n, stop, gapX]) => {
+    ([n, stop]) => {
       const { bees, advance } = (window as unknown as { littleForest: Game }).littleForest;
       const steps: { id: number; x: number; y: number }[][] = [];
       for (let t = 0; t < n; t += 1) {
         advance(1);
         steps.push(Array.from({ length: bees.count }, (_, k) => ({ id: bees.id[k]!, x: bees.x[k]!, y: bees.y[k]! })));
-        // Just through: a cell inside the gap's line, out from under its arch, which would hide a bee hovering there.
-        if (stop === "through" && Array.from({ length: bees.count }, (_, k) => bees.x[k]!).some((x) => x > gapX + 1)) break;
+        if (stop === "came" && bees.count > 0) break;
       }
       return steps;
     },
-    [ticks, until ?? "", gap.x] as const,
+    [ticks, until ?? ""] as const,
   );
   let last = new Map<number, { x: number; y: number }>();
   for (const step of seen) {
@@ -141,19 +152,23 @@ async function shoot(name: string): Promise<Bee[]> {
       if (Math.abs(a[at]! - b[at]!) + Math.abs(a[at + 1]! - b[at + 1]!) + Math.abs(a[at + 2]! - b[at + 2]!) > 60) differs.push({ x, y });
     }
   }
+  const underTray = (p: Point) => tray.some((b) => p.x > b.x - 20 && p.x < b.x + b.width + 20 && p.y > b.y - 20 && p.y < b.y + b.height + 20);
   const onScreen = (p: Point) => p.x > 30 && p.y > 30 && p.x < WIDTH - 30 && p.y < HEIGHT - 30;
   // Each bee's body is drawn where the arrays put it, at its state's height.
   const near = (p: Point, r: number) => differs.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) <= r);
   let posed = 0;
   for (const bee of now) {
-    const fly = screen(bee.x, bee.y, FLY_HEIGHT);
+    const fly = screen(bee.x, bee.y, bee.kind === BUTTERFLY ? BUTTERFLY_HEIGHT : FLY_HEIGHT);
     const low = screen(bee.x, bee.y, HUNGRY_HEIGHT);
     const shadow = screen(bee.x, bee.y, 0.1);
-    if (!onScreen(fly) || !onScreen(shadow)) continue;
+    // One still among the groves at the forest's edge may be hidden by their trees, as a bee in a forest is, and one
+    // under the weather controls by them.
+    if (!onScreen(fly) || !onScreen(shadow) || offEdge(bee) < 3 || underTray(fly)) continue;
     const crowded = now.some((other) => other !== bee && Math.hypot(other.x - bee.x, other.y - bee.y) < 1.2);
     const hungry = bee.state === HUNGRY || bee.state === LEAVING;
     const body = near(hungry ? low : fly, 20).length;
-    check(body >= 40, `${name}: bee ${bee.id} (${hungry ? "hungry" : "well"}) drawn where the arrays put it (${body} pixels differ there)`);
+    // A butterfly caught with its wings shut in their beat shows less of itself than a bee.
+    check(body >= (bee.kind === BUTTERFLY ? 30 : 40), `${name}: bee ${bee.id} (${hungry ? "hungry" : "well"}) drawn where the arrays put it, at ${Math.round((hungry ? low : fly).x)}, ${Math.round((hungry ? low : fly).y)} (${body} pixels differ there)`);
     if (crowded) continue;
     // Its pose against its state: the body's pixels sit at the height its state says, not the other.
     const column = differs.filter((d) => Math.abs(d.x - fly.x) <= 22 && d.y >= fly.y - 22 && d.y <= low.y + 12 && Math.hypot(d.x - shadow.x, d.y - shadow.y) > 14);
@@ -168,11 +183,11 @@ async function shoot(name: string): Promise<Bee[]> {
   const stray = differs.filter(
     (d) =>
       !now.some((bee) =>
-        [screen(bee.x, bee.y, FLY_HEIGHT), screen(bee.x, bee.y, HUNGRY_HEIGHT), screen(bee.x, bee.y, 0.1), shadowOf(bee, FLY_HEIGHT), shadowOf(bee, HUNGRY_HEIGHT)].some((p) => Math.hypot(d.x - p.x, d.y - p.y) <= 34),
+        [FLY_HEIGHT, BUTTERFLY_HEIGHT, HUNGRY_HEIGHT].flatMap((lift) => [screen(bee.x, bee.y, lift), shadowOf(bee, lift)]).concat(screen(bee.x, bee.y, 0.1)).some((p) => Math.hypot(d.x - p.x, d.y - p.y) <= 34),
       ),
   );
-  check(stray.length < 60, `${name}: nothing but the bees differs with them hidden (${stray.length} stray pixels)`);
-  console.log(`     ${name}: ${now.length} bees, ${posed} posed alone`);
+  check(stray.length < 60, `${name}: nothing but the bees and butterflies differs with them hidden (${stray.length} stray pixels)`);
+  console.log(`     ${name}: ${now.filter((bee) => bee.kind !== BUTTERFLY).length} bees and ${now.filter((bee) => bee.kind === BUTTERFLY).length} butterflies, ${posed} posed alone`);
   return now;
 }
 
@@ -185,14 +200,47 @@ await advance(Math.round(ARRIVE_AFTER * 10) - 5);
 check((await bees()).length === 0, `no bee before the blooms have held ${ARRIVE_AFTER} s`);
 await shoot("before");
 
-await advance(200, "through");
-// A moment on, so the bee is out from under the gap's arch, which hides a bee its own size.
-await advance(10);
+await advance(200, "came");
+// A moment on, so the bee has flown in from past the screen's edge.
+await advance(25);
 const arriving = await shoot("arriving");
-check(arriving.length === 1, `the first bee comes in through the gap (${arriving.length})`);
+check(arriving.length === 1, `the first bee comes in from the forest's edge (${arriving.length})`);
 await advance(600);
 const came = await shoot("after");
-check(came.length === 3, `three bees for twelve blooms (${came.length})`);
+check(came.length === 3, `three of them for twelve blooms (${came.length})`);
+check(came.some((bee) => bee.kind === BUTTERFLY) && came.some((bee) => bee.kind !== BUTTERFLY), "bees and butterflies both, among the flowers");
+
+// A wet spell: the ground holds enough water for the flowers to spread (and, between the fading and greening lines,
+// greens by nothing else), so the dirt patch among the blooms greens as they spread into it, while one away from any
+// flower stays brown.
+const patches = await page.evaluate(() => {
+  const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+  const brown = (x0: number, y0: number, x1: number, y1: number) => {
+    const cells: number[] = [];
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (meadow.ground[y * meadow.size + x]! < 0.85) cells.push(y * meadow.size + x);
+    return cells;
+  };
+  // Among the blooms, and out past the glade on the other side, far from any flower.
+  return { among: brown(19, 20, 28, 27), away: brown(34, 6, 40, 12) };
+});
+const groundOf = (cells: number[]) =>
+  page.evaluate((list) => {
+    const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+    return list.reduce((sum, cell) => sum + meadow.ground[cell]!, 0) / Math.max(1, list.length);
+  }, cells);
+check(patches.among.length >= 3 && patches.away.length >= 3, `a dirt patch among the blooms (${patches.among.length} cells) and one away from them (${patches.away.length})`);
+const [amongBefore, awayBefore, flowersBefore] = [await groundOf(patches.among), await groundOf(patches.away), await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.flowerCount)];
+await page.evaluate((wet) => {
+  const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+  meadow.water.fill(wet);
+  meadow.restWater.fill(wet);
+}, SPREAD_WATER + 0.05);
+await advance(4800);
+await shoot("spread");
+const [amongAfter, awayAfter, flowersAfter] = [await groundOf(patches.among), await groundOf(patches.away), await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.flowerCount)];
+check(flowersAfter > flowersBefore + 10, `the flowers spread by themselves (${flowersBefore} to ${flowersAfter})`);
+check(amongAfter > 0.95 && amongAfter > amongBefore + 0.1, `the dirt patch among them greened (${amongBefore.toFixed(2)} to ${amongAfter.toFixed(2)})`);
+check(Math.abs(awayAfter - awayBefore) < 0.02, `the one away from any flower stayed as it was (${awayBefore.toFixed(2)} to ${awayAfter.toFixed(2)})`);
 
 // A drought: the glade dries, cracks, and its flowers wilt, so the bees go hungry.
 await page.evaluate(() => {
@@ -211,10 +259,11 @@ await browser.close();
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
 
+// Each is first seen a tick's flight in from the edge, and last seen within a tick's flight of it.
 for (const [id, steps] of trail) {
   const first = steps[0]!;
-  check(first.x < gap.x && Math.abs(first.y - gap.y) < 0.01, `bee ${id} came from beyond the forest, in front of the gap (${first.x.toFixed(2)}, ${first.y.toFixed(2)})`);
+  check(offEdge(first) <= FLY_SPEED * TICK_SECONDS + 0.01, `${id} came in from the forest's edge (${first.x.toFixed(2)}, ${first.y.toFixed(2)})`);
   const out = gone.get(id);
-  check(out !== undefined && out.x < gap.x && Math.abs(out.y - gap.y) <= gap.half, `bee ${id} left through the gap`);
+  check(out !== undefined && offEdge(out) <= LEAVE_SPEED * TICK_SECONDS + 0.01, `${id} left by the forest's edge`);
 }
 if (failures.length > 0) process.exit(1);

@@ -1,11 +1,10 @@
 {
   "name": "@little-forest/animals",
-  "description": "The animals that come to the meadow: never placed by her, they arrive out of the wider forest when the meadow suits them (rabbits from anywhere along the edge, bees through the gap), and leave, showing why, when it no longer does.",
+  "description": "The animals that come to the meadow: never placed by her, they arrive out of the wider forest when the meadow suits them (rabbits, bees and butterflies from anywhere along its edge), and leave, showing why, when it no longer does.",
   "private": true,
   "type": "module",
   "exports": {
     "./edges": "./src/edges.ts",
-    "./gap": "./src/gap.ts",
     "./bees": "./src/bees.ts",
     "./rabbits": "./src/rabbits.ts"
   },

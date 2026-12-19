@@ -11,7 +11,7 @@ import { coloured } from "./shapes.ts";
 // stands in the forest rather than in front of it.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
-// clear of the gap and the animals' way through it, beside the meadow rather than over it.
+// beside the meadow rather than over it.
 export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
 // The middle of its crown above the ground, and the crown's reach, in cells.
 export const CROWN_HEIGHT = 1.9;

@@ -235,7 +235,7 @@ if (still !== undefined) {
       // How many of each the drawing holds, to set against the meadow's own counts.
       drawn() {
         return {
-          bees: flying.flying.count + flying.hungry.count,
+          bees: flying.flying.count + flying.hungry.count + flying.butterflies.count + flying.hungryButterflies.count,
           rabbits: hopping.grazing.count + hopping.hungry.count,
           flowers: plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0),
         };

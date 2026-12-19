@@ -4,10 +4,10 @@
 //
 // The session, on a held meadow (?seed=7&ticks=0, moved on through window.littleForest.advance): she taps eight times
 // and the spirit runs to each tap and plants there (1); a barrage of stray taps lands on what she planted (7); the
-// meadow grows (3); bees come through the gap and the flowers spread faster where they are, set against the same
+// meadow grows (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against the same
 // meadow grown headlessly without bees (4); with a pond made for them to drink at, rabbits walk in from the forest's
 // edge and graze, set against it without rabbits (5); the sound plays its bed and the animals' voices (9); the sun
-// weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit by the nearest edge, a bee by the gap
+// weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest edge
 // (6); the stable reading before and the wobbling one after are shot side by side (10).
 // Then, each on its own page: rain and sun over the whole forest from the weather controls, a flood and a drought (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
@@ -26,7 +26,6 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { forestEdge } from "@little-forest/animals/edges";
-import { forestGap } from "@little-forest/animals/gap";
 import { createAim } from "@little-forest/hands/aim";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
@@ -87,7 +86,6 @@ const screen = (x: number, y: number, lift = 0): Point => {
   const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
-const gap = forestGap(MEADOW_SIZE);
 const edge = forestEdge(MEADOW_SIZE);
 const [rainButton, sunButton] = createTray()
   .layout(WIDTH, HEIGHT)
@@ -291,13 +289,16 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(3, grown.blooms.filter((s) => s === BLOOM).length >= 6, `${grown.blooms.filter((s) => s === BLOOM).length} of them are in bloom`);
     result.readings.growth = { grassBefore, grassAfter, ...grown };
 
-    // 4. Bees come through the gap once enough flowers bloom.
+    // 4. Bees come in from the forest's edge once enough flowers bloom.
     const toBee = await step(1200, "bee");
     await step(12, "");
     await snapshot("04-bee-arriving");
     const firstBee = Object.values((await tracked()).bees)[0];
     check(4, firstBee !== undefined, `a bee came, ${((450 + toBee) / 10).toFixed(1)} s in`);
-    if (firstBee !== undefined) check(4, firstBee.first.x < gap.x && Math.abs(firstBee.first.y - gap.y) <= gap.half, `it came from beyond the forest, through the gap (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
+    if (firstBee !== undefined) {
+      const near = edge.nearest(firstBee.first.x, firstBee.first.y);
+      check(4, Math.hypot(near.x - firstBee.first.x, near.y - firstBee.first.y) < 0.3, `it flew in from the forest's edge (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
+    }
 
     // 5. With her plants grown and a pond made in the glade for them to drink at, rabbits walk in from the forest's edge
     // once the meadow is lush, and graze.
@@ -369,12 +370,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const track = await tracked();
     const left = [...Object.entries(track.rabbits).map(([id, s]) => ["rabbit", id, s] as const), ...Object.entries(track.bees).map(([id, s]) => ["bee", id, s] as const)].filter(([, , s]) => s.gone);
     check(6, left.length > 0 && left.every(([, , s]) => s.hungry), `${left.length} left, each hungry first`);
-    const outAt = (kind: string, s: Seen): boolean => {
-      if (kind === "bee") return s.last.x < gap.x && Math.abs(s.last.y - gap.y) <= gap.half;
+    const outAt = (s: Seen): boolean => {
       const near = edge.nearest(s.last.x, s.last.y);
       return Math.hypot(near.x - s.last.x, near.y - s.last.y) < 0.3;
     };
-    check(6, left.length > 0 && left.every(([kind, , s]) => outAt(kind, s)), `each went out, a rabbit by the forest's edge and a bee by the gap (${left.map(([kind, id, s]) => `${kind} ${id} at ${s.last.x.toFixed(2)}, ${s.last.y.toFixed(2)}`).join("; ")})`);
+    check(6, left.length > 0 && left.every(([, , s]) => outAt(s)), `each went out by the forest's edge (${left.map(([kind, id, s]) => `${kind} ${id} at ${s.last.x.toFixed(2)}, ${s.last.y.toFixed(2)}`).join("; ")})`);
 
     // 10. Stable beside wobbling: the settled meadow, and the same one under the weak sun, side by side.
     const wobbling = await game(page, (g) => ({ wobbling: g.health.wobbling, health: g.health.health }));

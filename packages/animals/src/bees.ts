@@ -1,13 +1,16 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BLOOM, FLOWER, HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
 
-import { forestGap } from "./gap.ts";
+import { forestEdge } from "./edges.ts";
 
-// The bees: the meadow's first positive loop. Never placed by her, they come through the gap once enough flowers
-// bloom, work from bloom to bloom (each visit helps the flower set seed, so the meadow spreads faster where they are),
-// and when blooms grow too few for them they show it, flying slow, low and drooping round an empty spot, and then
-// leave by the gap. They never die. Structure of arrays, packed (the last bee takes a leaver's place), ticked with the
-// meadow at its fixed rate, seeded.
+// The bees and butterflies: the meadow's first positive loop, and its background (Mick, voice.note_4b6c49323dac: "Bees
+// and butterflies we do as like background"). Never placed by her, they fly in out of the wider forest from a random
+// spot anywhere along its edge (edges.ts, ADR-0036 D1) once enough flowers bloom, every other one a butterfly, and work
+// from bloom to bloom wherever her flowers stand (each visit helps the flower set seed, so the forest spreads faster
+// where they are, given water: meadow.ts). When blooms grow too few for them they show it, flying slow, low and
+// drooping round an empty spot, and then leave by the nearest edge. Nothing hunts them and they never die. Structure of
+// arrays, packed (the last one takes a leaver's place), ticked with the meadow at its fixed rate, seeded. The two kinds
+// live alike; only their drawing differs.
 
 // The first bee comes once ARRIVE_BLOOMS healthy blooms have held for ARRIVE_AFTER seconds. Another comes each time the
 // blooms hold at BLOOMS_PER_BEE for every bee and one more, up to BEES_MOST: a soft cap tied to blooms.
@@ -38,6 +41,10 @@ export const HUNGRY = 2;
 export const LEAVING = 3;
 export type BeeState = typeof ARRIVING | typeof FORAGING | typeof HUNGRY | typeof LEAVING;
 
+export const BEE = 0;
+export const BUTTERFLY = 1;
+export type BeeKind = typeof BEE | typeof BUTTERFLY;
+
 export interface BeesOptions {
   seed?: number;
   // The most bees the pool holds: BEES_MOST in the game, more for the performance harness's crowd.
@@ -47,8 +54,10 @@ export interface BeesOptions {
 export interface Bees {
   readonly count: number;
   // Per bee, the first count of each: a lasting id, where it is (in meadow cells) and was a tick ago, which way it flies
-  // (radians in the meadow's plane, from +x toward +y), its state and the flower it makes for (-1 for none).
+  // (radians in the meadow's plane, from +x toward +y), its state and the flower it makes for (-1 for none), and whether
+  // it is a bee or a butterfly.
   readonly id: Int32Array;
+  readonly kind: Uint8Array;
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly lastX: Float32Array;
@@ -56,7 +65,7 @@ export interface Bees {
   readonly heading: Float32Array;
   readonly state: Uint8Array;
   readonly target: Int32Array;
-  // The healthy blooms in the glade, as last counted.
+  // The healthy blooms in the forest, as last counted.
   readonly blooms: number;
   // How many are hungry or on their way out, for the forest's health.
   readonly hungry: number;
@@ -65,13 +74,14 @@ export interface Bees {
   tick(): void;
   // Starts over for a fresh meadow: every bee gone at once, and the count toward the next drawn afresh from the seed.
   reset(seed: number): void;
-  // For the performance harness only, never her play: a bee already in the glade at (x, y), foraging. Its index, or -1
+  // For the performance harness only, never her play: a bee already in the forest at (x, y), foraging. Its index, or -1
   // if the pool is full.
   crowdIn(x: number, y: number): number;
 }
 
 export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesOptions = {}): Bees {
   const id = new Int32Array(most);
+  const kind = new Uint8Array(most);
   const x = new Float32Array(most);
   const y = new Float32Array(most);
   const lastX = new Float32Array(most);
@@ -79,17 +89,15 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
   const heading = new Float32Array(most);
   const state = new Uint8Array(most);
   const target = new Int32Array(most);
-  // A foraging bee's time hovering at its bloom, or a hungry bee's time left; the flower it last visited; the leg of
-  // its way out (0 to the gap, 1 beyond it); the spot a hungry bee circles and how far round it is.
+  // A foraging bee's time hovering at its bloom, or a hungry bee's time left; the flower it last visited; the spot a
+  // hungry bee circles and how far round it is.
   const timer = new Float32Array(most);
   const visited = new Int32Array(most);
-  const leg = new Uint8Array(most);
   const circleX = new Float32Array(most);
   const circleY = new Float32Array(most);
   const circleTurn = new Float32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, timer, visited, leg, circleX, circleY, circleTurn];
-  const gap = forestGap(meadow.size);
-  const { min, max } = meadow.glade;
+  const columns = [id, kind, x, y, lastX, lastY, heading, state, target, timer, visited, circleX, circleY, circleTurn];
+  const edge = forestEdge(meadow.size);
   let random = mulberry32(seed);
   let count = 0;
   let nextId = 1;
@@ -98,10 +106,9 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
   let fedTicks = 0;
   let hungryTicks = 0;
 
-  const inGlade = (fx: number, fy: number): boolean => fx >= min && fy >= min && fx < max && fy < max;
-  // A bee's food is a healthy flower in bloom in the glade; her shrubs and trees are not flowers.
+  // A bee's food is a healthy flower in bloom inside the forest's edge; her shrubs and trees are not flowers.
   const food = (flower: number): boolean =>
-    flower >= 0 && flower < meadow.flowerCount && meadow.flowerKind[flower] === FLOWER && meadow.stage(flower) === BLOOM && meadow.harm(flower) === HEALTHY && inGlade(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+    flower >= 0 && flower < meadow.flowerCount && meadow.flowerKind[flower] === FLOWER && meadow.stage(flower) === BLOOM && meadow.harm(flower) === HEALTHY && !edge.beyond(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
 
   function countBlooms(): number {
     let found = 0;
@@ -153,14 +160,17 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     return false;
   }
 
+  // One comes out of the wider forest at a random spot along its edge.
   function arrive(): void {
-    enter(gap.outsideX, gap.outsideY, ARRIVING);
+    const from = edge.along(random());
+    enter(from.x, from.y, ARRIVING);
   }
 
   function enter(at: number, on: number, as: BeeState): number {
     const bee = count;
     count += 1;
     id[bee] = nextId;
+    kind[bee] = nextId % 2 === 1 ? BEE : BUTTERFLY;
     nextId += 1;
     x[bee] = lastX[bee] = at;
     y[bee] = lastY[bee] = on;
@@ -169,7 +179,6 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     target[bee] = -1;
     timer[bee] = 0;
     visited[bee] = -1;
-    leg[bee] = 0;
     return bee;
   }
 
@@ -189,8 +198,8 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
         spotY = meadow.flowerY[flower]!;
       }
     });
-    circleX[bee] = Math.min(max - CIRCLE, Math.max(min + CIRCLE, spotX));
-    circleY[bee] = Math.min(max - CIRCLE, Math.max(min + CIRCLE, spotY));
+    circleX[bee] = spotX;
+    circleY[bee] = spotY;
     circleTurn[bee] = Math.atan2(y[bee]! - circleY[bee]!, x[bee]! - circleX[bee]!);
   }
 
@@ -224,9 +233,8 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
       lastX[bee] = x[bee]!;
       lastY[bee] = y[bee]!;
       switch (state[bee]) {
+        // On its way in it makes for a bloom, as it forages; there, it is in.
         case ARRIVING:
-          if (fly(bee, gap.x, gap.y, FLY_SPEED)) state[bee] = FORAGING;
-          break;
         case FORAGING: {
           if (!food(target[bee]!)) {
             target[bee] = nearestBloom(bee);
@@ -236,6 +244,7 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
           const flower = target[bee]!;
           if (flower < 0) break;
           if (!fly(bee, meadow.flowerX[flower]!, meadow.flowerY[flower]!, FLY_SPEED)) break;
+          state[bee] = FORAGING;
           timer[bee] = timer[bee]! + TICK_SECONDS;
           if (timer[bee]! + 1e-6 < VISIT_SECONDS) break;
           meadow.pollinate(flower);
@@ -253,20 +262,18 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
           timer[bee] = timer[bee]! - TICK_SECONDS;
           if (timer[bee]! <= 0) {
             state[bee] = LEAVING;
-            leg[bee] = 0;
             break;
           }
           circleTurn[bee] = circleTurn[bee]! + (HUNGRY_SPEED / CIRCLE) * TICK_SECONDS;
           fly(bee, circleX[bee]! + Math.cos(circleTurn[bee]!) * CIRCLE, circleY[bee]! + Math.sin(circleTurn[bee]!) * CIRCLE, HUNGRY_SPEED);
           break;
         }
-        case LEAVING:
-          if (leg[bee] === 0) {
-            if (fly(bee, gap.x, gap.y, LEAVE_SPEED)) leg[bee] = 1;
-          } else if (fly(bee, gap.outsideX, gap.outsideY, LEAVE_SPEED)) {
-            remove(bee);
-          }
+        // Straight out to the nearest edge, where it is gone into the wider forest.
+        case LEAVING: {
+          const out = edge.nearest(x[bee]!, y[bee]!);
+          if (fly(bee, out.x, out.y, LEAVE_SPEED)) remove(bee);
           break;
+        }
       }
     }
   }
@@ -276,6 +283,7 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
       return count;
     },
     id,
+    kind,
     x,
     y,
     lastX,

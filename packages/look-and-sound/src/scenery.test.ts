@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { Raycaster, Texture, Vector3 } from "three";
 
-import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
 import { createMeadow, glade, PLANT_SPREAD, type PlantKind } from "@little-forest/meadow/meadow";
 
 import type { Flattened } from "../art/flatten/checks.ts";
@@ -53,15 +52,13 @@ test("the scenery is seeded and fixed: the same layout every time, whatever the 
   assert.equal(sceneryPieces.length, 1, "it takes the meadow's size alone, never its seed");
 });
 
-test("the scenery stands on the land, off her planting cells, off the way to the gap and out from under the emblem tree", () => {
+test("the scenery stands on the land, off her planting cells and out from under the emblem tree", () => {
   const { min, max } = glade(SIZE);
   const half = SIZE / 2;
-  const gap = forestGap(SIZE);
   for (const piece of sceneryPieces(SIZE)) {
     const where = `a ${piece.kind} at (${piece.x.toFixed(2)}, ${piece.y.toFixed(2)})`;
     assert.ok(islandEdge(piece.x - half, piece.y - half) < -0.9, `${where} stands on the land, clear of its rim`);
     assert.ok(piece.x < min - 0.5 || piece.x > max + 0.5 || piece.y < min - 0.5 || piece.y > max + 0.5, `${where} keeps out of the glade`);
-    assert.ok(!(piece.x < gap.x + 1 && piece.x > gap.outsideX - 3 && Math.abs(piece.y - gap.y) < GAP_WIDTH / 2 + 0.5), `${where} keeps off the way to the gap`);
     assert.ok(Math.hypot(piece.x - EMBLEM_AT.x, piece.y - EMBLEM_AT.y) > CROWN_RADIUS + 0.5, `${where} stands clear of the emblem tree`);
   }
 });
@@ -114,22 +111,18 @@ test("scenery is drawn as the flattened pieces, one instanced card and shape a p
   assert.equal(flat.group.children.length, new Set(placed.map((piece) => piece.id)).size * 2, "nothing else is drawn");
 });
 
-test("under the fixed camera no scenery hides an animal, the gap or the emblem tree", async () => {
+test("under the fixed camera no scenery hides an animal in the glade or the emblem tree", async () => {
   const stage = buildMeadowStage();
   stage.camera.updateMatrixWorld();
   const half = SIZE / 2;
   const { min, max } = glade(SIZE);
-  const gap = forestGap(SIZE);
   const at = (x: number, height: number, y: number) => new Vector3(x - half, height, y - half);
-  // Where an animal can be: over the glade, a rabbit's middle or a bee's flight, and along the way through the gap; and
-  // the gap's own opening and the emblem tree.
+  // Where an animal can be: over the glade, a rabbit's middle or a bee's flight; and the emblem tree.
   const watched: { what: string; point: Vector3 }[] = [];
   for (const height of [0.3, FLY_HEIGHT]) {
     for (let x = min + 0.5; x <= max - 0.5; x += 0.5) for (let y = min + 0.5; y <= max - 0.5; y += 0.5) watched.push({ what: "an animal", point: at(x, height, y) });
-    for (let x = gap.outsideX; x <= gap.x + 0.5; x += 0.25) watched.push({ what: "an animal on the way to the gap", point: at(x, height, gap.y) });
   }
   for (const height of [0.4, 1, CROWN_HEIGHT]) watched.push({ what: "the emblem tree", point: at(EMBLEM_AT.x, height, EMBLEM_AT.y) });
-  watched.push({ what: "the gap", point: at(gap.x, 0.6, gap.y) });
 
   const flat = buildScenery(await sources(), SIZE);
   flat.group.updateMatrixWorld(true);
