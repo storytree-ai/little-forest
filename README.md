@@ -12,6 +12,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   dirt patches (`dirt.ts`) in a fresh forest. Where she taps, the spirit greens a dirt patch's width of ground and its
   grass. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
   (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
+  She can make water (`water.ts`): little ponds and stretches of river, which keep the ground round them wet and green
+  out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the meadow
+  holds the nearest shore for the rabbits to drink at. Water never covers what she planted or the forest's trees, rocks
+  and logs: a pond shrinks clear of them, a river stops short.
   Her rain wets a disc of cells and her sun dries and warms one; each cell's water soaks slowly back to its own level.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
@@ -54,7 +58,11 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that floats to the tap and plants on free ground, or makes what she planted
   wiggle. Picture-only weather controls, rain and sun, sit flush into the top-left corner (buttons about 2.5 cm); a tap
-  on one brings a spell of that weather to the whole forest, and a tap anywhere else always plants. No tap ever removes or
+  on one brings a spell of that weather to the whole forest, and a tap anywhere else always plants. Beside them, a
+  picture of a pond is the water control: after it, her next tap has the spirit make water there, and the tap after
+  plants again. With taps alone (no drag): away from any water, the tap makes a pond; within seven cells of water she
+  made, a river runs from that water to her tap, so a pond is one tap, a river a pond and a tap beside it, and each
+  tap further on runs the river on. No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge (its arch
@@ -95,6 +103,10 @@ do; and rain kept up spell after spell floods the forest, which soaks away again
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
 the meadow on with no rain and checks the driest corner in sight browns, minute by minute, in both.
+
+`node packages/tablet/seen-water.ts docs/seen/water` taps the water control and the forest on the same fixed meadow:
+a pond, then a river from it, each checked in the game's state and shown blue on screen; then it moves the meadow on
+eight minutes with no rain and checks the ground by the pond stays green while the driest corner in sight browns.
 
 `node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left

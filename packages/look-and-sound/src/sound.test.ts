@@ -172,6 +172,16 @@ test("rain with the sound on plays, and the game goes on: its timed cue is start
   assert.equal(context.started.length, before + 1, "the rain is heard");
 });
 
+test("water she makes is heard where it is made: a short wash of water, its own pitch, from its side of the screen", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  const before = context.started.length;
+  assert.doesNotThrow(() => sound.water(-0.4));
+  assert.equal(context.started.length, before + 1, "the water is heard");
+});
+
 test("a sound fault never reaches the game: a one-shot that the audio refuses is left out quietly", async () => {
   const context = fakeContext();
   const sound = createSoundscape(() => context, fetchNothing);

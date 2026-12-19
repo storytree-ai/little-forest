@@ -43,6 +43,7 @@ const BED_SECONDS = 0.8;
 const VOICE_SECONDS = 0.15;
 // Rain sounds as long as the cloud shows (weather.ts's WEATHER_SECONDS), fading in and out.
 const RAIN_SECONDS = 2.5;
+const WATER_SECONDS = 1.5;
 
 /** The meadow bed's layers for the forest's health (0 to 1) and how far dusk has fallen over a collapsed one (0 to 1).
  * The wind in the grass is always there while it lives; birds join as it steadies and the insects' hum as it thrives.
@@ -132,6 +133,8 @@ export interface Soundscape {
   thump(pan?: number): void;
   rain(pan?: number): void;
   sun(pan?: number): void;
+  // Water she made: the rain's wash, lower and shorter, from where it was made.
+  water(pan?: number): void;
 }
 
 /** The soundscape, making its AudioContext with make on her first tap's release, and fetching each file's bytes with
@@ -305,6 +308,9 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     },
     sun(pan) {
       once("sun", pan);
+    },
+    water(pan) {
+      once("rain", pan, 0.8, 1, WATER_SECONDS);
     },
   };
 }

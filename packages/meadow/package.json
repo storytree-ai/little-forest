@@ -8,6 +8,7 @@
     "./meadow": "./src/meadow.ts",
     "./dirt": "./src/dirt.ts",
     "./health": "./src/health.ts",
-    "./spatial-grid": "./src/spatial-grid.ts"
+    "./spatial-grid": "./src/spatial-grid.ts",
+    "./water": "./src/water.ts"
   }
 }

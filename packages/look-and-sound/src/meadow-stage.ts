@@ -25,6 +25,7 @@ import { forestGap } from "@little-forest/animals/gap";
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
 import { islandTopGeometry } from "./island.ts";
 
@@ -78,6 +79,9 @@ export const GROUND_PALETTE = {
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const CRACKED_COLOUR = GROUND_PALETTE.baked;
+// The water she makes (ADR-0032) deepens from the palette's water at its edge to this in its middle, the blue of the
+// water control's picture.
+const DEEP_WATER = new Color("#3f86c4");
 // Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
@@ -93,6 +97,9 @@ export interface MeadowStage {
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
   // green a puddle, blue cracked ground, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
   readonly field: DataTexture;
+  // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround), its alpha how far each texel lies
+  // from the water she made (waterDistanceDrawn).
+  readonly paths: DataTexture;
   // The light ramp the game's toon-shaded live things wear.
   readonly ramp: Texture;
   resize(width: number, height: number): void;
@@ -100,6 +107,9 @@ export interface MeadowStage {
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground).
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
+  // Draws the ponds and rivers she made from their own shapes, smoothly: the water, its muddy edge and the lush grass
+  // round it.
+  paintWater(waters: readonly WaterBody[]): void;
 }
 
 // How lush a cell's grass is, 0 grazed bare to 1 full.
@@ -150,7 +160,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   colour.colorSpace = SRGBColorSpace;
 
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, bareGround()));
+  const paths = bareGround();
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths));
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -197,7 +208,29 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     field.needsUpdate = true;
   }
 
-  return { scene, camera, ground, field, ramp: bands(), resize, paintGrass };
+  function paintWater(waters: readonly WaterBody[]): void {
+    const data = paths.image.data as Uint8Array;
+    const side = paths.image.width;
+    for (let texel = 3; texel < data.length; texel += 4) data[texel] = 0;
+    for (const body of waters) {
+      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let k = 0; k + 1 < body.points.length; k += 2) {
+        [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
+        [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
+      }
+      const reach = body.radius + WATER_DRAWN_REACH;
+      for (let row = Math.max(0, Math.floor((minY - reach) * PATH_TEXELS)); row < Math.min(side, Math.ceil((maxY + reach) * PATH_TEXELS)); row += 1) {
+        for (let column = Math.max(0, Math.floor((minX - reach) * PATH_TEXELS)); column < Math.min(side, Math.ceil((maxX + reach) * PATH_TEXELS)); column += 1) {
+          const shade = Math.round(waterShade(waterDistance([body], (column + 0.5) / PATH_TEXELS, (row + 0.5) / PATH_TEXELS)) * 255);
+          const texel = (row * side + column) * 4 + 3;
+          data[texel] = Math.max(data[texel]!, shade);
+        }
+      }
+    }
+    paths.needsUpdate = true;
+  }
+
+  return { scene, camera, ground, field, paths, ramp: bands(), resize, paintGrass, paintWater };
 }
 
 // The direction toward the sun.
@@ -297,8 +330,18 @@ function smooth(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
+// How far from the water she made the ground's texture tells, in cells either way of its edge; and how a distance is
+// held there, 0 to 1 (0 at the reach and beyond, 1/2 at the edge, more inside), and read back.
+const WATER_DRAWN_REACH = 2;
+function waterShade(distance: number): number {
+  return Math.min(1, Math.max(0, 0.5 - distance / (2 * WATER_DRAWN_REACH)));
+}
+export function waterDistanceDrawn(shade: number): number {
+  return (0.5 - shade / 255) * 2 * WATER_DRAWN_REACH;
+}
+
 // The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: red the worn path,
-// green the dirt patches, blue the drift browning ground goes dirt by.
+// green the dirt patches, blue the drift browning ground goes dirt by, alpha the water she made (paintWater).
 const PATH_TEXELS = 8;
 function bareGround(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
@@ -311,7 +354,6 @@ function bareGround(): DataTexture {
       data[texel] = Math.round(wornAt(x, z) * 255);
       data[texel + 1] = Math.round(dirtAt(x, z) * 255);
       data[texel + 2] = Math.round(groundDrift(x, z) * 255);
-      data[texel + 3] = 255;
     }
   }
   const texture = new DataTexture(data, side, side, RGBAFormat);
@@ -339,6 +381,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundSand: { value: GROUND_PALETTE.sand },
       groundWater: { value: GROUND_PALETTE.water },
       groundBaked: { value: GROUND_PALETTE.baked },
+      groundDeep: { value: DEEP_WATER },
     });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float rim;\nvarying vec2 vGround;\nvarying float vRim;")
@@ -359,6 +402,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundSand;",
           "uniform vec3 groundWater;",
           "uniform vec3 groundBaked;",
+          "uniform vec3 groundDeep;",
         ].join("\n"),
       )
       .replace(
@@ -372,7 +416,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float lush = field.r;
         // Grazed or dried, the grass pales to straw but keeps its strokes.
         vec3 grass = mix(groundStraw * paintLuma, paint, lush);
-        vec3 bareGround = texture2D(groundPaths, meadowUv).rgb;
+        vec4 bareSample = texture2D(groundPaths, meadowUv);
+        vec3 bareGround = bareSample.rgb;
         float jitter = paintLuma - ${PAINT_LUMA.toFixed(4)};
         float bare = smoothstep(0.15, 0.85, bareGround.r + jitter * 1.2);
         // The living ground: a dirt patch shows until its ground is greened; browning ground goes dirt where its drift
@@ -385,13 +430,20 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
         grass = mix(grass, groundBaked * 1.12, field.b);
         grass = mix(grass, groundWater * (0.9 + 0.3 * paintLuma), field.g * 0.88);
+        // The water she made, from its own shape: lush grass round it, a thin muddy edge, then water deepening to its
+        // middle, the edge broken up a little by the strokes.
+        float shore = (0.5 - bareSample.a) * ${(2 * WATER_DRAWN_REACH).toFixed(1)} + jitter * 0.4;
+        grass = mix(grass, paint * 0.95, (1.0 - smoothstep(0.2, 1.4, shore)) * step(0.0005, bareSample.a));
+        grass = mix(grass, groundDirt * paintLuma * 0.8, (1.0 - smoothstep(0.02, 0.2, shore)) * 0.7);
+        float openWater = 1.0 - smoothstep(-0.07, 0.0, shore);
+        grass = mix(grass, mix(groundWater * 1.05, groundDeep * 0.85, smoothstep(-0.1, -0.9, shore)), openWater);
         diffuseColor.rgb *= grass;
         `,
       )
       .replace(
         "#include <normal_fragment_maps>",
         /* glsl */ `
-        vec3 groundFacing = normalize(mix(vec3(0.0, 1.0, 0.0), texture2D(groundNormal, tileUv).xyz * 2.0 - 1.0, 0.8 * (1.0 - field.g)));
+        vec3 groundFacing = normalize(mix(vec3(0.0, 1.0, 0.0), texture2D(groundNormal, tileUv).xyz * 2.0 - 1.0, 0.8 * (1.0 - max(field.g, openWater))));
         normal = normalize((viewMatrix * vec4(groundFacing, 0.0)).xyz);
         `,
       );

@@ -13,7 +13,7 @@ import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
-import { buildEmblemTree } from "@little-forest/look-and-sound/emblem-tree";
+import { buildEmblemTree, EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildForestEdge } from "@little-forest/look-and-sound/forest-edge";
 import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
@@ -21,7 +21,7 @@ import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
-import { buildScenery } from "@little-forest/look-and-sound/scenery";
+import { buildScenery, sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
@@ -75,6 +75,8 @@ const edge = buildForestEdge(kinds, ramp, MEADOW_SIZE);
 // The still scenery, the bought kit's pieces flattened to pictures: the edge's bushes and ferns, and pine groves,
 // rocks, logs, ferns and bushes round the glade, set out once, so a start-over keeps it.
 const scenery = buildScenery(flatSources, MEADOW_SIZE);
+// The water she makes keeps clear of them, and of the emblem tree.
+meadow.standStill([...sceneryPieces(MEADOW_SIZE).flatMap(({ x, y }) => [x, y]), EMBLEM_AT.x, EMBLEM_AT.y]);
 const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
 const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
@@ -119,7 +121,8 @@ const thumps = createCues(HUNGRY_RABBIT);
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; anywhere else it sends the spirit running there to plant (or make what she planted wiggle).
+// forest; anywhere else it sends the spirit running there to plant (or make what she planted wiggle). A tap on the
+// water control beside them readies her next tap to have the spirit make a pond or a river there.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -134,6 +137,10 @@ const play = createPlay(
   (flower) => {
     drawn = -1;
     sound.plant(view(meadow.flowerX[flower]!, meadow.flowerY[flower]!).x);
+  },
+  (_kind, x, y) => {
+    drawn = -1;
+    sound.water(view(x, y).x);
   },
 );
 const tray = createTray();
@@ -161,6 +168,8 @@ const reader = createTapReader(
     trayFirst(
       tray,
       (chosen) => {
+        // Water readies her next tap to make it; it brings no weather.
+        if (chosen === "water") return play.water();
         meadow.startWeather(chosen);
         // The weather is everywhere, so it is heard from the whole screen, not one side.
         if (chosen === "rain") sound.rain(0);
@@ -238,6 +247,8 @@ if (still !== undefined) {
 }
 
 let drawn = -1;
+// How many ponds and rivers the ground has drawn (none again after she starts over).
+let watersDrawn = 0;
 let wiggled = false;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
@@ -313,7 +324,11 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting());
-  trayView.show(meadow.weather);
+  trayView.show(meadow.weather, play.armed);
+  if (watersDrawn !== meadow.waters.length) {
+    stage.paintWater(meadow.waters);
+    watersDrawn = meadow.waters.length;
+  }
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
