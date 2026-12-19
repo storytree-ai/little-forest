@@ -89,11 +89,11 @@ function hands(action?: Action) {
 
 test("2.1 the spirit's position reaches the tap point on the ground", () => {
   const h = hands();
-  h.tap(300, 250);
-  const target = h.aim(300, 250, WIDTH, HEIGHT)!;
+  h.tap(900, 250);
+  const target = h.aim(900, 250, WIDTH, HEIGHT)!;
   assert.ok(Math.abs(h.spirit.x - target.x) < 1e-6 && Math.abs(h.spirit.y - target.y) < 1e-6);
   const seen = h.screen(h.spirit.x, h.spirit.y);
-  assert.ok(Math.hypot(seen.x - 300, seen.y - 250) < 1, `the ground under the spirit is where she tapped (${seen.x.toFixed(1)}, ${seen.y.toFixed(1)})`);
+  assert.ok(Math.hypot(seen.x - 900, seen.y - 250) < 1, `the ground under the spirit is where she tapped (${seen.x.toFixed(1)}, ${seen.y.toFixed(1)})`);
 });
 
 test("ADR-0038 D2 a tap with nothing chosen walks the spirit there and does nothing else: no seed, no greening, no water", () => {

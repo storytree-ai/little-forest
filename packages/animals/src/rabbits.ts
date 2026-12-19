@@ -11,9 +11,10 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // from its floor, so the roots survive), and more come while there is grass for each. Too many for the grass eat it
 // past what it can regrow (Noy-Meir 1975's tipping point): patches go pale and bare, and when the glade stays bare a
 // rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off by the nearest edge; one by one they
-// go until the grass comes back. Every so often a rabbit gets thirsty and hops to her water to drink at its edge; with
-// none to drink at it shows its thirst and wanders off too, and no more come till there is water. A rabbit well fed
-// and watered for a while digs a burrow in the glade, which stays its home: it goes back to rest there after a drink.
+// go until the grass comes back. Every so often a rabbit gets thirsty and hops to the nearest water (the stream, hers
+// or a rain pool) to drink at its edge; with none to drink at it shows its thirst and wanders off too, and no more come
+// till there is water. A rabbit well fed and watered for a while digs a burrow in the glade, which stays its home: it
+// goes back to rest there after a drink.
 // Nothing shows how fed or watered a rabbit is but what it does (no bar, no number). They eat grass, never her
 // flowers, and they never die. Wherever they hop they go round the solid things in the way (ways.ts), never through
 // one. Structure of arrays, packed (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate,
@@ -44,7 +45,7 @@ const FURTHER_COSTS = 0.05;
 export const MUNCH_SECONDS = 3;
 export const EAT_RATE = 0.3;
 const EATEN_DOWN = 0.12;
-// A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to her water to drink at its
+// A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to the nearest water to drink at its
 // edge for DRINK_SECONDS. With no water it can get to, it shows its thirst for THIRSTY_SECONDS, then wanders off.
 export const THIRSTY_AFTER = 60;
 export const DRINK_SECONDS = 3;
@@ -450,7 +451,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING) staying += 1;
     let planted = 0;
     for (let plant = 0; plant < meadow.flowerCount; plant += 1) planted += meadow.flowerSown[plant]!;
-    if (meadow.waters.length > 0) parched = false;
+    if (meadow.allWater.length > 0) parched = false;
 
     const inviting = planted >= PLANTED_TO_ATTRACT && !parched && lush >= ARRIVE_LUSHNESS;
     fedTicks = inviting && grass >= GRASS_PER_RABBIT * (staying + 1) && count < most ? fedTicks + 1 : 0;

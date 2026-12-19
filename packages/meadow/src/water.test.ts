@@ -13,7 +13,7 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A dry meadow: every cell resting at dry water in good sun, its ground all green, so left alone it browns.
 function dryForest(): Meadow {
-  const meadow = createMeadow({ seed: 1, size: 32 });
+  const meadow = createMeadow({ seed: 1, size: 32, landWater: false });
   meadow.water.fill(0.25);
   meadow.restWater.fill(0.25);
   meadow.sun.fill(0.6);
