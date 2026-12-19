@@ -199,6 +199,16 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   let hungryTicks = 0;
   // Whether a rabbit has gone thirsty here since there was last water: then no more come till there is.
   let parched = false;
+  // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
+  meadow.walkedBy((px, py, radius) => {
+    for (let rabbit = 0; rabbit < count; rabbit += 1) {
+      const points = route[rabbit]!;
+      const next = wayFor[rabbit]! >= 0 && along[rabbit]! + 1 < points.length;
+      const [tx, ty] = next ? [points[along[rabbit]!]!, points[along[rabbit]! + 1]!] : [x[rabbit]!, y[rabbit]!];
+      if (segmentDistance(px, py, x[rabbit]!, y[rabbit]!, tx, ty) < radius + CLEARANCE) return true;
+    }
+    return false;
+  });
 
   // Hops rabbit toward (tx, ty) at speed, a hop at a time; whether it is there (and has landed).
   function hopTo(rabbit: number, tx: number, ty: number, speed: number): boolean {
@@ -671,4 +681,12 @@ function mulberry32(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// How far (px, py) is from the line from (ax, ay) to (bx, by).
+function segmentDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }

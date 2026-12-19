@@ -324,6 +324,9 @@ export interface Meadow {
   // Counts each change to where things stand (a plant in or gone, a hole dug, the still things set, a start-over), so
   // what is worked out from them (the animals' ways round) knows when to work it out again.
   readonly changes: number;
+  // Tells the meadow of something else on the ground (the rabbits): whether a footprint this wide at (x, y) would come
+  // up round one of them where it stands or is about to hop. The green grows nothing solid by itself where it would.
+  walkedBy(occupied: (x: number, y: number, radius: number) => boolean): void;
   // Whether a footprint this wide at (x, y) is free: on the meadow, out of the water and her holes and clear of every
   // other footprint.
   fits(x: number, y: number, radius: number): boolean;
@@ -388,6 +391,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   let still: readonly Footprint[] = [];
   const burrows: Footprint[] = [];
   let changes = 0;
+  const walkers: ((x: number, y: number, radius: number) => boolean)[] = [];
+  const walkedOn = (x: number, y: number, radius: number): boolean => walkers.some((occupied) => occupied(x, y, radius));
   const lushFor = new Float32Array(cells);
   const before = new Float32Array(cells);
   const flowerX = new Float32Array(maxFlowers);
@@ -646,7 +651,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const kind = (dice - TREE_CHANCE) / (1 - TREE_CHANCE) < LONG_GRASS_SHARE ? LONG_GRASS : SHRUB;
     let crowded = false;
     flowers.query(x, y, GROWN_SPACING, () => (crowded = true));
-    if (crowded || !fits(x, y, PLANT_SPREAD[kind]) || add(x, y, 0, kind) < 0) return;
+    if (crowded || !fits(x, y, PLANT_SPREAD[kind]) || (kind === SHRUB && walkedOn(x, y, PLANT_SPREAD[kind])) || add(x, y, 0, kind) < 0) return;
     grown += 1;
   }
 
@@ -662,7 +667,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     flowers.query(sx, sy, PLANT_SPREAD[TREE] * 2, (plant) => {
       if (plant !== shrub && Math.hypot(flowerX[plant]! - sx, flowerY[plant]! - sy) < PLANT_SPREAD[TREE] + PLANT_SPREAD[flowerKind[plant] as PlantKind]) room = false;
     });
-    if (!room) return;
+    if (!room || walkedOn(sx, sy, PLANT_SPREAD[TREE])) return;
     flowerKind[shrub] = TREE;
     flowerGrowth[shrub] = BUD_AT;
     [trees, grown] = [trees + 1, grown - 1];
@@ -931,6 +936,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       return greened;
     },
     digHole,
+    walkedBy(occupied) {
+      walkers.push(occupied);
+    },
     standStill(things) {
       still = [...things];
       changes += 1;
