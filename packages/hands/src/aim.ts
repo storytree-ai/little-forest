@@ -7,10 +7,10 @@ import type { Meadow, PlantKind } from "@little-forest/meadow/meadow";
 // finds it (Vatavu 2015; NN/g's 2 cm targets). Measured on the screen, where her finger is, not on the ground.
 export const REACH_PX = 55;
 // The heights on a plant, in cells, that its distance from her touch is measured to: anywhere from about the middle of
-// a seedling up its stem to near its top as far as it has grown, a flower's head, a shrub's crown, a tree's canopy
-// (ADR-0032 D3), so a touch on any of it is a touch on the plant.
+// a seedling up its stem to near its top as far as it has grown, a flower's head, a shrub's crown, a tree's canopy, the
+// tips of long grass (ADR-0032 D3), so a touch on any of it is a touch on the plant.
 const PLANT_MIDDLE = 0.25;
-const PLANT_TOP = [0.5, 0.65, 2.1] as const;
+const PLANT_TOP = [0.5, 0.65, 2.1, 0.45] as const;
 
 export interface Aim {
   // The point on the ground she touched, in meadow cells.

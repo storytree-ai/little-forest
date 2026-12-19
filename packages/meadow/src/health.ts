@@ -122,7 +122,10 @@ export function nextHealth(state: HealthState, reading: ForestReading): HealthSt
   return { health, fast, trend, wobbling, bareTicks, collapsed, duskTicks, dusk: Math.min(1, duskTicks / (DUSK_SECONDS * TICK_HZ)) };
 }
 
-// The game's forest health: a reading folded in each tick.
+// The game's forest health: a reading folded in each tick. A forest opens mostly dirt (ADR-0038 D3), so its glade's
+// grass is read against the lushest it has been: while that is short of lush, it is given the shortfall, so the dirt it
+// starts with is no trouble and only grass lost from its best reads as a fall; once she has greened it lush, it is
+// read as it is.
 export interface ForestHealth {
   readonly health: number;
   readonly trend: number;
@@ -139,6 +142,7 @@ export interface ForestHealth {
 export function createForestHealth(): ForestHealth {
   let state: HealthState | undefined;
   let last: ForestReading | undefined;
+  let lushest = 0;
   const settled = (): HealthState => state ?? freshHealth({ lushness: LUSH_LUSHNESS, flowers: 0, harmed: 0, blooms: 0, bees: 0, rabbits: 0, hungry: 0 });
   return {
     get health() {
@@ -160,7 +164,9 @@ export function createForestHealth(): ForestHealth {
       return last;
     },
     read(meadow, bees, rabbits) {
-      last = readForest(meadow, bees, rabbits);
+      const reading = readForest(meadow, bees, rabbits);
+      lushest = state === undefined ? reading.lushness : Math.max(lushest, reading.lushness);
+      last = { ...reading, lushness: reading.lushness + Math.max(0, LUSH_LUSHNESS - lushest) };
       state = state === undefined ? freshHealth(last) : nextHealth(state, last);
     },
     reset() {

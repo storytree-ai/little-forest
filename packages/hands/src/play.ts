@@ -1,4 +1,4 @@
-import { PLANT_SPREAD, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { FLOWER, GREEN_GROUND, PLANT_SPREAD, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 
 import type { Aim } from "./aim.ts";
 import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
@@ -8,10 +8,12 @@ import type { Action } from "./tray.ts";
 // and it stays chosen tap after tap until she picks another.
 // - Walk: the spirit runs there and does nothing else, no seed, no greening, no water; on something she planted it
 //   makes it react (a wiggle); on the water it stops on the nearest free bank rather than stand in it.
-// - Plant: the spirit runs there and greens the ground (ADR-0032), and, on free ground, plays its planting gesture and
-//   plants what the meadow chooses at random, a flower, a shrub or a sapling (ADR-0032 D3); on something she planted
-//   it makes it react, never plants over it; on a still thing or the water, it plants on the nearest free ground beside
-//   it.
+// - Green: the spirit runs there, plays its planting gesture and greens the ground (ADR-0038 D3): grass, and no plant;
+//   on something she planted it greens round it and makes it react.
+// - Flowers: on green ground, the spirit runs there, plays its planting gesture and plants a flower (ADR-0038 D3); on
+//   something she planted it makes it react, never plants over it; on a still thing or the water, it plants on the
+//   nearest free ground beside it. On dirt it only walks there: no flower, nothing wrong. No tap plants a shrub or a
+//   tree: lush green grows those by itself.
 // - Water: the spirit makes water there: a pond, or a river from water she made nearby (water.ts), never over anything
 //   she planted; then it steps out of the water onto the nearest free bank.
 // Rain and sun are not the spirit's: they are the whole forest's weather, from the weather controls. No tap of hers
@@ -30,7 +32,8 @@ export interface Play {
   readonly action: Action;
 }
 
-// react: a plant she tapped; planted: a seed went in; made: water was made at (x, y).
+// react: a plant she tapped; planted: a flower went in (its index), or -1 where she greened; made: water was made at
+// (x, y).
 export function createPlay(
   meadow: Meadow,
   spirit: Spirit,
@@ -52,6 +55,12 @@ export function createPlay(
       }
     });
     return nearest;
+  }
+
+  // Whether the ground at (x, y) is green: where a flower goes in.
+  function green(x: number, y: number): boolean {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    return i >= 0 && j >= 0 && i < meadow.size && j < meadow.size && meadow.ground[j * meadow.size + i]! >= GREEN_GROUND;
   }
 
   // Standing at (x, y) in the water, the spirit steps out onto the nearest free bank.
@@ -79,27 +88,43 @@ export function createPlay(
       }
       if (flower >= 0) {
         spirit.goTo(meadow.flowerX[flower]!, meadow.flowerY[flower]!, () => {
-          if (action === "plant") meadow.green(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+          if (action === "green") {
+            meadow.green(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+            planted(-1);
+          }
           react(flower);
         });
         return;
       }
-      if (action === "walk") {
+      if (action === "green") {
+        // She greens where she tapped, standing clear of the water and whatever stands there.
+        const spot = meadow.room(x, y, BANK_RADIUS) ?? { x, y };
+        spirit.goTo(
+          spot.x,
+          spot.y,
+          () => {
+            meadow.green(spot.x, spot.y);
+            planted(-1);
+          },
+          PLANT_SECONDS,
+        );
+        return;
+      }
+      if (action === "walk" || !green(x, y)) {
         spirit.goTo(x, y, () => ashore(x, y));
         return;
       }
-      // On free ground the spirit plants where she tapped; where her tap lands on something (a rock, a log, the water,
-      // the footprint another plant will grow to fill) it makes for the nearest free ground the plant needs.
+      // On free green ground the spirit plants where she tapped; where her tap lands on something (a rock, a log, the
+      // water, the footprint another plant will grow to fill) it makes for the nearest free ground the flower needs.
       const on = standing(x, y) >= 0;
-      const spot = on ? { x, y } : (meadow.room(x, y, PLANT_SPREAD[meadow.nextKind]) ?? { x, y });
+      const spot = on ? { x, y } : (meadow.room(x, y, PLANT_SPREAD[FLOWER]) ?? { x, y });
       spirit.goTo(
         spot.x,
         spot.y,
         () => {
-          meadow.green(spot.x, spot.y);
           const there = standing(spot.x, spot.y);
           if (there >= 0) return react(there);
-          const seed = meadow.plant(spot.x, spot.y);
+          const seed = meadow.plantFlower(spot.x, spot.y);
           if (seed >= 0) planted(seed);
         },
         on ? 0 : PLANT_SECONDS,

@@ -51,7 +51,7 @@ async function tap(at: Point, settle = 3000): Promise<void> {
   await page.waitForTimeout(settle);
 }
 // Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "plant")!;
+const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
 await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
 type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void; showPlants(shown: boolean): void };
 const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;

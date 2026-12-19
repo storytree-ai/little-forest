@@ -170,7 +170,7 @@ test("4.2 the health a fresh forest starts from reads calm, and the game's fores
   assert.equal(health.wobbling, false);
   assert.equal(health.collapsed, false);
   assert.ok(health.health > STEADY_ABOVE, `a fresh meadow is calm (${health.health})`);
-  assert.ok(readForest(meadow, none, none).lushness > COLLAPSE_LUSHNESS + 0.1, "and nowhere near bare");
+  assert.ok(health.reading!.lushness > COLLAPSE_LUSHNESS + 0.1, "and read as nowhere near bare (the dirt it opens with is no trouble)");
   // A drought: the glade dries to cracked ground and its grass dies back to its floor.
   meadow.water.fill(0);
   meadow.restWater.fill(0);
@@ -188,4 +188,28 @@ test("4.2 the health a fresh forest starts from reads calm, and the game's fores
   assert.equal(health.dusk, 0);
   health.read(createMeadow({ seed: 8 }), none, none);
   assert.equal(health.wobbling, false, "a fresh start reads calm at once, not climbing out of the last one");
+});
+
+test("ADR-0038 D3 a forest opening mostly dirt is no trouble: left alone it never wobbles or collapses; green lost from its best reads as a fall", () => {
+  // A forest whose glade opens drier and barer than most.
+  const meadow = createMeadow({ seed: 11 });
+  const health = createForestHealth();
+  for (let tick = 0; tick < 3 * MINUTE; tick += 1) {
+    meadow.tick();
+    health.read(meadow, none, none);
+    assert.equal(health.wobbling, false, `the dirt it opens with is no trouble (${health.health})`);
+  }
+  assert.equal(health.collapsed, false);
+  // She greens the glade lush; then it is all grazed bare again.
+  const { min, max } = meadow.glade;
+  for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) meadow.green(x, y);
+  for (let tick = 0; tick < 10 * SECOND; tick += 1) meadow.tick(), health.read(meadow, none, none);
+  for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) meadow.graze(x + 0.5, y + 0.5, 1);
+  health.read(meadow, none, none);
+  assert.ok(health.reading!.lushness < 0.2, `read as it is once it has been lush (${health.reading!.lushness.toFixed(2)})`);
+  for (let tick = 0; tick < 20 * SECOND; tick += 1) {
+    for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) meadow.graze(x + 0.5, y + 0.5, 1);
+    health.read(meadow, none, none);
+  }
+  assert.equal(health.wobbling, true, "grazed bare from lush, it wobbles");
 });

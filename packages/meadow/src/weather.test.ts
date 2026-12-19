@@ -30,6 +30,7 @@ function evenMeadow(water: number, sun = 0.6, size = 16): Meadow {
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);
+  meadow.ground.fill(1);
   meadow.grass.fill(0.5);
   return meadow;
 }

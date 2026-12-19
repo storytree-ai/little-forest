@@ -1,9 +1,9 @@
-import { FLOWER, PLANT_SPREAD, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 // The ways round things (Mick's voice note, 2026-12-17): an animal on the ground goes round every solid thing, the
-// forest's trees, rocks, logs and bushes, the shrubs and saplings she planted (by the tree each grows into) and her
-// ponds and rivers, never through one. Flowers and ferns are low and soft, and an animal passes among them.
+// forest's trees, rocks, logs and bushes, the shrubs and saplings the green grows (by the tree each grows into) and her
+// ponds and rivers, never through one. Flowers, long grass and ferns are low and soft, and an animal passes among them.
 //
 // The ground the animals walk (a square of the meadow, all of it unless less is asked for) is read onto a fine grid,
 // STEPS points to a cell's side, each blocked if it is within CLEARANCE of a solid
@@ -83,7 +83,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
     for (const thing of meadow.still) if (thing.solid !== false) stamp(thing.x, thing.y, thing.radius);
     for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
       const kind = meadow.flowerKind[plant] as PlantKind;
-      if (kind !== FLOWER) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
+      if (kind === SHRUB || kind === TREE) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
     }
     for (const body of meadow.waters) {
       let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];

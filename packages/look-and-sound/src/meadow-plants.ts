@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
-import { BLOOM, FLOWER, HEALTHY, PLANT_KINDS, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
 import type { ArtKinds } from "./art-kinds.ts";
@@ -9,16 +9,17 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 
 import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
 
-// The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made), standing
-// taller where the grass is lusher (and sunk under a puddle); and what she plants, a flower, a shrub or a sapling that
-// grows into a tree (ADR-0032 D3), each drawn from the art factory's own asset in its stage, growing in sight from a
-// small first sprout to full size: within each stage it grows a little every tick, and each stage takes over from the
-// last at the height that one reached, so it never jumps. Each one she sowed stands in a little mound of dug soil, so
-// where she planted shows against the grass from the moment the seed goes in, and the wild flowers their seed sprouts
-// stand in the grass alone, so what she placed reads as hers. A plant in trouble leans over and fades into its
-// trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
-// straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per kind and stage, so the
-// whole meadow is a handful of draw calls whatever grows in it.
+// The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made),
+// standing taller where the grass is lusher (and sunk under a puddle); and what grows, her flowers and the long grass,
+// shrubs and saplings that grow into trees which lush green grows by itself (ADR-0038 D3), each drawn from the art
+// factory's own asset in its stage (long grass, as yet, in code: a clump of tall blades, its look varied by where it
+// stands), growing in sight from a small first sprout to full size: within each stage it grows a little every tick, and
+// each stage takes over from the last at the height that one reached, so it never jumps. Each one she sowed stands in a
+// little mound of dug soil, so where she planted shows against the grass from the moment the seed goes in, and the wild
+// flowers their seed sprouts stand in the grass alone, so what she placed reads as hers. A plant in trouble leans over
+// and fades into its trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown
+// wilting in drought, and straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per
+// kind and stage, so the whole meadow is a handful of draw calls whatever grows in it.
 
 // A tuft's height in cells, from grazed bare to lush.
 const TUFT_LOW = 0.12;
@@ -26,11 +27,12 @@ const TUFT_HIGH = 0.55;
 // Under a puddle a tuft sinks to a hair, hidden by the water.
 const SUNK = 0.001;
 // Each kind's art (its asset's kind) and its three stages' states, first sprout to full size, by the meadow's stage.
-export const PLANT_ART: Record<PlantKind, string> = { [FLOWER]: "flower", [SHRUB]: "shrub", [TREE]: "tree" };
+export const PLANT_ART: Record<PlantKind, string> = { [FLOWER]: "flower", [SHRUB]: "shrub", [TREE]: "tree", [LONG_GRASS]: "long-grass" };
 export const PLANT_STATES: Record<PlantKind, readonly [string, string, string]> = {
   [FLOWER]: ["seedling", "bud", "bloom"],
   [SHRUB]: ["sprout", "young", "grown"],
   [TREE]: ["sapling", "young", "grown"],
+  [LONG_GRASS]: ["short", "tall", "long"],
 };
 // A flower in bloom opens in one of the flower asset's three colourways, its own for good.
 export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
@@ -38,13 +40,13 @@ export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
 // it; her first sprouts show over their mound of dug soil; and full grown, a shrub stands a little over a flower and a
 // tree, a little over half its asset's size, clearly under the standing pines (ADR-0038 D3), so a green patch full of
 // them still reads tidy. Each kind's footprint (meadow.ts, PLANT_SPREAD) is its grown crown's.
-const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56] };
+const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56], [LONG_GRASS]: [1, 1, 1] };
 // How much of its first stage's height a plant shows the moment the seed goes in, though never less than SPROUT_LEAST
 // cells (a little over the mound of dug soil it stands in, 0.15 tall), so her sprout shows at once.
 export const FIRST_SPROUT = 0.5;
 const SPROUT_LEAST = 0.2;
 // How far each kind leans when in trouble, of a flower's lean: a shrub stiffer, a tree hardly at all.
-const DROOP: Record<PlantKind, number> = { [FLOWER]: 1, [SHRUB]: 0.6, [TREE]: 0.25 };
+const DROOP: Record<PlantKind, number> = { [FLOWER]: 1, [SHRUB]: 0.6, [TREE]: 0.25, [LONG_GRASS]: 0.8 };
 // Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
 export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#a0402a")] as const;
 // A plant in trouble leans this far at once, and up to DROOP_MOST as its health runs out; it wears its harm's colour
@@ -154,6 +156,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const at = new Vector3();
   const scale = new Vector3();
   const droop = new Quaternion();
+  const clump = new Quaternion();
   const tint = new Color();
 
   // Which tufts stand in the water she made, worked out again only when it changes.
@@ -203,7 +206,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         droop.setFromAxisAngle(sideways, DROOP[kind] * (DROOP_FIRST * Math.min(1, lost * 20) + (DROOP_MOST - DROOP_FIRST) * lost)).multiply(turn);
         tint.lerp(HARM_TINT[harm]!, Math.min(1, lost / FADED));
       }
-      mesh.setMatrixAt(index, matrix.compose(at, harm === HEALTHY ? turn : droop, scale.set(grown, grown, grown)));
+      // Long grass is drawn in code, so each clump is given its own turn and a little of its own width and height.
+      const own = kind === LONG_GRASS ? jitter(state.flowerX[flower]!, state.flowerY[flower]!) : 1;
+      const twist = kind === LONG_GRASS ? clump.setFromAxisAngle(up, own * Math.PI * 2).premultiply(harm === HEALTHY ? turn : droop) : harm === HEALTHY ? turn : droop;
+      mesh.setMatrixAt(index, matrix.compose(at, twist, scale.set(grown * (0.85 + 0.15 * own), grown * (0.8 + 0.2 * own), grown * (0.85 + 0.15 * own))));
       mesh.setColorAt(index, tint);
       if (state.flowerSown[flower] !== 1) continue;
       mounds.setMatrixAt(sown, matrix.compose(at, still, scale.set(1, 1, 1)));
@@ -253,13 +259,19 @@ function tuftGeometry(): BufferGeometry {
 // Which of the bloom's colourways a flower at (x, y) opens in: fixed by where it stands, so it keeps its colour when
 // the pool is reordered.
 function colourway(x: number, y: number): number {
+  return Math.floor(jitter(x, y) * BLOOMS.length) % BLOOMS.length;
+}
+
+// A number 0 to 1 fixed by where a plant stands.
+function jitter(x: number, y: number): number {
   const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-  return Math.floor((hash - Math.floor(hash)) * BLOOMS.length) % BLOOMS.length;
+  return hash - Math.floor(hash);
 }
 
 // The placeholder of a kind's stage while it has no accepted asset, at about the asset's size: the code-drawn daisy,
 // and for the shrub and tree a leafy mound and a crown on a stem.
 function placeholder(kind: PlantKind, stage: number): BufferGeometry {
+  if (kind === LONG_GRASS) return longGrassGeometry().scale(...([0.3, 0.55, 0.85].map((h) => [h, h, h])[stage] as [number, number, number]));
   if (kind === FLOWER) return flowerGeometry().scale(...([0.15, 0.36, 0.4].map((h) => [h, h, h])[stage] as [number, number, number]));
   const height = kind === SHRUB ? [0.2, 0.45, 0.8][stage]! : [0.6, 1.4, 2.5][stage]!;
   const shape = new Shape();
@@ -275,6 +287,29 @@ function placeholder(kind: PlantKind, stage: number): BufferGeometry {
     shape.triangle([0, 1, 0], rim(b), rim(a), leaf);
   }
   return shape.geometry().scale(height, height, height);
+}
+
+// A clump of long grass one unit tall: eleven tall blades, deeper than the tufts' greens so it stands out of them,
+// leaning out from the middle at their own angles, and three seed heads in ripe straw over them.
+function longGrassGeometry(): BufferGeometry {
+  const shape = new Shape();
+  const greens = [new Color("#4a7a35"), new Color("#6c9a48"), new Color("#3f6b30")];
+  const seed = new Color("#d9c27a");
+  for (let blade = 0; blade < 11; blade += 1) {
+    const turn = (blade * Math.PI * 2) / 11 + (blade % 2) * 0.4;
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    const [sx, sz] = [-dz * 0.06, dx * 0.06];
+    const [lean, tall] = [0.15 + (blade % 3) * 0.12, 0.7 + ((blade * 5) % 4) * 0.08];
+    shape.triangle([dx * 0.05 - sx, 0, dz * 0.05 - sz], [dx * 0.05 + sx, 0, dz * 0.05 + sz], [dx * lean, tall, dz * lean], greens[blade % greens.length]!);
+  }
+  for (let head = 0; head < 3; head += 1) {
+    const turn = (head * Math.PI * 2) / 3 + 0.5;
+    const [dx, dz] = [Math.cos(turn) * 0.12, Math.sin(turn) * 0.12];
+    shape.triangle([dx - 0.02, 0, dz], [dx + 0.02, 0, dz], [dx * 1.3, 0.85, dz * 1.3], greens[0]!);
+    shape.triangle([dx * 1.3 - 0.05, 0.82, dz * 1.3], [dx * 1.3 + 0.05, 0.82, dz * 1.3], [dx * 1.4, 1, dz * 1.4], seed);
+    shape.triangle([dx * 1.3, 0.82, dz * 1.3 - 0.05], [dx * 1.3, 0.82, dz * 1.3 + 0.05], [dx * 1.4, 1, dz * 1.4], seed);
+  }
+  return shape.geometry();
 }
 
 // A daisy one unit tall: a thin stem in the kit's deeper grass, a ring of white petals and a golden middle, the

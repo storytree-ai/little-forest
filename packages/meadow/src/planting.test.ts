@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { BLOOM, BUD, createMeadow, FLOWER, GROWTH_SECONDS, PLANT_KINDS, SEEDLING, SHRUB, TREE, type Meadow, type PlantKind } from "./meadow.ts";
+import { BLOOM, BUD, createMeadow, FLOWER, GROWTH_SECONDS, SEEDLING, SHRUB, TREE, type Meadow } from "./meadow.ts";
 
-// What she plants (ADR-0032 D3): a tap plants a flower, a shrub or a sapling that grows into a tree, chosen at random,
-// never by her, and each grows slowly in sight from its first sprout through its stages to full size.
+const KINDS = [FLOWER, SHRUB, TREE] as const;
+
+// What grows (ADR-0032 D3, ADR-0038 D3): her tap plants a flower; shrubs and saplings that grow into trees come up by
+// themselves from lush green; each grows slowly in sight from its first sprout through its stages to full size.
 
 // A meadow whose every cell suits a plant: water and sun in its comfortable band, its ground green.
 function comfortable(seed = 1, maxFlowers = 256): Meadow {
@@ -17,32 +19,12 @@ function comfortable(seed = 1, maxFlowers = 256): Meadow {
   return meadow;
 }
 
-// The kinds of the first n plants she plants, a cell apart, in a fresh meadow from this seed.
-function planted(seed: number, n: number): PlantKind[] {
-  const meadow = comfortable(seed, n);
-  return Array.from({ length: n }, (_, k) => meadow.flowerKind[meadow.plant(1.5 + (k % 20), 1.5 + Math.floor(k / 20))]! as PlantKind);
-}
-
-test("ADR-0032 D3 what she plants is chosen at random: flowers, shrubs and saplings, about a third each", () => {
-  const kinds = planted(4, 240);
-  for (const kind of PLANT_KINDS) {
-    const share = kinds.filter((each) => each === kind).length / kinds.length;
-    assert.ok(share > 0.22 && share < 0.45, `kind ${kind} is about a third of what she plants (${share.toFixed(2)})`);
-  }
-  // Random, not a cycle she could learn or a run of the same: somewhere in twenty taps the same kind comes twice running.
-  assert.ok(kinds.slice(0, 20).some((kind, k) => k > 0 && kind === kinds[k - 1]), "not a fixed turn-about");
-  assert.ok(new Set(kinds.slice(0, 6)).size > 1, "and not one kind over and over");
+test("ADR-0038 D3 no tap plants a shrub or a tree: what she plants is a flower", () => {
+  const meadow = comfortable(4);
+  for (let k = 0; k < 20; k += 1) assert.equal(meadow.flowerKind[meadow.plant(1.5 + k, 1.5)], FLOWER);
 });
 
-test("ADR-0032 D3 the random choice is the meadow's own, from its seed: the same seed plants the same, starting over too", () => {
-  assert.deepEqual(planted(9, 30), planted(9, 30), "the same seed, the same plants");
-  assert.notDeepEqual(planted(9, 30), planted(10, 30), "another seed, other plants");
-  const meadow = comfortable(9, 30);
-  const first = Array.from({ length: 10 }, (_, k) => meadow.flowerKind[meadow.plant(1.5 + k, 1.5)]);
-  meadow.reset(9);
-  const again = Array.from({ length: 10 }, (_, k) => meadow.flowerKind[meadow.plant(1.5 + k, 1.5)]);
-  assert.deepEqual(again, first, "starting over from the seed plants the same again");
-  // Choosing the kind draws on a stream of its own, so planting never shifts where the meadow's own seed falls.
+test("ADR-0032 D3 planting never shifts where the meadow's own seed falls", () => {
   const a = comfortable(9);
   const b = comfortable(9);
   a.plant(3.5, 3.5);
@@ -61,20 +43,18 @@ test("ADR-0032 D3 what a flower seeds itself is always a flower", () => {
   meadow.restWater.fill(0.65);
   const bloom = meadow.plant(12.5, 12.5, FLOWER);
   meadow.flowerGrowth[bloom] = 1;
-  for (let t = 0; t < 10 * 60 * TICK_HZ && meadow.flowerCount < 6; t += 1) {
+  const wild = () => Array.from(meadow.flowerKind.slice(1, meadow.flowerCount)).filter((kind, k) => kind === FLOWER && meadow.flowerSown[k + 1] === 0).length;
+  for (let t = 0; t < 10 * 60 * TICK_HZ && wild() < 5; t += 1) {
     meadow.pollinate(bloom);
     meadow.tick();
   }
-  assert.ok(meadow.flowerCount >= 6, `a bloom seeds the glade (${meadow.flowerCount})`);
-  for (let flower = 1; flower < meadow.flowerCount; flower += 1) {
-    assert.equal(meadow.flowerSown[flower], 0);
-    assert.equal(meadow.flowerKind[flower], FLOWER, "what a flower seeds is a flower");
-  }
+  // Its seeds are flowers; what else comes up by itself on lush green (long grass, shrubs, trees) is the ground's own.
+  assert.ok(wild() >= 5, `a bloom seeds the glade with flowers (${wild()})`);
 });
 
 test("ADR-0032 D3 each kind grows slowly in sight, from first sprout through its stages to full size, a tree slowest", () => {
   const meadow = comfortable(3);
-  const plants = PLANT_KINDS.map((kind, k) => meadow.plant(6.5 + 5 * k, 12.5, kind));
+  const plants = KINDS.map((kind, k) => meadow.plant(6.5 + 5 * k, 12.5, kind));
   assert.deepEqual(plants.map((plant) => meadow.flowerKind[plant]), [FLOWER, SHRUB, TREE]);
   assert.deepEqual(plants.map((plant) => meadow.stage(plant)), [SEEDLING, SEEDLING, SEEDLING], "each starts as its first sprout");
   const reached = plants.map(() => [0, Infinity, Infinity]);
@@ -91,7 +71,7 @@ test("ADR-0032 D3 each kind grows slowly in sight, from first sprout through its
     const [, bud, bloom] = reached[k]!;
     assert.equal(meadow.stage(plant), BLOOM, `kind ${k} reaches full size`);
     assert.ok(bud! < bloom!, `kind ${k} goes through its middle stage on the way (${bud}s, then ${bloom}s)`);
-    assert.ok(Math.abs(bloom! - GROWTH_SECONDS[PLANT_KINDS[k]!]) < 1.5, `kind ${k} is full grown in about ${GROWTH_SECONDS[PLANT_KINDS[k]!]}s (${bloom}s)`);
+    assert.ok(Math.abs(bloom! - GROWTH_SECONDS[KINDS[k]!]) < 1.5, `kind ${k} is full grown in about ${GROWTH_SECONDS[KINDS[k]!]}s (${bloom}s)`);
     const steps = growth[k]!.map((g, s) => g - (growth[k]![s - 1] ?? 0));
     assert.ok(steps.every((step) => step >= 0), "it never shrinks");
     assert.ok(Math.max(...steps) < 0.05, "and grows a little each second, never all at once");
@@ -112,6 +92,8 @@ test("ADR-0032 D3 only a flower in bloom sets seed: a grown shrub or tree never 
       meadow.tick();
     }
     assert.equal(meadow.stage(plant), BLOOM, "it stands full grown");
-    assert.equal(meadow.flowerCount, 1, `kind ${kind} sets no seed`);
+    let flowers = 0;
+    for (let other = 0; other < meadow.flowerCount; other += 1) flowers += meadow.flowerKind[other] === FLOWER ? 1 : 0;
+    assert.equal(flowers, 0, `kind ${kind} sets no seed`);
   }
 });

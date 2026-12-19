@@ -10,10 +10,11 @@ import { createForest, type Forest } from "./forest.ts";
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// She plants eight flowers in the glade and, unless there is to be no water at all, makes a pond in it for the rabbits
-// to drink at.
+// She greens the glade, plants eight flowers in it and, unless there is to be no water at all, makes a pond in it for
+// the rabbits to drink at.
 function keep(forest: Forest, pond = true): void {
   const { min, max } = forest.meadow.glade;
+  for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) forest.meadow.green(x, y);
   for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
   if (pond) forest.meadow.makeWater(min + 3, max - 2.5);
 }
@@ -58,7 +59,8 @@ for (const seed of [1, 2, 7]) {
       if (forest.health.wobbling && wobbledAt < 0) wobbledAt = tick;
     });
     assert.ok(wobbledAt > 5 * SECOND && wobbledAt < MINUTE, `it wobbles within the minute (${wobbledAt / SECOND} s)`);
-    assert.equal(forest.health.wobbling, true, `still wobbling (${forest.health.health})`);
+    // The green she made grows back as the rabbits thin out, so by the end it may be steadying, never yet steady.
+    assert.ok(forest.health.wobbling || forest.health.health < STEADY_ABOVE, `still wobbling (${forest.health.health})`);
     assert.ok(forest.rabbits.count < rabbits, "rabbits left");
     assert.equal(forest.health.collapsed, false, "grazed thin is not collapsed");
   });

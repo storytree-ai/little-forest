@@ -33,6 +33,7 @@ function meadowWith(blooms: number, seed = 7): Meadow {
   meadow.water.fill(0.65);
   meadow.restWater.fill(0.65);
   meadow.sun.fill(0.6);
+  meadow.ground.fill(1);
   for (let k = 0; k < blooms; k += 1) addBloom(meadow, k);
   return meadow;
 }
@@ -215,7 +216,10 @@ test("2.2 flowers spread measurably faster with bees than without, in the same s
       meadow.tick();
       if (withBees) bees.tick();
     }
-    return meadow.flowerCount;
+    // Her flowers and their seeds': what the lush green grows by itself is the same with bees or without.
+    let flowers = 0;
+    for (let plant = 0; plant < meadow.flowerCount; plant += 1) flowers += meadow.flowerKind[plant] === FLOWER ? 1 : 0;
+    return flowers;
   };
   const [without, withBees] = [grow(false), grow(true)];
   assert.ok(withBees >= without * 1.5 && withBees - without >= 6, `${withBees} flowers with bees, ${without} without`);
