@@ -125,9 +125,9 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; a tap on an action down the right-hand edge (walk, plant, water) chooses what her taps on the forest do, and
-// it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with nothing
-// chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
+// forest; a tap on an action down the right-hand edge (walk, green, flowers, water) chooses what her taps on the forest
+// do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
+// nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;

@@ -38,10 +38,11 @@ import {
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
-// A comfortable meadow the game's size, its ground all green and its grass grown lush: by default she has planted
-// enough flowers in its glade to draw rabbits, and made a pond in its far corner for them to drink at.
+// A comfortable meadow the game's size, its ground all green and its grass grown lush (its green growing nothing by
+// itself, so only her flowers stand in it): by default she has planted enough flowers in its glade to draw rabbits, and
+// made a pond in its far corner for them to drink at.
 function lushMeadow(seed = 7, { planted = PLANTED_TO_ATTRACT, pond = true }: { planted?: number; pond?: boolean } = {}): Meadow {
-  const meadow = createMeadow({ seed });
+  const meadow = createMeadow({ seed, growing: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -88,15 +89,10 @@ test("3.1 lushness is the mean grass over the glade", () => {
   assert.ok(Math.abs(lushness(meadow) - 0.5) < 1e-5, "one cell of a hundred, a hundred times as lush");
 });
 
-test("no rabbit at the start: a fresh forest, lush as it opens, draws none however long until she plants", () => {
+test("no rabbit at the start: a fresh forest, mostly dirt as it opens, draws none however long", () => {
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 1 });
-  let lushest = 0;
-  run(meadow, rabbits, 5 * MINUTE, () => {
-    lushest = Math.max(lushest, lushness(meadow));
-    assert.equal(rabbits.count, 0);
-  });
-  assert.ok(lushest >= ARRIVE_LUSHNESS, `its grass is lush (${lushest.toFixed(2)}): only her planting is missing`);
+  run(meadow, rabbits, 5 * MINUTE, () => assert.equal(rabbits.count, 0));
 });
 
 test("rabbits come only once she has planted enough: lush grass alone draws none", () => {

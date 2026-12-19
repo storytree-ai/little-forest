@@ -52,7 +52,7 @@ async function tap(at: Point, settle = 2200): Promise<void> {
   await page.waitForTimeout(settle);
 }
 // Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "plant")!;
+const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
 await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
 // A tap on the forest sends the spirit to run there and kneel to plant, and only her newest tap acts. The spirit moves
 // by the drawing's frames, at most a tenth of a second each: on a slow headless frame rate that takes longer than her

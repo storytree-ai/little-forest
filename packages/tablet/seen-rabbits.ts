@@ -76,7 +76,7 @@ async function tap(at: Point, settle = 3500): Promise<void> {
   await page.waitForTimeout(settle);
 }
 // Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "plant")!;
+const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
 await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
 
 // Moves the held meadow on a tick at a time, noting where each rabbit first came from, where each one was last seen

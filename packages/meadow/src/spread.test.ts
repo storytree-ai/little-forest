@@ -6,6 +6,8 @@ import { DIRT_HALF } from "./dirt.ts";
 import {
   BLOOM,
   createMeadow,
+  DIRT_GROUND,
+  GREEN_GROUND,
   FLOWER,
   glade,
   GLADE_HALF,
@@ -19,17 +21,25 @@ import {
 
 const MINUTE = 60 * TICK_HZ;
 
-// A comfortable meadow 16 cells a side, its glade the middle 10, with four flowers grown to bloom in it, its ground wet
-// enough for them to spread (or as wet as asked).
+// A comfortable meadow 16 cells a side, its glade the middle 10, with four flowers grown to bloom in it, its ground
+// green and wet enough for them to spread (or as wet as asked).
 function blooming(seed = 3, wet = 0.65): Meadow {
   const meadow = createMeadow({ seed, size: 16 });
   meadow.water.fill(wet);
   meadow.restWater.fill(wet);
   meadow.sun.fill(0.6);
+  meadow.ground.fill(1);
   for (const [x, y] of [[6.5, 6.5], [9.5, 6.5], [6.5, 9.5], [9.5, 9.5]] as const) meadow.plant(x, y, FLOWER);
   for (let t = 0; t < 30 * TICK_HZ; t += 1) meadow.tick();
   for (let flower = 0; flower < 4; flower += 1) assert.equal(meadow.stage(flower), BLOOM);
   return meadow;
+}
+
+// How many flowers stand in the meadow: hers and their seeds', not what the lush green grows by itself.
+function flowers(meadow: Meadow): number {
+  let count = 0;
+  for (let plant = 0; plant < meadow.flowerCount; plant += 1) count += meadow.flowerKind[plant] === FLOWER ? 1 : 0;
+  return count;
 }
 
 // Runs the meadow on, a bee visiting every bloom once every `every` seconds (never, for Infinity).
@@ -63,10 +73,10 @@ test("the forest spreads only with enough water: the same blooms on comfortable 
   assert.ok(SPREAD_WATER > 0.55 && SPREAD_WATER < 0.8, `enough water is wetter than a dry forest's middle, short of a puddle (${SPREAD_WATER})`);
   const dry = blooming(3, SPREAD_WATER - 0.08);
   run(dry, 6 * MINUTE, 1);
-  assert.equal(dry.flowerCount, 4, "nothing spreads on ground short of enough water, however busy the bees");
+  assert.equal(flowers(dry), 4, "nothing spreads on ground short of enough water, however busy the bees");
   const wet = blooming(3, SPREAD_WATER + 0.05);
   run(wet, 6 * MINUTE, 1);
-  assert.ok(wet.flowerCount > 12, `the same blooms with water spread (${wet.flowerCount} flowers)`);
+  assert.ok(flowers(wet) > 12, `the same blooms with water spread (${flowers(wet)} flowers)`);
 });
 
 test("and no water, no spread without flowers: wet ground with no bloom sprouts nothing by itself", () => {
@@ -75,7 +85,7 @@ test("and no water, no spread without flowers: wet ground with no bloom sprouts 
   meadow.restWater.fill(0.7);
   meadow.sun.fill(0.6);
   run(meadow, 6 * MINUTE);
-  assert.equal(meadow.flowerCount, 0);
+  assert.equal(flowers(meadow), 0);
 });
 
 test("the water she makes is enough water: on dry ground, blooms by her pond spread and blooms far from it do not", () => {
@@ -83,6 +93,7 @@ test("the water she makes is enough water: on dry ground, blooms by her pond spr
   meadow.water.fill(0.45);
   meadow.restWater.fill(0.45);
   meadow.sun.fill(0.6);
+  meadow.ground.fill(1);
   assert.equal(meadow.makeWater(16, 24), "pond");
   const near = [[18.6, 23], [18.6, 25], [19.6, 24]] as const;
   const far = [[31, 23], [31, 25], [32, 24]] as const;
@@ -90,6 +101,7 @@ test("the water she makes is enough water: on dry ground, blooms by her pond spr
   run(meadow, 6 * MINUTE, 1);
   let byPond = 0;
   for (let flower = 6; flower < meadow.flowerCount; flower += 1) {
+    if (meadow.flowerKind[flower] !== FLOWER) continue;
     const x = meadow.flowerX[flower]!;
     assert.ok(x < 24, `a sprout comes up by the pond, never out by the dry blooms (${x.toFixed(2)}, ${meadow.flowerY[flower]!.toFixed(2)})`);
     byPond += 1;
@@ -100,28 +112,27 @@ test("the water she makes is enough water: on dry ground, blooms by her pond spr
 test("rain kept up is enough water: blooms on dry ground spread once it has rained a while", () => {
   const meadow = blooming(6, 0.5);
   run(meadow, 3 * MINUTE, 1);
-  assert.equal(meadow.flowerCount, 4, "dry, none");
+  assert.equal(flowers(meadow), 4, "dry, none");
   for (let spell = 0; spell < 12; spell += 1) {
     meadow.startWeather("rain");
     run(meadow, 8 * TICK_HZ, 1);
   }
   run(meadow, 3 * MINUTE, 1);
-  assert.ok(meadow.flowerCount > 8, `after the rain they spread (${meadow.flowerCount} flowers)`);
+  assert.ok(flowers(meadow) > 8, `after the rain they spread (${flowers(meadow)} flowers)`);
 });
 
 test("greenery spreads with the flowers: a dirt patch beside her blooms greens where they sprout, given water", () => {
-  // The meadow's own dirt patches: the brownest cell near the middle, with blooms round it.
+  // A dirt patch in green ground, with blooms round it.
   const patchy = (wet: number): { meadow: Meadow; patch: number[] } => {
     const meadow = createMeadow({ seed: 8 });
     meadow.water.fill(wet);
     meadow.restWater.fill(wet);
     meadow.sun.fill(0.6);
-    let brownest = -1;
-    for (let y = 18; y < 30; y += 1) for (let x = 18; x < 30; x += 1) if (brownest < 0 || meadow.ground[y * 48 + x]! < meadow.ground[brownest]!) brownest = y * 48 + x;
-    const [cx, cy] = [(brownest % 48) + 0.5, Math.floor(brownest / 48) + 0.5];
+    meadow.ground.fill(1);
+    const [cx, cy] = [24.5, 24.5];
     const patch: number[] = [];
-    for (let y = Math.floor(cy) - 1; y <= Math.floor(cy) + 1; y += 1) for (let x = Math.floor(cx) - 1; x <= Math.floor(cx) + 1; x += 1) if (meadow.ground[y * 48 + x]! < 0.9) patch.push(y * 48 + x);
-    assert.ok(patch.length >= 4, "a dirt patch");
+    for (let y = 23; y <= 25; y += 1) for (let x = 23; x <= 25; x += 1) patch.push(y * 48 + x);
+    for (const cell of patch) meadow.ground[cell] = DIRT_GROUND;
     for (const [dx, dy] of [[-2.2, 0], [2.2, 0], [0, -2.2], [0, 2.2]] as const) meadow.flowerGrowth[meadow.plant(cx + dx, cy + dy, FLOWER)] = 1;
     return { meadow, patch };
   };
@@ -130,7 +141,7 @@ test("greenery spreads with the flowers: a dirt patch beside her blooms greens w
   const watered = patchy(0.65);
   const before = mean(watered.meadow, watered.patch);
   run(watered.meadow, 10 * MINUTE, 1);
-  assert.ok(mean(watered.meadow, watered.patch) > 0.95, `the patch has greened (${before.toFixed(2)} to ${mean(watered.meadow, watered.patch).toFixed(2)})`);
+  assert.ok(mean(watered.meadow, watered.patch) >= GREEN_GROUND, `the patch has greened (${before.toFixed(2)} to ${mean(watered.meadow, watered.patch).toFixed(2)})`);
 
   const dry = patchy(0.55);
   run(dry.meadow, 10 * MINUTE, 1);
@@ -142,15 +153,16 @@ test("the spread saturates over the whole forest: never past WILD_MOST wild flow
   meadow.water.fill(0.68);
   meadow.restWater.fill(0.68);
   meadow.sun.fill(0.6);
+  meadow.ground.fill(1);
   for (let k = 0; k < 16; k += 1) meadow.flowerGrowth[meadow.plant(6 + (k % 4) * 12, 6 + Math.floor(k / 4) * 12, FLOWER)] = 1;
   const counts: number[] = [];
   for (let minute = 0; minute < 40; minute += 1) {
     run(meadow, MINUTE, 1);
-    counts.push(meadow.flowerCount);
+    counts.push(flowers(meadow));
   }
   const wild = () => {
     let count = 0;
-    for (let flower = 0; flower < meadow.flowerCount; flower += 1) count += meadow.flowerSown[flower] === 0 ? 1 : 0;
+    for (let flower = 0; flower < meadow.flowerCount; flower += 1) count += meadow.flowerSown[flower] === 0 && meadow.flowerKind[flower] === FLOWER ? 1 : 0;
     return count;
   };
   assert.ok(wild() <= WILD_MOST, `${wild()} wild flowers`);
@@ -169,7 +181,7 @@ test("2.2 pollinated blooms spread faster than unvisited ones in the same seeded
   const visited = blooming();
   run(alone, 4 * MINUTE);
   run(visited, 4 * MINUTE, 2);
-  assert.ok(visited.flowerCount >= alone.flowerCount + 4, `${visited.flowerCount} flowers with visits, ${alone.flowerCount} without`);
+  assert.ok(flowers(visited) >= flowers(alone) + 4, `${flowers(visited)} flowers with visits, ${flowers(alone)} without`);
 });
 
 test("2.2 the benefit saturates: more visits help less and less, up to a ceiling", () => {
@@ -184,7 +196,7 @@ test("2.2 the benefit saturates: more visits help less and less, up to a ceiling
   const count = (every: number): number => {
     const meadow = blooming(5);
     run(meadow, 2 * MINUTE, every);
-    return meadow.flowerCount;
+    return flowers(meadow);
   };
   const [some, lots] = [count(2), count(0.25)];
   assert.ok(lots - some <= Math.max(2, some * 0.35), `eight times the visits gives ${lots} flowers against ${some}`);
@@ -195,10 +207,10 @@ test("2.2 the spread climbs, then plateaus as the ground fills: it never runs aw
   const counts: number[] = [];
   for (let minute = 0; minute < 50; minute += 1) {
     run(meadow, MINUTE, 1);
-    counts.push(meadow.flowerCount);
+    counts.push(flowers(meadow));
   }
   assert.ok(counts[9]! > 20, `it climbs (${counts[9]} flowers after ten minutes)`);
-  assert.ok(counts[49]! - counts[39]! <= 2, `and has levelled off (${counts[39]} then ${counts[49]})`);
+  assert.ok(counts[49]! - counts[39]! <= (counts[9]! - 4) / 4, `and has levelled off (${counts[9]} at ten minutes, ${counts[39]} then ${counts[49]})`);
   assert.ok(counts[49]! <= (16 * 16) / (SPROUT_SPACING * SPROUT_SPACING), "never more than the meadow has room for");
   for (let a = 0; a < meadow.flowerCount; a += 1) {
     meadow.flowersNear(meadow.flowerX[a]!, meadow.flowerY[a]!, SPROUT_SPACING * 0.99, (b) => {
@@ -212,7 +224,7 @@ test("2.2 a sprout only takes on comfortable ground: never in a puddle or on cra
   meadow.water.fill(0.95);
   meadow.restWater.fill(0.95);
   run(meadow, 3 * MINUTE, 1);
-  assert.equal(meadow.flowerCount, 4, "nothing sprouts in water too wet for flowers");
+  assert.equal(flowers(meadow), 4, "nothing sprouts in water too wet for flowers");
 });
 
 test("2.2 the flowers she plants are sown by her; the ones they seed are not, even after a death reorders the pool", () => {

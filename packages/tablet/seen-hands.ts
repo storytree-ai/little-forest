@@ -64,7 +64,7 @@ const C = { x: 600, y: 520 };
 const D = { x: 980, y: 360 };
 const E = { x: 700, y: 190 };
 // Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "plant")!;
+const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
 await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, { settle: 300 });
 await tap(A);
 await tap(B, { hold: 2000 });

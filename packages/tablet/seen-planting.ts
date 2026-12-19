@@ -113,7 +113,7 @@ const first = chosen.findIndex(([x, y]) => Math.hypot(x - MEADOW_SIZE / 2, y - M
 chosen.unshift(...chosen.splice(first, 1));
 const [fx, fy] = chosen[0]!;
 // Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
-const plantButton = tray.find((button) => button.control === "plant")!;
+const plantButton = tray.find((button) => button.control === "flowers")!;
 await press({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 });
 await page.waitForTimeout(300);
 console.log(`the first tap at (${fx}, ${fy}), on screen (${screen(fx, fy).x.toFixed(0)}, ${screen(fx, fy).y.toFixed(0)})`);

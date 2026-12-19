@@ -1,8 +1,9 @@
 import type { Control } from "./tray.ts";
 
 // The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops, a sun with rays; and her actions,
-// two little footprints walking (in the spirit's dusky violet), a sprout in a mound of dug soil, and a little pond in
-// its grass with a drop splashing into it. Pictures only: nothing on them is ever read.
+// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a daisy
+// standing in the grass, and a little pond in its grass with a drop splashing into it. Pictures only: nothing on them
+// is ever read.
 const PICTURES: Record<Control, string> = {
   rain: [
     `<path d="M24 52 C12 52 12 34 26 34 C28 20 48 16 54 28 C60 20 78 24 76 38 C88 38 88 52 76 52 Z" fill="#f4f7fb" stroke="#c9d6e3" stroke-width="3"/>`,
@@ -26,12 +27,27 @@ const PICTURES: Record<Control, string> = {
     footprint(36, 66, -12),
     footprint(64, 36, 8),
   ].join(""),
-  plant: [
+  green: [
     `<ellipse cx="50" cy="78" rx="38" ry="14" fill="#8a5a36"/>`,
-    `<path d="M14 78 C22 60 78 60 86 78 Z" fill="#a8703f"/>`,
-    `<path d="M50 70 C50 58 50 50 51 40" fill="none" stroke="#5f9a3a" stroke-width="5" stroke-linecap="round"/>`,
-    `<path d="M51 46 C40 46 28 40 26 28 C38 26 50 32 51 46 Z" fill="#7fb35a"/>`,
-    `<path d="M51 42 C56 30 68 22 80 24 C78 36 66 44 51 42 Z" fill="#8cc463"/>`,
+    `<path d="M14 78 C22 66 78 66 86 78 C78 84 22 84 14 78 Z" fill="#7fb35a"/>`,
+    ...[
+      [24, 76, -14],
+      [34, 74, -6],
+      [44, 73, 2],
+      [54, 73, -3],
+      [64, 74, 6],
+      [74, 76, 14],
+    ].map(([x, y, lean]) => `<path d="M${x! - 4} ${y} C${x! - 2} ${y! - 18} ${x! + lean!} ${y! - 30} ${x! + lean!} ${y! - 38} C${x! + 2} ${y! - 24} ${x! + 4} ${y! - 14} ${x! + 4} ${y} Z" fill="${x! % 20 === 4 ? "#5f9a3a" : "#8cc463"}"/>`),
+  ].join(""),
+  flowers: [
+    `<path d="M14 82 C22 70 78 70 86 82 C78 88 22 88 14 82 Z" fill="#7fb35a"/>`,
+    `<path d="M50 80 C50 66 50 54 50 42" fill="none" stroke="#5f9a3a" stroke-width="5" stroke-linecap="round"/>`,
+    `<path d="M50 68 C40 68 32 62 30 54 C40 54 48 58 50 68 Z" fill="#7fb35a"/>`,
+    ...Array.from({ length: 6 }, (_, k) => {
+      const turn = (k * Math.PI * 2) / 6;
+      return `<ellipse cx="${(50 + Math.sin(turn) * 13).toFixed(1)}" cy="${(32 - Math.cos(turn) * 13).toFixed(1)}" rx="10" ry="10" fill="#fbf5ea"/>`;
+    }),
+    `<circle cx="50" cy="32" r="9" fill="#f2b33d"/>`,
   ].join(""),
   water: [
     `<ellipse cx="50" cy="70" rx="42" ry="22" fill="#7fb35a"/>`,

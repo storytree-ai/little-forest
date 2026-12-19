@@ -3,13 +3,15 @@ import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 import { nearestShore, pond, river, RIVER_REACH, waterDistance, WATERS_MOST, type WaterBody } from "./water.ts";
 
-// The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil water
-// and sunlight, and a pool of the
-// plants she plants (a flower, a shrub or a sapling that grows into a tree, at random) and the flowers they seed, each
-// with its kind, its health and whether she sowed it. A flower's bloom sets seed, faster the more bees and butterflies
-// visit it, and its seed sprouts on free, comfortable ground nearby with enough water, greening the ground round it. Her weather, rain or sun over the whole forest, moves the water; too much or too little of it, held for a
-// while, makes a puddle or cracks the ground, and the plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can
-// read every cell. It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
+// The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil
+// water and sunlight, and a pool of plants: the flowers she plants on green and the flowers they seed, and the long
+// grass, shrubs and saplings that grow into trees which lush green grows by itself (ADR-0038 D3), each with its kind,
+// its health and whether she sowed it. Green spreads from green where there is water. A flower's bloom sets seed,
+// faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
+// enough water, greening the ground round it. Her weather, rain or sun over the whole forest, moves the water; too much
+// or too little of it, held for a while, makes a puddle or cracks the ground, and the plants there droop or wilt, then
+// die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
+// It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
 // How many cells a side of the meadow has: one per ground cell of the stage.
 export const MEADOW_SIZE = 48;
@@ -25,28 +27,31 @@ export const GRASS_GROWTH = 0.15;
 // minute or so and can be undone.
 export const GRASS_DIEBACK = 0.04;
 
-// The living ground (ADR-0032): each cell's ground is somewhere between brown dirt (0) and lush green (1), and below
-// BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the rabbits
-// find less there. A fresh forest's ground is green but for its dirt patches. Where she taps, the spirit greens a disc
-// this wide (radius, in cells), a dirt patch's width: all green out to GREEN_FULL, less so toward its edge, never
-// browning any of it, its grass lush at once.
+// The living ground (ADR-0032, ADR-0038 D3): each cell's ground is somewhere between brown dirt (0) and lush green (1),
+// and below BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the
+// rabbits find less there. A fresh forest opens mostly dirt, at DIRT_GROUND: green only in a few of its wetter hollows
+// (where the water's wave rises past GREEN_START) and where she starts, and brown in the dirt patches. Ground at
+// GREEN_GROUND or more is green: a flower goes in there. Where she greens, the spirit greens a disc this wide (radius,
+// in cells), a dirt patch's width: all green out to GREEN_FULL, less so toward its edge, never browning any of it, its
+// grass lush at once; and it plants nothing.
 export const GREEN_RADIUS = 2.6;
 export const GREEN_FULL = 1.6;
+export const DIRT_GROUND = 0;
+export const GREEN_GROUND = 0.8;
+export const BROWNING = 0.8;
+const GREEN_START = 0.4;
 // Ground whose water is below GROUND_DRY fades toward brown, at GROUND_FADE a second for each step of water below the
 // line: very, very slowly, so a dry corner browns over minutes (ADR-0008: a slow, reversible system consequence, never
-// her doing). Ground wetter than GROUND_WET (rain kept up, a wet hollow) greens again by itself at GROUND_REGREEN the
-// same way; between the two lines it holds as it is.
+// her doing). Ground wetter than GROUND_WET (rain kept up, beside her water, a wet hollow) greens from the green beside
+// it: grass spreads from grass (ADR-0038 D3), at up to GROUND_SPREAD a second, as much more as the four cells round it
+// are green past SPREAD_FROM, fully once the water is SPREAD_WETTER over the line. So the more grass there is, the
+// faster it spreads, and wet dirt with no green beside it stays dirt. Between the two lines the ground holds as it is.
 export const GROUND_DRY = 0.5;
 export const GROUND_WET = 0.7;
 export const GROUND_FADE = 1 / 90;
-export const GROUND_REGREEN = 1 / 30;
-// While it rains, all the ground greens a little more by this much a second, wherever its water stands: a spell of
-// rain greens back about what a dry corner loses in a minute or two.
-export const RAIN_GREENING = 1 / 40;
-// How brown a dirt patch starts: brownish, so the patch shows (meadow-stage.ts), but not yet browning past it. Below
-// BROWNING the ground's grass begins to die back, all of it gone by brown.
-export const DIRT_GROUND = 0.8;
-export const BROWNING = 0.8;
+export const GROUND_SPREAD = 0.1;
+const SPREAD_FROM = 0.3;
+const SPREAD_WETTER = 0.1;
 
 // The water she makes (water.ts) feeds the ground round it: out to FEED_REACH cells from its edge, each cell's water is
 // drawn up toward FED_WATER at its edge, falling to GROUND_DRY at the reach (so the fade stops all round it), at
@@ -67,20 +72,37 @@ const SUN_SPAN = 0.6;
 // A flower grows only while water and sun are both in its comfortable band.
 export const FLOWER_WATER_BAND = [0.3, 0.8] as const;
 export const FLOWER_SUN_BAND = [0.3, 0.85] as const;
-// What she plants is chosen at random (ADR-0032 D3), never by her: a flower, a shrub, or a sapling that grows into a
-// tree, about a third each. What a flower seeds is always a flower.
+// What grows (ADR-0038 D3): she plants flowers, and only on green; what a flower seeds is always a flower. Long grass,
+// shrubs and saplings that grow into trees no tap plants: lush green grows them by itself.
 export const FLOWER = 0;
 export const SHRUB = 1;
 export const TREE = 2;
-export type PlantKind = typeof FLOWER | typeof SHRUB | typeof TREE;
-export const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
+export const LONG_GRASS = 3;
+export type PlantKind = typeof FLOWER | typeof SHRUB | typeof TREE | typeof LONG_GRASS;
+export const PLANT_KINDS = [FLOWER, SHRUB, TREE, LONG_GRASS] as const;
 // Seconds each kind takes in comfortable ground from its first sprout (0) to full size (1), through its middle stage
 // at half grown: slowly, in sight, a flower in under half a minute, a tree in a minute and a half.
-export const GROWTH_SECONDS = [25, 45, 90] as const;
+export const GROWTH_SECONDS = [25, 45, 90, 30] as const;
 // How far round its root each kind spreads at full size, in cells: its footprint, where nothing else goes in. A
 // sapling's is the tree it grows into, so nothing grows inside anything else. A shrub and a tree grow small (ADR-0038
 // D3), and their footprints with them.
-export const PLANT_SPREAD = [0.25, 0.36, 0.45] as const;
+export const PLANT_SPREAD = [0.25, 0.36, 0.45, 0.2] as const;
+// Lush green grows plants by itself (ADR-0038 D3; Mick, voice.note_98acf5cb8a95: "naturally plants start growing out of
+// an area, when it starts ... getting enough lushness"): ground at LUSH_GROUND is lush (what grazes it leaves be), and
+// once a cell has been lush for LUSH_AFTER seconds, something comes up there at GROW_RATE a second: long grass most
+// often, else a small shrub, never within GROWN_SPACING cells of another plant, so the green is populated, not crowded.
+// Lush for TREE_AFTER seconds, one in TREE_CHANCE of those times a full-grown shrub of the green's own within a cell
+// upgrades instead, into a young tree, where it has the room: trees last and rarely. Never more than GROWN_MOST of
+// long grass and shrubs at once, nor TREES_MOST trees. Drawn from a stream of the meadow's own.
+export const LUSH_GROUND = 0.95;
+export const LUSH_AFTER = 45;
+export const TREE_AFTER = 240;
+export const GROW_RATE = 1 / 600;
+export const GROWN_SPACING = 2.5;
+export const TREE_CHANCE = 0.15;
+const LONG_GRASS_SHARE = 0.6;
+export const GROWN_MOST = 60;
+export const TREES_MOST = 12;
 // Where her tap lands on something, the plant goes to the nearest free ground up to this far off, in cells, looking
 // every ROOM_STEP outward.
 export const ROOM_REACH = 4;
@@ -185,6 +207,9 @@ export interface MeadowOptions {
   seed?: number;
   size?: number;
   maxFlowers?: number;
+  // Whether lush green grows plants by itself (ADR-0038 D3): always in the game; a test of something else may turn it
+  // off, so only the plants it sets stand.
+  growing?: boolean;
 }
 
 export interface Meadow {
@@ -215,9 +240,9 @@ export interface Meadow {
   // Each flower's recent bee visits, fading, and its progress toward setting its next seed (0..1).
   readonly flowerPollen: Float32Array;
   readonly flowerSeed: Float32Array;
-  // 1 for a flower she sowed with plant(), 0 for one sprouted from another's seed.
+  // 1 for a flower she sowed with plant(), 0 for one sprouted from another's seed or grown by the green itself.
   readonly flowerSown: Uint8Array;
-  // What each plant is: FLOWER, SHRUB or TREE.
+  // What each plant is: FLOWER, SHRUB, TREE or LONG_GRASS.
   readonly flowerKind: Uint8Array;
   readonly flowerCount: number;
   // Where flowers spread: cells from min to max on both axes.
@@ -230,8 +255,10 @@ export interface Meadow {
   capacity(cell: number): number;
   // Eats grass from the cell at (x, y), never below the floor.
   graze(x: number, y: number, amount: number): void;
-  // Greens the ground in a disc round (x, y), where she tapped.
+  // Greens the ground in a disc round (x, y), where she tapped, and plants nothing.
   green(x: number, y: number): void;
+  // Seconds each cell has been lush, toward what it grows by itself.
+  readonly lushFor: Float32Array;
   // Makes water where she tapped: a pond, or a river running from water she made nearby; undefined for none (on her
   // water already, no room clear of her plants, or the meadow holds all the water it can).
   makeWater(x: number, y: number): "pond" | "river" | undefined;
@@ -251,14 +278,13 @@ export interface Meadow {
   fits(x: number, y: number, radius: number): boolean;
   // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none.
   room(x: number, y: number, radius: number): { x: number; y: number } | undefined;
-  // The kind her next plant will be, drawn already.
-  readonly nextKind: PlantKind;
   // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
   nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
-  // Plants a seedling at (x, y) in cell units, of the kind given or else her next kind, as her tap does: there if its
-  // footprint is free, else on the nearest free ground; its index, or -1 if off the meadow, with no room near or the
-  // pool full.
+  // Plants a seedling at (x, y) in cell units, a flower unless another kind is given: there if its footprint is free,
+  // else on the nearest free ground; its index, or -1 if off the meadow, with no room near or the pool full.
   plant(x: number, y: number, kind?: PlantKind): number;
+  // Her flower, as her tap plants it: as plant() does, but only on green ground; on dirt, -1 and nothing.
+  plantFlower(x: number, y: number): number;
   // For the performance harness only, never her play: a wild plant of this kind just at (x, y), packed closer than
   // footprints allow, to measure the frame rate at a crowd. Its index, or -1 if off the meadow or the pool is full.
   crowdIn(x: number, y: number, kind: PlantKind): number;
@@ -276,7 +302,7 @@ export interface Meadow {
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
-export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }: MeadowOptions = {}): Meadow {
+export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, growing = true }: MeadowOptions = {}): Meadow {
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
@@ -295,7 +321,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   let still: readonly Footprint[] = [];
   const burrows: Footprint[] = [];
   let changes = 0;
-  let nextKind: PlantKind = FLOWER;
+  const lushFor = new Float32Array(cells);
+  const before = new Float32Array(cells);
   const flowerX = new Float32Array(maxFlowers);
   const flowerY = new Float32Array(maxFlowers);
   const flowerGrowth = new Float32Array(maxFlowers);
@@ -309,38 +336,47 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   const dirt = dirtCells(size);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
-  // The wild flowers (sprouted, not sown by her) as last counted.
+  // The wild flowers (sprouted, not sown by her) and the plants the green grew itself, as last counted; and the tries
+  // at growing something owed to the green, a fraction of one carried from tick to tick.
   let wild = 0;
+  let grown = 0;
+  let trees = 0;
+  let tries = 0;
   let ticks = 0;
   let weather: Weather = "clear";
   let spellLeft = 0;
 
   let random = mulberry32(seed);
-  // The kind of each plant she plants is drawn from a stream of its own, so planting never shifts the meadow's own.
-  let choose = mulberry32(seed ^ 0x9e3779b9);
+  // What the green grows by itself is drawn from a stream of its own, so it never shifts where the meadow's seed falls.
+  let grow = mulberry32(seed ^ 0x9e3779b9);
   reset(seed);
 
   // A fresh meadow is patchy: soft waves of wetter and drier, sunnier and shadier ground, the grass part-grown in
-  // each, all drawn from the seed, its ground green but brown in the dirt patches. Nothing grows in it yet: no flower, no warmth, no puddle or cracked ground.
+  // each, all drawn from the seed, its ground mostly dirt, green in a few of its wetter hollows but brown in the dirt
+  // patches. Nothing grows in it yet: no plant, no warmth, no puddle or cracked ground.
   function reset(fresh: number): void {
     random = mulberry32(fresh);
-    choose = mulberry32(fresh ^ 0x9e3779b9);
-    nextKind = drawKind();
+    grow = mulberry32(fresh ^ 0x9e3779b9);
     const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     const wave = (x: number, y: number, a: number, b: number, c: number): number =>
       (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
-        ground[cell] = 1 - (1 - DIRT_GROUND) * dirt[cell]!;
-        water[cell] = 0.5 + 0.25 * wave(x, y, 0, 1, 2) + (random() - 0.5) * 0.04;
+        const wet = wave(x, y, 0, 1, 2);
+        const green = Math.min(1 - (1 - DIRT_GROUND) * dirt[cell]!, smooth((wet - GREEN_START) / 0.15));
+        ground[cell] = DIRT_GROUND + (1 - DIRT_GROUND) * green;
+        water[cell] = 0.5 + 0.25 * wet + (random() - 0.5) * 0.04;
         restWater[cell] = water[cell]!;
         sun[cell] = 0.6 + 0.2 * wave(x, y, 3, 4, 5) + (random() - 0.5) * 0.04;
         const grown = 0.65 + 0.35 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
         grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
       }
     }
-    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed]) column.fill(0);
+    // And green where she starts, in the middle: one greening's worth, to begin from.
+    green(size / 2, size / 2);
+    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
+    tries = 0;
     waters.length = 0;
     burrows.length = 0;
     flowerCount = 0;
@@ -351,8 +387,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     changes += 1;
   }
 
-  function drawKind(): PlantKind {
-    return PLANT_KINDS[Math.floor(choose() * PLANT_KINDS.length)]!;
+  function green(x: number, y: number): void {
+    disc(x, y, GREEN_RADIUS, (cell, share) => {
+      const away = (1 - share) * 2 * GREEN_RADIUS;
+      ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
+      grass[cell] = Math.max(grass[cell]!, capacity(cell));
+    });
   }
 
   function fits(x: number, y: number, radius: number): boolean {
@@ -394,6 +434,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   function tick(): void {
     const raining = weather === "rain" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
     const drying = weather === "sun" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
+    before.set(ground);
     for (let cell = 0; cell < cells; cell += 1) {
       if (weather === "rain") water[cell] = Math.min(1, water[cell]! + raining);
       else if (weather === "sun") {
@@ -401,7 +442,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
         warmth[cell] = WARM_SECONDS;
       }
       if (open[cell] === 1) {
-        [water[cell], ground[cell], grass[cell], puddle[cell], cracked[cell], wetFor[cell], dryFor[cell]] = [FED_WATER, 1, GRASS_FLOOR, 0, 0, 0, 0];
+        [water[cell], ground[cell], grass[cell], puddle[cell], cracked[cell], wetFor[cell], dryFor[cell], lushFor[cell]] = [FED_WATER, 1, GRASS_FLOOR, 0, 0, 0, 0, 0];
         continue;
       }
       const feeding = fed[cell]!;
@@ -413,9 +454,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       water[cell] = wet + (restWater[cell]! - wet) * WATER_SETTLE * TICK_SECONDS;
       wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + TICK_SECONDS : 0;
       dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + TICK_SECONDS : 0;
-      if (weather === "rain") ground[cell] = Math.min(1, ground[cell]! + RAIN_GREENING * TICK_SECONDS);
       if (wet < GROUND_DRY) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * TICK_SECONDS);
-      else if (wet > GROUND_WET) ground[cell] = Math.min(1, ground[cell]! + GROUND_REGREEN * (wet - GROUND_WET) * TICK_SECONDS);
+      else if (wet > GROUND_WET && ground[cell]! < 1) {
+        const near = (greenFrom(cell, -1, 0) + greenFrom(cell, 1, 0) + greenFrom(cell, 0, -1) + greenFrom(cell, 0, 1)) / 4;
+        const wetness = Math.min(1, (wet - GROUND_WET) / SPREAD_WETTER);
+        ground[cell] = Math.min(1, ground[cell]! + GROUND_SPREAD * wetness * near * (1 - ground[cell]!) * TICK_SECONDS);
+      }
       if (wetFor[cell]! >= PUDDLE_AFTER) puddle[cell] = 1;
       else if (wet < PUDDLE_GONE) puddle[cell] = 0;
       if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
@@ -428,6 +472,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const rate = GRASS_GROWTH * (warm ? WARM_GRASS_GROWTH : 1);
       const next = now < held ? now + rate * TICK_SECONDS * now * (1 - now / held) : now - GRASS_DIEBACK * TICK_SECONDS * (now - held);
       grass[cell] = Math.max(GRASS_FLOOR, next);
+      lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + TICK_SECONDS : 0;
     }
     for (let flower = 0; flower < flowerCount; flower += 1) {
       const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
@@ -447,8 +492,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     }
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
     const blooms = flowerCount;
-    wild = 0;
-    for (let flower = 0; flower < blooms; flower += 1) wild += flowerSown[flower] === 0 ? 1 : 0;
+    [wild, grown, trees] = [0, 0, 0];
+    for (let flower = 0; flower < blooms; flower += 1) {
+      if (flowerSown[flower] === 1) continue;
+      if (flowerKind[flower] === FLOWER) wild += 1;
+      else if (flowerKind[flower] === TREE) trees += 1;
+      else grown += 1;
+    }
     for (let flower = 0; flower < blooms; flower += 1) {
       if (flowerKind[flower] !== FLOWER || stage(flower) !== BLOOM || harmed(flower)) continue;
       flowerSeed[flower] = flowerSeed[flower]! + SEED_RATE * pollinationBoost(flowerPollen[flower]!) * TICK_SECONDS;
@@ -458,6 +508,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const away = SPROUT_NEAR + random() * (SPROUT_FAR - SPROUT_NEAR);
       sprout(flowerX[flower]! + Math.cos(turn) * away, flowerY[flower]! + Math.sin(turn) * away);
     }
+    // The lush green grows something by itself, now and then.
+    if (growing) for (tries += cells * GROW_RATE * TICK_SECONDS; tries >= 1; tries -= 1) growAt(Math.floor(grow() * cells));
     // The dead are gone: the last flower takes each one's place, so the pool stays packed.
     let removed = false;
     for (let flower = flowerCount - 1; flower >= 0; flower -= 1) {
@@ -488,16 +540,60 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     }
   }
 
+  // How green the ground at a step from the cell was before this tick, past SPREAD_FROM, 0 to 1: what it spreads from.
+  function greenFrom(cell: number, dx: number, dy: number): number {
+    const [x, y] = [(cell % size) + dx, Math.floor(cell / size) + dy];
+    if (x < 0 || y < 0 || x >= size || y >= size) return 0;
+    return Math.max(0, (before[y * size + x]! - SPREAD_FROM) / (1 - SPREAD_FROM));
+  }
+
+  // On a cell lush long enough, something comes up somewhere in it, if there is room: long grass or a shrub; or after
+  // much longer, rarely, a shrub there grows up into a tree.
+  function growAt(cell: number): void {
+    const [lush, dice, where, there] = [lushFor[cell]!, grow(), grow(), grow()];
+    if (lush < LUSH_AFTER) return;
+    const [x, y] = [(cell % size) + 0.2 + where * 0.6, Math.floor(cell / size) + 0.2 + there * 0.6];
+    if (lush >= TREE_AFTER && dice < TREE_CHANCE) {
+      if (trees < TREES_MOST) upgrade((cell % size) + 0.5, Math.floor(cell / size) + 0.5);
+      return;
+    }
+    if (grown >= GROWN_MOST || Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF) return;
+    const kind = (dice - TREE_CHANCE) / (1 - TREE_CHANCE) < LONG_GRASS_SHARE ? LONG_GRASS : SHRUB;
+    let crowded = false;
+    flowers.query(x, y, GROWN_SPACING, () => (crowded = true));
+    if (crowded || !fits(x, y, PLANT_SPREAD[kind]) || add(x, y, 0, kind) < 0) return;
+    grown += 1;
+  }
+
+  // A full-grown shrub of the green's own within a cell of (x, y) grows up into a young tree, if a tree has the room.
+  function upgrade(x: number, y: number): void {
+    let shrub = -1;
+    flowers.query(x, y, 1, (plant) => {
+      if (flowerKind[plant] === SHRUB && flowerSown[plant] === 0 && flowerGrowth[plant] === 1) shrub = plant;
+    });
+    if (shrub < 0) return;
+    const [sx, sy] = [flowerX[shrub]!, flowerY[shrub]!];
+    let room = true;
+    flowers.query(sx, sy, PLANT_SPREAD[TREE] * 2, (plant) => {
+      if (plant !== shrub && Math.hypot(flowerX[plant]! - sx, flowerY[plant]! - sy) < PLANT_SPREAD[TREE] + PLANT_SPREAD[flowerKind[plant] as PlantKind]) room = false;
+    });
+    if (!room) return;
+    flowerKind[shrub] = TREE;
+    flowerGrowth[shrub] = BUD_AT;
+    [trees, grown] = [trees + 1, grown - 1];
+    changes += 1;
+  }
+
   function harmed(flower: number): boolean {
     return flowerHarm[flower] !== HEALTHY;
   }
 
-  // A seed takes at (x, y) only on the land, on comfortable, free ground with enough water, and greens the ground round
-  // it.
+  // A seed takes at (x, y) only on the land, on comfortable, free green ground with enough water, and greens the ground
+  // round it.
   function sprout(x: number, y: number): void {
     if (wild >= WILD_MOST || Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF || !onMeadow(x, y)) return;
     const cell = cellAt(x, y);
-    if (water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
+    if (ground[cell]! < GREEN_GROUND || water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
     let crowded = false;
     flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
     if (crowded || !fits(x, y, PLANT_SPREAD[FLOWER]) || add(x, y, 0, FLOWER) < 0) return;
@@ -508,14 +604,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     });
   }
 
-  function plant(x: number, y: number, kind?: PlantKind): number {
-    const chosen = kind ?? nextKind;
-    if (!onMeadow(x, y)) return -1;
-    const spot = room(x, y, PLANT_SPREAD[chosen]);
-    if (spot === undefined) return -1;
-    const flower = add(spot.x, spot.y, 1, chosen);
-    if (flower >= 0 && kind === undefined) nextKind = drawKind();
-    return flower;
+  function plant(x: number, y: number, kind: PlantKind = FLOWER, onGreen = false): number {
+    if (!onMeadow(x, y) || (onGreen && ground[cellAt(x, y)]! < GREEN_GROUND)) return -1;
+    const spot = room(x, y, PLANT_SPREAD[kind]);
+    if (spot === undefined || (onGreen && ground[cellAt(spot.x, spot.y)]! < GREEN_GROUND)) return -1;
+    return add(spot.x, spot.y, 1, kind);
   }
 
   function add(x: number, y: number, sown: number, kind: PlantKind): number {
@@ -618,9 +711,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     get changes() {
       return changes;
     },
-    get nextKind() {
-      return nextKind;
-    },
     fits,
     room,
     startWeather(chosen) {
@@ -635,13 +725,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const cell = cellAt(x, y);
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - amount);
     },
-    green(x, y) {
-      disc(x, y, GREEN_RADIUS, (cell, share) => {
-        const away = (1 - share) * 2 * GREEN_RADIUS;
-        ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
-        grass[cell] = Math.max(grass[cell]!, capacity(cell));
-      });
-    },
+    green,
     makeWater,
     standStill(things) {
       still = [...things];
@@ -651,7 +735,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       const shore = nearestShore(waters, x, y);
       return shore === undefined ? undefined : { x: shore.x, y: shore.y, distance: shore.distance };
     },
-    plant,
+    plant: (x, y, kind) => plant(x, y, kind),
+    plantFlower: (x, y) => plant(x, y, FLOWER, true),
+    lushFor,
     crowdIn: (x, y, kind) => add(x, y, 0, kind),
     stage,
     harm: (flower) => flowerHarm[flower] as Harm,
@@ -693,6 +779,11 @@ function dirtCells(size: number): Float32Array {
   }
   dirtBySize.set(size, dirt);
   return dirt;
+}
+
+function smooth(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
 }
 
 // How well a level suits growth: 1 at the ideal, falling away to 0 a span either side.

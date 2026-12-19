@@ -22,22 +22,21 @@ function evenGround(water: number, ground: number): Meadow {
   return meadow;
 }
 
-test("ADR-0032 the living ground: a fresh forest's ground is green with brown dirt patches, where the dirt lies", () => {
-  assert.ok(DIRT_GROUND <= BROWNING, "a dirt patch's grass is no more than browning ground's");
+test("ADR-0032 the living ground: a fresh forest's dirt patches are brown, even in its green, and starting over brings it back", () => {
+  assert.ok(DIRT_GROUND <= BROWNING, "dirt's grass is no more than browning ground's");
   const meadow = createMeadow({ seed: 7 });
   const half = meadow.size / 2;
-  let [dirt, green] = [0, 0];
+  let dirt = 0;
   for (let y = 0; y < meadow.size; y += 1) {
     for (let x = 0; x < meadow.size; x += 1) {
       const ground = meadow.ground[y * meadow.size + x]!;
       assert.ok(ground >= 0 && ground <= 1);
       const patch = dirtAt(x + 0.5 - half, y + 0.5 - half);
-      if (patch > 0.9) assert.ok(ground <= DIRT_GROUND + 0.02, `a dirt patch is brownish, not green (${ground.toFixed(2)})`), (dirt += 1);
-      if (ground > 0.9) green += 1;
+      if (patch > 0.9 && Math.hypot(x + 0.5 - half, y + 0.5 - half) > GREEN_RADIUS) assert.ok(ground < BROWNING / 2, `a dirt patch is brown, not green (${ground.toFixed(2)})`), (dirt += 1);
     }
   }
-  assert.ok(dirt > 20, `several cells of dirt (${dirt})`);
-  assert.ok(green > meadow.grass.length / 2, `most of the forest is green (${green} of ${meadow.grass.length})`);
+  assert.ok(dirt > 20, `several cells of dirt patch (${dirt})`);
+  assert.equal(meadow.ground[half * meadow.size + half], 1, "and she starts on green");
   const fresh = createMeadow({ seed: 7 });
   run(meadow, MINUTE);
   meadow.reset(7);
@@ -72,7 +71,7 @@ test("ADR-0008 without rain or water the ground fades to brown very, very slowly
   run(dry, 4 * MINUTE);
   assert.ok(dry.ground[0]! < 0.2, `a corner left dry for six minutes has gone brown (${dry.ground[0]!.toFixed(3)})`);
 
-  // Drier ground fades faster; ground with water enough holds its green; wet ground greens again by itself.
+  // Drier ground fades faster; ground with water enough holds its green; wet ground greens from the green beside it.
   const drier = evenGround(0.1, 1);
   const middling = evenGround((GROUND_DRY + 0.25) / 2, 1);
   run(drier, 2 * MINUTE);
@@ -84,9 +83,12 @@ test("ADR-0008 without rain or water the ground fades to brown very, very slowly
   const held = evenGround((GROUND_DRY + GROUND_WET) / 2, 0.4);
   run(held, 10 * MINUTE);
   assert.ok(Math.abs(held.ground[0]! - 0.4) < 1e-6, "and part-brown ground there stays as it is");
-  const wet = evenGround(GROUND_WET + 0.15, 0);
+  const wet = evenGround(GROUND_WET + 0.15, 0.5);
   run(wet, 5 * MINUTE);
-  assert.ok(wet.ground[0]! > 0.5, `wet ground greens again by itself (${wet.ground[0]!.toFixed(2)})`);
+  assert.ok(wet.ground[0]! > 0.9, `part-brown wet ground greens again (${wet.ground[0]!.toFixed(2)})`);
+  const bare = evenGround(GROUND_WET + 0.15, 0);
+  run(bare, 5 * MINUTE);
+  assert.equal(bare.ground[0], 0, "but wet dirt with no green beside it stays dirt");
 });
 
 test("ADR-0008 rain keeps the ground green: kept up, it greens what the dry had browned", () => {

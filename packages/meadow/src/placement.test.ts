@@ -76,13 +76,9 @@ test("a sapling's footprint is the tree it grows into: nothing goes in so close 
   assert.ok(apart >= PLANT_SPREAD[TREE] + PLANT_SPREAD[FLOWER] - 1e-4, `the flower went in clear of the full-grown tree (${apart.toFixed(2)})`);
 });
 
-test("the kind her next tap plants is known before the spirit gets there, so it can make for the free ground that kind needs", () => {
+test("among her plants there is still room for a tree beside them, and none right on one of them", () => {
   const meadow = comfortable(5);
-  for (let k = 0; k < 12; k += 1) {
-    const kind = meadow.nextKind;
-    const plant = meadow.plant(14 + (k % 4) * 3, 14 + Math.floor(k / 4) * 3);
-    assert.equal(meadow.flowerKind[plant], kind);
-  }
+  for (let k = 0; k < 12; k += 1) meadow.plant(14 + (k % 4) * 3, 14 + Math.floor(k / 4) * 3);
   const spot = meadow.room(14, 14, PLANT_SPREAD[TREE]);
   assert.ok(spot !== undefined && meadow.fits(spot.x, spot.y, PLANT_SPREAD[TREE]), "room for a tree beside the plants");
   assert.equal(meadow.fits(14, 14, PLANT_SPREAD[FLOWER]), false, "and none right on one of them");

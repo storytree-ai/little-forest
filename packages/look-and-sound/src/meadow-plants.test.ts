@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
-import { createMeadow, DROWNING, FLOWER, MEADOW_SIZE, PLANT_KINDS, PLANT_SPREAD, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
+import { createMeadow, DROWNING, FLOWER, LONG_GRASS, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
@@ -23,6 +23,9 @@ function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale:
   // Read off the matrix's columns: decompose reports a tuft drawn at no size at all as full size.
   return { position, scale: scale.setFromMatrixScale(matrix) };
 }
+
+// The kinds the art factory draws: a flower, a shrub and a tree.
+const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
 
 // The meadow's plants drawn with the code-drawn placeholders, or with the art factory's flower, shrub and tree.
 async function drawn(meadow: Meadow, art = false): Promise<MeadowPlants> {
@@ -46,6 +49,7 @@ function plantAt(plants: MeadowPlants, flower: number): { position: Vector3; sca
 
 test("2.1 grass tufts draw as one instanced mesh, a tuft per cell, taller where the grass is lusher", async () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = 0.08 + (0.9 * cell) / meadow.grass.length;
@@ -82,7 +86,7 @@ test("ADR-0032 D3 each kind she plants is drawn from the art factory's own asset
   }
   const drawnCount = plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0);
   assert.equal(drawnCount, planted.length, "each drawn once");
-  assert.ok(plants.meshes.every((mesh) => plants.growing.children.includes(mesh)) && plants.meshes.length <= 12, `one instanced mesh per kind and stage (${plants.meshes.length})`);
+  assert.ok(plants.meshes.every((mesh) => plants.growing.children.includes(mesh)) && plants.meshes.length <= 15, `one instanced mesh per kind and stage (${plants.meshes.length})`);
 });
 
 test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up through its stages to full size, never jumping", async () => {
@@ -114,6 +118,27 @@ test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up t
   const [flower, shrub, tree] = full;
   assert.ok(flower! > 0.5, `a flower in bloom stands well above the grass, bigger than the old little daisy's head (${flower!.toFixed(2)} cells)`);
   assert.ok(flower! < shrub! && shrub! < tree!, `a shrub grows taller than a flower, a tree tallest (${full.map((h) => h.toFixed(2))})`);
+});
+
+test("ADR-0038 D3 long grass grows in sight, low beside a shrub, each clump turned and sized its own way", async () => {
+  const meadow = createMeadow({ seed: 2, size: 24 });
+  const clumps = [meadow.plant(4.5, 4.5, LONG_GRASS), meadow.plant(10.5, 4.5, LONG_GRASS)];
+  const shrub = meadow.plant(16.5, 4.5, SHRUB);
+  for (const plant of [...clumps, shrub]) meadow.flowerGrowth[plant] = 1;
+  const drawing = await drawn(meadow, true);
+  const heightOf = (plant: number): number => {
+    const { mesh, index } = drawing.drawnAt(plant);
+    mesh.geometry.computeBoundingBox();
+    return placed(mesh, index).scale.y * mesh.geometry.boundingBox!.max.y;
+  };
+  assert.equal(drawing.drawnAt(clumps[0]!).mesh.name, "long-grass/long");
+  const [a, b] = clumps.map(heightOf);
+  assert.ok(a! > 0.3 && a! < heightOf(shrub), `long grass stands over the tufts, under a shrub (${a!.toFixed(2)} against ${heightOf(shrub).toFixed(2)})`);
+  assert.notEqual(a, b, "no two clumps alike");
+  meadow.flowerGrowth[clumps[0]!] = 0;
+  drawing.update(meadow);
+  assert.equal(drawing.drawnAt(clumps[0]!).mesh.name, "long-grass/short");
+  assert.ok(heightOf(clumps[0]!) < a!, "and it comes up small");
 });
 
 test("ADR-0038 D3 a grown tree stands clearly smaller than the pines, a grown shrub smaller than it was, each on a footprint its size", async () => {
@@ -254,6 +279,8 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
 
 test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the grass between", async () => {
   const meadow = createMeadow({ seed: 2 });
+  // Green, short of hiding the patches.
+  meadow.ground.fill(0.85);
   const plants = await drawn(meadow);
   let [onDirt, onGrass] = [0, 0];
   for (let cell = 0; cell < meadow.grass.length; cell += 1) {
@@ -261,7 +288,7 @@ test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the gr
     if (islandEdge(position.x, position.z) > -1) continue;
     const bare = bareAt(position.x, position.z);
     if (bare > 0.5) (onDirt += 1), assert.equal(scale.y, 0, `no tuft on the dirt at ${position.x.toFixed(1)}, ${position.z.toFixed(1)}`);
-    if (bare < 0.05 && meadow.ground[cell]! > 0.9) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the green ground");
+    if (bare < 0.05 && meadow.ground[cell]! >= 0.85) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the green ground");
   }
   assert.ok(onDirt > 20 && onGrass > 500, `dirt (${onDirt}) and grass (${onGrass}) both`);
 });
@@ -286,6 +313,7 @@ test("ADR-0032 grass tufts grow on the ground she greens and go as it browns", a
 
 test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks", async () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.ground.fill(1);
   // Two cells of grass, off the dirt patches: one under a puddle and one not.
   const grassy = Array.from(meadow.grass, (_, cell) => cell).filter((cell) => bareAt((cell % 8) + 0.5 - 4, Math.floor(cell / 8) + 0.5 - 4) === 0);
   const [wet, dry] = [grassy[0]!, grassy.at(-1)!];
