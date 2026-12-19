@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Raycaster, Texture, Vector3 } from "three";
 
 import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
-import { createMeadow, glade } from "@little-forest/meadow/meadow";
+import { createMeadow, glade, PLANT_SPREAD, type PlantKind } from "@little-forest/meadow/meadow";
 
 import type { Flattened } from "../art/flatten/checks.ts";
 import { FLY_HEIGHT } from "./bees.ts";
@@ -13,7 +13,7 @@ import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { loadProxies, SHAPE_LAYER, type FlatSources } from "./flattened.ts";
 import { islandEdge } from "./island.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildScenery, PIECES, SCENERY_KINDS, type SceneryPiece, sceneryPieces } from "./scenery.ts";
+import { buildScenery, footprint, PIECES, SCENERY_KINDS, type SceneryPiece, sceneryPieces } from "./scenery.ts";
 
 const SIZE = 48;
 const folder = new URL("../art/flattened/", import.meta.url);
@@ -64,9 +64,27 @@ test("the scenery stands on the land, off her planting cells, off the way to the
     assert.ok(!(piece.x < gap.x + 1 && piece.x > gap.outsideX - 3 && Math.abs(piece.y - gap.y) < GAP_WIDTH / 2 + 0.5), `${where} keeps off the way to the gap`);
     assert.ok(Math.hypot(piece.x - EMBLEM_AT.x, piece.y - EMBLEM_AT.y) > CROWN_RADIUS + 0.5, `${where} stands clear of the emblem tree`);
   }
-  // Out of the glade a tap plants where it lands, as it always has: on scenery that is forgiven, and nothing breaks.
+});
+
+test("no scenery piece stands inside another, and a tap on one plants on the free ground beside it, never in it", () => {
+  const pieces = sceneryPieces(SIZE);
+  const problems: string[] = [];
+  pieces.forEach((a, k) => {
+    for (const b of pieces.slice(k + 1)) {
+      const apart = Math.hypot(a.x - b.x, a.y - b.y);
+      if (apart < footprint(a).radius + footprint(b).radius) problems.push(`a ${a.kind} and a ${b.kind} at (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) overlap`);
+    }
+  });
+  assert.deepEqual(problems, []);
+  for (const piece of pieces) assert.equal(footprint(piece).solid, piece.kind !== "fern", `the animals go round a ${piece.kind}${piece.kind === "fern" ? ", not a fern" : ""}`);
   const meadow = createMeadow({ seed: 3 });
-  for (const piece of sceneryPieces(SIZE)) assert.ok(meadow.plant(piece.x, piece.y) >= 0, `a seed goes in at the ${piece.kind}`);
+  meadow.standStill(pieces.map(footprint));
+  for (const piece of pieces) {
+    const plant = meadow.plant(piece.x, piece.y);
+    assert.ok(plant >= 0, `a seed goes in by the ${piece.kind}`);
+    const apart = Math.hypot(meadow.flowerX[plant]! - piece.x, meadow.flowerY[plant]! - piece.y);
+    assert.ok(apart >= footprint(piece).radius + PLANT_SPREAD[meadow.flowerKind[plant] as PlantKind] - 1e-4, `and not in the ${piece.kind}`);
+  }
 });
 
 test("ADR-0032 D1 a fresh forest: trees stand in groves on every side of the glade, and run on past every edge of her screen", () => {

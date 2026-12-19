@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { TICK_HZ } from "@little-forest/meadow/clock";
+import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { waterDistance } from "@little-forest/meadow/water";
+
+import { forestGap } from "./gap.ts";
+import { createRabbits, GRAZING, LEAVING, type Rabbits } from "./rabbits.ts";
+import { createWays } from "./ways.ts";
+
+// Going round things (Mick's voice note, 2026-12-17: "I can see the rabbits running into things and walking through
+// things"): a rabbit goes round every solid thing, the forest's trees, rocks, logs and bushes, the shrubs and trees she
+// planted, and her ponds and rivers, never through one. Flowers and ferns are low and soft: a rabbit may pass among them.
+
+const MINUTE = 60 * TICK_HZ;
+
+function lushMeadow(seed = 7): Meadow {
+  const meadow = createMeadow({ seed });
+  meadow.ground.fill(1);
+  meadow.water.fill(0.55);
+  meadow.restWater.fill(0.55);
+  meadow.sun.fill(0.6);
+  for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  return meadow;
+}
+
+// The solid thing a point stands inside, written out, or undefined.
+function inside(meadow: Meadow, x: number, y: number): string | undefined {
+  for (const thing of meadow.still) {
+    if (thing.solid !== false && Math.hypot(thing.x - x, thing.y - y) < thing.radius) return `a still thing at (${thing.x}, ${thing.y})`;
+  }
+  for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
+    const kind = meadow.flowerKind[plant] as PlantKind;
+    if (kind === FLOWER) continue;
+    if (Math.hypot(meadow.flowerX[plant]! - x, meadow.flowerY[plant]! - y) < PLANT_SPREAD[kind]) return `a ${kind === TREE ? "tree" : "shrub"} at (${meadow.flowerX[plant]!.toFixed(2)}, ${meadow.flowerY[plant]!.toFixed(2)})`;
+  }
+  if (meadow.waters.length > 0 && waterDistance(meadow.waters, x, y) < 0) return "the water";
+  return undefined;
+}
+
+// A busy forest: rocks and a log on the way in from the gap, trees and shrubs she planted all over the glade, a pond in
+// its middle and a river off it.
+function busyForest(): Meadow {
+  const meadow = lushMeadow();
+  const gap = forestGap(meadow.size);
+  const { min, max } = meadow.glade;
+  meadow.standStill([
+    { x: gap.x + 1.6, y: gap.y, radius: 0.5 },
+    { x: gap.x - 1, y: gap.y + 0.5, radius: 0.4 },
+    { x: min + 3, y: min + 1.5, radius: 0.55 },
+    { x: min + 2, y: gap.y + 1.2, radius: 0.35, solid: false },
+  ]);
+  const middle = (min + max) / 2;
+  assert.equal(meadow.makeWater(middle, middle), "pond");
+  assert.equal(meadow.makeWater(middle + 3, middle + 2), "river");
+  for (let k = 0; k < 16; k += 1) {
+    const kind = k % 2 === 0 ? TREE : SHRUB;
+    meadow.plant(min + 1 + (k % 4) * 2.6, min + 1 + Math.floor(k / 4) * 2.6, kind);
+  }
+  for (const cell of meadow.grass.keys()) meadow.grass[cell] = meadow.capacity(cell);
+  return meadow;
+}
+
+function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): { problems: string[]; travelled: number } {
+  const problems: string[] = [];
+  let travelled = 0;
+  for (let tick = 0; tick < ticks; tick += 1) {
+    meadow.tick();
+    if (hold !== undefined) meadow.grass.fill(hold);
+    rabbits.tick();
+    for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+      travelled += Math.hypot(rabbits.x[rabbit]! - rabbits.lastX[rabbit]!, rabbits.y[rabbit]! - rabbits.lastY[rabbit]!);
+      const hit = inside(meadow, rabbits.x[rabbit]!, rabbits.y[rabbit]!);
+      if (hit !== undefined) problems.push(`tick ${tick}: rabbit ${rabbits.id[rabbit]} at (${rabbits.x[rabbit]!.toFixed(2)}, ${rabbits.y[rabbit]!.toFixed(2)}) is inside ${hit}`);
+    }
+  }
+  return { problems: problems.slice(0, 10), travelled };
+}
+
+test("in a busy forest no rabbit ever walks through a solid thing: in by the gap, grazing all over, and out again", () => {
+  const meadow = busyForest();
+  const rabbits = createRabbits(meadow, { seed: 3 });
+  // In they come, and graze among it all for minutes.
+  const grazing = watch(meadow, rabbits, 4 * MINUTE);
+  assert.ok(rabbits.count >= 4, `rabbits came (${rabbits.count})`);
+  assert.ok(grazing.travelled > 100, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
+  assert.deepEqual(grazing.problems, []);
+  // The grass fails: they go hungry and leave by the gap, round it all again.
+  const leaving = watch(meadow, rabbits, 5 * MINUTE, 0.1);
+  assert.equal(rabbits.count, 0, "every rabbit left");
+  assert.deepEqual(leaving.problems, []);
+});
+
+test("a rabbit making for grass beyond a tree goes round it, not through", () => {
+  const meadow = lushMeadow();
+  const { min } = meadow.glade;
+  const row = min + 5.5;
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  const rabbit = rabbits.crowdIn(min + 2.5, row);
+  meadow.plant(min + 4, row, TREE);
+  // Only the grass beyond the tree is worth having (the meadow held still, so it stays so).
+  meadow.grass.fill(0.4);
+  const beyond = (min + 5) * meadow.size + min + 5;
+  meadow.grass[beyond] = 0.95;
+  let aside = 0;
+  let there = false;
+  for (let tick = 0; tick < 5 * TICK_HZ && !there; tick += 1) {
+    rabbits.tick();
+    assert.equal(inside(meadow, rabbits.x[rabbit]!, rabbits.y[rabbit]!), undefined, `tick ${tick}`);
+    aside = Math.max(aside, Math.abs(rabbits.y[rabbit]! - row));
+    there = rabbits.target[rabbit] === beyond && rabbits.munching[rabbit] === 1;
+  }
+  assert.ok(there, "it got to the grass beyond");
+  assert.ok(aside > PLANT_SPREAD[TREE], `stepping aside round the tree on the way (${aside.toFixed(2)} cells)`);
+});
+
+test("water she makes where a rabbit sits: it hops straight out, and never back in", () => {
+  const meadow = lushMeadow();
+  const { min, max } = meadow.glade;
+  const middle = (min + max) / 2;
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  rabbits.crowdIn(middle, middle);
+  assert.equal(meadow.makeWater(middle, middle), "pond");
+  let out = -1;
+  for (let tick = 0; tick < 2 * MINUTE; tick += 1) {
+    meadow.tick();
+    rabbits.tick();
+    const wet = inside(meadow, rabbits.x[0]!, rabbits.y[0]!) !== undefined;
+    if (!wet && out < 0) out = tick;
+    if (out >= 0) assert.ok(!wet, `back in the water at tick ${tick}`);
+  }
+  assert.ok(out >= 0 && out < 3 * TICK_HZ, `it was out in a moment (${out} ticks)`);
+  assert.notEqual(rabbits.state[0], LEAVING);
+});
+
+test("through cluttered ground every way found is clear all along, and the search always ends, quickly", { timeout: 20_000 }, () => {
+  const meadow = lushMeadow();
+  let seed = 5;
+  const next = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  meadow.standStill(Array.from({ length: 160 }, () => ({ x: 14 + next() * 20, y: 14 + next() * 20, radius: 0.3 + next() * 0.5 })));
+  for (let k = 0; k < 4; k += 1) meadow.makeWater(16 + next() * 16, 16 + next() * 16);
+  const ways = createWays(meadow);
+  let found = 0;
+  const started = performance.now();
+  for (let k = 0; k < 300; k += 1) {
+    const [x, y, tx, ty] = [14 + next() * 20, 14 + next() * 20, 14 + next() * 20, 14 + next() * 20];
+    const start = ways.nearestOpen(x, y)!;
+    const way = ways.way(start.x, start.y, tx, ty);
+    if (way === undefined) continue;
+    found += 1;
+    let [ax, ay] = [start.x, start.y];
+    for (let p = 0; p + 1 < way.length; p += 2) {
+      const [bx, by] = [way[p]!, way[p + 1]!];
+      const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.02);
+      for (let s = 0; s <= steps; s += 1) {
+        const hit = inside(meadow, ax + ((bx - ax) * s) / (steps || 1), ay + ((by - ay) * s) / (steps || 1));
+        assert.equal(hit, undefined, `way ${k} runs through ${hit}`);
+      }
+      [ax, ay] = [bx, by];
+    }
+  }
+  const elapsed = performance.now() - started;
+  assert.ok(found > 150, `most places can be reached (${found} of 300)`);
+  assert.ok(elapsed < 3000, `300 ways in ${elapsed.toFixed(0)} ms`);
+});

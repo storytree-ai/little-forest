@@ -22,8 +22,9 @@ export const RIVER_RADIUS = 0.55;
 export const RIVER_REACH = 7;
 export const MEANDER = 0.5;
 const RIVER_STEP = 0.5;
-// Water keeps this clear of anything she planted, beyond its own edge: a pond shrinks to keep it clear, down to
-// POND_LEAST, and a river stops short; with no room, there is no water.
+// Water keeps clear of every footprint (a plant's, full grown, or a still thing's), and at least this clear of where
+// any stands, beyond its own edge: a pond shrinks to keep it clear, down to POND_LEAST, and a river stops short; with no
+// room, there is no water.
 export const PLANT_CLEAR = 0.45;
 export const POND_LEAST = 0.7;
 const RIVER_LEAST = 1;
@@ -65,15 +66,21 @@ export function nearestShore(waters: readonly WaterBody[], x: number, y: number)
   return found;
 }
 
-// A pond at (x, y), shrunk to keep clear of the plants at `plants` (x and y in turn); undefined with no room for one.
+// How far water keeps clear of a footprint this wide.
+function clearOf(radius: number): number {
+  return Math.max(PLANT_CLEAR, radius);
+}
+
+// A pond at (x, y), shrunk to keep clear of the footprints at `plants` (x, y and radius in turn); undefined with no
+// room for one.
 export function pond(x: number, y: number, plants: readonly number[]): WaterBody | undefined {
   let radius = POND_RADIUS;
-  for (let k = 0; k + 1 < plants.length; k += 2) radius = Math.min(radius, Math.hypot(plants[k]! - x, plants[k + 1]! - y) - PLANT_CLEAR);
+  for (let k = 0; k + 2 < plants.length; k += 3) radius = Math.min(radius, Math.hypot(plants[k]! - x, plants[k + 1]! - y) - clearOf(plants[k + 2]!));
   return radius < POND_LEAST ? undefined : { points: [x, y], radius };
 }
 
 // A river from the body `from` to (x, y): rising just inside that water, meandering gently, and stopping short of any
-// plant in its way; undefined if too short to be a river.
+// footprint in its way (x, y and radius in turn); undefined if too short to be a river.
 export function river(from: WaterBody, x: number, y: number, plants: readonly number[]): WaterBody | undefined {
   const on = nearestOnCourse(from, x, y);
   const into = Math.max(0, from.radius - RIVER_RADIUS);
@@ -90,7 +97,7 @@ export function river(from: WaterBody, x: number, y: number, plants: readonly nu
     const off = MEANDER * Math.sin(Math.PI * t * bends) * Math.sin(Math.PI * t);
     const [px, py] = [sx + (x - sx) * t + nx * off, sy + (y - sy) * t + ny * off];
     let clear = true;
-    for (let k = 0; k + 1 < plants.length; k += 2) if (Math.hypot(plants[k]! - px, plants[k + 1]! - py) < RIVER_RADIUS + PLANT_CLEAR) clear = false;
+    for (let k = 0; k + 2 < plants.length; k += 3) if (Math.hypot(plants[k]! - px, plants[k + 1]! - py) < RIVER_RADIUS + clearOf(plants[k + 2]!)) clear = false;
     if (!clear) break;
     points.push(px, py);
   }

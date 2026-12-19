@@ -309,3 +309,23 @@ test("a water tap on what she planted makes no water over it, and loses nothing"
   assert.equal(h.meadow.flowerCount, 1);
   for (const body of h.meadow.waters) assert.ok(Math.hypot(body.points[0]! - h.meadow.flowerX[0]!, body.points[1]! - h.meadow.flowerY[0]!) > body.radius, "no water over her plant");
 });
+
+test("a tap on a rock or on her pond: the spirit runs to the nearest free ground beside it and plants there", () => {
+  const meadow = createMeadow({ seed: 3 });
+  meadow.standStill([{ x: 20, y: 20, radius: 0.5 }]);
+  const spirit = createSpirit(14, 14);
+  const play = createPlay(meadow, spirit, () => {});
+  const kind = meadow.nextKind;
+  play.tap({ x: 20, y: 20, flower: -1 });
+  for (let frame = 0; frame < 6 * 60; frame += 1) spirit.step(1 / 60);
+  assert.equal(meadow.flowerCount, 1, "the seed went in");
+  assert.equal(meadow.flowerKind[0], kind);
+  const [px, py] = [meadow.flowerX[0]!, meadow.flowerY[0]!];
+  assert.ok(Math.hypot(px - 20, py - 20) >= 0.5 + PLANT_SPREAD[kind] - 1e-4, "beside the rock, not in it");
+  assert.ok(Math.hypot(spirit.x - px, spirit.y - py) < 0.05, "where the spirit knelt");
+  assert.equal(meadow.makeWater(28, 28), "pond");
+  play.tap({ x: 28, y: 28, flower: -1 });
+  for (let frame = 0; frame < 8 * 60; frame += 1) spirit.step(1 / 60);
+  assert.equal(meadow.flowerCount, 2);
+  assert.ok(Math.hypot(meadow.flowerX[1]! - 28, meadow.flowerY[1]! - 28) >= POND_RADIUS, "on the shore");
+});

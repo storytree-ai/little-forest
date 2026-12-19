@@ -4,12 +4,13 @@ import type { Aim } from "./aim.ts";
 import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
 
 // What a tap on the forest does: the spirit runs there and greens the ground (ADR-0032), and, on free ground, plays its
-// planting gesture and plants what the meadow chooses at random, a flower, a shrub or a sapling (ADR-0032 D3);
-// on something she planted it makes it react (a wiggle), never plants over it. After the water control, her next tap
-// has the spirit make water there instead: a pond, or a river from water she made nearby (water.ts), never over
-// anything she planted; the tap after plants again. Rain and sun are not the spirit's: they are the whole forest's weather,
-// from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The system
-// (grazing, drowning, drought) may still harm her plants.
+// planting gesture and plants what the meadow chooses at random, a flower, a shrub or a sapling (ADR-0032 D3); on
+// something she planted it makes it react (a wiggle), never plants over it; on a still thing or the water, it plants on
+// the nearest free ground beside it. After the water control, her next tap has the spirit make water there instead: a
+// pond, or a river from water she made nearby (water.ts), never over anything she planted; the tap after plants again.
+// Rain and sun are not the spirit's: they are the whole forest's weather, from the weather controls. No tap of hers
+// removes or replaces anything: there is nothing here that can. The system (grazing, drowning, drought) may still harm
+// her plants.
 
 // A seed goes in only where no plant stands this close, in cells, nor inside a shrub's or tree's spread.
 export const FREE_RADIUS = 0.5;
@@ -68,17 +69,21 @@ export function createPlay(
         });
         return;
       }
+      // On free ground the spirit plants where she tapped; where her tap lands on something (a rock, a log, the water,
+      // the footprint another plant will grow to fill) it makes for the nearest free ground the plant needs.
+      const on = standing(x, y) >= 0;
+      const spot = on ? { x, y } : (meadow.room(x, y, PLANT_SPREAD[meadow.nextKind]) ?? { x, y });
       spirit.goTo(
-        x,
-        y,
+        spot.x,
+        spot.y,
         () => {
-          meadow.green(x, y);
-          const there = standing(x, y);
+          meadow.green(spot.x, spot.y);
+          const there = standing(spot.x, spot.y);
           if (there >= 0) return react(there);
-          const seed = meadow.plant(x, y);
+          const seed = meadow.plant(spot.x, spot.y);
           if (seed >= 0) planted(seed);
         },
-        standing(x, y) >= 0 ? 0 : PLANT_SECONDS,
+        on ? 0 : PLANT_SECONDS,
       );
     },
   };

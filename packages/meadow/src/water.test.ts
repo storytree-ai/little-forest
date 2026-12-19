@@ -70,7 +70,8 @@ test("water never covers anything she planted: a pond shrinks to keep clear of a
   assert.equal(meadow.makeWater(10, 17), "river");
   assert.ok(waterDistance(meadow.waters, 10, 14.5) > 0.3, "the river stopped short of the plant in its way");
   assert.equal(meadow.flowerCount, flowers + 1, "and no plant is lost");
-  assert.equal(meadow.plant(10, 10.5), -1, "nothing is planted in open water");
+  const ashore = meadow.plant(10, 10.5);
+  assert.ok(waterDistance(meadow.waters, meadow.flowerX[ashore]!, meadow.flowerY[ashore]!) > 0, "nothing is planted in open water: a tap on it plants on the shore");
 });
 
 test("open water keeps the ground round it green: the fade stops near it, while a dry corner browns", () => {
@@ -132,7 +133,7 @@ test(`she can make up to ${WATERS_MOST} ponds and rivers; past that, a tap makes
 
 test("water keeps clear of the forest's still things too (its trees, rocks and logs), and they stay through a start-over", () => {
   const meadow = dryForest();
-  meadow.standStill([12, 10.5]);
+  meadow.standStill([{ x: 12, y: 10.5, radius: 0.3 }]);
   assert.equal(meadow.makeWater(10.5, 10.5), "pond");
   assert.ok(waterDistance(meadow.waters, 12, 10.5) > 0.3, "the pond shrank clear of the rock");
   assert.equal(meadow.makeWater(12, 10.6), undefined, "a tap right on it makes no water");

@@ -1,5 +1,5 @@
 import { forestGap, GAP_WIDTH } from "@little-forest/animals/gap";
-import { glade } from "@little-forest/meadow/meadow";
+import { glade, type Footprint } from "@little-forest/meadow/meadow";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
@@ -75,7 +75,7 @@ const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
   { kind: "boulder", at: [-1.4, 3.4] },
   { kind: "stone-heap", at: [4.6, -1.6] },
   { kind: "boulder", at: [5.6, -2.6] },
-  { kind: "stone-heap", at: [6.3, -2] },
+  { kind: "stone-heap", at: [6.5, -1.9] },
   { kind: "boulder", at: [11.7, 3] },
   { kind: "stone-heap", at: [11.6, 4.6] },
   { kind: "boulder", at: [11.4, 5.9] },
@@ -85,6 +85,17 @@ const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
 // Each kind's size on the island against its flattened picture's (the style sheet's): Mick's pictures' boulders and
 // stone heaps stand bigger beside their pines than the style sheet's pebbles.
 const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
+// Each kind's footprint (meadow.ts) at its size on the island and a scale of 1: the ground under it, where nothing else
+// is set out, planted or made, roughly half its picture's width at the ground. The animals go round all of it but the
+// ferns, which are soft. Pieces stand at up to MOST_SCALE.
+const FOOTPRINT: Record<SceneryKind, number> = { pine: 0.42, boulder: 0.4, "stone-heap": 0.5, log: 0.5, fern: 0.3, bush: 0.5 };
+const MOST_SCALE = 1.15;
+
+// A piece's footprint, by its kind and size.
+export function footprint(piece: SceneryPiece): Footprint {
+  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern" };
+}
+
 // How many of each other low thing is scattered over the land round the glade, at the density of Mick's pictures.
 const SCATTER: [SceneryKind, number][] = [
   ["log", 4],
@@ -108,12 +119,12 @@ export function sceneryPieces(size: number): SceneryPiece[] {
       const reach = pines > 3 ? (k === 0 ? 0 : 0.95 + random() * 0.15) : 0.7 + random() * 0.3;
       const [u, v] = at;
       const [x, y] = [size / 2 + (v + u) * across + Math.cos(angle) * reach, size / 2 + (v - u) * across + Math.sin(angle) * reach];
-      if (fits(size, x, y, 0.6, pieces, 0.9)) pieces.push({ kind: "pine", id: pick("pine"), x, y, scale: 0.85 + random() * 0.3 });
+      if (fits(size, x, y, 0.6, pieces, "pine")) pieces.push({ kind: "pine", id: pick("pine"), x, y, scale: 0.85 + random() * 0.3 });
     }
   }
   for (const { kind, at } of ROCKS) {
     const [x, y] = [min + at[0], min + at[1]];
-    if (fits(size, x, y, 1.1, pieces, 0.85)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
+    if (fits(size, x, y, 1.1, pieces, kind)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
   }
   for (const [kind, count] of SCATTER) {
     let placed = 0;
@@ -122,7 +133,7 @@ export function sceneryPieces(size: number): SceneryPiece[] {
       // and down it with x + y, and a little past its edges, so a piece now and then is cut by one as in a picture.
       const [u, v] = [(random() - 0.5) * 32, -13 + random() * 26];
       const [x, y] = [size / 2 + (v + u) / 2, size / 2 + (v - u) / 2];
-      if (!fits(size, x, y, 1.1, pieces, kind === "fern" ? 0.6 : 0.85)) continue;
+      if (!fits(size, x, y, 1.1, pieces, kind)) continue;
       pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
       placed += 1;
     }
@@ -131,8 +142,8 @@ export function sceneryPieces(size: number): SceneryPiece[] {
 }
 
 // Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, off the way to the
-// gap, out from under the emblem tree, and apart from what already stands.
-function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], apart: number): boolean {
+// gap, out from under the emblem tree, and its footprint, at the most its size can be, clear of what already stands.
+function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], kind: SceneryKind): boolean {
   const { min, max } = glade(size);
   const gap = forestGap(size);
   const half = size / 2;
@@ -140,7 +151,8 @@ function fits(size: number, x: number, y: number, clear: number, pieces: readonl
   if (x > min - clear && x < max + clear && y > min - clear && y < max + clear) return false;
   if (x < gap.x + 1 && x > gap.outsideX - 3 && Math.abs(y - gap.y) < GAP_WIDTH / 2 + 0.6) return false;
   if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) < CROWN_RADIUS + 0.9) return false;
-  return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= apart);
+  const radius = FOOTPRINT[kind] * MOST_SCALE;
+  return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + radius);
 }
 
 // The scenery, drawn from the flattened pieces: one instanced card (and shape) a piece.

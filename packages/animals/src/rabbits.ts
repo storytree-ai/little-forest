@@ -2,14 +2,16 @@ import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestGap } from "./gap.ts";
+import { createWays } from "./ways.ts";
 
 // The rabbits: the meadow's grazing loop. Never placed by her, they hop in through the gap once the glade's grass has
 // been lush for a while, hop to the best grass near them and munch it down (it regrows from its floor, so the roots
 // survive), and more come while there is grass for each. Too many for the grass eat it past what it can regrow (Noy-Meir
 // 1975's tipping point): patches go pale and bare, and when the glade stays bare a rabbit shows its hunger, thin and
 // slow, sniffing at bare ground, then hops out by the gap; one by one they go until the grass comes back. They eat
-// grass, never her flowers, and they never die. Structure of arrays, packed (the last rabbit takes a leaver's place),
-// ticked with the meadow at its fixed rate, seeded.
+// grass, never her flowers, and they never die. Wherever they hop they go round the solid things in the way (ways.ts),
+// never through one. Structure of arrays, packed (the last rabbit takes a leaver's place), ticked with the meadow at
+// its fixed rate, seeded.
 
 // The first rabbit comes once the glade's lushness (its mean grass) has held at ARRIVE_LUSHNESS for ARRIVE_AFTER
 // seconds; another each time it holds that long while there is GRASS_PER_RABBIT of the glade's grass for every rabbit and
@@ -46,6 +48,13 @@ export const GRAZING = 1;
 export const HUNGRY = 2;
 export const LEAVING = 3;
 export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING;
+
+// How far beyond the glade's sides the rabbits' ways run, in cells: out past where they wait beyond the gap.
+const WAYS_BEYOND = 4;
+// How a rabbit's going along its way stands.
+const ARRIVED = 0;
+const MOVING = 1;
+const STUCK = 2;
 
 export interface RabbitsOptions {
   seed?: number;
@@ -114,7 +123,16 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const leg = new Uint8Array(most);
   const spotX = new Float32Array(most);
   const spotY = new Float32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, timer, leg, spotX, spotY];
+  // The way each is following round things: the place it leads to, the meadow's changes it was worked out for, its
+  // points (x and y in turn) and how far along them the rabbit is; and a grass cell it found no way to, passed over.
+  const wayToX = new Float64Array(most);
+  const wayToY = new Float64Array(most);
+  const wayFor = new Int32Array(most).fill(-1);
+  const along = new Int32Array(most);
+  const avoid = new Int32Array(most).fill(-1);
+  const route: number[][] = Array.from({ length: most }, () => []);
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, timer, leg, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
+  const ways = createWays(meadow, { min: meadow.glade.min - WAYS_BEYOND, max: meadow.glade.max + 1 });
   const gap = forestGap(meadow.size);
   const { size } = meadow;
   const { min, max } = meadow.glade;
@@ -149,18 +167,56 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     return false;
   }
 
+  function stillClear(rabbit: number): boolean {
+    const points = route[rabbit]!;
+    let [ax, ay] = [x[rabbit]!, y[rabbit]!];
+    for (let k = along[rabbit]!; k + 1 < points.length; k += 2) {
+      if (!ways.clear(ax, ay, points[k]!, points[k + 1]!)) return false;
+      [ax, ay] = [points[k]!, points[k + 1]!];
+    }
+    return true;
+  }
+
+  // Hops rabbit along its way round things to (tx, ty) at speed: ARRIVED once there, STUCK with no way there.
+  function go(rabbit: number, tx: number, ty: number, speed: number): typeof ARRIVED | typeof MOVING | typeof STUCK {
+    // Where things stand has changed: its way holds while what is left of it is still clear.
+    if (wayFor[rabbit]! >= 0 && wayFor[rabbit] !== meadow.changes && wayToX[rabbit] === tx && wayToY[rabbit] === ty && stillClear(rabbit)) wayFor[rabbit] = meadow.changes;
+    if (wayFor[rabbit] !== meadow.changes || wayToX[rabbit] !== tx || wayToY[rabbit] !== ty) {
+      const found = ways.way(x[rabbit]!, y[rabbit]!, tx, ty);
+      if (found === undefined) {
+        wayFor[rabbit] = -1;
+        hop[rabbit] = 0;
+        return STUCK;
+      }
+      route[rabbit] = found;
+      along[rabbit] = 0;
+      [wayToX[rabbit], wayToY[rabbit], wayFor[rabbit]] = [tx, ty, meadow.changes];
+    }
+    const points = route[rabbit]!;
+    if (along[rabbit]! + 1 >= points.length) return ARRIVED;
+    const hopping = hop[rabbit]!;
+    if (!hopTo(rabbit, points[along[rabbit]!]!, points[along[rabbit]! + 1]!, speed)) return MOVING;
+    along[rabbit] = along[rabbit]! + 2;
+    if (along[rabbit]! + 1 >= points.length) return ARRIVED;
+    // At a bend in its way, its hop carries on.
+    hop[rabbit] = (hopping + TICK_SECONDS / HOP_SECONDS) % 1;
+    return MOVING;
+  }
+
   // The best grass in reach of the rabbit that no other rabbit is at or making for, a little less for being further
   // off; -1 if there is none.
   function bestGrass(rabbit: number, worth: (cell: number) => number): number {
     const cx = Math.floor(x[rabbit]!);
     const cy = Math.floor(y[rabbit]!);
     const last = max - 1 - NEAR_SIDE;
+    // Only grass it can get to, round whatever is in the way.
+    const reached = ways.regionOf(x[rabbit]!, y[rabbit]!);
     let best = -1;
     let bestScore = -Infinity;
     for (let j = Math.max(min, cy - GRAZE_REACH); j <= Math.min(last, cy + GRAZE_REACH); j += 1) {
       for (let i = Math.max(min, cx - GRAZE_REACH); i <= Math.min(last, cx + GRAZE_REACH); i += 1) {
         const cell = j * size + i;
-        if (taken(rabbit, cell)) continue;
+        if (cell === avoid[rabbit] || taken(rabbit, cell) || !ways.open(i + 0.5, j + 0.5) || ways.regionOf(i + 0.5, j + 0.5) !== reached) continue;
         const score = worth(cell) - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!) + random() * 0.01;
         if (score > bestScore) {
           bestScore = score;
@@ -181,6 +237,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     // Somewhere in the middle of the cell, never quite the same spot twice.
     spotX[rabbit] = (cell % size) + 0.3 + random() * 0.4;
     spotY[rabbit] = Math.floor(cell / size) + 0.3 + random() * 0.4;
+    // Never in among a solid thing: then the cell's middle, which is clear.
+    if (cell >= 0 && !ways.open(spotX[rabbit]!, spotY[rabbit]!)) [spotX[rabbit], spotY[rabbit]] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
   }
 
   function arrive(): void {
@@ -202,6 +260,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     hop[rabbit] = 0;
     timer[rabbit] = 0;
     leg[rabbit] = 0;
+    wayFor[rabbit] = -1;
+    avoid[rabbit] = -1;
     return rabbit;
   }
 
@@ -216,6 +276,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   function remove(rabbit: number): void {
     count -= 1;
     for (const column of columns) column[rabbit] = column[count]!;
+    route[rabbit] = route[count]!;
   }
 
   function tick(): void {
@@ -246,7 +307,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       picked[rabbit] = 0;
       switch (state[rabbit]) {
         case ARRIVING:
-          if (hopTo(rabbit, gap.x + 0.5, gap.y, HOP_SPEED)) state[rabbit] = GRAZING;
+          if (go(rabbit, gap.x + 0.5, gap.y, HOP_SPEED) !== MOVING) state[rabbit] = GRAZING;
           break;
         case GRAZING: {
           if (target[rabbit]! < 0) {
@@ -258,7 +319,14 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           const cell = target[rabbit]!;
           if (cell < 0) break;
           if (munching[rabbit] === 0) {
-            if (!hopTo(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED)) break;
+            const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
+            if (went === STUCK) {
+              // No way there, shut in by water or things: it passes that grass over and looks again.
+              avoid[rabbit] = cell;
+              target[rabbit] = -1;
+            }
+            if (went !== ARRIVED) break;
+            avoid[rabbit] = -1;
             munching[rabbit] = 1;
           }
           meadow.graze(spotX[rabbit]!, spotY[rabbit]!, EAT_RATE * TICK_SECONDS);
@@ -283,14 +351,14 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
             leg[rabbit] = 0;
             break;
           }
-          if (target[rabbit]! >= 0) hopTo(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
+          if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
           break;
         }
         case LEAVING:
           // Back to the middle of the gap's mouth inside the edge, through it, and on beyond the forest.
           if (leg[rabbit] === 0) {
-            if (hopTo(rabbit, gap.x + 0.5, gap.y, LEAVE_SPEED)) leg[rabbit] = 1;
-          } else if (hopTo(rabbit, gap.outsideX, gap.outsideY, LEAVE_SPEED)) {
+            if (go(rabbit, gap.x + 0.5, gap.y, LEAVE_SPEED) !== MOVING) leg[rabbit] = 1;
+          } else if (go(rabbit, gap.outsideX, gap.outsideY, LEAVE_SPEED) !== MOVING) {
             remove(rabbit);
           }
           break;

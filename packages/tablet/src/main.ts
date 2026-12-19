@@ -13,14 +13,14 @@ import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
-import { buildEmblemTree, EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
+import { buildEmblemTree, EMBLEM_AT, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
 import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
-import { buildScenery, sceneryPieces } from "@little-forest/look-and-sound/scenery";
+import { buildScenery, footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { createCues, createSoundscape, fetchGameSound, heardAnimals, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock } from "@little-forest/meadow/clock";
@@ -74,8 +74,8 @@ if (!ground) stage.scene.add(figure.group);
 // The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
 // the glade, set out once, so a start-over keeps it. Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
 const scenery = buildScenery(flatSources, MEADOW_SIZE);
-// The water she makes keeps clear of them, and of the emblem tree.
-meadow.standStill([...sceneryPieces(MEADOW_SIZE).flatMap(({ x, y }) => [x, y]), EMBLEM_AT.x, EMBLEM_AT.y]);
+// What she plants and makes keeps clear of their footprints and the emblem tree's, and the rabbits go round them.
+meadow.standStill([...sceneryPieces(MEADOW_SIZE).map(footprint), { x: EMBLEM_AT.x, y: EMBLEM_AT.y, radius: EMBLEM_FOOTPRINT }]);
 const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
 const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
