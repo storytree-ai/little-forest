@@ -97,7 +97,9 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [figure.group, hopping.group, flying.group, emblem.group, plants.growing, plants.mounds]) shadowed(group);
+for (const group of [hopping.group, flying.group, emblem.group, plants.growing, plants.mounds]) shadowed(group);
+// The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
+shadowed(figure.group, false);
 shadowed(plants.tufts, false);
 shadowed(plants.cracks, false);
 // The soft spots under the animals and the spirit, and a hungry rabbit's thought, are drawn marks, not things in the sun.

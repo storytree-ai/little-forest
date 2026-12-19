@@ -1,10 +1,11 @@
 import {
   CircleGeometry,
   ConeGeometry,
+  DoubleSide,
   IcosahedronGeometry,
   type BufferGeometry,
-  type InstancedMesh,
   Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -15,14 +16,15 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import type { ArtKinds } from "./art-kinds.ts";
-import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
+import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import { coloured } from "./shapes.ts";
 
-// The forest spirit as drawn: a thin, almost-2D cartoon shadow of a little girl (ADR-0032 D7), a flat cut-out in the
-// dusky violet spirit-shadow with big white eyes, that stands facing the camera and runs about. Drawn through the art
-// seam in four poses, one shown at a time: "stand", and the run's three frames, played over and over while it moves.
-// Standing, its face (+X) is turned to the camera; running, its flat side is, its +X the way it goes across the
-// screen. Either way it leans back a little, so it reads flat, like a drawing, under the high camera. Planting
+// The forest spirit as drawn: a flat shadow of a little girl (ADR-0032 D7, ADR-0037), her outline in one unlit shade of
+// the dusky violet spirit-shadow, no light, shading or highlight on it, that stands facing the camera and runs about.
+// Its outline comes through the art seam in four poses, one shown at a time: "stand", and the run's three frames,
+// played over and over while it moves. Standing, its face (+X) is turned to the camera; running, its flat side is, its
+// +X the way it goes across the screen. Either way it leans back square to the camera's line of sight, so no
+// thickness shows under the high camera: a drawing on the forest, not a figure in it. Planting
 // (ADR-0032 D3), it kneels in its standing pose: it bows toward the ground in front of it and crouches, patting the
 // seed in with a few quick dips, then stands again.
 export const SPIRIT_KIND = "spirit";
@@ -30,13 +32,18 @@ export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c"] as const;
 export type SpiritPose = (typeof SPIRIT_POSES)[number];
 const RUN: readonly SpiritPose[] = ["run-a", "run-b", "run-c"];
 
+// Its one shade: the palette's spirit-shadow, a dusky violet darker than every green and ground (ADR-0035), kept
+// equal by a test.
+const SHADE = "#4b4378";
+// How much nearer the camera than its feet it is drawn, in cells.
+const FEET_NEARER = 0.3;
 // Its placeholder head's radius and height, in cells.
 const HEAD = 0.17;
 const HEAD_AT = 0.46;
 // Drawn a little larger than its figure, so she finds it at a glance: about a cell tall.
 export const SPIRIT_SCALE = 1.3;
-// How far it leans back from the camera, in radians.
-const LEAN_BACK = (25 * Math.PI) / 180;
+// How far it leans back from the camera, in radians: as high as the camera looks down, so it lies square to its sight.
+const LEAN_BACK = (ELEVATION_DEGREES * Math.PI) / 180;
 // The run's frames a second: a cartoon's few, a stride about every third of a second.
 const RUN_FRAMES = 10;
 // How high each run frame bounces it, in cells: off the ground passing, higher in flight.
@@ -57,10 +64,25 @@ export interface ForestSpirit {
   place(x: number, y: number, seconds: number, running: boolean, planting?: number): void;
 }
 
-export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number): ForestSpirit {
+export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: number): ForestSpirit {
+  // One flat shade for every pose, seen from either side: a shadow has no light on it.
+  const shade = new MeshBasicMaterial({ color: SHADE, side: DoubleSide });
+  // Lying back, its head is over the ground behind it, where a flower there would poke through: drawn at the depth of
+  // its feet (a little nearer the camera, clear of the ground), it sorts like a drawing standing where its feet are.
+  shade.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      vec4 feet = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+      feet.z += ${FEET_NEARER.toFixed(2)};
+      feet = projectionMatrix * feet;
+      gl_Position.z = feet.z / feet.w * gl_Position.w;`,
+    );
+  };
   const poses = Object.fromEntries(
     SPIRIT_POSES.map((pose) => {
-      const mesh = kinds.draw(SPIRIT_KIND, pose, 1, spiritGeometry, ramp);
+      const mesh: InstancedMesh = new InstancedMesh(kinds.geometry(SPIRIT_KIND, pose, spiritGeometry), shade, 1);
+      mesh.userData.fromAsset = kinds.has(SPIRIT_KIND, pose);
       mesh.frustumCulled = false;
       return [pose, mesh];
     }),
