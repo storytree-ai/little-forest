@@ -24,7 +24,8 @@ import { chromium, type Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { FLY_HEIGHT } from "@little-forest/look-and-sound/bees";
+import { BUTTERFLY, HUNGRY, LEAVING } from "@little-forest/animals/bees";
+import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -181,7 +182,7 @@ async function seenAtCount(page: Page): Promise<void> {
   await game((g) => g.freeze(true));
   await page.waitForTimeout(200);
   const state = await game((g) => ({
-    bees: Array.from({ length: g.bees.count }, (_, k) => ({ x: g.bees.x[k]!, y: g.bees.y[k]! })),
+    bees: Array.from({ length: g.bees.count }, (_, k) => ({ x: g.bees.x[k]!, y: g.bees.y[k]!, kind: g.bees.kind[k]!, state: g.bees.state[k]! })),
     rabbits: Array.from({ length: g.rabbits.count }, (_, k) => ({ x: g.rabbits.x[k]!, y: g.rabbits.y[k]! })),
     flowers: Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]! })),
     drawn: g.drawn(),
@@ -220,15 +221,19 @@ async function seenAtCount(page: Page): Promise<void> {
     }
     return false;
   };
+  // Each flier at the height the drawing hangs it: a bee well over the blooms, a butterfly a little higher, either low
+  // when hungry or leaving.
+  const flight = ({ kind, state }: { kind: number; state: number }): number =>
+    state === HUNGRY || state === LEAVING ? HUNGRY_HEIGHT : kind === BUTTERFLY ? BUTTERFLY_HEIGHT : FLY_HEIGHT;
   const onScreen = ({ x, y }: { x: number; y: number }): boolean => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
   const kinds = [
-    { name: "bees", show: "showBees", things: state.bees, lift: FLY_HEIGHT, reach: 8 },
-    { name: "rabbits", show: "showRabbits", things: state.rabbits, lift: 0.25, reach: 14 },
-    { name: "plants", show: "showFlowers", things: state.flowers, lift: 0.7, reach: 8 },
+    { name: "bees", show: "showBees", things: state.bees.map((bee) => ({ ...bee, lift: flight(bee) })), reach: 8 },
+    { name: "rabbits", show: "showRabbits", things: state.rabbits.map((rabbit) => ({ ...rabbit, lift: 0.25 })), reach: 14 },
+    { name: "plants", show: "showFlowers", things: state.flowers.map((flower) => ({ ...flower, lift: 0.7 })), reach: 8 },
   ] as const;
   for (const kind of kinds) {
     const other = await without(kind.show);
-    const spots = kind.things.map((thing) => screen(thing.x, thing.y, kind.lift));
+    const spots = kind.things.map((thing) => screen(thing.x, thing.y, thing.lift));
     const shown = spots.filter(onScreen).length;
     const seen = spots.filter((spot) => onScreen(spot) && seenAt(other, spot, kind.reach)).length;
     check(shown === kind.things.length, `all ${kind.things.length} ${kind.name} stand on the screen (${shown})`);
