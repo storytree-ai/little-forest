@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createSpirit } from "./spirit.ts";
+import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
 
 function fly(spirit: ReturnType<typeof createSpirit>, seconds: number, fps = 60): void {
   for (let frame = 0; frame < Math.round(seconds * fps); frame += 1) spirit.step(1 / fps);
@@ -38,4 +38,44 @@ test("2.2 a tap while the spirit travels retargets it from where it is, rather t
   fly(spirit, 4);
   assert.deepEqual(acts, ["second"], "only the latest tap acts; the one it was heading to is dropped");
   assert.ok(Math.abs(spirit.x - 10) < 1e-9 && Math.abs(spirit.y - 18) < 1e-9);
+});
+
+test("ADR-0032 D3 sent to plant, the spirit plays its planting gesture where it lands, and only then the seed goes in", () => {
+  assert.ok(PLANT_SECONDS >= 0.5 && PLANT_SECONDS <= 1.2, `a moment she can see, never a wait (${PLANT_SECONDS} s)`);
+  const spirit = createSpirit(10, 10);
+  let planted = 0;
+  spirit.goTo(13, 12, () => (planted += 1), PLANT_SECONDS);
+  assert.equal(spirit.planting, -1, "it runs there first");
+  fly(spirit, 1.2);
+  assert.equal(spirit.travelling, false, "it has arrived");
+  assert.ok(Math.abs(spirit.x - 13) < 1e-9 && Math.abs(spirit.y - 12) < 1e-9);
+  const progress: number[] = [];
+  while (spirit.planting >= 0) {
+    assert.equal(planted, 0, "no seed in while it is planting");
+    progress.push(spirit.planting);
+    spirit.step(1 / 60);
+  }
+  assert.ok(progress.length > 0 && progress.every((p, k) => p >= 0 && p <= 1 && (k === 0 || p > progress[k - 1]!)), "its gesture plays through, start to end");
+  assert.equal(planted, 1, "then the seed goes in, once");
+  fly(spirit, 1);
+  assert.equal(planted, 1);
+
+  spirit.goTo(15, 12, () => (planted += 1));
+  fly(spirit, 1.5);
+  assert.equal(spirit.planting, -1, "sent with no gesture, it acts as it lands");
+  assert.equal(planted, 2);
+});
+
+test("ADR-0032 D3 a tap during the planting gesture drops it: the spirit runs to the new spot, and only that tap acts", () => {
+  const spirit = createSpirit(10, 10);
+  const acts: string[] = [];
+  spirit.goTo(11, 10, () => acts.push("first"), PLANT_SECONDS);
+  while (spirit.travelling) spirit.step(1 / 60);
+  spirit.step(1 / 60);
+  assert.ok(spirit.planting >= 0);
+  spirit.goTo(14, 10, () => acts.push("second"), PLANT_SECONDS);
+  assert.equal(spirit.planting, -1, "it leaves off planting");
+  assert.ok(spirit.travelling);
+  fly(spirit, 3);
+  assert.deepEqual(acts, ["second"]);
 });
