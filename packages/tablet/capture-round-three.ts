@@ -292,15 +292,23 @@ async function session(profile: Profile): Promise<void> {
   // 5. A long dry spell: the water dries, very slowly; the forest grows on, and a tree comes at last, rarely.
   // Each minute since the rain stopped: the forest's open-water cells, and whether her hole still holds water.
   const dry: [number, number, number][] = [];
-  for (let minute = 1; minute <= 10; minute += 1) {
+  for (let minute = 1; minute <= 12; minute += 1) {
     await advance(MINUTE);
     const since = ((await game<number>("return g.meadow.ticks")) - rainEnded) / MINUTE;
     dry.push([since, await wet(), await game<number>("return g.meadow.open[a]", cellOf(hole))]);
     if (minute === 4 || minute === 8) await shot(`dry-${minute}min-more`);
+    if (minute === 11) {
+      await shot("dry-11min-more");
+      await shot("hole-still-wet", screen(hole.x, hole.y));
+    }
   }
   console.log(`  [${profile.name}] after the rain, minutes since it stopped: open-water cells (her hole wet?): ${dry.map(([m, w, h]) => `${m.toFixed(1)} min ${w}${h ? " hole" : ""}`).join(", ")}`);
   const holeDried = dry.find(([, , h]) => h === 0);
   check(dry[0]![1]! > freshWet, `${dry[0]![0].toFixed(0)} minutes after the rain, rain water still stands (${dry[0]![1]} cells to the stream's ${freshWet})`);
+  // Mick (voice.note_07a3646ccda7): "make the drying up really really slow" (increment_aaab1dd8297e): one spell of rain
+  // still wets her hole and the pools well past a play session.
+  const long = dry.find(([m]) => m >= 15);
+  check(long !== undefined && long[1] > freshWet && long[2] === 1, `${long ? long[0].toFixed(0) : "-"} minutes after the rain, her hole and the pools still hold water (${long?.[1] ?? "-"} cells to the stream's ${freshWet})`);
   console.log(`  [${profile.name}] her hole dried ${holeDried === undefined ? "not within the spell" : `${holeDried[0].toFixed(1)} min after the rain stopped`}`);
   await advance(10 * MINUTE, `return g.meadow.flowerKind.slice(0, g.meadow.flowerCount).some((k) => k === ${TREE});`);
   const later = await kinds();

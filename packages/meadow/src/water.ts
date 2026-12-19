@@ -53,14 +53,15 @@ export const PLANT_CLEAR = 0.45;
 // she tapped by HOLE_DEPTH, a hole HOLE_RADIUS wide at its middle, about as thin as the stream. Dug within HOLE_JOIN of
 // the water's edge (the stream's, a pool's or another hole's), it runs from that water's course to her cell, so a line
 // of holes dug out from the stream is a thin channel off it. Rain fills a hole, HOLE_FILL of it a second, and it shows
-// as water once past HOLE_WET; left alone it dries very slowly, HOLE_DRY a second (SUN_DRYING times as fast under her
-// sun). A hole dug from the stream, or from a pool while the pool lasts, stays full from it, and holes dug from one
+// as water once past HOLE_WET; left alone it dries really, really slowly, HOLE_DRY a second (SUN_DRYING times as fast
+// under her sun), so one spell of rain keeps it wet for some seventeen minutes (Mick, voice.note_07a3646ccda7: "make
+// the drying up really really slow ... you just want to make it rain every once in a while"). A hole dug from the stream, or from a pool while the pool lasts, stays full from it, and holes dug from one
 // another fill and dry together. No more than HOLES_MOST, so the forest never floods.
 export const HOLE_RADIUS = 0.45;
 export const HOLE_DEPTH = 0.2;
 export const HOLE_JOIN = 1;
 export const HOLE_FILL = 0.25;
-export const HOLE_DRY = 1 / 300;
+export const HOLE_DRY = 1 / 1200;
 export const HOLE_WET = 0.15;
 export const HOLES_MOST = 40;
 
@@ -114,12 +115,13 @@ export function heightAt(x: number, z: number): number {
 // Rain's pools (meadow.ts): each hollow fills its lowest connected cells first, a cell of water at a time, POOL_FILL
 // cells' worth a second while it rains, so one spell of rain is a few cells; and never past POOL_MOST cells, so the
 // water stays thin and rain kept up never floods the forest. Each pooled cell is a little disc of water POOL_CELL wide
-// (radius), so the cells of a pool run together. Left alone a pool dries very, very slowly, POOL_DRY cells' worth a
-// second (a cell every two minutes), SUN_DRYING times as fast under her sun: a rain now and then keeps it.
+// (radius), so the cells of a pool run together. Left alone a pool dries really, really slowly, POOL_DRY cells' worth a
+// second (a cell every six minutes, so one spell's pool lasts some sixteen), SUN_DRYING times as fast under her sun: a
+// rain now and then keeps it.
 export const POOL_CELL = 0.7;
 export const POOL_FILL = 0.4;
 export const POOL_MOST = 5;
-export const POOL_DRY = 1 / 120;
+export const POOL_DRY = 1 / 360;
 export const SUN_DRYING = 3;
 // A hollow is low ground on the land (inside HOLLOW_HALF of its middle either way), lower than the eight cells round it
 // and clear of the stream's valley floor by HOLLOW_CLEAR.

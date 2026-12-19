@@ -57,16 +57,18 @@ test("a dig tap lowers the ground of the one cell she tapped: a very small hole,
   assert.equal(meadow.digHole(10.6, 10.4), false, "a tap on her hole digs nothing more");
 });
 
-test("rain fills a hole she dug, and it dries very, very slowly: minutes on, it still holds water", () => {
+// Mick (voice.note_07a3646ccda7): "make the drying up really really slow ... you just want to make it rain every once
+// in a while": one spell of rain keeps her hole wet well past a play session.
+test("rain fills a hole she dug, and it dries really, really slowly: fifteen minutes on, it still holds water", () => {
   const meadow = dryForest();
   meadow.digHole(10.5, 10.5);
   const cell = cellOf(meadow, 10.5, 10.5);
   rain(meadow, 1);
   assert.equal(meadow.open[cell], 1, "one spell of rain fills it");
   assert.equal(openCells(meadow), 1, "and only it: the water stays in her hole");
-  run(meadow, 3 * MINUTE);
-  assert.equal(meadow.open[cell], 1, "three minutes on, it still holds water");
-  run(meadow, 3 * MINUTE);
+  run(meadow, 15 * MINUTE);
+  assert.equal(meadow.open[cell], 1, "fifteen minutes on, it still holds water");
+  run(meadow, 10 * MINUTE);
   assert.equal(meadow.open[cell], 0, "left long enough with no rain, it dries");
   rain(meadow, 1);
   assert.equal(meadow.open[cell], 1, "and rain fills it again");
