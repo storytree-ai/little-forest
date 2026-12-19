@@ -1,0 +1,16 @@
+ok   free, comfortable ground near the middle of the screen (233 spots)
+the first tap at (26, 20), on screen (887, 337)
+ok   the spirit kneels to plant (0.43 through), and nothing is in the ground yet
+ok   the gesture over, the seed is in
+she tapped 4 times: tree, shrub, tree, flower
+ok   her taps brought up a flower, a shrub and a sapling, at random
+  tree: stages 0 0 0 0 0 0 1 1 1 1 1 1 1 2; growth 0.00 0.08 0.17 0.25 0.33 0.42 0.50 0.58 0.67 0.75 0.83 0.92 1.00 1.00
+ok   the tree grows from its first sprout through its stages to full size
+ok   and is seen in its middle stage on the way
+  shrub: stages 0 0 0 0 1 1 2 2 2 2 2 2 2 2; growth 0.00 0.17 0.33 0.50 0.67 0.83 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00
+ok   the shrub grows from its first sprout through its stages to full size
+ok   and is seen in its middle stage on the way
+  flower: stages 0 0 1 1 2 2 2 2 2 2 2 2 2 2; growth 0.00 0.30 0.60 0.90 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00
+ok   the flower grows from its first sprout through its stages to full size
+ok   and is seen in its middle stage on the way
+exit 0

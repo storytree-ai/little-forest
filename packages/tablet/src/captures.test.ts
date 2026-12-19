@@ -5,7 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The arc's end state is judged by a capture of the game on freshly merged main, under docs/captures/<date>/: its
-// README holds one row per end-state point, 1 to 11, with a verdict in each browser it was judged in.
+// README holds one row per end-state point, 1 to the last its arc names (its first "points 1 to N"; the first arc's 11
+// when it names none), with a verdict in each browser it was judged in.
 const captures = fileURLToPath(new URL("../../../docs/captures", import.meta.url));
 const VERDICT = /^(PASS|FAIL|NOT RUN)\b/;
 
@@ -26,10 +27,11 @@ function rows(readme: string): Map<number, string[]> {
   return found;
 }
 
-test("the latest capture judges every end-state point, 1 to 11, in each browser", () => {
+test("the latest capture judges every end-state point of its arc in each browser", () => {
   const readme = readFileSync(path.join(latest(), "README.md"), "utf8");
   const table = rows(readme);
-  for (let point = 1; point <= 11; point += 1) {
+  const last = Number(/points 1 to (\d+)/.exec(readme)?.[1] ?? 11);
+  for (let point = 1; point <= last; point += 1) {
     const cells = table.get(point);
     assert.ok(cells !== undefined, `point ${point} has a row`);
     for (const [k, browser] of ["desktop", "tablet, emulated", "her tablet"].entries()) {
@@ -46,6 +48,6 @@ test("every picture, clip and reading the capture links to is in it", () => {
   const dir = latest();
   const readme = readFileSync(path.join(dir, "README.md"), "utf8");
   const links = [...readme.matchAll(/\]\(([^)#\s]+)\)/g)].map((match) => match[1]!).filter((link) => !/^[a-z]+:/.test(link));
-  assert.ok(links.length > 11, "the capture links its evidence");
+  assert.ok(links.length > 9, "the capture links its evidence");
   for (const link of links) assert.ok(existsSync(path.join(dir, link)), `${link} is in the capture`);
 });

@@ -1,0 +1,73 @@
+ok   no bee before the blooms have held 3 s
+ok   before: nothing but the bees and butterflies differs with them hidden (0 stray pixels)
+     before: 0 bees and 0 butterflies, 0 posed alone
+ok   arriving: nothing but the bees and butterflies differs with them hidden (0 stray pixels)
+     arriving: 1 bees and 0 butterflies, 0 posed alone
+ok   the first bee comes in from the forest's edge (1)
+ok   after: bee 1 (well) drawn where the arrays put it, at 529, 364 (55 pixels differ there)
+ok   after: bee 1 is drawn high, as its state (1) says
+ok   after: bee 2 (well) drawn where the arrays put it, at 706, 351 (97 pixels differ there)
+ok   after: bee 2 is drawn high, as its state (1) says
+ok   after: bee 3 (well) drawn where the arrays put it, at 710, 225 (57 pixels differ there)
+ok   after: bee 3 is drawn high, as its state (1) says
+ok   after: nothing but the bees and butterflies differs with them hidden (0 stray pixels)
+     after: 2 bees and 1 butterflies, 3 posed alone
+ok   three of them for twelve blooms (3)
+ok   bees and butterflies both, among the flowers
+ok   a dirt patch among the blooms (17 cells) and one away from them (3)
+ok   spread: bee 1 (well) drawn where the arrays put it, at 832, 175 (52 pixels differ there)
+ok   spread: bee 1 is drawn high, as its state (1) says
+ok   spread: bee 2 (well) drawn where the arrays put it, at 706, 351 (70 pixels differ there)
+ok   spread: bee 2 is drawn high, as its state (1) says
+ok   spread: bee 3 (well) drawn where the arrays put it, at 776, 540 (53 pixels differ there)
+ok   spread: bee 3 is drawn high, as its state (1) says
+ok   spread: bee 4 (well) drawn where the arrays put it, at 619, 400 (60 pixels differ there)
+ok   spread: bee 4 is drawn high, as its state (1) says
+ok   spread: bee 5 (well) drawn where the arrays put it, at 796, 291 (50 pixels differ there)
+ok   spread: bee 5 is drawn high, as its state (1) says
+ok   spread: bee 6 (well) drawn where the arrays put it, at 336, 270 (57 pixels differ there)
+ok   spread: bee 6 is drawn high, as its state (1) says
+ok   spread: bee 7 (well) drawn where the arrays put it, at 366, 451 (53 pixels differ there)
+ok   spread: bee 7 is drawn high, as its state (1) says
+ok   spread: bee 8 (well) drawn where the arrays put it, at 881, 275 (80 pixels differ there)
+ok   spread: bee 8 is drawn high, as its state (1) says
+ok   spread: nothing but the bees and butterflies differs with them hidden (0 stray pixels)
+     spread: 4 bees and 4 butterflies, 8 posed alone
+ok   the flowers spread by themselves (13 to 53)
+ok   the dirt patch among them greened (0.79 to 0.97)
+ok   the one away from any flower stayed as it was (0.81 to 0.81)
+ok   hungry: bee 1 (hungry) drawn where the arrays put it, at 840, 252 (72 pixels differ there)
+ok   hungry: bee 1 is drawn low, as its state (2) says
+ok   hungry: bee 2 (well) drawn where the arrays put it, at 849, 459 (80 pixels differ there)
+ok   hungry: bee 2 is drawn high, as its state (1) says
+ok   hungry: bee 3 (well) drawn where the arrays put it, at 593, 504 (57 pixels differ there)
+ok   hungry: bee 4 (well) drawn where the arrays put it, at 554, 462 (65 pixels differ there)
+ok   hungry: bee 5 (well) drawn where the arrays put it, at 997, 358 (58 pixels differ there)
+ok   hungry: bee 5 is drawn high, as its state (1) says
+ok   hungry: bee 6 (well) drawn where the arrays put it, at 405, 248 (50 pixels differ there)
+ok   hungry: bee 6 is drawn high, as its state (1) says
+ok   hungry: bee 7 (well) drawn where the arrays put it, at 400, 381 (58 pixels differ there)
+ok   hungry: bee 7 is drawn high, as its state (1) says
+ok   hungry: bee 8 (well) drawn where the arrays put it, at 1112, 199 (65 pixels differ there)
+ok   hungry: bee 8 is drawn high, as its state (1) says
+ok   hungry: nothing but the bees and butterflies differs with them hidden (0 stray pixels)
+     hungry: 4 bees and 4 butterflies, 6 posed alone
+ok   a bee shows its hunger
+ok   every bee has gone
+ok   1 came in from the forest's edge (9.33, 24.70)
+ok   1 left by the forest's edge
+ok   2 came in from the forest's edge (10.03, 26.80)
+ok   2 left by the forest's edge
+ok   3 came in from the forest's edge (38.06, 23.91)
+ok   3 left by the forest's edge
+ok   4 came in from the forest's edge (9.67, 26.47)
+ok   4 left by the forest's edge
+ok   5 came in from the forest's edge (33.54, 28.40)
+ok   5 left by the forest's edge
+ok   6 came in from the forest's edge (19.77, 36.54)
+ok   6 left by the forest's edge
+ok   7 came in from the forest's edge (27.06, 10.29)
+ok   7 left by the forest's edge
+ok   8 came in from the forest's edge (11.89, 28.70)
+ok   8 left by the forest's edge
+exit 0

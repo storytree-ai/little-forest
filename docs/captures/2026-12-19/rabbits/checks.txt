@@ -1,0 +1,50 @@
+ok   a fresh forest left a minute draws no rabbit
+ok   her taps planted 4 (rabbits come at 4)
+ok   a pond in the glade
+ok   once she has planted, a rabbit comes (4.0 s on)
+ok   arriving: rabbit 1 is drawn where the game holds it (355 pixels differ there)
+ok   a rabbit drinks
+ok   at the water's edge, not in it (0.33 cells)
+ok   facing the water
+ok   drinking: rabbit 8 is drawn where the game holds it (715 pixels differ there)
+ok   a burrow was dug (1)
+ok   only after a rabbit had drunk
+ok   in the glade
+ok   and a rabbit rests at home in it
+ok   burrow: rabbit 1 is drawn where the game holds it (1009 pixels differ there)
+ok   a rabbit wanders off
+ok   wandering-off: rabbit 5 is drawn where the game holds it (215 pixels differ there)
+ok   every rabbit has gone
+ok   the burrow stays, for rabbits that come again
+ok   rabbit 1 came in from the forest's edge (9.63, 27.13)
+ok   rabbit 2 came in from the forest's edge (37.46, 20.48)
+ok   rabbit 3 came in from the forest's edge (24.49, 9.37)
+ok   rabbit 4 came in from the forest's edge (13.08, 20.78)
+ok   rabbit 5 came in from the forest's edge (38.56, 23.59)
+ok   rabbit 6 came in from the forest's edge (15.63, 32.88)
+ok   rabbit 7 came in from the forest's edge (8.46, 25.43)
+ok   rabbit 8 came in from the forest's edge (9.32, 24.54)
+ok   rabbit 9 came in from the forest's edge (18.80, 35.77)
+ok   rabbit 10 came in from the forest's edge (32.63, 29.13)
+ok   rabbit 5 wandered off rather than vanish
+ok   rabbit 5 left by the edge, near the nearest (8.3 cells off where the nearest is 8.3)
+ok   rabbit 1 wandered off rather than vanish
+ok   rabbit 1 left by the edge, near the nearest (7.7 cells off where the nearest is 7.7)
+ok   rabbit 2 wandered off rather than vanish
+ok   rabbit 2 left by the edge, near the nearest (5.8 cells off where the nearest is 5.8)
+ok   rabbit 3 wandered off rather than vanish
+ok   rabbit 3 left by the edge, near the nearest (9.3 cells off where the nearest is 9.4)
+ok   rabbit 9 wandered off rather than vanish
+ok   rabbit 9 left by the edge, near the nearest (7.6 cells off where the nearest is 7.9)
+ok   rabbit 8 wandered off rather than vanish
+ok   rabbit 8 left by the edge, near the nearest (8.2 cells off where the nearest is 8.5)
+ok   rabbit 4 wandered off rather than vanish
+ok   rabbit 4 left by the edge, near the nearest (7.1 cells off where the nearest is 7.1)
+ok   rabbit 7 wandered off rather than vanish
+ok   rabbit 7 left by the edge, near the nearest (9.7 cells off where the nearest is 10.0)
+ok   rabbit 6 wandered off rather than vanish
+ok   rabbit 6 left by the edge, near the nearest (9.4 cells off where the nearest is 9.4)
+ok   rabbit 10 wandered off rather than vanish
+ok   rabbit 10 left by the edge, near the nearest (6.3 cells off where the nearest is 6.3)
+ok   rabbits came (10)
+exit 0

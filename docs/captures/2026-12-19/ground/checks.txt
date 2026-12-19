@@ -1,0 +1,16 @@
+the dirt patch at cell 1126 ({"x":598.8592418218731,"y":336.96870162389}); the dry corner at cell 1217 ({"x":310.87393457498814,"y":242.42175405972395}), its water resting at 0.40
+ok   a fresh forest has brown dirt patches (0.80 at the one she will tap)
+ok   her tap planted there
+ok   and greened the ground she tapped (1.00)
+ok   the patch she tapped looks green now (0.378 → 0.410 green's share)
+ok   2 minutes dry, the corner's ground is browner (0.86)
+ok   and looks it (0.412 green's share)
+ok   4 minutes dry, the corner's ground is browner (0.73)
+ok   and looks it (0.412 green's share)
+ok   6 minutes dry, the corner's ground is browner (0.59)
+ok   and looks it (0.407 green's share)
+ok   8 minutes dry, the corner's ground is browner (0.46)
+ok   and looks it (0.395 green's share)
+ok   over eight minutes the dry corner browns well (0.93 → 0.46)
+ok   and plainly looks browner than it did
+exit 0
