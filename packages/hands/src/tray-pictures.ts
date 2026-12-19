@@ -1,8 +1,8 @@
 import type { Control } from "./tray.ts";
 
 // The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops, a sun with rays; and her actions,
-// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a daisy
-// standing in the grass, and a little pond in its grass with a drop splashing into it. Pictures only: nothing on them
+// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a little
+// spade dug into brown soil beside a small dark hole, and a daisy standing in the grass. Pictures only: nothing on them
 // is ever read.
 const PICTURES: Record<Control, string> = {
   rain: [
@@ -49,12 +49,13 @@ const PICTURES: Record<Control, string> = {
     }),
     `<circle cx="50" cy="32" r="9" fill="#f2b33d"/>`,
   ].join(""),
-  water: [
-    `<ellipse cx="50" cy="70" rx="42" ry="22" fill="#7fb35a"/>`,
-    `<ellipse cx="50" cy="71" rx="34" ry="16" fill="#3f86c4"/>`,
-    `<path d="M30 70 C36 66 42 66 48 70 M52 76 C58 72 64 72 70 76" fill="none" stroke="#a9d4f2" stroke-width="3" stroke-linecap="round"/>`,
-    `<path d="M50 14 C40 30 38 38 38 42 C38 49 43 54 50 54 C57 54 62 49 62 42 C62 38 60 30 50 14 Z" fill="#5fa3d9"/>`,
-    `<path d="M45 40 C45 36 47 33 49 31" fill="none" stroke="#d8ecfa" stroke-width="3" stroke-linecap="round"/>`,
+  dig: [
+    `<ellipse cx="50" cy="76" rx="40" ry="15" fill="#8a5a36"/>`,
+    `<ellipse cx="38" cy="78" rx="15" ry="6.5" fill="#4a2f1c"/>`,
+    `<path d="M60 70 C64 64 76 64 80 70 C76 74 64 74 60 70 Z" fill="#a8744a"/>`,
+    `<path d="M73 14 L67 50" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
+    `<path d="M64 12 L82 15" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
+    `<path d="M58 48 L78 52 L74 70 C72 76 62 76 58 72 Z" fill="#9aa3ad" stroke="#6f7882" stroke-width="2.5" stroke-linejoin="round"/>`,
   ].join(""),
 };
 

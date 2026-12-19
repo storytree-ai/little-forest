@@ -25,6 +25,7 @@ import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnima
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import type { WaterBody } from "@little-forest/meadow/water";
 
 import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
@@ -125,7 +126,7 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; a tap on an action down the right-hand edge (walk, green, flowers, water) chooses what her taps on the forest
+// forest; a tap on an action down the right-hand edge (walk, green, dig, flowers) chooses what her taps on the forest
 // do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
 // nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
@@ -139,9 +140,10 @@ const play = createPlay(
   () => {
     drawn = -1;
   },
-  (_kind, x, y) => {
+  (x, y) => {
     drawn = -1;
-    sound.water(view(x, y).x);
+    // A hole dug from the stream fills from it at once, and is heard washing in.
+    if (meadow.allWater.includes(meadow.holes.at(-1)!)) sound.water(view(x, y).x);
   },
 );
 const tray = createTray();
@@ -247,8 +249,13 @@ if (still !== undefined) {
 }
 
 let drawn = -1;
-// How many ponds and rivers the ground has drawn (none again after she starts over).
+// The water the ground has drawn, as last changed; and each dry hole she dug, drawn as a little muddy dip.
 let watersDrawn = -1;
+const dips = new WeakMap<WaterBody, WaterBody>();
+const dip = (hole: WaterBody): WaterBody => {
+  if (!dips.has(hole)) dips.set(hole, { points: hole.points.slice(-2), radius: 0 });
+  return dips.get(hole)!;
+};
 let wiggled = false;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
@@ -331,7 +338,7 @@ function draw(alpha = 1): void {
   startOver.show(resting());
   trayView.show(meadow.weather, play.action);
   if (watersDrawn !== meadow.waterChanges) {
-    stage.paintWater(meadow.allWater);
+    stage.paintWater([...meadow.allWater, ...meadow.holes.filter((hole) => !meadow.allWater.includes(hole)).map(dip)]);
     watersDrawn = meadow.waterChanges;
   }
   const wiggling = plants.wiggling(now);
