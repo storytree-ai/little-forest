@@ -1,0 +1,236 @@
+// Her actions as seen (ADR-0038 D2): builds the game and opens it at 1280x800 on a fixed seed with the meadow held
+// still, on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
+// right-hand action panel with walk lit at the start; taps free ground with nothing chosen and checks the spirit only
+// walked there (nothing planted, nothing greened, no water); taps the plant picture and checks it is lit; taps free
+// ground again and holds the clock at each planting frame in turn (kneeling down, digging, scooping, patting) for
+// close pictures, then the sprout; and taps a second time to show plant stays chosen.
+//
+//   node packages/tablet/seen-actions.ts [out dir] [chrome path]
+//
+// Writes actions-*.jpg, whole screens, and actions-*.png, close ones (with -tablet for the tablet's), and exits non-zero
+// if a check fails.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { chromium, type CDPSession, type Page } from "playwright";
+import { Vector3 } from "three";
+import { build, preview } from "vite";
+
+import { PLANT_SECONDS } from "@little-forest/hands/spirit";
+import { createTray } from "@little-forest/hands/tray";
+import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
+import { plantingPose } from "@little-forest/look-and-sound/forest-spirit";
+import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
+import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+const WIDTH = 1280;
+const HEIGHT = 800;
+const SEED = 7;
+const out = process.argv[2] ?? ".";
+const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
+// The planting frames to hold, each at a moment it shows, how far through the gesture: the clock is held as the gesture
+// starts and the spirit stepped on to each exactly, as a slow headless frame rate would step past the short ones.
+const FRAMES = [
+  ["kneel", 0.07],
+  ["dig", 0.19],
+  ["scoop", 0.29],
+  ["pat", 0.58],
+] as const;
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const dist = mkdtempSync(path.join(tmpdir(), "little-forest-actions-"));
+await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true } });
+const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
+const url = server.resolvedUrls?.local[0];
+if (url === undefined) throw new Error("the preview server has no address");
+
+type Point = { x: number; y: number };
+type Game = {
+  meadow: import("@little-forest/meadow/meadow").Meadow;
+  spirit: import("@little-forest/hands/spirit").Spirit;
+  play: import("@little-forest/hands/play").Play;
+  freeze(held: boolean): void;
+};
+
+const failures: string[] = [];
+const check = (ok: boolean, said: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${said}`);
+  if (!ok) failures.push(said);
+};
+
+// Where each point of the meadow shows on the screen, through the game's own camera.
+const stage = buildMeadowStage();
+stage.resize(WIDTH, HEIGHT);
+stage.camera.updateMatrixWorld();
+const screen = (x: number, y: number, lift = 0): Point => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
+};
+const box = (at: Point, width: number, height: number) => ({
+  x: Math.round(Math.min(WIDTH - width, Math.max(0, at.x - width / 2))),
+  y: Math.round(Math.min(HEIGHT - height, Math.max(0, at.y - height / 2))),
+  width,
+  height,
+});
+const tray = createTray().layout(WIDTH, HEIGHT);
+const middleOf = (control: string): Point => {
+  const b = tray.find((button) => button.control === control)!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+const panel = tray.filter((button) => button.y > 0);
+const panelBox = {
+  x: WIDTH - 360,
+  y: Math.max(0, panel[0]!.y - 60),
+  width: 360,
+  height: Math.min(HEIGHT, panel.at(-1)!.y + panel.at(-1)!.height + 60) - Math.max(0, panel[0]!.y - 60),
+};
+
+// Free ground near the middle of the screen, clear of the forest's still things and of the controls.
+const still = [...sceneryPieces(MEADOW_SIZE), EMBLEM_AT];
+const spots: [number, number][] = [];
+for (let y = 8.5; y < MEADOW_SIZE - 8; y += 0.5) for (let x = 8.5; x < MEADOW_SIZE - 8; x += 0.5) spots.push([x, y]);
+const free = spots
+  .filter(([x, y]) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > 2.6))
+  .filter(([x, y]) => {
+    const at = screen(x, y);
+    return at.x > 360 && at.x < panel[0]!.x - 200 && at.y > 300 && at.y < HEIGHT - 160;
+  })
+  .sort(([ax, ay], [bx, by]) => Math.hypot(screen(ax, ay).x - WIDTH / 2, screen(ax, ay).y - HEIGHT / 2) - Math.hypot(screen(bx, by).x - WIDTH / 2, screen(bx, by).y - HEIGHT / 2));
+// Three spots three cells apart, each a few cells from the spirit at the meadow's middle.
+const chosen: [number, number][] = [];
+for (const spot of free) {
+  if (Math.hypot(spot[0] - MEADOW_SIZE / 2, spot[1] - MEADOW_SIZE / 2) < 3) continue;
+  if (chosen.every(([x, y]) => Math.hypot(x - spot[0], y - spot[1]) >= 3)) chosen.push(spot);
+  if (chosen.length === 3) break;
+}
+check(chosen.length === 3, `three spots of free ground near the middle (${JSON.stringify(chosen)})`);
+const [walkTo, plantAt, plantAgain] = chosen.map(([x, y]) => ({ x, y }));
+
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const pictures: Record<string, Buffer> = {};
+
+for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
+  const tablet = scale > 1;
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: tablet, isMobile: tablet });
+  const touch = tablet ? await page.context().newCDPSession(page) : undefined;
+  await page.goto(`${url}?seed=${SEED}&ticks=60`);
+  await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  await page.waitForTimeout(800);
+  const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
+  const tap = (at: Point) => press(page, touch, at);
+  const settled = () => page.waitForFunction(() => {
+    const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
+    return !spirit.travelling && spirit.planting < 0;
+  }, null, { timeout: 20_000 });
+
+  // The panel at the start: walk lit.
+  check((await game<string>("g.play.action")) === "walk", `walk is chosen at the start${name}`);
+  check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=walk]")?.dataset.chosen)) === "true", `and its picture is lit${name}`);
+  await page.screenshot({ path: path.join(out, `actions-1-start${name}.jpg`), quality: 85 });
+  await page.screenshot({ path: path.join(out, `actions-panel-walk${name}.png`), clip: panelBox });
+
+  // 1. A tap with nothing chosen: she walks there, and that is all.
+  const groundBefore = await game<number[]>("Array.from(g.meadow.ground)");
+  await tap(screen(walkTo!.x, walkTo!.y));
+  await page.waitForTimeout(300);
+  check(await game<boolean>("g.spirit.travelling"), `a tap with nothing chosen sends the spirit walking${name}`);
+  await page.screenshot({ path: path.join(out, `actions-2-walking${name}.jpg`), quality: 85 });
+  await settled();
+  await page.waitForTimeout(300);
+  const walked = await game<{ x: number; y: number }>("({ x: g.spirit.x, y: g.spirit.y })");
+  check(Math.hypot(walked.x - walkTo!.x, walked.y - walkTo!.y) < 0.6, `she stands where she was sent (${walked.x.toFixed(2)}, ${walked.y.toFixed(2)})${name}`);
+  check((await game<number>("g.meadow.flowerCount")) === 0, `and nothing is planted${name}`);
+  const groundAfter = await game<number[]>("Array.from(g.meadow.ground)");
+  check(groundAfter.every((ground, k) => ground <= groundBefore[k]! + 1e-6), `nothing greened${name}`);
+  check((await game<number>("g.meadow.waters.length")) === 0, `no water made${name}`);
+  await page.screenshot({ path: path.join(out, `actions-3-walked${name}.jpg`), quality: 85 });
+
+  // 2. Plant chosen on the right-hand panel.
+  await tap(middleOf("plant"));
+  await page.waitForTimeout(400);
+  check((await game<string>("g.play.action")) === "plant", `the plant picture chooses plant${name}`);
+  check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=plant]")?.dataset.chosen)) === "true", `and it is lit${name}`);
+  await page.screenshot({ path: path.join(out, `actions-panel-plant${name}.png`), clip: panelBox });
+
+  // 3. A tap with plant chosen: she runs there and plants, kneeling, digging, scooping and patting the seed in.
+  await tap(screen(plantAt!.x, plantAt!.y));
+  const frames: { picture: Buffer; said: string }[] = [];
+  await page.waitForFunction(
+    () => {
+      const g = (window as unknown as { littleForest: Game }).littleForest;
+      if (g.spirit.planting < 0) return false;
+      g.freeze(true);
+      return true;
+    },
+    null,
+    { timeout: 20_000 },
+  );
+  for (const [frame, through] of FRAMES) {
+    await page.evaluate(
+      ([t, seconds]) => {
+        const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
+        spirit.step(Math.max(0, t - spirit.planting) * seconds);
+      },
+      [through, PLANT_SECONDS] as const,
+    );
+    await page.waitForTimeout(250);
+    const now = await game<number>("g.spirit.planting");
+    check(plantingPose(now) === frame && (await game<number>("g.meadow.flowerCount")) === 0, `${frame}: ${now.toFixed(2)} through the gesture, nothing in the ground yet${name}`);
+    const at = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
+    const picture = await page.screenshot({ clip: box(screen(at.x, at.y, 0.3), 200, 160) });
+    frames.push({ picture, said: frame });
+    if (frame === "dig") await page.screenshot({ path: path.join(out, `actions-4-planting${name}.jpg`), quality: 85 });
+  }
+  await game("g.freeze(false)");
+  await settled();
+  await page.waitForTimeout(400);
+  check((await game<number>("g.meadow.flowerCount")) === 1, `then the seed is in${name}`);
+  const sprout = await game<Point>("({ x: g.meadow.flowerX[0], y: g.meadow.flowerY[0] })");
+  frames.push({ picture: await page.screenshot({ clip: box(screen(sprout.x, sprout.y, 0.3), 200, 160) }), said: "the sprout" });
+  await page.screenshot({ path: path.join(out, `actions-5-planted${name}.jpg`), quality: 85 });
+  pictures[`frames${name}`] = await strip(frames);
+
+  // Plant stays chosen: another tap plants again.
+  await tap(screen(plantAgain!.x, plantAgain!.y));
+  await page.waitForTimeout(500);
+  await settled();
+  await page.waitForTimeout(300);
+  check((await game<number>("g.meadow.flowerCount")) === 2 && (await game<string>("g.play.action")) === "plant", `plant stays chosen: the next tap plants again${name}`);
+  await page.close();
+}
+
+// A tap: by touch on the tablet, by the mouse on the desktop.
+async function press(page: Page, touch: CDPSession | undefined, at: Point): Promise<void> {
+  if (touch !== undefined) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...at, id: 1, radiusX: 6, radiusY: 6 }] });
+    await page.waitForTimeout(80);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+  }
+}
+
+// Pictures in a row, each with a word under it for Mick.
+async function strip(items: { picture: Buffer; said: string }[]): Promise<Buffer> {
+  const sheet = await browser.newPage({ viewport: { width: 310 * items.length, height: 290 }, deviceScaleFactor: 1 });
+  const cells = items.map(({ picture, said }) => `<figure><img src="data:image/png;base64,${picture.toString("base64")}"><figcaption>${said}</figcaption></figure>`).join("");
+  await sheet.setContent(`<style>body{margin:0;display:flex;background:#222;font:16px sans-serif;color:#eee}figure{margin:5px;width:300px;text-align:center}img{width:300px;height:240px}</style>${cells}`);
+  const picture = await sheet.screenshot();
+  await sheet.close();
+  return picture;
+}
+
+for (const [name, picture] of Object.entries(pictures)) writeFileSync(path.join(out, `actions-planting-${name}.png`), picture);
+await browser.close();
+server.httpServer.close();
+rmSync(dist, { recursive: true, force: true });
+if (failures.length > 0) {
+  console.log(`${failures.length} check(s) failed`);
+  process.exit(1);
+}

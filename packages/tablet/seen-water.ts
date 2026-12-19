@@ -91,7 +91,11 @@ const tray = createTray().layout(WIDTH, HEIGHT);
 const waterButton = tray.find((button) => button.control === "water")!;
 const control: Point = { x: waterButton.x + waterButton.width / 2, y: waterButton.y + waterButton.height / 2 };
 const clear = (at: Point, margin: number) =>
-  at.x > margin && at.y > margin && at.x < WIDTH - margin && at.y < HEIGHT - margin && !(at.x < waterButton.x + waterButton.width * 1.5 + margin && at.y < waterButton.height + margin);
+  at.x > margin &&
+  at.y > margin &&
+  at.x < WIDTH - margin &&
+  at.y < HEIGHT - margin &&
+  tray.every((b) => at.x < b.x - margin || at.x > b.x + b.width + margin || at.y < b.y - margin || at.y > b.y + b.height + margin);
 
 // A colour's share of the pixels' colour in a disc of the screen.
 const share = (pixels: number[], at: Point, radius: number, channel: 1 | 2): number => {

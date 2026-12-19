@@ -10,7 +10,7 @@ const TRIP_BASE = 0.5;
 const TRIP_PER_CELL = 0.12;
 const TRIP_LONGEST = 1.8;
 // How long its planting gesture takes, in seconds: a moment she sees, never a wait.
-export const PLANT_SECONDS = 0.9;
+export const PLANT_SECONDS = 1.2;
 
 export interface Spirit {
   readonly x: number;

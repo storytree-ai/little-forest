@@ -3,9 +3,12 @@
 # big round head with pigtails (a ponytail side on), a little A-line dress, thin arms and legs. Big white cartoon eyes, each with a dark
 # pupil and a shine, keep it a friendly child she finds at a glance. Nothing rises from the crown (ADR-0038 D1): her
 # pigtails and ponytail hang low beside and behind her round head, so its top reads as a girl's, never a horn.
-# Four states: "stand", facing the camera (thin along X, its eyes on its +X face), and a three-frame run seen side on
+# Eight states: "stand", facing the camera (thin along X, its eyes on its +X face), a three-frame run seen side on
 # (thin along Y, its eyes on both flat sides at the front of its head): "run-a" striding, "run-b" passing, "run-c" in
-# flight. The game shows one state at a time, turns the cut-out to face the camera and plays the run as it goes.
+# flight; and four side-on planting frames (ADR-0038 D2), kneeling with her shins on the ground: "kneel" sitting up,
+# hands on her knees, "dig" bent over, her hands down in the soil in front of her, "scoop" drawing a handful back,
+# and "pat" with her hands lifted flat over the hole. The game shows one state at a time, turns the cut-out to face
+# the camera and plays the run as it goes, and the planting frames as she plants.
 #   pnpm art make forest-spirit
 import math
 import os
@@ -123,7 +126,46 @@ def runner(name, legs, arms, tail):
     return f
 
 
+def kneeler(name, bend, hands):
+    """A side-on kneeling pose: shins on the ground behind her, sitting back toward her heels, her upper body (the
+    run's, about its hip) bent forward this many degrees, her hands through their elbows to where they reach."""
+    f = Figure(name, side_on=True)
+    a = math.radians(bend)
+
+    def turn(u, v):
+        du, dv = u - HIP[0], v - HIP[1]
+        return (KNEEL_HIP[0] + du * math.cos(a) + dv * math.sin(a), KNEEL_HIP[1] - du * math.sin(a) + dv * math.cos(a))
+
+    head = turn(0.06, 0.56)
+    f.blob("head", head, (0.122, 0.122))
+    # Her ponytail hangs down from the back of her bowed head onto her shoulders, never up from it (ADR-0038 D1).
+    f.blob("tail", (head[0] - 0.1, head[1] - 0.05), (0.04, 0.08), 35)
+    f.blob("neck", turn(0.035, 0.43), (0.03, 0.03))
+    f.blob("chest", turn(0.025, 0.37), (0.06, 0.072), 12 + bend)
+    f.blob("skirt", turn(0.0, 0.295), (0.085, 0.07), 8 + bend)
+    # The dress's hem lies over her thighs.
+    f.blob("hem", (KNEEL_HIP[0] + 0.035, KNEEL_HIP[1] - 0.01), (0.12, 0.04), -60)
+    for k, dx in enumerate((0.0, -0.018)):
+        knee, ankle = (KNEE[0] + dx, KNEE[1]), (ANKLE[0] + dx, ANKLE[1])
+        f.limb(f"leg{k}", [KNEEL_HIP, knee, ankle], LEG)
+        # Her foot lies flat behind her, its toes pointing back.
+        f.blob(f"foot{k}", (ankle[0] - 0.025, ankle[1] - 0.008), (0.038, 0.02))
+    shoulder = turn(*SHOULDER)
+    for k, (dx, hand) in enumerate(zip((0.0, -0.02), hands)):
+        start = (shoulder[0] + dx, shoulder[1])
+        elbow = ((start[0] + hand[0]) / 2 - 0.015, (start[1] + hand[1]) / 2 - 0.015)
+        f.limb(f"arm{k}", [start, elbow, hand], ARM)
+        f.blob(f"hand{k}", hand, (0.026, 0.026))
+    f.eyes = [(*turn(0.125, 0.575), 1.0)]
+    f.cheeks = [turn(0.13, 0.52)]
+    return f
+
+
 HIP = (0.0, 0.25)
+# Kneeling: her hip sits back over her heels, her knees forward on the ground, her shins lying back from them.
+KNEEL_HIP = (-0.02, 0.13)
+KNEE = (0.07, 0.035)
+ANKLE = (-0.04, 0.03)
 SHOULDER = (0.035, 0.405)
 STATES = {
     # Striding: legs wide, the front heel down, the back foot leaving the ground; arms swung the other way.
@@ -147,6 +189,12 @@ STATES = {
         arms=[[SHOULDER, (0.095, 0.36), (0.16, 0.43)], [SHOULDER, (-0.04, 0.34), (-0.115, 0.285)]],
         tail=((-0.1, 0.525), -65),
     ),
+    # Planting: kneeling up, her hands on her knees; then bent over to dig with her hands in the soil in front of her,
+    # drawing a handful back; then patting the seed in, her hands lifted flat over the hole.
+    "kneel": kneeler("kneel", 8, [(0.09, 0.085), (0.075, 0.08)]),
+    "dig": kneeler("dig", 42, [(0.2, 0.03), (0.18, 0.03)]),
+    "scoop": kneeler("scoop", 30, [(0.12, 0.1), (0.1, 0.09)]),
+    "pat": kneeler("pat", 36, [(0.2, 0.11), (0.18, 0.1)]),
 }
 
 standing = stand()

@@ -12,7 +12,7 @@ test("4.2 starting over is a picture, a seed in a hand, never words", () => {
   assert.ok(picture.length > 200);
 });
 
-test("4.2 the picture sits big in the middle of the screen, clear of the weather controls and the strip her wrists rest on", () => {
+test("4.2 the picture sits big in the middle of the screen, clear of the controls and the strip her wrists rest on", () => {
   for (const [width, height] of [
     [1280, 800],
     [1340, 800],
@@ -23,9 +23,10 @@ test("4.2 the picture sits big in the middle of the screen, clear of the weather
     assert.ok(button.size >= 2 * BUTTON_PX, `bigger than a tray button (${button.size})`);
     assert.ok(Math.abs(button.x + button.size / 2 - width / 2) < 1, "centred across");
     assert.ok(button.y + button.size <= height * (1 - BOTTOM_STRIP), "above the wrist strip");
-    const tray = createTray().layout(width, height);
-    const last = tray.at(-1)!;
-    assert.ok(button.x > last.x + last.width + TAP_SLOP_PX || button.y > last.y + last.height + TAP_SLOP_PX, "clear of the weather controls");
+    for (const control of createTray().layout(width, height)) {
+      const apart = Math.max(button.x - (control.x + control.width), control.x - (button.x + button.size), button.y - (control.y + control.height), control.y - (button.y + button.size));
+      assert.ok(apart > TAP_SLOP_PX, `clear of the ${control.control} control (${apart.toFixed(0)} px)`);
+    }
   }
 });
 

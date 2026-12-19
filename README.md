@@ -56,11 +56,13 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   and its entry, published to GitHub Pages).
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
-  what she planted, and the forest spirit that floats to the tap and plants on free ground, or makes what she planted
-  wiggle. Picture-only weather controls, rain and sun, sit flush into the top-left corner (buttons about 2.5 cm); a tap
-  on one brings a spell of that weather to the whole forest, and a tap anywhere else always plants. Beside them, a
-  picture of a pond is the water control: after it, her next tap has the spirit make water there, and the tap after
-  plants again. With taps alone (no drag): away from any water, the tap makes a pond; within seven cells of water she
+  what she planted, and the forest spirit that runs to the tap and does there what she has chosen, or makes what she
+  planted wiggle. Picture-only weather controls, rain and sun, sit flush into the top-left corner (buttons about
+  2.5 cm); a tap on one brings a spell of that weather to the whole forest. Her actions, walk, plant and water, are a
+  column of pictures flush against the right-hand edge (ADR-0038 D2): a tap on one chooses what her taps on the forest
+  do, and it stays chosen until she picks another. Walk is chosen at the start, so a tap with nothing chosen only moves
+  the spirit there. With plant chosen, the spirit kneels, digs a little with her hands, pats the seed in and greens the
+  ground there. With water chosen (no drag): away from any water, the tap makes a pond; within seven cells of water she
   made, a river runs from that water to her tap, so a pond is one tap, a river a pond and a tap beside it, and each
   tap further on runs the river on. No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
@@ -89,6 +91,11 @@ grass biomass of the same meadow grown headlessly.
 the same fixed meadow and checks the before and after pictures against the plant list and the spirit in the game's
 state: every touch that should plant did, once, in its cell, every planted cell shows a seedling, and the spirit
 stands at the last tap.
+
+`node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
+tablet's 1.5 pixel ratio by touch: the right-hand panel with walk lit at the start; a tap with nothing chosen walking
+the spirit there and planting, greening and watering nothing; the plant picture lit once tapped; and a tap with plant
+chosen, held at each planting frame (kneeling, digging, scooping, patting) and then the sprout.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
 1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
