@@ -1,0 +1,37 @@
+ok   before any touch, no audio context is made
+ok   the press of her first touch does not unlock it
+ok   its release does: the audio context runs (running)
+     fresh: 0 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -60 dB, bees silent, munch silent, rain silent, trickle -50 dB
+ok   a fresh forest holds no animals
+ok   a fresh forest: no bees plays
+ok   a fresh forest: no munch plays
+ok   a fresh forest: no rain plays
+ok   a fresh forest: the whole mix is soft
+ok   a fresh forest: its stream is heard trickling
+ok   a fresh forest: softly
+     beside-stream: 0 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -55 dB, bees silent, munch silent, rain silent, trickle -46 dB
+ok   beside the stream, its trickle is louder
+ok   beside the stream, still soft
+     far-from-stream: 0 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -99 dB, bees silent, munch silent, rain silent, trickle -90 dB
+ok   far from the stream, its trickle fades away
+     stable: 2 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -48 dB, bees -40 dB, munch silent, rain silent, trickle -50 dB
+ok   stable: the 2 bees in view are heard humming
+ok   stable: the bees' hum is soft
+ok   stable: the 0 munching rabbits are heard
+ok   stable: no rain, no rain heard
+     rabbits: 2 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -49 dB, bees -40 dB, munch silent, rain silent, trickle -50 dB
+FAIL rabbits: a rabbit running through grass rustles (0 from 0 rabbits in 12 s)
+ok   rabbits: gently and slowly, never a patter (at most one each 1.8 s)
+ok   rabbits: the whole mix stays soft
+     rain: 2 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -39 dB, bees -40 dB, munch silent, rain -34 dB, trickle -50 dB
+ok   while it rains, the rain is heard
+     after-rain: 3 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -48 dB, bees -39 dB, munch silent, rain -90 dB, trickle -50 dB
+ok   the rain stopped, it is heard no more
+     collapsed: 0 bees, 0 rabbits (0 munching), 0 rustles; heard the whole mix -60 dB, bees -126 dB, munch silent, rain silent, trickle -51 dB
+ok   the drought has emptied the forest of animals
+ok   an empty forest: no bees plays
+ok   an empty forest: no munch plays
+ok   an empty forest: no rain plays
+ok   an empty forest: the whole mix is soft
+ok   while the page is hidden the audio context is suspended
+ok   on return it runs again

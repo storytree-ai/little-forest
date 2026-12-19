@@ -1,0 +1,62 @@
+ok   a tree grew beside the pine
+ok   a patch of shrubs grew (7)
+ok   nothing grew inside anything (17.67,28.03 and 20.14,25.55)
+ok   nothing grew inside anything (17.67,28.03 and 20.70,26.26)
+ok   nothing grew inside anything (17.67,28.03 and 19.94,26.43)
+ok   nothing grew inside anything (17.67,28.03 and 19.33,25.94)
+ok   nothing grew inside anything (17.67,28.03 and 19.33,25.16)
+ok   nothing grew inside anything (17.67,28.03 and 19.94,24.68)
+ok   nothing grew inside anything (17.67,28.03 and 20.70,24.85)
+ok   nothing grew inside anything (20.14,25.55 and 20.70,26.26)
+ok   nothing grew inside anything (20.14,25.55 and 19.94,26.43)
+ok   nothing grew inside anything (20.14,25.55 and 19.33,25.94)
+ok   nothing grew inside anything (20.14,25.55 and 19.33,25.16)
+ok   nothing grew inside anything (20.14,25.55 and 19.94,24.68)
+ok   nothing grew inside anything (20.14,25.55 and 20.70,24.85)
+ok   nothing grew inside anything (20.70,26.26 and 19.94,26.43)
+ok   nothing grew inside anything (20.70,26.26 and 19.33,25.94)
+ok   nothing grew inside anything (20.70,26.26 and 19.33,25.16)
+ok   nothing grew inside anything (20.70,26.26 and 19.94,24.68)
+ok   nothing grew inside anything (20.70,26.26 and 20.70,24.85)
+ok   nothing grew inside anything (19.94,26.43 and 19.33,25.94)
+ok   nothing grew inside anything (19.94,26.43 and 19.33,25.16)
+ok   nothing grew inside anything (19.94,26.43 and 19.94,24.68)
+ok   nothing grew inside anything (19.94,26.43 and 20.70,24.85)
+ok   nothing grew inside anything (19.33,25.94 and 19.33,25.16)
+ok   nothing grew inside anything (19.33,25.94 and 19.94,24.68)
+ok   nothing grew inside anything (19.33,25.94 and 20.70,24.85)
+ok   nothing grew inside anything (19.33,25.16 and 19.94,24.68)
+ok   nothing grew inside anything (19.33,25.16 and 20.70,24.85)
+ok   nothing grew inside anything (19.94,24.68 and 20.70,24.85)
+tree at (17.67, 28.03), pine pine-03 at (16.61, 29.09) scale 1.03
+ok   a tree grew beside the pine-tablet
+ok   a patch of shrubs grew (7)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 20.14,25.55)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 20.70,26.26)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 19.94,26.43)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 19.33,25.94)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 19.33,25.16)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (17.67,28.03 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 20.70,26.26)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 19.94,26.43)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 19.33,25.94)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 19.33,25.16)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (20.14,25.55 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (20.70,26.26 and 19.94,26.43)-tablet
+ok   nothing grew inside anything (20.70,26.26 and 19.33,25.94)-tablet
+ok   nothing grew inside anything (20.70,26.26 and 19.33,25.16)-tablet
+ok   nothing grew inside anything (20.70,26.26 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (20.70,26.26 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (19.94,26.43 and 19.33,25.94)-tablet
+ok   nothing grew inside anything (19.94,26.43 and 19.33,25.16)-tablet
+ok   nothing grew inside anything (19.94,26.43 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (19.94,26.43 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (19.33,25.94 and 19.33,25.16)-tablet
+ok   nothing grew inside anything (19.33,25.94 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (19.33,25.94 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (19.33,25.16 and 19.94,24.68)-tablet
+ok   nothing grew inside anything (19.33,25.16 and 20.70,24.85)-tablet
+ok   nothing grew inside anything (19.94,24.68 and 20.70,24.85)-tablet
+tree at (17.67, 28.03), pine pine-03 at (16.61, 29.09) scale 1.03

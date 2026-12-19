@@ -1,0 +1,37 @@
+the lone hole at (24.5, 23.5); the channel from the stream's end (16.93, 26.12) by [{"x":17.5,"y":25.5},{"x":18.5,"y":25.5},{"x":19.5,"y":25.5},{"x":20.5,"y":24.5}]
+ok   [desktop] the panel's controls: rain, sun, walk, green, dig, flowers
+ok   [desktop] dig and a tap dug one hole
+ok   [desktop] its cell's ground is lower (0.78 → 0.58)
+ok   [desktop] and it is dry
+ok   [desktop] the spirit stands clear of the hole she dug
+ok   [desktop] after a spell of rain the hole holds water
+ok   [desktop] her hole is among the forest's water
+ok   [desktop] the filled hole shows blue (0.243 → 0.442 blue's share)
+ok   [desktop] channel hole 1 fills from the stream
+ok   [desktop] channel hole 2 fills from the stream
+ok   [desktop] channel hole 3 fills from the stream
+ok   [desktop] channel hole 4 fills from the stream
+ok   [desktop] 4 more holes dug (5 in all)
+ok   [desktop] every hole is thin
+ok   [desktop] each of the channel's holes runs from the water it was dug from
+ok   [desktop] the water stays thin: 4 more open cells for 4 holes
+ok   [desktop] the channel's end shows blue (0.260 → 0.443)
+ok   [desktop] no page errors
+ok   [tablet] the panel's controls: rain, sun, walk, green, dig, flowers
+ok   [tablet] dig and a tap dug one hole
+ok   [tablet] its cell's ground is lower (0.78 → 0.58)
+ok   [tablet] and it is dry
+ok   [tablet] the spirit stands clear of the hole she dug
+ok   [tablet] after a spell of rain the hole holds water
+ok   [tablet] her hole is among the forest's water
+ok   [tablet] the filled hole shows blue (0.243 → 0.442 blue's share)
+ok   [tablet] channel hole 1 fills from the stream
+ok   [tablet] channel hole 2 fills from the stream
+ok   [tablet] channel hole 3 fills from the stream
+ok   [tablet] channel hole 4 fills from the stream
+ok   [tablet] 4 more holes dug (5 in all)
+ok   [tablet] every hole is thin
+ok   [tablet] each of the channel's holes runs from the water it was dug from
+ok   [tablet] the water stays thin: 4 more open cells for 4 holes
+ok   [tablet] the channel's end shows blue (0.260 → 0.443)
+ok   [tablet] no page errors

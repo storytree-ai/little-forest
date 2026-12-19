@@ -1,0 +1,20 @@
+ok   three spots of free ground near the middle ([[26.5,26],[24,21],[21,24]])
+ok   walk is chosen at the start
+ok   and its picture is lit
+ok   a tap with nothing chosen sends the spirit walking
+ok   she stands where she was sent (26.50, 26.00)
+ok   and nothing is planted
+ok   nothing greened
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.evaluate: TypeError: Cannot read properties of undefined (reading 'length')
+    at eval (eval at <anonymous> (eval at evaluate (:302:30)), <anonymous>:3:24)
+    at eval (eval at evaluate (:302:30), <anonymous>:1:46)
+    at UtilityScript.evaluate (<anonymous>:304:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at game (/home/mickh/code/little-forest/.claude/worktrees/increment-ab6418b4bcf6-e51674/packages/tablet/seen-actions.ts:122:54)
+    at /home/mickh/code/little-forest/.claude/worktrees/increment-ab6418b4bcf6-e51674/packages/tablet/seen-actions.ts:148:16
+
+Node.js v24.24.0

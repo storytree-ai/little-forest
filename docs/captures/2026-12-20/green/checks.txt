@@ -1,0 +1,7 @@
+ok   a fresh forest opens mostly dirt: 1407 of 1764 cells of land dirt, 240 green
+ok   nothing grows in it yet
+FAIL dirt in sight for a pond (undefined)
+ok   a fresh forest opens mostly dirt: 1407 of 1764 cells of land dirt, 240 green-tablet
+ok   nothing grows in it yet-tablet
+FAIL dirt in sight for a pond (undefined)-tablet
+2 check(s) failed
