@@ -33,7 +33,7 @@ ceiling per state, which the checks enforce:
 | `animal` | the rabbit, the bee, the forest spirit | 1,500 |
 | `plant` | flowers, grass tufts | 400 |
 | `tree` | trees, each growth state | 900 |
-| `scenery` | the forest edge and its gap | 900 |
+| `scenery` | boulders, bushes, logs, stone heaps | 900 |
 
 Where the facet size and the ceiling disagree, the ceiling wins: a tree 2.5 cells tall has far more surface than 900
 faces of the rabbit's size, so it is decimated to its ceiling and its faces come out larger. Both libraries do this

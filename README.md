@@ -33,7 +33,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   the bought kit's pines, boulders, stone heaps, logs, ferns and bushes flattened to pictures and drawn on cards that
   take the game's light, sort against live things by their depth maps and cast their shadows from their own proxy
   shapes (`flattened.ts`), in pine groves on every side of the glade running on past the screen's edges and scattered
-  round it (`scenery.ts`); no hedge round the glade, only the gap's leafy arch at the end of the animals' worn way in;
+  round it (`scenery.ts`); no hedge round the glade and nothing at its edge that reads as a gateway, only the animals'
+  worn way in;
   the bees, hovering over the flowers or low,
   drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and
   sniffing under an empty-bowl thought when hungry, the grass painted greener or paler, cell by cell, by its biomass,
@@ -65,8 +66,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   tap further on runs the river on. No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
-- `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge (its arch
-  over the worn way in; where they come from once the hedge is gone waits on Mick). Bees come
+- `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
+  of a worn way in with nothing over it (ADR-0036 D3). Bees come
   once about six flowers have bloomed for a few seconds, more while there are four blooms for each, up to eight; they
   work from bloom to bloom, so flowers spread faster where they are. When blooms fall below two for each bee for a
   while (a drought, a flood), one bee shows its hunger, flying slow and low round an empty spot, then leaves by the gap.
