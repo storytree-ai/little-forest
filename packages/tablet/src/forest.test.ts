@@ -48,12 +48,15 @@ for (const seed of [1, 2, 7]) {
     assert.ok(forest.health.health > STEADY_ABOVE + 0.2, `and it reads well (${forest.health.health})`);
   });
 
-  test(`4.1 an overgrazed run reads wobbling, and stays so while the rabbits are too many (seed ${seed})`, () => {
+  test(`4.1 an overgrazed run reads wobbling, and stays so while the rabbits are too many for the grass (seed ${seed})`, () => {
     const forest = settled(seed);
     assert.equal(forest.health.wobbling, false);
     const rabbits = forest.rabbits.count;
-    // The sun weakens, as too much of her shade would: the same rabbits are too many for the grass.
-    forest.meadow.sun.fill(0.15);
+    assert.ok(rabbits > 0, "rabbits came");
+    // Rabbits come too slowly to overgraze a glade she keeps green and watered (ADR-0038 D4), so its grass fails under
+    // them: the sun goes, as deep shade would, and the few rabbits there are too many for what grass is left; they eat
+    // it down to dirt, go hungry and wander off.
+    forest.meadow.sun.fill(0);
     let wobbledAt = -1;
     run(forest, 3 * MINUTE, (tick) => {
       if (forest.health.wobbling && wobbledAt < 0) wobbledAt = tick;

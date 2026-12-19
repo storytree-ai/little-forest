@@ -23,6 +23,8 @@ function lushMeadow(seed = 7): Meadow {
   meadow.restWater.fill(0.55);
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  // She has greened, so rabbits come (ADR-0038 D4).
+  meadow.green(2, 2);
   return meadow;
 }
 
@@ -83,9 +85,9 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
 test("in a busy forest no rabbit ever walks through a solid thing: in from the edge, grazing all over, and out again", () => {
   const meadow = busyForest();
   const rabbits = createRabbits(meadow, { seed: 3 });
-  // In they come, and graze among it all for minutes.
+  // In they come, slowly (ADR-0038 D4), and graze among it all for minutes.
   const grazing = watch(meadow, rabbits, 4 * MINUTE);
-  assert.ok(rabbits.count >= 4, `rabbits came (${rabbits.count})`);
+  assert.ok(rabbits.count >= 2, `rabbits came (${rabbits.count})`);
   assert.ok(grazing.travelled > 100, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
   assert.deepEqual(grazing.problems, []);
   // The grass fails: they go hungry and leave by the edge, round it all again.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createCues, createRustles, createSoundscape, heardAnimals, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
+import { createCues, createRustles, createSoundscape, heardAnimals, heardStream, listenForUnlock, SOUNDS, STREAM_HEARD, type AudioLike } from "./sound.ts";
 
 // A Web Audio context the test can see into: every node it made, each param's last target, and its state.
 interface FakeParam {
@@ -85,7 +85,7 @@ test("3.1 no audio context is made or resumed before her first tap is released",
     made.push(context);
     return context;
   }, fetchNothing);
-  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, raining: true });
+  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, stream: { gain: 1, pan: 0 }, raining: true });
   sound.rustle(0);
   sound.water(0);
   sound.hidden(true);
@@ -134,7 +134,7 @@ test("2.2 a tap released while hidden does not start the sound; it waits for the
   assert.equal(context.state, "running");
 });
 
-const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, raining: false };
+const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, stream: { gain: 0, pan: 0 }, raining: false };
 
 test("a quiet forest: a fresh game is silent, with no bed of wind, birds or insects, nor any music", async () => {
   for (const part of ["wind", "birds", "insects", "sun", "chime"]) assert.ok(!(part in SOUNDS), `no ${part}`);
@@ -237,8 +237,8 @@ test("3.4 a bee or a rabbit in view is heard, panned to its side; one out of vie
   assert.ok(many.gain <= 1, "a crowd never gets loud");
 });
 
-test("3.4 every sound the game plays has a part, each from something in the forest: bees, munching, a thump, a rustle, rain", () => {
-  for (const part of ["bees", "munch", "thump", "rustle", "rain"]) assert.ok(part in SOUNDS, part);
+test("3.4 every sound the game plays has a part, each from something in the forest: bees, munching, a thump, a rustle, rain, the stream", () => {
+  for (const part of ["bees", "munch", "thump", "rustle", "rain", "trickle"]) assert.ok(part in SOUNDS, part);
 });
 
 test("for a child: the whole mix stays low and goes through a soft limiter", () => {
@@ -257,4 +257,34 @@ test("3.4 a rabbit thumps as it comes in, and as it goes hungry; not again while
   assert.deepEqual(cues(2, [7, 9], [HUNGRY, 1]), [0], "the first went hungry");
   assert.deepEqual(cues(2, [7, 9], [HUNGRY, 1]), [], "and stays hungry, quietly");
   assert.deepEqual(cues(1, [9], [1]), [], "one leaving is no thump");
+});
+
+// The stream's course, x and y in turn: in from beyond the left of the view to a little left of its middle.
+const course = [-4, 10, 0, 10.5, 4, 11, 8, 11.5];
+
+test("the stream trickles softly near her while it is in view, panned to its side, fading with her distance from it", () => {
+  const near = heardStream(course, view, 9, 12);
+  assert.ok(near.gain > 0, "beside the stream in view, it is heard");
+  assert.ok(near.pan < -0.2, `from the left, where it is (${near.pan})`);
+  const further = heardStream(course, view, 15, 12);
+  assert.ok(further.gain > 0 && further.gain < near.gain, `fainter further off (${further.gain} < ${near.gain})`);
+  assert.equal(heardStream(course, view, 8 + STREAM_HEARD, 12).gain, 0, "silent far from it");
+  const away = heardStream(course, (x, y) => view(x - 25, y), 9, 12);
+  assert.equal(away.gain, 0, "silent once the stream is out of view");
+  assert.deepEqual(heardStream([], view, 9, 12), { gain: 0, pan: 0 }, "no stream, no trickle");
+});
+
+test("the stream's trickle is a quiet looped voice: silent until the stream is heard, soft when it is, and gone with it", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  const trickle = sound.graph!.layers.get("trickle")!;
+  sound.hear(quiet);
+  assert.equal(trickle.gain.value, 0, "silent with no stream in view");
+  sound.hear({ ...quiet, stream: heardStream(course, view, 9, 12) });
+  assert.ok(trickle.gain.value > 0, "the stream in view trickles");
+  assert.ok(trickle.gain.value <= 0.2, `quietly (${trickle.gain.value})`);
+  sound.hear(quiet);
+  assert.equal(trickle.gain.value, 0, "and falls silent when it goes from view");
 });

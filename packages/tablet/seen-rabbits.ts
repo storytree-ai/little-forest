@@ -1,13 +1,17 @@
-// Rabbits as seen (increment_e985f9b0dd70, Mick's voice notes of 2026-12-17): builds the game, opens it at 1280x800
-// on a fixed seed with the meadow held still, and moves the meadow on through the game's own state
-// (window.littleForest.advance). A fresh forest, lush as it opens, draws no rabbit for a minute; she taps through
-// Chrome's touch input and the spirit plants; a pond is made in the glade. Then rabbits walk in from the forest's edge,
-// graze, go and drink at the pond, and one, well fed and watered a while, digs a burrow and rests at home in it. Then
-// the forest dries: the rabbits go hungry and wander off by the nearest edge, and the burrow stays. It shoots each
-// moment, the rabbits shown and hidden on the same held frame: what differs where the rabbit it is about stands must be
-// that rabbit. From the game's state it checks no rabbit before she planted, each one coming in from the edge, a
-// drinking rabbit at the water's edge facing it, the burrow dug only after a rabbit drank, a rabbit at rest in it, and
-// each one leaving by the edge near the nearest to where it set off, none dying.
+// Rabbits as seen (increment_e985f9b0dd70, Mick's voice notes of 2026-12-17; rabbits slow to come that eat the grass,
+// ADR-0038 D4, his of 2026-12-19): builds the game, opens it at 1280x800 on a fixed seed with the meadow held still,
+// and moves the meadow on through the game's own state (window.littleForest.advance). A fresh forest, mostly dirt as it
+// opens, draws no rabbit for a minute; a pond is made just off the glade; she chooses green on the right-hand panel and
+// taps once through Chrome's touch input, and the spirit greens there. One rabbit walks in from the forest's edge within
+// seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
+// of the glade, and only a minute after that does a second come. Then rabbits go and drink at the pond, and one, well
+// fed and watered a while, digs a burrow and rests at home in it. Then the forest dries: the rabbits go hungry and
+// wander off by the nearest edge, and the burrow stays. It shoots each moment, the rabbits shown and hidden on the same
+// held frame: what differs where the rabbit it is about stands must be that rabbit. From the game's state it checks no
+// rabbit before she greened, the first soon after, no second till she greened much more, the grazed patch gone from
+// grass to dirt, each one coming in from the edge, a drinking rabbit at the water's edge facing it, the burrow dug only
+// after a rabbit drank, a rabbit at rest in it, and each one leaving by the edge near the nearest to where it set off,
+// none dying.
 //
 //   node packages/tablet/seen-rabbits.ts [out dir] [chrome path]
 //
@@ -23,8 +27,9 @@ import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
 import { forestEdge } from "@little-forest/animals/edges";
-import { DRINKING, LEAVING, PLANTED_TO_ATTRACT, RESTING } from "@little-forest/animals/rabbits";
+import { ARRIVE_AFTER, DRINKING, LATER_AFTER, LEAVING, RESTING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { TICK_HZ } from "@little-forest/meadow/clock";
 import { glade, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
@@ -48,7 +53,7 @@ await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_0
 await page.waitForTimeout(800);
 
 type Point = { x: number; y: number };
-type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number };
+type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number };
 type Seen = { rabbits: Rabbit[]; burrows: { x: number; y: number }[]; drank: boolean; ticks: number; gone: { id: number; x: number; y: number }[] };
 
 const failures: string[] = [];
@@ -75,9 +80,8 @@ async function tap(at: Point, settle = 3500): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-// Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
-await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
+// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
+const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
 
 // Moves the held meadow on a tick at a time, noting where each rabbit first came from, where each one was last seen
 // before it left, and whether any rabbit drank before the first burrow; stops once `until` holds.
@@ -85,17 +89,19 @@ const firsts = new Map<number, Point>();
 const setOff = new Map<number, Point>();
 const left: { id: number; x: number; y: number }[] = [];
 let drankBeforeBurrow = false;
+// The most rabbits in the forest at once since this was last set to 0.
+let most = 0;
 const READ = `
   const r = g.rabbits;
   return {
-    rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k] })),
+    rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k], target: r.target[k], munching: r.munching[k] })),
     burrows: g.meadow.burrows.map((b) => ({ x: b.x, y: b.y })),
   };
 `;
-async function advance(ticks: number, until = ""): Promise<number> {
+async function advance(ticks: number, until = "", cell = -1): Promise<number> {
   const seen = await game<Seen[]>(
     `
-    const [n, stop] = a;
+    const [n, stop, cell] = a;
     const steps = [];
     const read = () => { ${READ} };
     let before = new Map();
@@ -107,6 +113,9 @@ async function advance(ticks: number, until = ""): Promise<number> {
       before = here;
       steps.push({ ...now, drank: now.rabbits.some((r) => r.drinking === 1), ticks: g.meadow.ticks, gone });
       if (stop === "rabbit" && now.rabbits.length > 0) break;
+      if (stop === "second" && now.rabbits.length > 1) break;
+      if (stop === "munching" && now.rabbits.some((r) => r.munching === 1 && g.meadow.ground[r.target] > 0.95)) break;
+      if (stop === "eaten" && !now.rabbits.some((r) => r.target === cell)) break;
       if (stop === "drinking" && now.rabbits.some((r) => r.drinking === 1)) break;
       if (stop === "home" && now.rabbits.some((r) => r.state === ${RESTING} && r.home >= 0 && r.hop === 0 && Math.hypot(now.burrows[r.home].x - r.x, now.burrows[r.home].y - r.y) < 0.05)) break;
       if (stop === "leaving" && now.rabbits.some((r) => r.state === ${LEAVING})) break;
@@ -114,7 +123,7 @@ async function advance(ticks: number, until = ""): Promise<number> {
     }
     return steps;
   `,
-    [ticks, until],
+    [ticks, until, cell],
   );
   for (const step of seen) {
     for (const rabbit of step.rabbits) {
@@ -122,6 +131,7 @@ async function advance(ticks: number, until = ""): Promise<number> {
       if (rabbit.state === LEAVING && !setOff.has(rabbit.id)) setOff.set(rabbit.id, { x: rabbit.x, y: rabbit.y });
     }
     if (step.burrows.length === 0 && step.drank) drankBeforeBurrow = true;
+    most = Math.max(most, step.rabbits.length);
     left.push(...step.gone);
   }
   await page.waitForTimeout(400);
@@ -171,41 +181,82 @@ async function shoot(name: string, about?: Rabbit, close?: Point): Promise<void>
 const { min, max } = glade(MEADOW_SIZE);
 const edge = forestEdge(MEADOW_SIZE);
 
-// 1. A fresh forest, left a minute: lush, but no rabbit, for she has planted nothing.
+// 1. A fresh forest, left a minute: mostly dirt, and no rabbit, for she has greened nothing.
 await advance(600);
 check((await now()).rabbits.length === 0 && firsts.size === 0, "a fresh forest left a minute draws no rabbit");
 await shoot("none-at-start");
 
-// 2. She taps round the glade and the spirit plants at each; a pond is made in it.
-const taps: Point[] = [
-  { x: min + 3, y: max - 3 },
-  { x: min + 6, y: max - 2.5 },
-  { x: max - 3, y: min + 5 },
-  { x: min + 5, y: min + 6.5 },
-  { x: max - 2.5, y: max - 4 },
-];
-for (const at of taps) await tap(screen(at.x, at.y));
-const planted = await game<number>("let n = 0; for (let k = 0; k < g.meadow.flowerCount; k += 1) n += g.meadow.flowerSown[k]; return n;");
-check(planted >= PLANTED_TO_ATTRACT, `her taps planted ${planted} (rabbits come at ${PLANTED_TO_ATTRACT})`);
-const pond = { x: min + 2.5, y: min + 2.5 };
-check((await game<string | undefined>("return g.meadow.makeWater(a.x, a.y)", pond)) === "pond", "a pond in the glade");
+// 2. A pond is made just off the glade's far side, where there is room clear of the forest's things, so its water
+// greens little of the glade; she chooses green and taps once in the glade, and the spirit greens there.
+const ponds = [-2, -1, 0, 1, 2, 3].flatMap((k) => [{ x: min - 2 + k, y: min - 2 - k }, { x: min - 2 - k, y: min - 2 + k }]);
+check((await game<string | undefined>("for (const at of a) if (g.meadow.makeWater(at.x, at.y) !== undefined) return 'pond';", ponds)) === "pond", "a pond by the glade");
+await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, 300);
+await tap(screen(min + 4, max - 3));
+check((await game<number>("return g.meadow.greened")) === 1, "she greened once");
 
-// 3. Rabbits walk in from the forest's edge.
+// 3. One rabbit walks in from the forest's edge, soon after.
 const toFirst = await advance(1200, "rabbit");
-check(toFirst > 0 && (await now()).rabbits.length === 1, `once she has planted, a rabbit comes (${(toFirst / 10).toFixed(1)} s on)`);
-// On until the first rabbit is well in sight on its way in.
-for (let k = 0; k < 40; k += 1) {
-  const first = (await now()).rabbits[0]!;
-  const near = edge.nearest(first.x, first.y);
-  if (onScreen(screen(first.x, first.y)) && Math.hypot(near.x - first.x, near.y - first.y) > 2.5) break;
-  await advance(5);
+check(toFirst > 0 && toFirst <= (ARRIVE_AFTER + 1) * TICK_HZ && (await now()).rabbits.length === 1, `soon after she first greened, one rabbit comes (${(toFirst / TICK_HZ).toFixed(1)} s on)`);
+const greenedAt = await game<number>("return g.meadow.ticks") - toFirst;
+// On until the rabbit that came last is well in sight on its way in; that rabbit.
+async function inSight(): Promise<Rabbit> {
+  for (let k = 0; k < 40; k += 1) {
+    const last = (await now()).rabbits.reduce((a, b) => (b.id > a.id ? b : a));
+    const near = edge.nearest(last.x, last.y);
+    if (onScreen(screen(last.x, last.y)) && Math.hypot(near.x - last.x, near.y - last.y) > 2.5) break;
+    await advance(5);
+  }
+  return (await now()).rabbits.reduce((a, b) => (b.id > a.id ? b : a));
 }
-const arriving = (await now()).rabbits[0]!;
+const arriving = await inSight();
 await shoot("arriving", arriving);
-await advance(900);
-await shoot("grazing");
 
-// 4. A thirsty rabbit drinks at the pond.
+// 4. It grazes, and the grass it eats goes back to dirt: the cell of green it sets to munching, gone to dirt once it
+// has moved on; and the ground round it, shot as it starts and minutes on, the rabbits hidden so the ground shows.
+async function patch(name: string, at: Point): Promise<void> {
+  await game("g.freeze(true); g.showRabbits(false)");
+  await page.waitForTimeout(300);
+  const clip = { x: Math.round(Math.min(WIDTH - 480, Math.max(0, at.x - 240))), y: Math.round(Math.min(HEIGHT - 300, Math.max(0, at.y - 150))), width: 480, height: 300 };
+  writeFileSync(path.join(out, `rabbits-${name}.png`), await page.screenshot({ clip }));
+  await game("g.showRabbits(true); g.freeze(false)");
+}
+await advance(1200, "munching");
+const munching = (await now()).rabbits.find((r) => r.munching === 1);
+check(munching !== undefined, "a rabbit munches the grass");
+const grazedAt = munching === undefined ? undefined : screen((munching.target % MEADOW_SIZE) + 0.5, Math.floor(munching.target / MEADOW_SIZE) + 0.5);
+if (munching !== undefined && grazedAt !== undefined) {
+  const cell = munching.target;
+  const groundAt = () => game<number>("return g.meadow.ground[a]", cell);
+  const before = await groundAt();
+  await shoot("grazing", munching, grazedAt);
+  await patch("patch-grass", grazedAt);
+  await advance(400, "eaten", cell);
+  await advance(20);
+  const after = await groundAt();
+  check(before > 0.95 && after < 0.5, `the cell it grazed went from grass to dirt (its ground ${before.toFixed(2)} to ${after.toFixed(2)})`);
+}
+
+// 5. Minutes on, it is still alone: the second rabbit is hard to earn.
+most = 0;
+await advance(Math.max(0, greenedAt + 4 * 60 * TICK_HZ - (await game<number>("return g.meadow.ticks"))));
+check(most === 1, `four minutes after her first greening, one rabbit, never a second (${most} at the most)`);
+await shoot("one-alone");
+if (grazedAt !== undefined) await patch("patch-dirt", grazedAt);
+
+// 6. She greens much more of the glade, and a minute after that, a second comes.
+const more: Point[] = [];
+for (let k = 0; k < 10; k += 1) more.push({ x: min + 1.2 + ((k * 3.7) % 7.5), y: min + 1.2 + ((k * 2.3) % 7.5) });
+for (const at of more) await tap(screen(at.x, at.y), 4500);
+const greened = await game<number>("return g.meadow.greened");
+check(greened >= 8, `she greened much more of the glade (${greened} times in all)`);
+await shoot("greened-much-more");
+const toSecond = await advance(3000, "second");
+check((await now()).rabbits.length === 2 && toSecond >= LATER_AFTER * TICK_HZ, `then, and only a while after, a second comes (${(toSecond / TICK_HZ).toFixed(0)} s on)`);
+if ((await now()).rabbits.length === 2) await shoot("second-arriving", await inSight());
+await advance(300);
+await shoot("two");
+
+// 7. A thirsty rabbit drinks at the pond.
 await advance(1800, "drinking");
 await advance(8);
 const drinker = (await now()).rabbits.find((r) => r.drinking === 1);
@@ -217,7 +268,7 @@ if (drinker !== undefined) {
   await shoot("drinking", drinker, screen(drinker.x, drinker.y));
 }
 
-// 5. Well fed and watered a while, a rabbit digs a burrow, and rests at home in it.
+// 8. Well fed and watered a while, a rabbit digs a burrow, and rests at home in it.
 await advance(3600, "home");
 const home = await now();
 const resting = home.rabbits.find((r) => r.state === RESTING && r.home >= 0 && r.hop === 0);
@@ -227,7 +278,7 @@ check(home.burrows.every((b) => b.x >= min && b.y >= min && b.x <= max && b.y <=
 check(resting !== undefined, "and a rabbit rests at home in it");
 if (resting !== undefined) await shoot("burrow", resting, screen(resting.x, resting.y));
 
-// 6. The forest dries: the grass dies back, the rabbits go hungry and wander off by the nearest edge; the burrow stays.
+// 9. The forest dries: the grass dies back, the rabbits go hungry and wander off by the nearest edge; the burrow stays.
 await game("g.meadow.water.fill(0.05); g.meadow.restWater.fill(0.05); g.meadow.sun.fill(0.1);");
 await advance(4000, "leaving");
 const going = (await now()).rabbits.find((r) => r.state === LEAVING);
