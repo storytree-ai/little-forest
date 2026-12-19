@@ -1,0 +1,55 @@
+{
+  "id": "shrub",
+  "kind": "shrub",
+  "category": "tree",
+  "states": [
+    "sprout",
+    "young",
+    "grown"
+  ],
+  "size": {
+    "cells": 0.8,
+    "along": "height",
+    "state": "grown"
+  },
+  "drawn": "sculta",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "shrub-blender.glb",
+        "sha256": "9437107379b963352f015221108e04549bb6288b5a5958111251b8d9874a71e5"
+      },
+      "triangles": {
+        "grown": 900,
+        "sprout": 58,
+        "young": 816
+      },
+      "note": {
+        "well": "Metaballs fuse the core, six foot lumps, five top lumps and the cap into one soft round dome straight from the ground, with no seam, and the seven blossoms (one icosahedron each, 20 triangles) sit on its skin as small pink gems scattered evenly over the top. The sprout is a neat three-leaf shoot in 58 triangles.",
+        "badly": "Fusing melts the top lumps into one dome, so the light green covers the whole top: painted by lump and height it still comes out as a patchwork of light and mid-green triangles, busier than Sculta's at game scale even after stiffer top lumps and less fur. With room kept for the blossoms the grown state lands at exactly 900 of the 900-triangle ceiling.",
+        "animates": "One skin with its sway rising from 0 at the ground to 0.5 at the top: in the sway render the dome leans a little as one piece, the foot still and no gaps; the blossoms take the weight of where they sit, so they ride with the leaves. A single blossom or lump nodding on its own would need its own weights painted on that one skin."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "shrub-sculta.glb",
+        "sha256": "62c759ff160b8846dd05fa3a5794fdc70a2b33b10748240770c3c5999beb5dbc"
+      },
+      "triangles": {
+        "grown": 898,
+        "sprout": 72,
+        "young": 898
+      },
+      "note": {
+        "well": "Each colour its own remeshed shape: a deep-green mound and foot lumps, a ring of leaf-green lumps and a clean light-green cap, with pink blossoms on the lumps' shoulders and the cap. At game scale it reads clearest of the two, a light dome dotted pink on a dark mound, plainly not the meadow's all-green bush, so the game draws it.",
+        "badly": "The separate shapes stack: the cap reads as a ball sitting on the ring of lumps, a little tiered (a snowman look) rather than one rounded mound; widening and lowering the cap (pass 3) softened it but did not cure it. The blossoms first floated off the lumps until placed by hand on each lump's surface, and the overlaps spend faces inside, so young and grown both land at 898 of 900.",
+        "animates": "One sway line per state over every part, 0 at the ground rising to 0.5 at the grown shrub's top (0.7 young, 1 the sprout): in the sway render the top leans a little with the foot still, and the blossoms move with the lumps with no gap at the game's small sway. The blossoms are their own shape, so a later shimmer of just the flowers would only need its own part."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_1985d4d6f726",
+  "status": "accepted"
+}
