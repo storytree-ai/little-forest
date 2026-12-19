@@ -169,3 +169,30 @@ test("the spirit's shade reads as a shadow and still stands out: darker than the
     assert.ok(Math.min(apart, 360 - apart) > 120, `its hue far from ${green}'s, so it never sinks into the trees' shade`);
   }
 });
+
+test("ADR-0032 D3 planting, the spirit kneels and pats the seed in: it bows to the ground, dips twice and stands again", async () => {
+  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
+  spirit.place(10, 10, 5, false);
+  const standing = shown(spirit);
+  const heightOf = (): number => {
+    const matrix = new Matrix4();
+    spirit.poses.stand.getMatrixAt(0, matrix);
+    return new Vector3().setFromMatrixScale(matrix).y;
+  };
+  const stood = heightOf();
+  const heights: number[] = [];
+  const bows: number[] = [];
+  for (let k = 0; k <= 60; k += 1) {
+    spirit.place(10, 10, 5 + k / 60, false, k / 60);
+    const now = shown(spirit);
+    assert.equal(now.pose, "stand", "it plants in its standing pose, not running");
+    assert.ok(now.at.distanceTo(standing.at) < 1e-9, "where it stands");
+    heights.push(heightOf());
+    bows.push(now.y.dot(toward) - standing.y.dot(toward));
+  }
+  assert.ok(Math.min(...heights) < stood * 0.85, `it crouches low (${(Math.min(...heights) / stood).toFixed(2)} of its height)`);
+  assert.ok(Math.max(...bows.slice(20, 40)) > 0.2, `it bows toward the ground in front of it (${Math.max(...bows).toFixed(2)})`);
+  const dips = heights.filter((h, k) => k > 0 && k < heights.length - 1 && h < heights[k - 1]! && h <= heights[k + 1]!).length;
+  assert.ok(dips >= 2, `it pats the soil, dipping again and again (${dips} dips)`);
+  assert.ok(Math.abs(heights.at(-1)! - stood) < 1e-6 && Math.abs(bows.at(-1)!) < 1e-6, "and stands again as it was at the end");
+});

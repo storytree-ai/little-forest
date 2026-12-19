@@ -63,11 +63,12 @@ const tick = (): void => {
 };
 const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
 const stage = buildMeadowStage(pictures);
-const plants = buildMeadowPlants(meadow);
-const ground = query.get("plants") === "0";
-if (!ground) stage.scene.add(plants.group);
 const kinds = await gameArtKinds();
 const ramp = stage.ramp;
+// What she plants, a flower, a shrub or a sapling at random, drawn from the art factory's assets as it grows.
+const plants = buildMeadowPlants(meadow, kinds, ramp);
+const ground = query.get("plants") === "0";
+if (!ground) stage.scene.add(plants.group);
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
 const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
 if (!ground) stage.scene.add(figure.group);
@@ -98,7 +99,7 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [figure.group, edge.group, hopping.group, flying.group, emblem.group, plants.flowers, plants.mounds]) shadowed(group);
+for (const group of [figure.group, edge.group, hopping.group, flying.group, emblem.group, plants.growing, plants.mounds]) shadowed(group);
 shadowed(plants.tufts, false);
 shadowed(plants.cracks, false);
 // The soft spots under the animals and the spirit, and a hungry rabbit's thought, are drawn marks, not things in the sun.
@@ -220,9 +221,9 @@ if (still !== undefined) {
       showRabbits(shown: boolean) {
         hopping.group.visible = shown;
       },
-      // And the flowers alone (with the mounds she dug for them).
+      // And the plants alone (with the mounds she dug for them).
       showFlowers(shown: boolean) {
-        plants.flowers.visible = plants.mounds.visible = shown;
+        plants.growing.visible = plants.mounds.visible = shown;
       },
       // Paints every ground cell as grass at this biomass (or as the meadow holds it again, given none): the ground's
       // own lushest and barest pictures, for a picture check to read each cell's greening between.
@@ -235,7 +236,7 @@ if (still !== undefined) {
         return {
           bees: flying.flying.count + flying.hungry.count,
           rabbits: hopping.grazing.count + hopping.hungry.count,
-          flowers: plants.flowers.count,
+          flowers: plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0),
         };
       },
       // And the emblem tree alone.
@@ -298,7 +299,7 @@ function draw(alpha = 1): void {
   // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   spirit.step(last === undefined ? 0 : Math.min(0.1, now - last));
   last = now;
-  figure.place(spirit.x, spirit.y, now, spirit.travelling);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.planting);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now);
