@@ -11,6 +11,7 @@ import { createPlay } from "./play.ts";
 import { createSpirit } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, trayFirst, type Choice } from "./tray.ts";
+import { POND_RADIUS } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -26,14 +27,16 @@ function hands() {
   const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
   const reacted: number[] = [];
   const weather: Choice[] = [];
+  const made: string[] = [];
   const aim = createAim(stage.camera, meadow);
-  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
+  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower), undefined, (kind) => made.push(kind));
   const tray = createTray();
   tray.layout(WIDTH, HEIGHT);
   const reader = createTapReader(
     trayFirst(
       tray,
       (chosen) => {
+        if (chosen === "water") return play.water();
         weather.push(chosen);
         meadow.startWeather(chosen);
       },
@@ -51,6 +54,8 @@ function hands() {
     spirit,
     reacted,
     weather,
+    made,
+    play,
     tray,
     aim,
     // A press at (x, y), held, wandering by `wander` px, then lifted; then the spirit is given time to get there.
@@ -192,4 +197,50 @@ test("ADR-0032 where she taps, the spirit greens the brown ground as it plants; 
   const [rain] = h.tray.layout(WIDTH, HEIGHT);
   h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
   assert.ok(h.meadow.ground.every((ground) => ground === 0), "a weather control greens nothing by itself");
+});
+
+// The water control, a tap on its picture and then one on the forest.
+function water(h: ReturnType<typeof hands>, x: number, y: number): void {
+  const [, , control] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(control!.x + control!.width / 2, control!.y + control!.height / 2);
+  h.tap(x, y);
+}
+
+test("after the water control, her tap sends the spirit to make a pond there, not to plant; then a tap plants again", () => {
+  const h = hands();
+  const [, , control] = h.tray.layout(WIDTH, HEIGHT);
+  h.tap(control!.x + control!.width / 2, control!.y + control!.height / 2);
+  assert.ok(h.play.armed, "the water control is lit, waiting for her tap");
+  assert.ok(!h.spirit.travelling && h.spirit.x === MEADOW_SIZE / 2, "the control itself sends the spirit nowhere");
+  assert.equal(h.meadow.waters.length, 0, "and makes no water by itself");
+  h.tap(400, 300, { settle: 0 });
+  assert.ok(!h.play.armed, "her tap used it");
+  assert.equal(h.meadow.waters.length, 0, "the water comes when the spirit gets there, not before");
+  for (let frame = 0; frame < 3 * 60; frame += 1) h.spirit.step(1 / 60);
+  const there = h.aim(400, 300, WIDTH, HEIGHT)!;
+  assert.deepEqual(h.made, ["pond"]);
+  assert.ok(Math.hypot(h.meadow.waters[0]!.points[0]! - there.x, h.meadow.waters[0]!.points[1]! - there.y) < 1e-6, "a pond where she tapped");
+  assert.equal(h.meadow.flowerCount, 0, "and nothing planted");
+  h.tap(900, 300);
+  assert.equal(h.meadow.flowerCount, 1, "the next tap plants, as ever");
+  assert.equal(h.meadow.waters.length, 1);
+});
+
+test("a pond, then the water control and a tap near it: a river runs from the pond to her tap", () => {
+  const h = hands();
+  const pond = h.screen(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
+  water(h, pond.x, pond.y);
+  const beside = h.screen(MEADOW_SIZE / 2 + POND_RADIUS + 3, MEADOW_SIZE / 2 + 1);
+  water(h, beside.x, beside.y);
+  assert.deepEqual(h.made, ["pond", "river"]);
+  assert.equal(h.meadow.flowerCount, 0);
+});
+
+test("a water tap on what she planted makes no water over it, and loses nothing", () => {
+  const h = hands();
+  h.tap(640, 400);
+  const flower = h.screen(h.meadow.flowerX[0]!, h.meadow.flowerY[0]!);
+  water(h, flower.x, flower.y);
+  assert.equal(h.meadow.flowerCount, 1);
+  for (const body of h.meadow.waters) assert.ok(Math.hypot(body.points[0]! - h.meadow.flowerX[0]!, body.points[1]! - h.meadow.flowerY[0]!) > body.radius, "no water over her plant");
 });

@@ -1,13 +1,14 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
+import { waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
 import { bandedMaterial, brownness, groundDrift, wornAt } from "./meadow-stage.ts";
 
-// The meadow's plants, drawn in code: a grass tuft in every cell of green ground, standing taller where the grass is
+// The meadow's plants, drawn in code: a grass tuft in every cell of green ground (none in the water she made), standing taller where the grass is
 // lusher (and sunk under a puddle), and the flowers, sized and coloured by their stage, each one she sowed in a little mound of dug soil so
 // where she planted shows against the grass from the moment the seed goes in, and the wild ones their seed sprouts
 // standing in the grass alone, so what she placed reads as hers. A plant in trouble leans over and fades
@@ -93,10 +94,19 @@ export function buildMeadowPlants(meadow: Meadow): MeadowPlants {
   const droop = new Quaternion();
   const tint = new Color();
 
+  // Which tufts stand in the water she made, worked out again only when it changes.
+  const drowned = new Uint8Array(cells);
+  let watered: WaterBody | undefined;
+  let waterCount = 0;
+
   function update(state: Meadow, seconds = 0): void {
+    if (state.waters.length !== waterCount || state.waters.at(-1) !== watered) {
+      [waterCount, watered] = [state.waters.length, state.waters.at(-1)];
+      for (let cell = 0; cell < cells; cell += 1) drowned[cell] = waterCount > 0 && waterDistance(state.waters, tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2) < 0.05 ? 1 : 0;
+    }
     let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {
-      const grows = ashore[cell] && brownness(state.ground[cell]!, tuftDirt[cell]!, tuftDrift[cell]!) < 0.5;
+      const grows = ashore[cell] && drowned[cell] === 0 && brownness(state.ground[cell]!, tuftDirt[cell]!, tuftDrift[cell]!) < 0.5;
       const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
       tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1) continue;

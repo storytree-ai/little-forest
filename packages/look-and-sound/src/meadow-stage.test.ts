@@ -6,6 +6,7 @@ import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "thre
 import { forestGap } from "@little-forest/animals/gap";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { POND_RADIUS } from "@little-forest/meadow/water";
 
 import {
   buildMeadowStage,
@@ -20,6 +21,7 @@ import {
   PUDDLE_COLOUR,
   RABBIT_CELLS,
   SUN_ELEVATION_DEGREES,
+  waterDistanceDrawn,
 } from "./meadow-stage.ts";
 import { ISLAND_HALF, islandEdge, RIM_CELLS } from "./island.ts";
 
@@ -300,4 +302,31 @@ test("ADR-0032 the ground wears its life: green where the meadow's ground is gre
   let changes = 0;
   for (let x = -half; x < half; x += 0.125) if ((groundBrown(0.55, x, 3.1) > 0.5) !== (groundBrown(0.55, x + 0.125, 3.1) > 0.5)) changes += 1;
   assert.ok(changes > 6, `brown and green come and go along a line (${changes} changes)`);
+});
+
+test("ADR-0032 the ponds and rivers she makes are drawn from their own shapes, smoothly, an eighth of a cell at a time, not as squares of cells", () => {
+  const meadow = createMeadow({ seed: 5 });
+  const stage = buildMeadowStage();
+  const shoreAt = (x: number, y: number): number => {
+    // The meadow's (x, y) on the bare ground's texture: an eighth of a cell a texel.
+    const data = stage.paths.image.data as Uint8Array;
+    const side = stage.paths.image.width;
+    return data[(Math.floor(y * 8) * side + Math.floor(x * 8)) * 4 + 3]!;
+  };
+  stage.paintWater(meadow.waters);
+  assert.equal(shoreAt(10.5, 10.5), 0, "with no water, none is drawn");
+
+  meadow.makeWater(10.5, 10.5);
+  meadow.makeWater(15.5, 12.5);
+  assert.equal(meadow.waters.length, 2, "a pond, and a river from it");
+  stage.paintWater(meadow.waters);
+  const at = (x: number, y: number) => waterDistanceDrawn(shoreAt(x, y));
+  assert.ok(at(10.5, 10.5) < -1, `the pond's middle is deep in the water (${at(10.5, 10.5).toFixed(2)})`);
+  for (const [x, y] of [[10.5 + POND_RADIUS, 10.5], [10.5, 10.5 - POND_RADIUS], [10.5 - POND_RADIUS * Math.SQRT1_2, 10.5 + POND_RADIUS * Math.SQRT1_2]] as const) {
+    assert.ok(Math.abs(at(x, y)) < 0.15, `its edge is round, a pond's radius out every way (${at(x, y).toFixed(2)} at ${x.toFixed(2)}, ${y.toFixed(2)})`);
+  }
+  const river = meadow.waters[1]!;
+  const mid = river.points.length / 2 - (river.points.length / 2) % 2;
+  assert.ok(at(river.points[mid]!, river.points[mid + 1]!) < 0, "the river is drawn along its course");
+  assert.ok(at(5, 20) > 1.9, "and the ground away from the water is dry land");
 });

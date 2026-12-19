@@ -1,6 +1,7 @@
 import { TICK_SECONDS } from "./clock.ts";
 import { dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
+import { nearestShore, pond, river, RIVER_REACH, waterDistance, WATERS_MOST, type WaterBody } from "./water.ts";
 
 // The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil water
 // and sunlight, and a pool of the
@@ -45,6 +46,16 @@ export const RAIN_GREENING = 1 / 40;
 // BROWNING the ground's grass begins to die back, all of it gone by brown.
 export const DIRT_GROUND = 0.8;
 export const BROWNING = 0.8;
+
+// The water she makes (water.ts) feeds the ground round it: out to FEED_REACH cells from its edge, each cell's water is
+// drawn up toward FED_WATER at its edge, falling to GROUND_DRY at the reach (so the fade stops all round it), at
+// FEED_RATE of the gap a second; and its ground greens at up to WATER_GREENING a second, most at the water's edge. The
+// open water itself grows no grass and never puddles or cracks. FED_WATER is in the flowers' comfortable band and
+// under the puddle line, so the plants beside it grow and none drowns.
+export const FEED_REACH = 5;
+export const FED_WATER = 0.8;
+export const FEED_RATE = 1 / 6;
+export const WATER_GREENING = 1 / 60;
 
 // What water and sun suit grass best, and how far either way they still help.
 const WATER_IDEAL = 0.55;
@@ -150,6 +161,11 @@ export interface Meadow {
   // 1 where the cell holds a puddle, or its ground is cracked dry.
   readonly puddle: Uint8Array;
   readonly cracked: Uint8Array;
+  // 1 where the cell is open water she made; and the water each cell is fed toward by it (0 out of its reach).
+  readonly open: Uint8Array;
+  readonly fed: Float32Array;
+  // The ponds and rivers she made, oldest first.
+  readonly waters: readonly WaterBody[];
   // Per flower, the first flowerCount of each.
   readonly flowerX: Float32Array;
   readonly flowerY: Float32Array;
@@ -174,7 +190,15 @@ export interface Meadow {
   graze(x: number, y: number, amount: number): void;
   // Greens the ground in a disc round (x, y), where she tapped.
   green(x: number, y: number): void;
-  // Plants a seedling at (x, y) in cell units; its index, or -1 if off the meadow or the pool is full.
+  // Makes water where she tapped: a pond, or a river running from water she made nearby; undefined for none (on her
+  // water already, no room clear of her plants, or the meadow holds all the water it can).
+  makeWater(x: number, y: number): "pond" | "river" | undefined;
+  // The forest's still things (its trees, rocks and logs), x and y in turn, for the water to keep clear of; kept
+  // through a start-over.
+  standStill(points: readonly number[]): void;
+  // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
+  nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
+  // Plants a seedling at (x, y) in cell units; its index, or -1 if off the meadow, in open water or the pool is full.
   plant(x: number, y: number): number;
   stage(flower: number): FlowerStage;
   // What is harming the flower, or last harmed it while it recovers; HEALTHY at full health.
@@ -203,6 +227,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   // How long each cell's water has been held past the puddle or crack line, in seconds.
   const wetFor = new Float32Array(cells);
   const dryFor = new Float32Array(cells);
+  const open = new Uint8Array(cells);
+  const fed = new Float32Array(cells);
+  const waters: WaterBody[] = [];
+  let still: readonly number[] = [];
   const flowerX = new Float32Array(maxFlowers);
   const flowerY = new Float32Array(maxFlowers);
   const flowerGrowth = new Float32Array(maxFlowers);
@@ -240,7 +268,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
         grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
       }
     }
-    for (const column of [warmth, puddle, cracked, wetFor, dryFor]) column.fill(0);
+    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed]) column.fill(0);
+    waters.length = 0;
     flowerCount = 0;
     ticks = 0;
     weather = "clear";
@@ -249,6 +278,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   }
 
   function capacity(cell: number): number {
+    if (open[cell] === 1) return GRASS_FLOOR;
     return GRASS_FLOOR + (GRASS_MOST - GRASS_FLOOR) * Math.min(1, ground[cell]! / BROWNING) * suits(water[cell]!, WATER_IDEAL, WATER_SPAN) * suits(sun[cell]!, SUN_IDEAL, SUN_SPAN);
   }
 
@@ -265,6 +295,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
       else if (weather === "sun") {
         water[cell] = Math.max(0, water[cell]! - drying);
         warmth[cell] = WARM_SECONDS;
+      }
+      if (open[cell] === 1) {
+        [water[cell], ground[cell], grass[cell], puddle[cell], cracked[cell], wetFor[cell], dryFor[cell]] = [FED_WATER, 1, GRASS_FLOOR, 0, 0, 0, 0];
+        continue;
+      }
+      const feeding = fed[cell]!;
+      if (feeding > 0) {
+        if (water[cell]! < feeding) water[cell] = water[cell]! + (feeding - water[cell]!) * FEED_RATE * TICK_SECONDS;
+        ground[cell] = Math.min(1, ground[cell]! + WATER_GREENING * ((feeding - GROUND_DRY) / (FED_WATER - GROUND_DRY)) * TICK_SECONDS);
       }
       const wet = water[cell]!;
       water[cell] = wet + (restWater[cell]! - wet) * WATER_SETTLE * TICK_SECONDS;
@@ -348,14 +387,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
   function sprout(x: number, y: number): void {
     if (x < bounds.min || y < bounds.min || x >= bounds.max || y >= bounds.max) return;
     const cell = cellAt(x, y);
-    if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1) return;
+    if (!within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
     let crowded = false;
     flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
     if (!crowded) add(x, y, 0);
   }
 
   function add(x: number, y: number, sown: number): number {
-    if (!onMeadow(x, y) || flowerCount === maxFlowers) return -1;
+    if (!onMeadow(x, y) || flowerCount === maxFlowers || open[cellAt(x, y)] === 1) return -1;
     const flower = flowerCount;
     flowerX[flower] = x;
     flowerY[flower] = y;
@@ -368,6 +407,37 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     flowerCount += 1;
     flowers.rebuild(flowerCount, flowerX, flowerY);
     return flower;
+  }
+
+  function makeWater(x: number, y: number): "pond" | "river" | undefined {
+    if (!onMeadow(x, y) || waters.length >= WATERS_MOST) return undefined;
+    const shore = nearestShore(waters, x, y);
+    if (shore !== undefined && shore.distance <= 0) return undefined;
+    const plants: number[] = [...still];
+    for (let flower = 0; flower < flowerCount; flower += 1) plants.push(flowerX[flower]!, flowerY[flower]!);
+    const kind = shore !== undefined && shore.distance <= RIVER_REACH ? "river" : "pond";
+    const body = kind === "river" ? river(waters[shore!.body]!, x, y, plants) : pond(x, y, plants);
+    if (body === undefined) return undefined;
+    waters.push(body);
+    // The cells it covers open, and the ground round it is fed: worked out over the water's reach alone.
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k + 1 < body.points.length; k += 2) {
+      [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
+      [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
+    }
+    const reach = body.radius + FEED_REACH;
+    for (let j = Math.max(0, Math.floor(minY - reach)); j <= Math.min(size - 1, Math.floor(maxY + reach)); j += 1) {
+      for (let i = Math.max(0, Math.floor(minX - reach)); i <= Math.min(size - 1, Math.floor(maxX + reach)); i += 1) {
+        const cell = j * size + i;
+        const away = waterDistance([body], i + 0.5, j + 0.5);
+        if (away <= 0) {
+          open[cell] = 1;
+          grass[cell] = GRASS_FLOOR;
+        }
+        if (away < FEED_REACH) fed[cell] = Math.max(fed[cell]!, FED_WATER - (FED_WATER - GROUND_DRY) * (Math.max(0, away) / FEED_REACH));
+      }
+    }
+    return kind;
   }
 
   function stage(flower: number): FlowerStage {
@@ -385,6 +455,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
     warmth,
     puddle,
     cracked,
+    open,
+    fed,
+    waters,
     flowerX,
     flowerY,
     flowerGrowth,
@@ -420,6 +493,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256 }:
         ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
         grass[cell] = Math.max(grass[cell]!, capacity(cell));
       });
+    },
+    makeWater,
+    standStill(points) {
+      still = [...points];
+    },
+    nearestWater(x, y) {
+      const shore = nearestShore(waters, x, y);
+      return shore === undefined ? undefined : { x: shore.x, y: shore.y, distance: shore.distance };
     },
     plant: (x, y) => add(x, y, 1),
     stage,

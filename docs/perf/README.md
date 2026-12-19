@@ -44,6 +44,11 @@ with main on a box loaded by other work (load average about 20), at 4x and 6x: e
 work mean of 8.3 to 13.9 ms, this branch 3.5 to 11.6 ms; the load, not the change, sets these numbers, so the table
 above stands as the quiet box's reading.
 
+With the water she makes (increment_9f06167f97b2, 2026-12-19): the ground's shader reads the water's distance from
+the bare-ground texture it already samples, and the tufts in the water are worked out only when water is made. At 4x
+and 6x on a loaded box (load average about 20), every contract held: 59.9 to 60.0 fps, p95 16.7 to 16.8 ms, work mean
+4.3 to 6.9 ms.
+
 The worst frame of the main thread's work (9.8 ms at p95, 100:600 at 6x; 9.6 before the wider forest, 6.1 before the
 shadow pass) still leaves most of a 33.4 ms frame free.
 Frame times come from each animation frame's own timestamp. An earlier run timed them with `performance.now()` at the
