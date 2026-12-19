@@ -102,7 +102,8 @@ test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up t
     }
     const top = heights.at(-1)!;
     full.push(top);
-    assert.ok(heights[0]! < top / 4 && heights[0]! > 0.03, `kind ${k} starts as a small sprout (${heights[0]!.toFixed(2)} of ${top.toFixed(2)} cells)`);
+    assert.ok(heights[0]! < top / 3, `kind ${k} starts as a small sprout (${heights[0]!.toFixed(2)} of ${top.toFixed(2)} cells)`);
+    assert.ok(heights[0]! > 0.18, `that shows over its mound of dug soil, 0.15 cells tall, from the start (${heights[0]!.toFixed(2)})`);
     for (let step = 1; step < heights.length; step += 1) {
       assert.ok(heights[step]! >= heights[step - 1]! - 1e-6, `kind ${k} never shrinks as it grows (step ${step})`);
       assert.ok(heights[step]! - heights[step - 1]! < top * 0.05, `kind ${k} grows smoothly, even as one stage gives way to the next (step ${step}: ${heights[step - 1]!.toFixed(3)} to ${heights[step]!.toFixed(3)})`);

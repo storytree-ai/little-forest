@@ -50,7 +50,7 @@ async function lush(page: Page): Promise<{ bees: number; rabbits: { x: number; y
   await page.waitForTimeout(500);
   const seen = await page.evaluate(() => {
     const { meadow, bees, rabbits, advance } = (window as unknown as { littleForest: Game }).littleForest;
-    for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2)] = 1;
+    for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2, 0 /* a flower */)] = 1;
     for (let tick = 0; tick < 1200 && (bees.count < 3 || rabbits.count < 4); tick += 1) advance(1);
     advance(40);
     return {

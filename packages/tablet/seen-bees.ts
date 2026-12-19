@@ -179,7 +179,7 @@ async function shoot(name: string): Promise<Bee[]> {
 // Twelve flowers in bloom on a loose grid across the middle of the glade.
 await page.evaluate(() => {
   const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
-  for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2)] = 1;
+  for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2, 0 /* a flower */)] = 1;
 });
 await advance(Math.round(ARRIVE_AFTER * 10) - 5);
 check((await bees()).length === 0, `no bee before the blooms have held ${ARRIVE_AFTER} s`);

@@ -34,11 +34,13 @@ export const PLANT_STATES: Record<PlantKind, readonly [string, string, string]> 
 };
 // A flower in bloom opens in one of the flower asset's three colourways, its own for good.
 export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
-// How much bigger than its asset each kind is drawn: her flowers stand out over the grass, not a little daisy lost in
-// it; the shrub and tree at their own size.
-const DRAWN: Record<PlantKind, number> = { [FLOWER]: 1.6, [SHRUB]: 1, [TREE]: 1 };
-// How much of its first stage's height a plant shows the moment the seed goes in.
-export const FIRST_SPROUT = 0.35;
+// How much bigger than its asset each kind is drawn: her flower and shrub stand out over the grass and beside the
+// rabbits, not lost in it; the tree at its own size.
+const DRAWN: Record<PlantKind, number> = { [FLOWER]: 2, [SHRUB]: 1.3, [TREE]: 1 };
+// How much of its first stage's height a plant shows the moment the seed goes in, though never less than SPROUT_LEAST
+// cells (a little over the mound of dug soil it stands in, 0.15 tall), so her sprout shows at once.
+export const FIRST_SPROUT = 0.5;
+const SPROUT_LEAST = 0.2;
 // How far each kind leans when in trouble, of a flower's lean: a shrub stiffer, a tree hardly at all.
 const DROOP: Record<PlantKind, number> = { [FLOWER]: 1, [SHRUB]: 0.6, [TREE]: 0.25 };
 // Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
@@ -72,10 +74,11 @@ export interface MeadowPlants {
 }
 
 // How tall a plant of a kind stands, in cells, at this much growth: its stages' heights at full size are h0, h1 and
-// h2. A first sprout at FIRST_SPROUT of h0, growing to h0 at half grown (where the meadow's middle stage starts), on
+// h2. A first sprout at FIRST_SPROUT of h0 (or SPROUT_LEAST, within h0), growing to h0 at half grown (where the meadow's middle stage starts), on
 // to h1 at three quarters and h2 at full size, a straight line between each, so it grows a little every tick.
 export function grownHeight(growth: number, [h0, h1, h2]: readonly [number, number, number]): number {
-  if (growth < 0.5) return h0 * (FIRST_SPROUT + (1 - FIRST_SPROUT) * (growth / 0.5));
+  const first = Math.min(0.8 * h0, Math.max(FIRST_SPROUT * h0, SPROUT_LEAST));
+  if (growth < 0.5) return first + (h0 - first) * (growth / 0.5);
   if (growth < 0.75) return h0 + (h1 - h0) * ((growth - 0.5) / 0.25);
   return h1 + (h2 - h1) * Math.min(1, (growth - 0.75) / 0.25);
 }
