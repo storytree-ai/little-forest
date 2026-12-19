@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { Raycaster, Texture, Vector3 } from "three";
 
@@ -127,4 +127,30 @@ test("under the fixed camera no scenery hides an animal, the gap or the emblem t
     if (hit !== undefined) problems.push(`${hit.object.name} hides ${what} at (${(point.x + half).toFixed(1)}, ${(point.z + half).toFixed(1)}, ${point.y.toFixed(2)})`);
   }
   assert.deepEqual([...new Set(problems)], []);
+});
+
+test("ADR-0032 D1 no hedge rings the glade like a garden: along each of its sides most of the way is open to the forest", () => {
+  const { min, max } = glade(SIZE);
+  const pieces = sceneryPieces(SIZE);
+  const sides: { along: (s: SceneryPiece) => number; near: (s: SceneryPiece) => boolean }[] = [
+    { along: (s) => s.y, near: (s) => s.x < min && s.x > min - 1.5 },
+    { along: (s) => s.x, near: (s) => s.y < min && s.y > min - 1.5 },
+    { along: (s) => s.y, near: (s) => s.x > max && s.x < max + 1.5 },
+    { along: (s) => s.x, near: (s) => s.y > max && s.y < max + 1.5 },
+  ];
+  for (const side of sides) {
+    const at = pieces.filter(side.near).map(side.along);
+    // Each piece close by the side closes about a cell of it.
+    let open = 0;
+    for (let t = min + 0.05; t < max; t += 0.1) if (at.every((p) => Math.abs(p - t) > 0.5)) open += 0.1;
+    assert.ok(open > (max - min) * 0.6, `${open.toFixed(1)} of ${max - min} cells along the side are open`);
+  }
+});
+
+test("ADR-0036 D3 nothing at the forest's edge reads as a gateway: no arch is drawn, and no art for one is left to draw", () => {
+  const exports = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { exports: Record<string, string> }).exports;
+  assert.equal("./forest-edge" in exports, false, "the game has no forest edge to build");
+  const assets = new URL("../art/assets/", import.meta.url);
+  const kinds = readdirSync(assets).map((id) => (JSON.parse(readFileSync(new URL(`${id}/asset.json`, assets), "utf8")) as { kind: string }).kind);
+  assert.equal(kinds.includes("forest-edge"), false, "no accepted art of the gap's bushes and arch");
 });

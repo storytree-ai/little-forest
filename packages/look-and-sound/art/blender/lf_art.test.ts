@@ -45,7 +45,7 @@ test("where the facet size and the ceiling disagree, the ceiling wins, less the 
 test("a Model's category defaults to the asset.json beside the make.py Blender runs, so no make.py names it", () => {
   const assets = fileURLToPath(new URL("../assets", import.meta.url));
   const category = (argv: string[]) => python(`lf_facets.script_category(${JSON.stringify(argv)})`);
-  for (const [id, expected] of [["round-tree", "tree"], ["forest-edge-gap", "scenery"], ["bee", "animal"]] as const) {
+  for (const [id, expected] of [["round-tree", "tree"], ["bush", "scenery"], ["bee", "animal"]] as const) {
     assert.equal(category(["blender", "-b", "--python", path.join(assets, id, "make.py"), "--", "out.glb"]), expected);
   }
   assert.equal(category(["blender", "-b"]), null, "no script: no category");

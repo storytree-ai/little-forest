@@ -51,15 +51,16 @@ test("the in-game scene holds the research pass's counts: about 50 animals and 3
   assert.equal(plants, 300);
 });
 
-// The forest edge's layout: the edge tiles every 2 cells, the gap takes 3, the corner 1.
+// A modular edge's layout, as the forest edge's gap declared it before it went (ADR-0036 D3): the edge tiles every 2
+// cells, the gap takes 3, the corner 1.
 const EDGE: Layout = { pitch: { gap: 3, edge: 2, "edge-corner": 1 }, run: "edge", corner: "edge-corner", opening: "gap" };
 
 test("an asset that declares a layout is shot in its frame and its run, in each tool's version", () => {
-  const shots = renderShots("forest-edge-gap", ["gap", "edge", "edge-corner"], EDGE);
+  const shots = renderShots("edge-gap", ["gap", "edge", "edge-corner"], EDGE);
   for (const tool of ["blender", "sculta"]) {
     for (const view of ["frame", "run"]) {
-      const file = `forest-edge-gap-${tool}-${view}.png`;
-      assert.equal(shots.find((shot) => shot.file === file)?.query, `view=${view}&id=forest-edge-gap&tool=${tool}`);
+      const file = `edge-gap-${tool}-${view}.png`;
+      assert.equal(shots.find((shot) => shot.file === file)?.query, `view=${view}&id=edge-gap&tool=${tool}`);
     }
   }
   assert.ok(!files(["seedling", "bloom"]).some((file) => file.includes("frame") || file.includes("run")), "an asset without a layout has no frame");

@@ -299,15 +299,18 @@ test("no two palette colours are close enough for the checks to mistake one for 
 });
 
 test("a layout must name the asset's own states and give each a pitch", () => {
-  const edge = path.join(art, "assets", "forest-edge-gap");
-  const record = JSON.parse(readFileSync(path.join(edge, "asset.json"), "utf8")) as AssetRecord;
-  const glbs = Object.fromEntries(TOOLS.map((tool) => [tool, new Uint8Array(readFileSync(path.join(edge, record.versions[tool].glb.file)))]));
-  assert.ok(record.layout !== undefined, "the forest edge declares its layout");
-  const fails = (layout: unknown) =>
-    assert.ok(checkAsset({ id: "forest-edge-gap", record: { ...record, layout } as AssetRecord, glbs }, factory).some((problem) => problem.startsWith("layout:")), JSON.stringify(layout));
-  fails({ ...record.layout, run: "hedge" });
-  fails({ ...record.layout, pitch: { ...record.layout!.pitch, gap: 0 } });
-  const { corner: _, ...cornerless } = record.layout!;
+  // No accepted asset tiles any more (the forest edge's gap went, ADR-0036 D3), so a bush stands in as modular scenery.
+  const bush = path.join(art, "assets", "bush");
+  const record = JSON.parse(readFileSync(path.join(bush, "asset.json"), "utf8")) as AssetRecord;
+  const glbs = Object.fromEntries(TOOLS.map((tool) => [tool, new Uint8Array(readFileSync(path.join(bush, record.versions[tool].glb.file)))]));
+  const state = record.states[0]!;
+  const layout = { pitch: { [state]: 1 }, run: state, corner: state, opening: state };
+  const problems = (layout: unknown) => checkAsset({ id: "bush", record: { ...record, layout } as AssetRecord, glbs }, factory).filter((problem) => problem.startsWith("layout:"));
+  assert.deepEqual(problems(layout), [], "a layout over its own states passes");
+  const fails = (layout: unknown) => assert.ok(problems(layout).length > 0, JSON.stringify(layout));
+  fails({ ...layout, run: "hedge" });
+  fails({ ...layout, pitch: { [state]: 0 } });
+  const { corner: _, ...cornerless } = layout;
   fails(cornerless);
 });
 
