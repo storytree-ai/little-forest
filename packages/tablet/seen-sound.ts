@@ -1,11 +1,12 @@
 // The sound, as heard: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, in a Chrome
 // whose autoplay policy wants a user gesture (as a tablet's does). It checks no audio runs before her first touch, nor
 // on its press, and that it runs from its release. Then it listens: a fresh forest has no bed and no music, only its
-// stream trickling softly from the left, louder as she walks to it and gone as she walks far from it; grown a stable run (eight flowers, three minutes: bees and rabbits come), the bees in view hum softly, the
+// stream trickling softly from the left, louder as she walks to it and gone as she walks far from it; greened and grown
+// a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum softly, the
 // munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
-// while it rains and stops with it; and once a drought has emptied the forest, only the stream is heard again. Each time it records
-// a clip of the game's whole mix and measures it, and each voice of the sound, as it plays. Last, the page is hidden:
-// the audio context suspends, and resumes on return.
+// while it rains and stops with it; and once a drought has emptied the forest, only the stream is heard again. Each
+// time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it plays. Last, the
+// page is hidden: the audio context suspends, and resumes on return.
 //
 //   node packages/tablet/seen-sound.ts [out dir] [chrome path]
 //
@@ -161,14 +162,18 @@ async function play(seconds: number): Promise<void> {
   }, seconds * 10);
 }
 
-// Opens a fresh game, plants eight flowers across the glade and grows it three minutes (or until a rabbit has come).
-async function settledRun(first = false, until = ""): Promise<void> {
-  await open(first);
-  await page.evaluate(() => {
+// Opens a fresh game, greens the glade where she plants (a fresh forest opens mostly dirt, flowers go only on green, and
+// a rabbit comes only once she has greened), plants eight flowers there and grows it three minutes (or until a rabbit
+// has come). Unless green is false: then the flowers go straight in, ungreened, and bees come but no rabbit.
+async function settledRun(until = "", green = true): Promise<void> {
+  await open();
+  await page.evaluate((greening) => {
     const { meadow } = (window as unknown as Window).littleForest;
     const { min } = meadow.glade;
-    for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
-  });
+    const spots = Array.from({ length: 8 }, (_, k) => [min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3] as const);
+    if (greening) for (const [x, y] of spots) meadow.green(x, y);
+    for (const [x, y] of spots) meadow.plant(x, y, 0 /* a flower */);
+  }, green);
   await advance(1800, until);
 }
 
@@ -251,7 +256,7 @@ check(stable.munching === 0 || stable.levels.munch > HEARD, `stable: the ${stabl
 check(stable.levels.rain < SILENT, "stable: no rain, no rain heard");
 
 // Rabbits: grown until the first rabbits come in, they run through the grass and rustle, softly and now and then.
-await settledRun(false, "rabbit");
+await settledRun("rabbit");
 const running = await listen("rabbits", 12);
 check(running.rabbits > 0 && running.rustles > 0, `rabbits: a rabbit running through grass rustles (${running.rustles} from ${running.rabbits} rabbits in 12 s)`);
 check(running.rustles <= running.rabbits * Math.ceil(12 / RUSTLE_GAP + 1), `rabbits: gently and slowly, never a patter (at most one each ${RUSTLE_GAP} s)`);
@@ -266,8 +271,9 @@ await page.waitForTimeout(8000);
 const after = await listen("after-rain", 3);
 check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
-// Drought, on to collapse and dusk.
-await settledRun();
+// Drought, on to collapse and dusk. A rabbit her green drew keeps by the stream through a drought (the forest is
+// forgiving), so the forest emptied here is one whose flowers went in ungreened: its bees, and no rabbit.
+await settledRun("", false);
 await page.evaluate(() => {
   const { meadow } = (window as unknown as Window).littleForest;
   meadow.water.fill(0);
