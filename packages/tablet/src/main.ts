@@ -38,11 +38,13 @@ guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
-// spirit and tray out, to see the ground's own colours). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
+// spirit and tray out, to see the ground's own colours; &land=dry leaves out the land's own stream and pools, for a
+// drought that can empty it). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
 const seed = Number(query.get("seed") ?? 1);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
+const landWater = query.get("land") !== "dry";
 
 // For the performance harness and a parent's reading (never her play): ?crowd=50:300 fills the meadow with that many
 // animals and plants at once, and ?perf shows the frame rate in a corner.
@@ -50,7 +52,7 @@ const crowd = readCrowd(query);
 const perf = wantsPerf(query);
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed) : crowdForest(seed, crowd);
+const forest = crowd === undefined ? createForest(seed, { landWater }) : crowdForest(seed, crowd);
 const { meadow, bees, rabbits, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;
