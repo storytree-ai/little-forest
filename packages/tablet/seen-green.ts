@@ -1,9 +1,9 @@
 // Green grows from dirt as seen (ADR-0038 D3): builds the game and opens it on a fixed seed with the meadow held still,
 // at 1280x800 on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
-// fresh forest, mostly dirt; makes a little pond on dirt and greens three spots beside it from the green picture,
-// shooting before and after the green has had three minutes to spread there; runs on until the lush green has grown
-// long grass and small bushes by itself, then much longer until a tree; and, with the flowers picture chosen, taps
-// dirt (the spirit only walks there) and then green (a flower goes in).
+// fresh forest, mostly dirt; digs a hole on dirt from the dig picture, rains from the rain picture till it holds water,
+// and greens three spots beside it from the green picture, shooting before and after the green has had three minutes
+// to spread there; runs on until the lush green has grown long grass and small bushes by itself, then longer until a
+// tree; and, with the flowers picture chosen, taps dirt (the spirit only walks there) and then green (a flower goes in).
 //
 //   node packages/tablet/seen-green.ts [out dir] [chrome path]
 //
@@ -21,7 +21,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
+import { DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, SPELL_SECONDS, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 
@@ -117,27 +117,26 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check((await game<number>("g.meadow.flowerCount")) === 0, `nothing grows in it yet${name}`);
   await shoot("1-fresh");
 
-  // 2. A pond on dirt in sight, and three green taps beside it.
+  // 2. A hole dug on dirt in sight, rain to fill it, and three green taps beside it.
   const spots: [number, number][] = [];
   for (let y = 10.5; y < MEADOW_SIZE - 10; y += 1) for (let x = 10.5; x < MEADOW_SIZE - 10; x += 1) spots.push([x, y]);
-  // The pond, and three spots round it for her green, each on dirt, in sight and clear of the still things.
-  const steps = [[-2.8, 0], [2.8, 0], [0, -2.8], [0, 2.8]];
-  const shapes = steps.map((_, skip) => steps.filter((__, k) => k !== skip));
-  let around: number[][] = [];
-  const pond = spots.find(([x, y]) =>
-    shapes.some((shape) => {
-      around = shape;
-      return [[0, 0], ...shape].every(([dx, dy]) => inSight(x + dx!, y + dy!) && clear(x + dx!, y + dy!, 1.6) && groundAt(fresh, x + dx!, y + dy!) <= DIRT_GROUND + 0.02);
-    }),
-  );
-  check(pond !== undefined, `dirt in sight for a pond (${JSON.stringify(pond)})${name}`);
-  if (pond === undefined) continue;
-  const [px, py] = pond;
-  await tap(middleOf("water"));
+  // The hole, and three spots round it for her green, each on dirt, in sight and clear of the still things.
+  const STEP = 2.4;
+  const steps = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]].map(([dx, dy]) => [dx! * STEP, dy! * STEP]);
+  const open = (x: number, y: number) => inSight(x, y) && clear(x, y, 1.6) && groundAt(fresh, x, y) <= DIRT_GROUND + 0.02;
+  const hole = spots.find(([x, y]) => open(x, y) && steps.filter(([dx, dy]) => open(x + dx!, y + dy!)).length >= 3);
+  check(hole !== undefined, `dirt in sight for a hole (${JSON.stringify(hole)})${name}`);
+  if (hole === undefined) continue;
+  const [px, py] = hole;
+  const around = steps.filter(([dx, dy]) => open(px + dx!, py + dy!)).slice(0, 3);
+  await tap(middleOf("dig"));
   await page.waitForTimeout(300);
   await tap(screen(px, py));
   await settled();
-  check((await game<number>("g.meadow.waters.length")) === 1, `a little pond on the dirt${name}`);
+  check((await game<number>("g.meadow.holes.length")) === 1, `a small hole dug in the dirt${name}`);
+  await tap(middleOf("rain"));
+  await advance((SPELL_SECONDS + 2) * TICK_HZ);
+  check((await game<number>(`g.meadow.open[${Math.floor(py) * MEADOW_SIZE + Math.floor(px)}]`)) === 1, `rain fills it: the hole holds water${name}`);
   await tap(middleOf("green"));
   await page.waitForTimeout(300);
   check((await game<string>("g.play.action")) === "green", `the green picture chooses green${name}`);
@@ -146,7 +145,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   for (const [x, y] of taps) {
     await tap(screen(x, y));
     await page.waitForTimeout(400);
-    if (x === taps[0]![0]) check(await game<boolean>("g.spirit.planting >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her planting gesture${name}`);
+    if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.planting >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her planting gesture${name}`);
     await settled();
   }
   check((await game<number>("g.meadow.flowerCount")) === 0, `greening plants nothing${name}`);
@@ -163,11 +162,12 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     for (let y = Math.floor(py - 7); y <= py + 7; y += 1) for (let x = Math.floor(px - 7); x <= px + 7; x += 1) count += cells[y * MEADOW_SIZE + x]! >= GREEN_GROUND ? 1 : 0;
     return count;
   };
-  check(near(spread) > near(before) + 10, `three minutes on, the green has spread near the water: ${near(before)} green cells round the pond, then ${near(spread)} (the forest's ${greenCells(before)}, then ${greenCells(spread)})${name}`);
+  check(near(spread) > near(before) + 10, `three minutes on, the green has spread near the water: ${near(before)} green cells round the hole, then ${near(spread)} (the forest's ${greenCells(before)}, then ${greenCells(spread)})${name}`);
   await shoot("3-spread");
 
-  // 4. The lush green grows long grass and small bushes by itself; a tree only much later.
-  await advance(2 * MINUTE);
+  // 4. The lush green grows long grass and small bushes by itself; a tree only much later. Looked at just before a tree
+  // could come anywhere: the stream's green is lush from the start, so its trees come from TREE_AFTER on.
+  await advance(Math.max(0, (TREE_AFTER - 10) * TICK_HZ - (await game<number>("g.meadow.ticks"))));
   const early = await kinds();
   const count = (list: number[], kind: number) => list.filter((each) => each === kind).length;
   check(count(early, LONG_GRASS) + count(early, SHRUB) > 0 && count(early, TREE) === 0, `long grass (${count(early, LONG_GRASS)}) and small bushes (${count(early, SHRUB)}) come up by themselves, and no tree yet${name}`);

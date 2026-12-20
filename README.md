@@ -93,9 +93,10 @@ state: every touch that should plant did, once, in its cell, every planted cell 
 stands at the last tap.
 
 `node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
-tablet's 1.5 pixel ratio by touch: the right-hand panel with walk lit at the start; a tap with nothing chosen walking
-the spirit there and planting, greening and watering nothing; the plant picture lit once tapped; and a tap with plant
-chosen, held at each planting frame (kneeling, digging, scooping, patting) and then the sprout.
+tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit
+there and planting, greening and digging nothing; with green chosen, a tap on dirt held at each frame of her planting
+gesture (kneeling, digging, scooping, patting), then the ground green and nothing planted; with flowers chosen, a tap
+on her green and the sprout, and another tap planting again; and with dig chosen, a tap on dirt digging a small hole.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
 1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
@@ -121,13 +122,13 @@ one hungry, and when all have gone. Each picture with bees is set against the sa
 differs must be the bees, each where the animal arrays put it, at the height its state says (high when well, low when
 hungry). From the game's state it checks no bee came before the blooms held, and each came in and went out by the gap.
 
-`node packages/tablet/seen-rabbits.ts docs/seen/rabbits` runs the same fixed meadow from its first tick: it grows lush,
-the first rabbit hops in through the gap, more come and graze, then the sun weakens so the same rabbits are too many:
-they graze the glade bare, go hungry and leave until it recovers. Each picture with rabbits is set against the same
-frozen frame without them (each rabbit where the animal arrays put it, a thought bubble over each hungry rabbit and
-none over a well one), and each picture's ground against the meadow's grass array, cell by cell. From the game's state
-it checks no rabbit came before the meadow held lush, the meadow fell under the leaving line with too many, and each
-rabbit came in by the gap, was hungry before it left, and went out by it.
+`node packages/tablet/seen-rabbits.ts docs/seen/rabbits` runs the same fixed meadow from its first tick, by touch at
+1280x800 and at her tablet's 1.5 pixel ratio: a fresh forest draws no rabbit; a small hole dug off the glade is filled
+by a tap of rain; she greens once and one rabbit comes in from the edge and grazes, the grass it eats going back to
+dirt; it stays alone for minutes, until she greens much more and a second comes; a rabbit drinks at the water's edge,
+and one digs a burrow and rests in it; then the forest is held dry and they go hungry and wander off by the nearest
+edge, the burrow staying. Each picture with rabbits is set against the same frozen frame without them, each rabbit
+where the animal arrays put it.
 
 `node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
 minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it
