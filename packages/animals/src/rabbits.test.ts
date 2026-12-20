@@ -344,6 +344,32 @@ test("3.2 ADR-0038 D4 a rabbit hops to the best grass nearby and munches it down
   assert.ok(alone.grass[cell]! > 0.6, `it regrows from the floor (${alone.grass[cell]!.toFixed(2)})`);
 });
 
+test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt before it moves on, wet green round it or not", () => {
+  // The capture's forest (seed 7): three greenings by the stream, a hole and a tap of rain bring one rabbit, alone.
+  const meadow = createMeadow({ seed: 7 });
+  const rabbits = createRabbits(meadow, { seed: 7 });
+  for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
+  assert.ok(meadow.digHole(25.5, 22.5), "dug");
+  meadow.startWeather("rain");
+  const lush = new Set<number>();
+  const left: number[] = [];
+  const munched = new Int32Array(RABBITS_MOST).fill(-1);
+  for (let t = 0; t < 5 * MINUTE; t += 1) {
+    meadow.tick();
+    rabbits.tick();
+    assert.ok(rabbits.count <= 1, "alone");
+    for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+      const cell = rabbits.munching[rabbit] === 1 ? rabbits.target[rabbit]! : -1;
+      if (cell >= 0 && munched[rabbit] !== cell && meadow.ground[cell]! >= 0.9) lush.add(cell);
+      // It moved on from a cell it had found lush: how green is the ground it left?
+      if (munched[rabbit]! >= 0 && cell !== munched[rabbit] && lush.has(munched[rabbit]!)) left.push(meadow.ground[munched[rabbit]!]!);
+      munched[rabbit] = cell;
+    }
+  }
+  assert.ok(left.length >= 3, `it munched a few lush cells (${left.length})`);
+  assert.ok(left.every((ground) => ground < 0.3), `each went back to dirt (${left.map((ground) => ground.toFixed(2)).join(", ")})`);
+});
+
 test("3.2 rabbits eat grass, never her flowers", () => {
   const meadow = lushMeadow();
   for (let k = 0; k < 20; k += 1) meadow.flowerGrowth[meadow.plant(meadow.glade.min + 0.7 + (k % 5) * 2, meadow.glade.min + 0.7 + Math.floor(k / 5) * 2.4)] = 1;
