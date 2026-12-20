@@ -1,0 +1,76 @@
+ok   [desktop] the forest opens mostly dirt: 1799 cells dirt, 357 green, of 2304
+ok   [desktop] the stream flows in from the edge with green round it (26 green cells round its end)
+ok   [desktop] the water is a thin part of the land (16 open-water cells of 2304)
+ok   [desktop] nothing grows and no rabbit has come yet
+ok   [desktop] nothing on the page to read or steer by but the picture controls
+ok   [desktop] walk is chosen at the start
+ok   [desktop] a tap sends the spirit walking there
+ok   [desktop] she stands where she was sent (22.5, 21.5)
+ok   [desktop] and nothing was planted, greened or dug
+ok   [desktop] the panel's green picture chooses green
+ok   [desktop] dirt in sight by the stream to green ([{"x":19.5,"y":24.5},{"x":19.5,"y":28.5},{"x":20.5,"y":26.5}])
+ok   [desktop] greening plays her planting gesture (dig), not a squat
+ok   [desktop] greening plays her planting gesture (pat), not a squat
+ok   [desktop] each spot she greened is green
+ok   [desktop] greening plants nothing
+ok   [desktop] dig and a tap dig one small hole, dry
+ok   [desktop] the rain control brings rain
+  [desktop] the rain stopped by itself at 8 s (weather clear)
+ok   [desktop] the rain fills her hole
+ok   [desktop] and pools in low ground, still thin (16 → 47 open-water cells)
+ok   [desktop] three minutes on, the green has spread (378 → 1237 green cells)
+ok   [desktop] the lush green grows long grass (27) and small bushes (22) by itself, no tree or flower yet
+ok   [desktop] a rabbit in sight munches green grass
+ok   [desktop] the grass it ate is dirt again (the cell's ground 0.99 → 0.19)
+ok   [desktop] green in sight to plant a flower on
+ok   [desktop] a flower tap on green plants a flower
+  [desktop] rabbits so far (the count, the second it came): [[1,4]]
+  [desktop] after the rain, minutes since it stopped: open-water cells (her hole wet?): 5.8 min 37 hole, 6.8 min 37 hole, 7.8 min 37 hole, 8.8 min 37 hole, 9.8 min 37 hole, 10.8 min 27 hole, 11.8 min 27 hole, 12.8 min 27 hole, 13.8 min 27 hole, 14.8 min 27 hole, 15.8 min 27 hole, 16.8 min 17 hole
+ok   [desktop] 6 minutes after the rain, rain water still stands (37 cells to the stream's 16)
+ok   [desktop] 16 minutes after the rain, her hole and the pools still hold water (27 cells to the stream's 16)
+  [desktop] her hole dried not within the spell
+ok   [desktop] a tree at last, among what the green grew (12 at 17 min, among 41 long grass, 19 bushes and 4 flowers)
+  [desktop] trees the green grew, at: [[6.5,25.7],[19.4,27.4],[4.4,32.7],[26.3,23.6],[8.8,27.5],[13.5,31.7],[41.3,15.8],[7.6,31.7],[26.2,28.4],[23.8,16.4],[17.4,6.2],[13.6,18.7]]
+  [desktop] rabbits over the session (the count, the second it came): [[1,4]]
+ok   [desktop] a rabbit came
+ok   [desktop] never a horde: at most 1 at once over 17 minutes
+ok   [desktop] no second within five minutes of the first (4 s, never s)
+ok   [desktop] no page errors
+ok   [tablet] the forest opens mostly dirt: 1799 cells dirt, 357 green, of 2304
+ok   [tablet] the stream flows in from the edge with green round it (26 green cells round its end)
+ok   [tablet] the water is a thin part of the land (16 open-water cells of 2304)
+ok   [tablet] nothing grows and no rabbit has come yet
+ok   [tablet] nothing on the page to read or steer by but the picture controls
+ok   [tablet] walk is chosen at the start
+ok   [tablet] a tap sends the spirit walking there
+ok   [tablet] she stands where she was sent (22.5, 21.5)
+ok   [tablet] and nothing was planted, greened or dug
+ok   [tablet] the panel's green picture chooses green
+ok   [tablet] dirt in sight by the stream to green ([{"x":19.5,"y":24.5},{"x":19.5,"y":28.5},{"x":20.5,"y":26.5}])
+ok   [tablet] greening plays her planting gesture (dig), not a squat
+ok   [tablet] greening plays her planting gesture (pat), not a squat
+ok   [tablet] each spot she greened is green
+ok   [tablet] greening plants nothing
+ok   [tablet] dig and a tap dig one small hole, dry
+ok   [tablet] the rain control brings rain
+  [tablet] the rain stopped by itself at 8 s (weather clear)
+ok   [tablet] the rain fills her hole
+ok   [tablet] and pools in low ground, still thin (16 → 47 open-water cells)
+ok   [tablet] three minutes on, the green has spread (378 → 1237 green cells)
+ok   [tablet] the lush green grows long grass (27) and small bushes (22) by itself, no tree or flower yet
+ok   [tablet] a rabbit in sight munches green grass
+ok   [tablet] the grass it ate is dirt again (the cell's ground 0.99 → 0.19)
+ok   [tablet] green in sight to plant a flower on
+ok   [tablet] a flower tap on green plants a flower
+  [tablet] rabbits so far (the count, the second it came): [[1,4]]
+  [tablet] after the rain, minutes since it stopped: open-water cells (her hole wet?): 5.8 min 37 hole, 6.8 min 37 hole, 7.8 min 37 hole, 8.8 min 37 hole, 9.8 min 37 hole, 10.8 min 27 hole, 11.8 min 27 hole, 12.8 min 27 hole, 13.8 min 27 hole, 14.8 min 27 hole, 15.8 min 27 hole, 16.8 min 17 hole
+ok   [tablet] 6 minutes after the rain, rain water still stands (37 cells to the stream's 16)
+ok   [tablet] 16 minutes after the rain, her hole and the pools still hold water (27 cells to the stream's 16)
+  [tablet] her hole dried not within the spell
+ok   [tablet] a tree at last, among what the green grew (12 at 17 min, among 41 long grass, 19 bushes and 4 flowers)
+  [tablet] trees the green grew, at: [[6.5,25.7],[19.4,27.4],[4.4,32.7],[26.3,23.6],[8.8,27.5],[13.5,31.7],[41.3,15.8],[7.6,31.7],[26.2,28.4],[23.8,16.4],[17.4,6.2],[13.6,18.7]]
+  [tablet] rabbits over the session (the count, the second it came): [[1,4]]
+ok   [tablet] a rabbit came
+ok   [tablet] never a horde: at most 1 at once over 17 minutes
+ok   [tablet] no second within five minutes of the first (4 s, never s)
+ok   [tablet] no page errors

@@ -52,9 +52,10 @@ export const GRAZE_REACH = 3;
 export const NEAR_SIDE = 1;
 const FURTHER_COSTS = 0.05;
 // A rabbit munches a cell for up to MUNCH_SECONDS, eating EAT_RATE of its grass a second, and moves on sooner once it
-// has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in about MUNCH_SECONDS, so one rabbit eats a few cells
-// of her green back to dirt a minute.
-export const MUNCH_SECONDS = 12;
+// has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in about a quarter minute, so one rabbit eats a few cells
+// of her green back to dirt a minute. MUNCH_SECONDS leaves it time to, even where wet green round the cell spreads back
+// into it as it eats, so a lone rabbit leaves dirt behind it, not part-green.
+export const MUNCH_SECONDS = 18;
 export const EAT_RATE = 0.06;
 const EATEN_DOWN = 0.12;
 // A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to the nearest water to drink at its
@@ -516,7 +517,10 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           }
           if (munching[rabbit] === 0 && home[rabbit]! < 0 && content[rabbit]! >= HAPPY_AFTER && makeHome(rabbit)) break;
           if (target[rabbit]! < 0) {
-            aimAt(rabbit, bestGrass(rabbit, (cell) => meadow.grass[cell]!));
+            // Nothing in reach left to eat, it eaten down round it: it looks over the whole glade for green.
+            const best = bestGrass(rabbit, (cell) => meadow.grass[cell]!);
+            const bare = best >= 0 && meadow.grass[best]! <= Math.max(EATEN_DOWN, GRASS_FLOOR);
+            aimAt(rabbit, bare ? bestGrass(rabbit, (cell) => meadow.grass[cell]!, max - min) : best);
             picked[rabbit] = 1;
             munching[rabbit] = 0;
             timer[rabbit] = 0;
