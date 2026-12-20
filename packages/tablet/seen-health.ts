@@ -1,8 +1,10 @@
 // Stable versus wobbling, as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still,
-// plants eight flowers through the game's own state and moves it on three minutes (window.littleForest.advance), so
-// bees and rabbits have come and settled: a stable run. Then two wobbling runs from the same start: the sun weakens so
-// the rabbits are too many for the grass (overgrazed), and the ground dries out (drought). The drought goes on until
-// the meadow has stayed bare and empty, collapses and dusk falls; a touch on the seed-in-a-hand picture starts over.
+// keeps the glade through the game's own state as she would (greens it, plants eight flowers in it, digs a water hole
+// and makes it rain there) and moves it on three minutes (window.littleForest.advance), so bees and a rabbit have come
+// and settled: a stable run. Then two wobbling runs: from the same start the sun goes so the rabbits are too many
+// for the grass (overgrazed); and on land without its own stream and pools (?land=dry), greened and planted but with
+// no hole dug, the ground dries out (drought). The drought goes on until the meadow has stayed bare and empty,
+// collapses and dusk falls; a touch on the seed-in-a-hand picture starts over.
 // It screenshots each.
 //
 // Each picture is checked against the health reading in the game's state: the emblem tree, set against the same held
@@ -78,17 +80,20 @@ const check = (ok: boolean, said: string) => {
   if (!ok) failures.push(said);
 };
 
-// Opens a fresh game, plants eight flowers across the glade and grows it three minutes.
-async function settledRun(): Promise<void> {
-  await page.goto(`${url}?seed=7&ticks=0`);
+// Opens a fresh game, keeps its glade as forest.test.ts's keep() does and grows it three minutes. On dry land
+// there is no water to keep: no hole is dug.
+async function settledRun(land: "" | "dry" = ""): Promise<void> {
+  await page.goto(`${url}?seed=7&ticks=0${land === "" ? "" : `&land=${land}`}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
-  await page.evaluate(() => {
+  await page.evaluate((watered) => {
     const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
-    const { min } = meadow.glade;
+    const { min, max } = meadow.glade;
+    for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) meadow.green(x, y);
     for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
-  });
+    if (watered && meadow.digHole(min + 3.5, max - 2.5)) meadow.rain(min + 3.5, max - 2.5);
+  }, land === "");
   const wobbled = await advance(1800);
   check(!wobbled, "the forest never read wobbling while it grew and the animals came");
 }
@@ -252,9 +257,11 @@ check(stable.reading.bees > 0 && stable.reading.rabbits > 0, "with bees and rabb
 treeAgainstPose("stable", stable);
 check(emblemPose(stable.reading.health, 0).falling === 0, "stable: no leaf falls");
 
-// Overgrazed, from the same start: the sun weakens and the same rabbits are too many for the grass.
+// Overgrazed, from the same start: rabbits come too slowly to overgraze a glade she keeps green and watered, so its
+// grass fails under them: the sun goes, as deep shade would (as forest.test.ts's overgrazed run), and the few rabbits
+// there are too many for what grass is left.
 await settledRun();
-await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.sun.fill(0.15));
+await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.sun.fill(0));
 await advance(1200, "wobbling");
 await advance(600);
 const overgrazed = await shoot("overgrazed");
@@ -262,8 +269,8 @@ check(overgrazed.reading.wobbling, `an overgrazed run reads wobbling (${overgraz
 treeAgainstPose("overgrazed", overgrazed);
 check(overgrazed.tree.leafy < stable.tree.leafy, `overgrazed: the tree is thinner than in the stable run (${overgrazed.tree.leafy} against ${stable.tree.leafy})`);
 
-// Drought, from the same start: the ground dries and cracks, the flowers wilt, the bees and rabbits go hungry.
-await settledRun();
+// Drought, on land without its own water: the ground dries and cracks, the flowers wilt, the bees and rabbits go hungry.
+await settledRun("dry");
 await page.evaluate(() => {
   const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
   meadow.water.fill(0);
