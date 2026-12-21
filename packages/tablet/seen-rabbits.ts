@@ -6,7 +6,8 @@
 // chooses green on the right-hand panel and taps once through Chrome's touch input, and the spirit greens there. One rabbit walks in from the forest's edge within
 // seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
-// fed and watered a while, digs a burrow and rests at home in it. Then the forest dries, held dry tick by tick (its rain
+// fed and watered a while, digs a burrow and rests at home in it; and, sleepy, a rabbit goes down into its burrow, out
+// of sight while it sleeps, and comes back up out of it (ADR-0039 D5). Then the forest dries, held dry tick by tick (its rain
 // pools and stream would green it again otherwise): the rabbits go hungry and wander off by the nearest edge, and the
 // burrow stays. It shoots each moment, the rabbits shown and hidden on the same
 // held frame: what differs where the rabbit it is about stands must be that rabbit. From the game's state it checks no
@@ -29,7 +30,7 @@ import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
 import { forestEdge } from "@little-forest/animals/edges";
-import { ARRIVE_AFTER, DRINKING, LATER_AFTER, LEAVING, RESTING } from "@little-forest/animals/rabbits";
+import { ARRIVE_AFTER, DRINKING, LATER_AFTER, LEAVING, RESTING, SLEEPING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { glade, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
@@ -50,7 +51,7 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 
 type Point = { x: number; y: number };
-type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number };
+type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number; under: number };
 type Seen = { rabbits: Rabbit[]; burrows: { x: number; y: number }[]; drank: boolean; ticks: number; gone: { id: number; x: number; y: number }[] };
 
 const failures: string[] = [];
@@ -119,7 +120,7 @@ async function watch(name: string, scale: number): Promise<void> {
   const READ = `
     const r = g.rabbits;
     return {
-      rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k], target: r.target[k], munching: r.munching[k] })),
+      rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k], target: r.target[k], munching: r.munching[k], under: r.under[k] })),
       burrows: g.meadow.burrows.map((b) => ({ x: b.x, y: b.y })),
     };
   `;
@@ -149,6 +150,10 @@ async function watch(name: string, scale: number): Promise<void> {
         if (stop === "eaten" && !now.rabbits.some((r) => r.target === cell)) break;
         if (stop === "drinking" && now.rabbits.some((r) => r.drinking === 1)) break;
         if (stop === "home" && now.rabbits.some((r) => r.state === ${RESTING} && r.home >= 0 && r.hop === 0 && Math.hypot(now.burrows[r.home].x - r.x, now.burrows[r.home].y - r.y) < 0.05)) break;
+        if (stop === "going-down" && now.rabbits.some((r) => r.home >= 0 && r.under > 0.35 && r.under < 0.6)) break;
+        // Asleep down its burrow with no other rabbit by it (two may share a burrow), so nothing should show there.
+        if (stop === "asleep" && now.rabbits.some((r) => r.state === ${SLEEPING} && r.under === 1 && now.rabbits.every((o) => o === r || o.under === 1 || Math.hypot(o.x - r.x, o.y - r.y) > 1.5))) break;
+        if (stop === "back-up" && now.rabbits.some((r) => r.id === cell && r.under === 0 && r.state !== ${SLEEPING})) break;
         if (stop === "leaving" && now.rabbits.some((r) => r.state === ${LEAVING})) break;
         if (stop === "gone" && now.rabbits.length === 0) break;
       }
@@ -181,8 +186,9 @@ async function watch(name: string, scale: number): Promise<void> {
     }, png.toString("base64"));
 
   // Shoots the held frame, and the same frame with the rabbits hidden: the rabbit it is about must be what differs where
-  // it stands. With a clip, a close picture of that part of the screen too.
-  async function shoot(what: string, about?: Rabbit, close?: Point): Promise<void> {
+  // it stands; or, `gone`, it is down its burrow and nothing differs there. With a clip, a close picture of that part of
+  // the screen too.
+  async function shoot(what: string, about?: Rabbit, close?: Point, gone = false): Promise<void> {
     await game("g.freeze(true)");
     await page.waitForTimeout(300);
     const shown = await page.screenshot();
@@ -206,7 +212,8 @@ async function watch(name: string, scale: number): Promise<void> {
           if (Math.abs(a[at]! - b[at]!) + Math.abs(a[at + 1]! - b[at + 1]!) + Math.abs(a[at + 2]! - b[at + 2]!) > 60) differs += 1;
         }
       }
-      check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
+      if (gone) check(differs <= 5, `${what}: rabbit ${about.id} is down its burrow, out of sight (${differs} pixels differ there)`);
+      else check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
     }
     await game("g.freeze(false)");
   }
@@ -318,6 +325,30 @@ async function watch(name: string, scale: number): Promise<void> {
   check(home.burrows.every((b) => b.x >= min && b.y >= min && b.x <= max && b.y <= max), "in the glade");
   check(resting !== undefined, "and a rabbit rests at home in it");
   if (resting !== undefined) await shoot("burrow", resting, screen(resting.x, resting.y));
+
+  // 8b. Sleepy, a rabbit goes down into its burrow, is out of sight while it sleeps, and comes back up out of it.
+  await advance(3600, "going-down");
+  const goingDown = (await now()).rabbits.find((r) => r.home >= 0 && r.under > 0.35 && r.under < 0.6);
+  check(goingDown !== undefined, "a rabbit goes down into its burrow");
+  if (goingDown !== undefined) await shoot("going-down", goingDown, screen(goingDown.x, goingDown.y));
+  await advance(3600, "asleep");
+  const asleep = await now();
+  const sleeper = asleep.rabbits.find((r) => r.state === SLEEPING && r.under === 1 && asleep.rabbits.every((o) => o === r || o.under === 1 || Math.hypot(o.x - r.x, o.y - r.y) > 1.5));
+  check(sleeper !== undefined, "a rabbit sleeps down in its burrow");
+  if (sleeper !== undefined) {
+    // A second on into its sleep, and time for the page to draw it so (the tablet's larger frames draw slowly).
+    await advance(TICK_HZ);
+    await page.waitForTimeout(1500);
+    const still = (await now()).rabbits.find((r) => r.id === sleeper.id);
+    check(still?.under === 1, "still asleep down its burrow");
+    await shoot("asleep", sleeper, screen(sleeper.x, sleeper.y), true);
+    await advance(3600, "back-up", sleeper.id);
+    const up = (await now()).rabbits.find((r) => r.id === sleeper.id);
+    check(up !== undefined && up.under === 0 && up.state !== SLEEPING, "and comes back up out of it");
+    if (up !== undefined) await advance(6);
+    const after = (await now()).rabbits.find((r) => r.id === sleeper.id);
+    if (after !== undefined) await shoot("back-up", after, screen(after.x, after.y));
+  }
 
   // 9. The forest dries: the grass dies back, the rabbits go hungry and wander off by the nearest edge; the burrow stays.
   drought = true;
