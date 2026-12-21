@@ -425,6 +425,9 @@ const GROOVE_REACH = 0.8;
 const BANK_LIFT = 0.02;
 // How dark a hollow goes (research (a)): by this much for each cell its ground lies below the four round it.
 const HOLLOW_DARK = 6;
+// How much lighter or darker a slope is drawn for each step its facing turns to or from the sun (the cosine's change
+// from flat ground's).
+const HILLSHADE = 1.6;
 // Where the water stands no deeper than a cell's open-water line, the sheet sinks this far under the ground.
 const SHEET_SUNK = 0.15;
 // The stream's ripples: this many to a cell along it, moving along its course this fast, in cells a second.
@@ -510,7 +513,7 @@ function ribbonGeometry(course: WaterBody): BufferGeometry {
 }
 
 // The stream's water, toon-flat: deep blue down its middle, the palette's water toward its edges and a thin pale line at
-// each, with pale ripples moving slowly down it, so a child sees which way it runs.
+// each, with short pale glints moving slowly down it, so a child sees which way it runs.
 function streamMaterial(): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ color: GROUND_PALETTE.water });
   const flowing = { value: 0 };
@@ -527,8 +530,11 @@ function streamMaterial(): MeshLambertMaterial {
         /* glsl */ `
         float across = abs(vStream.y - 0.5) * 2.0;
         vec3 stream = mix(streamDeep, diffuseColor.rgb, step(0.45, across));
-        float ripple = step(0.82, fract(vStream.x * ${RIPPLES.toFixed(2)} - flowing * ${(RIPPLE_SPEED * RIPPLES).toFixed(2)})) * step(across, 0.6);
-        stream = mix(stream, streamPale, max(ripple * 0.6, step(0.8, across)));
+        // Short glints, one lane each side of its middle, the two lanes out of step, so it reads as running water.
+        float lane = step(0.5, vStream.y);
+        float run = fract(vStream.x * ${RIPPLES.toFixed(2)} - flowing * ${(RIPPLE_SPEED * RIPPLES).toFixed(2)} + 0.5 * lane);
+        float ripple = smoothstep(0.84, 0.88, run) * (1.0 - smoothstep(0.92, 0.96, run)) * step(0.12, across) * step(across, 0.42);
+        stream = mix(stream, streamPale, max(ripple * 0.5, step(0.8, across)));
         diffuseColor.rgb = stream;
         `,
       );
@@ -615,6 +621,10 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         earth = max(earth, smoothstep(0.25, 0.35, vDug));
         grass = mix(grass, groundDirt * paintLuma * (1.0 - 0.15 * smoothstep(0.7, 0.8, vDug)), earth * 0.9);
         grass *= 1.0 - 0.15 * step(0.15, vHollow) - 0.15 * step(0.5, vHollow);
+        // And a hill's or a hollow's sides softly lighter where they turn to the low sun and darker where they turn from
+        // it (hillshading), so a raise reads as a hill.
+        float toSun = dot(normalize(vLand), vec3(${towardSun().toArray().map((v) => v.toFixed(4)).join(", ")})) - ${towardSun().y.toFixed(4)};
+        grass *= 1.0 + clamp(toSun * ${HILLSHADE.toFixed(2)}, -0.3, 0.15);
         // The stream's banks, from its own course: a thin band of wet mud and a thinner dark line at the water's edge,
         // each edge a pixel wide.
         float bank = (0.5 - bareSample.a) * ${(2 * WATER_DRAWN_REACH).toFixed(1)};

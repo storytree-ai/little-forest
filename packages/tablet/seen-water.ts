@@ -1,15 +1,17 @@
-// The water she digs, as seen (ADR-0038 D5): builds the game and opens it on a fixed seed with the meadow held still,
+// The land and its water, as seen (ADR-0039): builds the game and opens it on a fixed seed with the meadow held still,
 // on a desktop (1280x800, a mouse) and at her tablet's size (1280x800 CSS at a 1.5 device pixel ratio, touch), and
-// plays it through Chrome's input. It shoots the right-hand panel with dig among its actions and no pond-and-river
-// control left; chooses dig and taps open ground near the middle of the screen, and the spirit digs a very small hole
-// there, dry; taps rain in the top-left corner and moves the meadow on a spell (window.littleForest.advance), and the
-// hole holds water; then taps on out from the stream's end, one cell at a time, and each hole fills from the stream at
-// once, a thin channel off it. It checks the meadow (one cell lowered and dry, then wet; the channel's holes all wet
-// and thin; the water no wider than the holes) and the pictures (the filled hole and the channel blue on screen).
+// plays it through Chrome's input. It shoots the right-hand panel with dig and raise among its actions; chooses dig and
+// taps open ground near the middle of the screen three times, and the spirit digs a hole there, its floor well down;
+// chooses raise and taps three times further off, and a round hill rises; taps rain in the top-left corner and moves the
+// meadow on a spell (window.littleForest.advance), and the rain runs into the hole and the low ground and pools there;
+// keeps the rain up, spell after spell, and the land floods; and opens a second game on another seed, on other natural
+// heights. It checks the meadow (the hole's floor lower and the land round it higher, the hill higher; the hole wet
+// after rain; most of the land under water after the rain kept up; the two lands different) and the pictures (the
+// hole and the flood blue on screen).
 //
 //   node packages/tablet/seen-water.ts [out dir] [chrome path] [--profiles desktop,tablet]
 //
-// Writes <profile>-dig-*.png, and exits non-zero if a check fails.
+// Writes <profile>-land-*.png, and exits non-zero if a check fails.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,8 +25,8 @@ import { CONTROLS, createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
-import { HOLE_RADIUS, streamIn } from "@little-forest/meadow/water";
+import { createMeadow, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
+import { streamIn } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -62,8 +64,9 @@ type Point = { x: number; y: number };
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
+const land = createMeadow({ seed: SEED });
 const screen = (x: number, y: number): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, 0, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y), y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const buttons = createTray().layout(WIDTH, HEIGHT);
@@ -73,8 +76,8 @@ const middleOf = (control: string): Point => {
 };
 const inSight = (p: Point) => p.x > 160 && p.y > 160 && p.x < WIDTH - 160 && p.y < HEIGHT - 100;
 
-// Where she digs: a lone hole on open ground near the middle of the screen, clear of the forest's still things and
-// well off the stream; and a channel on out from the stream's end, toward the glade's middle, a cell a tap.
+// Where she digs: open ground near the middle of the screen, clear of the forest's still things and well off the
+// stream; and where she raises a hill, open ground four or more cells off it.
 const still = sceneryPieces(MEADOW_SIZE);
 const open = (x: number, y: number, room: number) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > room);
 const stream = streamIn(MEADOW_SIZE);
@@ -82,19 +85,12 @@ const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
 const offStream = (x: number, y: number) => Math.hypot(x - ex, y - ey) > 8;
 const byMiddle = (a: Point, b: Point) => Math.hypot(screen(a.x, a.y).x - WIDTH / 2, screen(a.x, a.y).y - HEIGHT / 2) - Math.hypot(screen(b.x, b.y).x - WIDTH / 2, screen(b.x, b.y).y - HEIGHT / 2);
 const spots: Point[] = [];
-for (let y = 4.5; y < MEADOW_SIZE - 4; y += 1) for (let x = 4.5; x < MEADOW_SIZE - 4; x += 1) if (open(x, y, 1.5) && offStream(x, y) && inSight(screen(x, y))) spots.push({ x, y });
-const lone = spots.sort(byMiddle)[0]!;
-const toward = { x: MEADOW_SIZE / 2 - ex, y: MEADOW_SIZE / 2 - ey };
-const along = Math.hypot(toward.x, toward.y);
-const channel: Point[] = [];
-for (let k = 1; channel.length < 4 && k < 12; k += 1) {
-  const at = { x: Math.floor(ex + (toward.x / along) * k) + 0.5, y: Math.floor(ey + (toward.y / along) * k) + 0.5 };
-  if (channel.some((c) => c.x === at.x && c.y === at.y)) continue;
-  if (!open(at.x, at.y, 1)) break;
-  channel.push(at);
-}
+for (let y = 4.5; y < MEADOW_SIZE - 4; y += 1) for (let x = 4.5; x < MEADOW_SIZE - 4; x += 1) if (open(x, y, 2) && offStream(x, y) && inSight(screen(x, y))) spots.push({ x, y });
+spots.sort(byMiddle);
+const hole = spots[0]!;
+const hill = spots.find((p) => Math.hypot(p.x - hole.x, p.y - hole.y) >= 5)!;
 const cellOf = (p: Point) => Math.floor(p.y) * MEADOW_SIZE + Math.floor(p.x);
-console.log(`the lone hole at (${lone.x}, ${lone.y}); the channel from the stream's end (${ex.toFixed(2)}, ${ey.toFixed(2)}) by ${JSON.stringify(channel)}`);
+console.log(`the hole at (${hole.x}, ${hole.y}); the hill at (${hill.x}, ${hill.y})`);
 
 const failures: string[] = [];
 
@@ -117,7 +113,7 @@ async function session(profile: Profile): Promise<void> {
   // Shoots the game as she sees it (or a clip of it, in CSS pixels), and returns its pixels for their colours to be read.
   const shot = async (name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<{ data: number[]; width: number }> => {
     const png = await page.screenshot(clip === undefined ? {} : { clip });
-    writeFileSync(path.join(out, `${profile.name}-dig-${name}.png`), png);
+    writeFileSync(path.join(out, `${profile.name}-land-${name}.png`), png);
     return page.evaluate(async (data) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -162,66 +158,82 @@ async function session(profile: Profile): Promise<void> {
   };
   const clipAt = (p: Point, width = 440, height = 280) => ({ x: Math.max(0, p.x - width / 2), y: Math.max(0, p.y - height / 2), width, height });
 
-  // 1. The panel: dig among her actions, and no pond-and-river control left.
-  check(CONTROLS.includes("dig") && !CONTROLS.includes("water" as never), `the panel's controls: ${CONTROLS.join(", ")}`);
+  // 1. The panel: dig and raise among her actions.
+  check(CONTROLS.includes("dig") && CONTROLS.includes("raise"), `the panel's controls: ${CONTROLS.join(", ")}`);
   const fresh = await shot("01-panel");
   await shot("01-panel-close", { x: WIDTH - 200, y: 0, width: 200, height: HEIGHT });
+  const ring = (p: Point, away: number) => [[away, 0], [-away, 0], [0, away], [0, -away]].map(([dx, dy]) => cellOf({ x: p.x + dx!, y: p.y + dy! }));
+  const heights = (cells: number[]) => game<number[]>("return a.map((c) => g.meadow.height[c])", cells);
 
-  // 2. Dig chosen, a tap on open ground: the spirit digs a very small hole there, dry until it rains.
+  // 2. Dig chosen, three taps on open ground: a hole, its floor well down and the ground round it above it.
   await tap(middleOf("dig"), 400, false);
-  const loneCell = cellOf(lone);
-  const heightBefore = await game<number>("return g.meadow.height[a]", loneCell);
-  await tap(screen(lone.x, lone.y), 800);
-  await shot("02-digging", clipAt(screen(lone.x, lone.y)));
-  await page.waitForTimeout(1500);
-  check((await game<number>("return g.meadow.holes.length")) === 1, "dig and a tap dug one hole");
-  const heightAfter = await game<number>("return g.meadow.height[a]", loneCell);
-  check(heightAfter < heightBefore, `its cell's ground is lower (${heightBefore.toFixed(2)} → ${heightAfter.toFixed(2)})`);
-  check((await game<number>("return g.meadow.open[a]", loneCell)) === 0, "and it is dry");
-  const spiritOut = await game<boolean>("const h = g.meadow.holes[0]; return Math.hypot(g.spirit.x - h.points[0], g.spirit.y - h.points[1]) > h.radius");
-  check(spiritOut, "the spirit stands clear of the hole she dug");
-  await shot("03-hole-dry", clipAt(screen(lone.x, lone.y)));
+  const [floorBefore] = await heights([cellOf(hole)]);
+  for (let k = 0; k < 3; k += 1) await tap(screen(hole.x, hole.y), 800);
+  const [floor, ...round] = await heights([cellOf(hole), ...ring(hole, 2)]);
+  check(floor! < floorBefore! - 0.4, `the hole's floor is down ${(floorBefore! - floor!).toFixed(2)} cells`);
+  check(round.every((h) => h > floor! + 0.3), `the ground round it stands above its floor (${round.map((h) => (h - floor!).toFixed(2)).join(", ")})`);
+  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, "and it is dry");
+  await shot("02-hole", clipAt(screen(hole.x, hole.y)));
 
-  // 3. Rain over the forest: the hole fills, and holds water after.
+  // 3. Raise chosen, three taps further off: a round hill.
+  await tap(middleOf("raise"), 400, false);
+  const [topBefore] = await heights([cellOf(hill)]);
+  for (let k = 0; k < 3; k += 1) await tap(screen(hill.x, hill.y), 800);
+  const [top, ...foot] = await heights([cellOf(hill), ...ring(hill, 3)]);
+  check(top! > topBefore! + 0.4, `the hill's top is up ${(top! - topBefore!).toFixed(2)} cells`);
+  check(foot.every((h) => h < top! - 0.3), "and the land falls away all round it");
+  await shot("03-hill", clipAt(screen(hill.x, hill.y)));
+  await shot("04-dug-and-raised");
+
+  // 4. Rain over the forest, a spell: it runs downhill into the hole and the low ground, and pools there.
   await tap(middleOf("rain"), 400, false);
   await advance(SPELL);
-  check((await game<number>("return g.meadow.open[a]", loneCell)) === 1, "after a spell of rain the hole holds water");
-  check((await game<number>("return g.meadow.holes.filter((h) => g.meadow.allWater.includes(h)).length")) === 1, "her hole is among the forest's water");
   await advance(SPELL);
-  const filled = await shot("04-hole-filled", clipAt(screen(lone.x, lone.y)));
-  const holeAt = screen(lone.x, lone.y);
-  const fromClip = { x: holeAt.x - clipAt(holeAt).x, y: holeAt.y - clipAt(holeAt).y };
-  const freshBlue = blue(fresh, holeAt, 5);
-  const filledBlue = blue(filled, fromClip, 5);
-  check(filledBlue > freshBlue + 0.04, `the filled hole shows blue (${freshBlue.toFixed(3)} → ${filledBlue.toFixed(3)} blue's share)`);
-  await shot("05-after-rain");
+  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a spell of rain the hole holds water");
+  const pooled = await game<number>("return g.meadow.open.reduce((s, o) => s + o, 0)");
+  check(pooled > 10 && pooled < 0.4 * MEADOW_SIZE * MEADOW_SIZE, `and the rain pooled in the low ground (${pooled} cells), not everywhere`);
+  const holeAt = screen(hole.x, hole.y);
+  const rained = await shot("05-rained");
+  check(blue(rained, holeAt, 5) > blue(fresh, holeAt, 5) + 0.04, `the filled hole shows blue (${blue(fresh, holeAt, 5).toFixed(3)} → ${blue(rained, holeAt, 5).toFixed(3)} blue's share)`);
+  await shot("05-rained-hole", clipAt(holeAt));
 
-  // 4. A channel dug on out from the stream's end, a cell a tap: each hole fills from the stream at once.
-  const openBefore = await game<number>("return g.meadow.open.reduce((s, o) => s + o, 0)");
-  for (const [k, at] of channel.entries()) {
-    await tap(screen(at.x, at.y), 800);
-    await page.waitForTimeout(1200);
-    check((await game<number>("return g.meadow.open[a]", cellOf(at))) === 1, `channel hole ${k + 1} fills from the stream`);
+  // 5. Rain kept up, spell after spell: the land floods.
+  // (Each tap a good while after the last: two quick taps read as one.)
+  for (let spell = 0; spell < 14; spell += 1) {
+    await tap(middleOf("rain"), 600, false);
+    await game("g.advance(a)", SPELL);
   }
-  const holes = await game<{ points: number[]; radius: number }[]>("return g.meadow.holes.map((h) => ({ points: [...h.points], radius: h.radius }))");
-  check(holes.length === 1 + channel.length, `${channel.length} more holes dug (${holes.length} in all)`);
-  check(holes.every((h) => h.radius <= HOLE_RADIUS), "every hole is thin");
-  check(holes.slice(1).every((h) => h.points.length === 4), "each of the channel's holes runs from the water it was dug from");
-  const openAfter = await game<number>("return g.meadow.open.reduce((s, o) => s + o, 0)");
-  check(openAfter - openBefore <= channel.length + 4, `the water stays thin: ${openAfter - openBefore} more open cells for ${channel.length} holes`);
-  const mouth = screen((ex + channel.at(-1)!.x) / 2, (ey + channel.at(-1)!.y) / 2);
-  const dug = await shot("06-channel", clipAt(mouth, 520, 340));
-  const last = channel.at(-1)!;
-  const lastAt = screen(last.x, last.y);
-  const lastBlue = blue(dug, { x: lastAt.x - clipAt(mouth, 520, 340).x, y: lastAt.y - clipAt(mouth, 520, 340).y }, 4);
-  check(lastBlue > blue(fresh, lastAt, 4) + 0.04, `the channel's end shows blue (${blue(fresh, lastAt, 4).toFixed(3)} → ${lastBlue.toFixed(3)})`);
-  await shot("07-whole");
+  await page.waitForTimeout(800);
+  const flooded = await game<number>("return g.meadow.open.reduce((s, o) => s + o, 0)");
+  check(flooded > 0.6 * MEADOW_SIZE * MEADOW_SIZE, `rain kept up floods the land (${flooded} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water)`);
+  const flood = await shot("06-flooded");
+  const middle = { x: WIDTH / 2, y: HEIGHT / 2 };
+  check(blue(flood, middle, 120) > blue(fresh, middle, 120) + 0.04, `the flood shows blue (${blue(fresh, middle, 120).toFixed(3)} → ${blue(flood, middle, 120).toFixed(3)})`);
 
   check(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors.join("; ")}` : ""}`);
   await context.close();
 }
 
 for (const profile of PROFILES) if (wanted.includes(profile.name)) await session(profile);
+
+// Two new games, two lands: each opens on its own natural heights.
+{
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT } });
+  const page = await context.newPage();
+  const lands: number[][] = [];
+  for (const other of [SEED, SEED + 1]) {
+    await page.goto(`${url}?seed=${other}&ticks=60`);
+    await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+    await page.waitForTimeout(1000);
+    lands.push(await page.evaluate(() => Array.from((window as unknown as { littleForest: { meadow: { natural: Float32Array } } }).littleForest.meadow.natural)));
+    writeFileSync(path.join(out, `desktop-land-07-seed-${other}.png`), await page.screenshot());
+  }
+  const differ = lands[0]!.filter((h, k) => Math.abs(h - lands[1]![k]!) > 0.05).length;
+  const ok = differ > lands[0]!.length / 4;
+  console.log(`${ok ? "ok  " : "FAIL"} two new games open on different natural heights (${differ} cells differ)`);
+  if (!ok) failures.push("two new games, two lands");
+  await context.close();
+}
 
 await browser.close();
 server.httpServer.close();
