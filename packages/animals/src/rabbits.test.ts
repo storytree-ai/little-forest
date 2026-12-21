@@ -14,6 +14,7 @@ import {
   DRINK_SECONDS,
   DRINKING,
   FED_GRASS,
+  FLEEING,
   gladeGreen,
   GRAZE_REACH,
   GRAZING,
@@ -782,4 +783,118 @@ test("sleep: the need grows while it is awake and is met by sleep, each rabbit o
   assert.ok(awakeAtNap >= SLEEPY_AFTER * 0.7, `only once it had been awake a while (${awakeAtNap.toFixed(1)} s)`);
   assert.ok(firstNap >= 0);
   assert.ok(rabbits.awake[one]! < SLEEPY_AFTER, "sleep met the need");
+});
+
+// Water rising round a rabbit: each second a pour of rain at (x, y) beside it, as her rain kept up floods the low ground.
+function floodBeside(meadow: Meadow, x: number, y: number): (tick: number) => void {
+  return (tick) => {
+    if (tick % SECOND === 0) meadow.rain(x, y);
+  };
+}
+
+test("the flood: water rising beside a rabbit sends it hopping away from it, gently, to dry and higher ground", () => {
+  const meadow = lushMeadow(7, { hole: false });
+  const rabbits = createRabbits(meadow, { seed: 14 });
+  // A little hill a few cells off on the far side from the water.
+  for (let k = 0; k < 3; k += 1) assert.ok(meadow.raise(28.5, 24.5), "raised");
+  const rabbit = rabbits.crowdIn(24.5, 24.5);
+  const id = rabbits.id[rabbit]!;
+  const [fromX, fromY] = [22.5, 24.5];
+  const startAway = Math.hypot(rabbits.x[rabbit]! - fromX, rabbits.y[rabbit]! - fromY);
+  const startHeight = meadow.heightAt(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
+  const flood = floodBeside(meadow, fromX, fromY);
+  let fled = 0;
+  let settledAt: [number, number] | undefined;
+  let wet = 0;
+  run(meadow, rabbits, 40 * SECOND, (tick) => {
+    flood(tick);
+    assert.equal(rabbits.count, 1, "it stays in the forest: there is dry ground to run to");
+    assert.equal(rabbits.id[0], id);
+    rabbits.thirst[0] = rabbits.awake[0] = 0;
+    const [x, y] = [rabbits.x[0]!, rabbits.y[0]!];
+    if (rabbits.state[0] === FLEEING) {
+      fled += 1;
+      const step = Math.hypot(x - rabbits.lastX[0]!, y - rabbits.lastY[0]!) / TICK_SECONDS;
+      assert.ok(step <= HOP_SPEED + 1e-3, "it hops, gently, no faster than it ever does");
+    } else if (fled > 0 && settledAt === undefined) settledAt = [x, y];
+    const shore = meadow.nearestWater(x, y);
+    wet = shore !== undefined && shore.distance < 0 ? wet + 1 : 0;
+    assert.ok(wet <= 2 * SECOND, "never left standing in the water");
+  }, 0.9);
+  assert.ok(meadow.allWater.length > 0, "the water rose");
+  assert.ok(fled > 0, "it ran from the rising water");
+  assert.ok(settledAt !== undefined, "and stopped once out of its way");
+  const [x, y] = settledAt;
+  assert.ok(Math.hypot(x - fromX, y - fromY) > startAway + 1.5, `away from the water (${startAway.toFixed(1)} to ${Math.hypot(x - fromX, y - fromY).toFixed(1)} cells)`);
+  assert.ok(meadow.depth[Math.floor(y) * meadow.size + Math.floor(x)]! < 0.04, "on dry ground");
+  assert.ok(meadow.heightAt(x, y) > startHeight, `on higher ground (${startHeight.toFixed(2)} to ${meadow.heightAt(x, y).toFixed(2)})`);
+  assert.notEqual(rabbits.state[0], LEAVING, "it never left: unharmed, it grazes on");
+});
+
+test("the flood: a rabbit asleep in its burrow comes up and runs from water rising round it", () => {
+  const meadow = lushMeadow(7, { hole: false });
+  const rabbits = createRabbits(meadow, { seed: 15 });
+  assert.ok(meadow.dig(24.5, 24.5), "a burrow");
+  const rabbit = rabbits.crowdIn(24.5, 24.5);
+  rabbits.home[rabbit] = 0;
+  rabbits.awake[rabbit] = SLEEPY_AFTER * 2;
+  rabbits.thirst[rabbit] = 0;
+  run(meadow, rabbits, 3 * SECOND, () => {}, 0.9);
+  assert.equal(rabbits.state[0], SLEEPING, "asleep");
+  assert.equal(rabbits.under[0], 1, "down in its burrow");
+  const flood = floodBeside(meadow, 22.5, 24.5);
+  let fled = false;
+  run(meadow, rabbits, 15 * SECOND, (tick) => {
+    flood(tick);
+    if (rabbits.state[0] === FLEEING) {
+      fled = true;
+      assert.equal(rabbits.under[0], 0, "up out of its burrow");
+    }
+  }, 0.9);
+  assert.ok(fled, "it ran from the water");
+});
+
+test("the flood: with no dry ground left in reach, a rabbit runs off by the edge of the forest, unharmed", () => {
+  const meadow = lushMeadow(7, { hole: false });
+  const rabbits = createRabbits(meadow, { seed: 16 });
+  const edge = forestEdge(meadow.size);
+  const watch = watchLeaving(rabbits);
+  rabbits.crowdIn(24.5, 24.5);
+  let setOff: [number, number] | undefined;
+  let left = false;
+  const trail: number[] = [];
+  run(meadow, rabbits, 60 * SECOND, () => {
+    // Rain kept up floods all the land.
+    for (let cell = 0; cell < meadow.depth.length; cell += 1) meadow.depth[cell] = meadow.depth[cell]! + 0.05 * TICK_SECONDS;
+    if (rabbits.count > 0) {
+      rabbits.thirst[0] = rabbits.awake[0] = 0;
+      if (trail.at(-1) !== rabbits.state[0]) trail.push(rabbits.state[0]!);
+      if (rabbits.state[0] === LEAVING && setOff === undefined) {
+        setOff = [rabbits.x[0]!, rabbits.y[0]!];
+        assert.equal(rabbits.flooded[0], 1, `run out by the flood (${trail})`);
+      }
+    }
+    watch((_id, x, y) => {
+      left = true;
+      assert.ok(setOff !== undefined, "it set off before it went");
+      const near = edge.nearest(x, y);
+      assert.ok(Math.hypot(near.x - x, near.y - y) <= LEAVE_SPEED * TICK_SECONDS + 0.01, "out by the edge, its last hop from it");
+    });
+  }, 0.9);
+  assert.equal(rabbits.hungry, 0, "a rabbit run out by a flood is not a hungry one");
+  assert.ok(left, "it ran out of the flooded forest");
+  assert.equal(rabbits.count, 0);
+});
+
+test("the flood: still water is no flood: a rabbit grazes beside a settled pool and never runs from it", () => {
+  const meadow = lushMeadow(7, { hole: false });
+  const rabbits = createRabbits(meadow, { seed: 17 });
+  waterHole(meadow, 22.5, 24.5);
+  run(meadow, rabbits, 30 * SECOND);
+  assert.ok(meadow.allWater.length > 0, "a pool");
+  rabbits.crowdIn(24.3, 24.5);
+  run(meadow, rabbits, 30 * SECOND, () => {
+    rabbits.thirst[0] = rabbits.awake[0] = 0;
+    assert.notEqual(rabbits.state[0], FLEEING, "the still pool scares no one");
+  }, 0.9);
 });

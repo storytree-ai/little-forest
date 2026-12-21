@@ -1,5 +1,6 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
+import { OPEN_BELOW } from "@little-forest/meadow/water";
 
 import { forestEdge } from "./edges.ts";
 import { CLEARANCE, createWays } from "./ways.ts";
@@ -20,7 +21,10 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // a burrow in the glade, which stays its home: it goes back to rest there after a drink. Each rabbit sleeps on its own
 // rhythm (there is no day and night): awake a while it grows sleepy, goes home and down into its burrow, out of sight,
 // sleeps, and comes back up out of it (ADR-0039 D5; Mick, voice.note_b67976f611d0: "they don't really disappear into the
-// burrow ... It seems like they just sit on it"); one with no burrow yet naps where it is. Nothing shows how fed,
+// burrow ... It seems like they just sit on it"); one with no burrow yet naps where it is. When flood water rises toward
+// a rabbit, whatever it is doing, it hops away from it to dry and higher ground near by, or, with none left in reach,
+// out of the forest by the nearest edge, gently and unharmed (ADR-0039; Mick, voice.note_84d6f4bddff4: "a flooding
+// mechanic that floods the map and then the rabbits will run away"). Nothing shows how fed,
 // watered or sleepy a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
 // Wherever they hop they go round the solid things in the way (ways.ts), never through one. Structure of arrays, packed
 // (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate, seeded.
@@ -81,6 +85,17 @@ export const SLEEPY_AFTER = 90;
 export const SLEEP_SECONDS = 20;
 export const DOWN_SECONDS = 0.8;
 const RHYTHM_SPREAD = 0.2;
+// The flood: every FLOOD_LOOK seconds a rabbit looks at the standing water within FLOOD_NEAR cells of it (the stream's
+// own bed aside), and if any is rising, deeper than OPEN_BELOW and up by RISING cells of depth a second or more, it runs
+// from it: to the highest dry ground within FLEE_FAR cells it can get to (a little lower for being further off, by
+// FLEE_COSTS a cell), dry being no water within FLEE_CLEAR cells; with none, out by the nearest edge, wading if it must.
+// A pool settled still, drying slowly, falls, so a rabbit grazes and drinks beside it unafraid.
+export const FLOOD_LOOK = 0.5;
+export const FLOOD_NEAR = 1.5;
+export const RISING = 0.001;
+export const FLEE_FAR = 7;
+export const FLEE_CLEAR = 2;
+const FLEE_COSTS = 0.02;
 // Hopping speeds, in cells a second: brisk while grazing, slow and short when hungry or thirsty, a tired pace on the way
 // out. Each hop takes HOP_SECONDS.
 export const HOP_SPEED = 1.5;
@@ -97,7 +112,8 @@ export const DRINKING = 5;
 export const DIGGING = 6;
 export const RESTING = 7;
 export const SLEEPING = 8;
-export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING;
+export const FLEEING = 9;
+export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING;
 
 // How many points round the edge a leaving rabbit looks over for the nearest it can get to.
 const EDGE_LOOKS = 400;
@@ -144,9 +160,11 @@ export interface Rabbits {
   // sight in it.
   readonly awake: Float32Array;
   readonly under: Float32Array;
+  // 1 while it runs from a flood, or leaves the forest because of one.
+  readonly flooded: Uint8Array;
   // The glade's lushness, as last measured.
   readonly lushness: number;
-  // How many are hungry, thirsty or on their way out, for the forest's health.
+  // How many are hungry, thirsty or on their way out (not run out by a flood), for the forest's health.
   readonly hungry: number;
   // The most rabbits the pool holds.
   readonly most: number;
@@ -197,6 +215,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const home = new Int32Array(most);
   const awake = new Float32Array(most);
   const under = new Float32Array(most);
+  const flooded = new Uint8Array(most);
   // How long it can stay awake before it is sleepy, its own rhythm; where it rests or sleeps (ON_ITS_WAY, IN_BURROW or
   // IN_THE_OPEN).
   const sleepyAfter = new Float32Array(most);
@@ -217,7 +236,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const along = new Int32Array(most);
   const avoid = new Int32Array(most).fill(-1);
   const route: number[][] = Array.from({ length: most }, () => []);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, sleepyAfter, restingAt, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, flooded, sleepyAfter, restingAt, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow, edge.reach);
   const { size } = meadow;
@@ -231,6 +250,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   let hungryTicks = 0;
   // Whether a rabbit has gone thirsty here since there was last water: then no more come till there is.
   let parched = false;
+  // The water's depth over each cell when it was last looked at, and ticks till the next look.
+  const lastDepth = Float32Array.from(meadow.depth);
+  let floodLook = 0;
   // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
   meadow.walkedBy((px, py, radius) => {
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
@@ -378,6 +400,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     sleepyAfter[rabbit] = SLEEPY_AFTER * (1 - RHYTHM_SPREAD + 2 * RHYTHM_SPREAD * random());
     awake[rabbit] = random() * 0.5 * sleepyAfter[rabbit]!;
     under[rabbit] = 0;
+    flooded[rabbit] = 0;
     restingAt[rabbit] = ON_ITS_WAY;
     content[rabbit] = 0;
     drank[rabbit] = 0;
@@ -513,6 +536,64 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     aimAt(rabbit, bestGrass(rabbit, (cell) => -meadow.grass[cell]!));
   }
 
+  // Whether standing water within FLOOD_NEAR of the rabbit is rising, as of the last look.
+  function floodNear(rabbit: number): boolean {
+    const [rx, ry] = [x[rabbit]!, y[rabbit]!];
+    const reach = Math.ceil(FLOOD_NEAR);
+    const [cx, cy] = [Math.floor(rx), Math.floor(ry)];
+    for (let j = Math.max(0, cy - reach); j <= Math.min(size - 1, cy + reach); j += 1) {
+      for (let i = Math.max(0, cx - reach); i <= Math.min(size - 1, cx + reach); i += 1) {
+        const cell = j * size + i;
+        if (meadow.bed[cell] === 1 || Math.hypot(i + 0.5 - rx, j + 0.5 - ry) > FLOOD_NEAR) continue;
+        const deep = meadow.depth[cell]!;
+        if (deep > OPEN_BELOW && deep - lastDepth[cell]! >= RISING * FLOOD_LOOK) return true;
+      }
+    }
+    return false;
+  }
+
+  // Whether the cell (i, j) is dry ground: no water standing within FLEE_CLEAR cells of it.
+  function dryAround(i: number, j: number): boolean {
+    for (let n = Math.max(0, j - FLEE_CLEAR); n <= Math.min(size - 1, j + FLEE_CLEAR); n += 1) {
+      for (let m = Math.max(0, i - FLEE_CLEAR); m <= Math.min(size - 1, i + FLEE_CLEAR); m += 1) {
+        const cell = n * size + m;
+        if (meadow.depth[cell]! > OPEN_BELOW / 2 && meadow.bed[cell] === 0) return false;
+        if (meadow.open[cell] === 1 || (meadow.bed[cell] === 1 && Math.hypot(m - i, n - j) <= 1)) return false;
+      }
+    }
+    return true;
+  }
+
+  // Off it runs from the rising water: to the highest dry ground near it that it can get to, or, with none, out of the
+  // forest by the nearest edge.
+  function flee(rabbit: number): void {
+    const [rx, ry] = [x[rabbit]!, y[rabbit]!];
+    const reached = ways.regionOf(rx, ry);
+    const [cx, cy] = [Math.floor(rx), Math.floor(ry)];
+    let bestScore = -Infinity;
+    let [bx, by] = [-1, -1];
+    for (let j = Math.max(0, cy - FLEE_FAR); j <= Math.min(size - 1, cy + FLEE_FAR); j += 1) {
+      for (let i = Math.max(0, cx - FLEE_FAR); i <= Math.min(size - 1, cx + FLEE_FAR); i += 1) {
+        const [px, py] = [i + 0.5, j + 0.5];
+        const away = Math.hypot(px - rx, py - ry);
+        if (away > FLEE_FAR || !dryAround(i, j) || !ways.open(px, py) || ways.regionOf(px, py) !== reached) continue;
+        const score = meadow.height[j * size + i]! - FLEE_COSTS * away;
+        if (score > bestScore) [bestScore, bx, by] = [score, px, py];
+      }
+    }
+    munching[rabbit] = drinking[rabbit] = digging[rabbit] = thirsty[rabbit] = 0;
+    target[rabbit] = -1;
+    under[rabbit] = 0;
+    restingAt[rabbit] = ON_ITS_WAY;
+    flooded[rabbit] = 1;
+    if (bx < 0) {
+      leave(rabbit);
+      return;
+    }
+    state[rabbit] = FLEEING;
+    [spotX[rabbit], spotY[rabbit]] = [bx, by];
+  }
+
   function remove(rabbit: number): void {
     count -= 1;
     for (const column of columns) column[rabbit] = column[count]!;
@@ -543,6 +624,10 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       }
     }
     const wellFed = green >= FED_GRASS * Math.max(1, staying);
+    // Every FLOOD_LOOK seconds each rabbit looks whether the water near it is rising.
+    floodLook -= 1;
+    const looking = floodLook <= 0;
+    if (looking) floodLook = Math.round(FLOOD_LOOK * TICK_HZ);
 
     for (let rabbit = count - 1; rabbit >= 0; rabbit -= 1) {
       lastX[rabbit] = x[rabbit]!;
@@ -552,6 +637,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       if (state[rabbit] !== SLEEPING) awake[rabbit] = awake[rabbit]! + TICK_SECONDS;
       if (settled) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
       content[rabbit] = settled && wellFed && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
+      if (looking && state[rabbit] !== LEAVING && state[rabbit] !== FLEEING && floodNear(rabbit)) flee(rabbit);
       switch (state[rabbit]) {
         case ARRIVING:
           if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED) !== MOVING) graze(rabbit);
@@ -689,12 +775,26 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
           break;
         }
-        case LEAVING:
-          // On out of the forest by the nearest edge, where it is gone.
-          if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED) !== MOVING) remove(rabbit);
+        case FLEEING: {
+          const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
+          // The water has cut it off from where it ran to: it looks again.
+          if (went === STUCK) flee(rabbit);
+          if (went !== ARRIVED) break;
+          flooded[rabbit] = 0;
+          graze(rabbit);
           break;
+        }
+        case LEAVING: {
+          // On out of the forest by the nearest edge, where it is gone; run out by a flood with no way round the
+          // water, it wades straight there.
+          const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED);
+          if (went === MOVING || (went === STUCK && flooded[rabbit] === 1 && !hopTo(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED))) break;
+          remove(rabbit);
+          break;
+        }
       }
     }
+    if (looking) lastDepth.set(meadow.depth);
   }
 
   return {
@@ -719,12 +819,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     home,
     awake,
     under,
+    flooded,
     get lushness() {
       return lush;
     },
     get hungry() {
       let hungry = 0;
-      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING) hungry += 1;
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (flooded[rabbit] === 0 && (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING)) hungry += 1;
       return hungry;
     },
     most,
@@ -737,6 +838,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       fedTicks = 0;
       hungryTicks = 0;
       parched = false;
+      lastDepth.set(meadow.depth);
+      floodLook = 0;
     },
   };
 }
