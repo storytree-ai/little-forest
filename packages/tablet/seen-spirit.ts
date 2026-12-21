@@ -64,7 +64,7 @@ const check = (ok: boolean, said: string) => {
   if (!ok) failures.push(said);
 };
 
-// The glade greened where a dozen blooms go in (a fresh forest opens mostly dirt, her flowers go only on green, and a
+// The glade greened where a dozen blooms are sown through the game's own state (a fresh forest opens mostly dirt, and a
 // rabbit comes only once she has greened), moved on until a rabbit is at work; the spirit sent to stand among them.
 async function lush(page: Page): Promise<{ rabbits: number }> {
   await page.goto(`${url}?seed=7&ticks=300`);
@@ -75,7 +75,7 @@ async function lush(page: Page): Promise<{ rabbits: number }> {
     const spots = Array.from({ length: 12 }, (_, k) => [20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2] as const);
     for (const [x, y] of spots) meadow.green(x, y);
     for (const [x, y] of spots) {
-      const flower = meadow.plantFlower(x, y);
+      const flower = meadow.plant(x, y);
       if (flower >= 0) meadow.flowerGrowth[flower] = 1;
     }
     for (let tick = 0; tick < 1200 && rabbits.count < 1; tick += 1) advance(1);

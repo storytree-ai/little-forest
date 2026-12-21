@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { TICK_HZ } from "./clock.ts";
 import { DIRT_HALF } from "./dirt.ts";
 import {
+  BLOOM,
   createMeadow,
   DIRT_GROUND,
   FLOWER,
@@ -15,6 +16,7 @@ import {
   SHRUB,
   TREE,
   TREE_AFTER,
+  WILD_MOST,
   type Meadow,
 } from "./meadow.ts";
 
@@ -119,28 +121,72 @@ test("ADR-0038 D3 lush green grows long grass and small bushes by itself, and a 
   const early = { grass: plants(meadow, LONG_GRASS), shrubs: plants(meadow, SHRUB), trees: plants(meadow, TREE) };
   assert.ok(early.grass > 0 && early.shrubs > 0, `long grass and small bushes come up (${early.grass} and ${early.shrubs})`);
   assert.equal(early.trees, 0, "but no tree yet");
-  assert.equal(plants(meadow, FLOWER), 0, "and no flower: flowers are hers to plant");
   for (let plant = 0; plant < meadow.flowerCount; plant += 1) assert.equal(meadow.flowerSown[plant], 0, "they are the forest's own, not hers");
   run(meadow, TREE_AFTER * TICK_HZ + 6 * MINUTE);
   const trees = plants(meadow, TREE);
   assert.ok(trees > 0, "after much longer, a tree");
   assert.ok(trees * 4 < plants(meadow, LONG_GRASS) + plants(meadow, SHRUB), `trees are rare (${trees} among ${meadow.flowerCount})`);
-  assert.ok(meadow.flowerCount < 24 * 24 / 3, `the green is populated, not crowded (${meadow.flowerCount} plants)`);
+  const grown = meadow.flowerCount - plants(meadow, FLOWER);
+  assert.ok(grown < 24 * 24 / 3, `the green is populated, not crowded (${grown} plants among its flowers)`);
+  assert.ok(plants(meadow, FLOWER) <= WILD_MOST, "and its flowers keep within the wild flowers' most");
 
   const bare = dirt(0.6, 24, 5);
   run(bare, 5 * MINUTE);
   assert.equal(bare.flowerCount, 0, "dirt grows nothing by itself");
 });
 
-test("ADR-0038 D3 a flower goes in only on green ground: on dirt, nothing", () => {
-  const meadow = dirt(0.55);
-  assert.equal(meadow.plantFlower(6.5, 6.5), -1, "nothing on dirt");
-  assert.equal(meadow.flowerCount, 0);
+test("ADR-0039 no tap plants a flower: the meadow has no planting of hers on green, only the forest's own", () => {
+  const meadow = dirt(0.55) as unknown as Record<string, unknown>;
+  assert.equal(meadow.plantFlower, undefined, "nothing plants her flower");
+});
+
+test("ADR-0039 lush grass flowers by itself, and the flowers bloom: no tap plants them", () => {
+  const meadow = dirt(0.6, 24, 5);
+  meadow.ground.fill(1);
+  for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  run(meadow, LUSH_AFTER * TICK_HZ - 10);
+  assert.equal(plants(meadow, FLOWER), 0, "fresh green flowers not at once");
+  run(meadow, MINUTE);
+  const opened = plants(meadow, FLOWER);
+  assert.ok(opened >= 6, `a minute lush and flowers have opened in it (${opened})`);
+  run(meadow, MINUTE);
+  let blooms = 0;
+  for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
+    assert.equal(meadow.flowerSown[plant], 0, "the forest's own, not hers");
+    if (meadow.flowerKind[plant] === FLOWER && meadow.stage(plant) === BLOOM) blooms += 1;
+  }
+  assert.ok(blooms >= 6, `and they bloom (${blooms})`);
+  assert.ok(plants(meadow, LONG_GRASS) + plants(meadow, SHRUB) > 0, "among the long grass and bushes, which still come up");
+});
+
+test("ADR-0039 her green, once it grows lush, flowers by itself over time", () => {
+  const meadow = dirt(0.6);
   meadow.green(12.5, 12.5);
-  const flower = meadow.plantFlower(12.5, 12.5);
-  assert.ok(flower >= 0, "a flower on green");
-  assert.equal(meadow.flowerKind[flower], FLOWER);
-  assert.equal(meadow.flowerSown[flower], 1);
+  run(meadow, 3 * MINUTE);
+  let near = 0;
+  for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
+    if (meadow.flowerKind[plant] === FLOWER && Math.hypot(meadow.flowerX[plant]! - 12.5, meadow.flowerY[plant]! - 12.5) < 3) near += 1;
+  }
+  assert.ok(near >= 2, `flowers open in the green she made (${near})`);
+});
+
+test("ADR-0039 only lush grass flowers: green that is not lush, lush ground whose grass is thin, and dirt grow none", () => {
+  const green = dirt(0.6, 24, 5);
+  green.ground.fill(GREEN_GROUND);
+  for (let cell = 0; cell < green.grass.length; cell += 1) green.grass[cell] = green.capacity(cell);
+  run(green, 4 * MINUTE);
+  assert.equal(plants(green, FLOWER), 0, "green but not lush: no flower");
+
+  const thin = dirt(0.6, 24, 5);
+  thin.ground.fill(1);
+  thin.sun.fill(0.05);
+  for (let cell = 0; cell < thin.grass.length; cell += 1) thin.grass[cell] = thin.capacity(cell);
+  run(thin, 4 * MINUTE);
+  assert.equal(plants(thin, FLOWER), 0, "lush ground, but its grass is thin in the shade: no flower");
+
+  const bare = dirt(0.6, 24, 5);
+  run(bare, 4 * MINUTE);
+  assert.equal(plants(bare, FLOWER), 0, "dirt: no flower");
 });
 
 test("ADR-0038 D4 grass eaten goes back to dirt: eaten to its floor a cell is brown, half eaten half browned", () => {

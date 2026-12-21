@@ -1,8 +1,9 @@
 // Collision and placement, as seen (Mick's voice note, 2026-12-17: rabbits "running into things and walking through
 // things", flowers "growing in the middle of other items"): builds the game, opens it at 1280x800 on a fixed seed with
-// the meadow held still, and makes a busy forest. Through Chrome's touch input it taps on rocks, logs and bushes by the
-// glade and on a pond, and the spirit plants on the free ground beside each; then many more plants all over the glade,
-// and ponds and a river among them, all grown full. It moves the meadow on a tick at a time while the rabbits come in by
+// the meadow held still, and makes a busy forest. Through Chrome's touch input, with green chosen, it taps on rocks,
+// logs and bushes by the glade and on a pond, and the spirit greens standing on the free ground beside each, never in
+// it (no tap plants anything: ADR-0039); then many plants sown all over the glade through the game's own state, and
+// ponds and a river among them, all grown full. It moves the meadow on a tick at a time while the rabbits come in by
 // the gap and graze among it all, checking after every tick that no rabbit stands inside a solid thing, and at the end
 // that no footprint overlaps another. It shoots the busy forest as she sees it, and close.
 //
@@ -51,9 +52,9 @@ async function tap(at: Point, settle = 3500): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-// Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
-await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
+// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with walk chosen only walks.
+const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
+await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, 300);
 // Runs a function body in the page with the game as g and the given value as a.
 const game = <T>(body: string, a: unknown = null): Promise<T> =>
   page.evaluate(([text, arg]) => new Function("g", "a", text)((window as unknown as { littleForest: unknown }).littleForest, arg), [body, a] as const) as Promise<T>;
@@ -73,7 +74,7 @@ const screen = (x: number, y: number): Point => {
 };
 const onScreen = (at: Point, margin: number) => at.x > margin && at.y > margin + 120 && at.x < WIDTH - margin - 140 && at.y < HEIGHT - margin;
 
-// Taps on the forest's still things nearest the glade's middle, on screen: the spirit plants beside each.
+// Taps on the forest's still things nearest the glade's middle, on screen: the spirit greens standing beside each.
 const { min, max } = glade(MEADOW_SIZE);
 const middle = (min + max) / 2;
 const pieces = sceneryPieces(MEADOW_SIZE)
@@ -81,15 +82,15 @@ const pieces = sceneryPieces(MEADOW_SIZE)
   .sort((a, b) => Math.hypot(a.x - middle, a.y - middle) - Math.hypot(b.x - middle, b.y - middle))
   .slice(0, 4);
 for (const piece of pieces) {
-  const before = await game<number>("return g.meadow.flowerCount");
+  const before = await game<number>("return g.meadow.greened");
   await tap(screen(piece.x, piece.y));
-  const [px, py] = await game<[number, number]>("return [g.meadow.flowerX[a], g.meadow.flowerY[a]]", before);
-  const apart = Math.hypot(px - piece.x, py - piece.y);
-  check((await game<number>("return g.meadow.flowerCount")) === before + 1, `a tap on a ${piece.kind} planted`);
-  check(apart >= footprint(piece).radius, `beside the ${piece.kind}, not in it (${apart.toFixed(2)} cells from it)`);
+  const [sx, sy] = await game<[number, number]>("return [g.spirit.x, g.spirit.y]");
+  const apart = Math.hypot(sx - piece.x, sy - piece.y);
+  check((await game<number>("return g.meadow.greened")) === before + 1, `a tap on a ${piece.kind} greened`);
+  check(apart >= footprint(piece).radius, `standing beside the ${piece.kind}, not in it (${apart.toFixed(2)} cells from it)`);
 }
 
-// Ponds and a river in the glade, then a tap on a pond: it plants on the shore.
+// Ponds and a river in the glade, then a tap on a pond: the spirit greens standing on the shore.
 await game(`
   const [min, max] = a;
   g.meadow.makeWater(min + 3, min + 3);
@@ -98,13 +99,14 @@ await game(`
 `, [min, max]);
 check((await game<number>("return g.meadow.waters.length")) >= 3, "ponds and a river in the glade");
 {
-  const before = await game<number>("return g.meadow.flowerCount");
+  const before = await game<number>("return g.meadow.greened");
   await tap(screen(min + 3, min + 3));
-  const shore = await game<number>("return g.meadow.nearestWater(g.meadow.flowerX[a], g.meadow.flowerY[a]).distance", before);
-  check(shore > 0, `a tap on the pond planted on its shore (${shore.toFixed(2)} cells from the water)`);
+  const shore = await game<number>("return g.meadow.nearestWater(g.spirit.x, g.spirit.y).distance");
+  check((await game<number>("return g.meadow.greened")) === before + 1 && shore > 0, `a tap on the pond greened, standing on its shore (${shore.toFixed(2)} cells from the water)`);
 }
 
-// Many more plants all over the glade, tapped at random, all grown full, and the glade's grass lush so the rabbits come.
+// Many plants all over the glade, sown at random through the game's own state, all grown full, and the glade's grass
+// lush so the rabbits come.
 await game(`
   const [min, max] = a;
   let seed = 11;
@@ -150,7 +152,7 @@ for (const minutes of [1, 2, 3]) {
 }
 check(seen >= 3, `rabbits came and grazed among it all (${seen} at once, ${travelled.toFixed(0)} cells hopped)`);
 
-// Nothing stands inside anything: her plants, the flowers spread from theirs, the still things and the water.
+// Nothing stands inside anything: the plants sown, the flowers spread from theirs, the still things and the water.
 const overlaps = await game<string[]>(`
   const spread = a;
   const m = g.meadow;

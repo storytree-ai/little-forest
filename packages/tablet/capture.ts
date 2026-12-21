@@ -3,12 +3,13 @@
 // thread CPU-throttled 4x and 6x as the research record's stand-ins for a Galaxy Tab A9+ and A8), and records it.
 //
 // The session, on a held meadow (?seed=7&ticks=0, moved on through window.littleForest.advance): she taps eight times
-// and the spirit runs to each tap and plants there (1); a barrage of stray taps lands on what she planted (7); the
-// meadow grows (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against the same
-// meadow grown headlessly without bees (4); with a pond made for them to drink at, rabbits walk in from the forest's
-// edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed (9); the sun
-// weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest edge
-// (6); the stable reading before and the wobbling one after are shot side by side (10).
+// with walk chosen and the spirit runs to each tap, and as no tap plants anything (ADR-0039) a flower is sown in each
+// of those cells through the game's own state (1); a barrage of stray taps lands on those plants (7); the meadow grows
+// (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against
+// the same meadow grown headlessly without bees (4); with a pond made for them to drink at, rabbits walk in from the
+// forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
+// (9); the sun weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
+// edge (6); the stable reading before and the wobbling one after are shot side by side (10).
 // Then, each on its own page: rain and sun over the whole forest from the weather controls, a flood and a drought (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
 //
@@ -87,7 +88,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const edge = forestEdge(MEADOW_SIZE);
-const [rainButton, sunButton, , plantButton] = createTray()
+const [rainButton, sunButton, walkButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -166,12 +167,13 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, "00-open");
     check(9, (await game(page, (g) => g.sound.state)) === "locked", "no sound before her first tap");
 
-    // 1. Eight taps across the glade, where the meadow lets flowers bloom; the spirit runs to each and plants there.
+    // 1. Eight taps across the glade, where the meadow lets flowers bloom; the spirit runs to each, and a flower is
+    // sown in each cell through the game's own state (no tap plants anything: ADR-0039).
     const { min } = createMeadow({ seed: 7 }).glade;
     const cells = Array.from({ length: 8 }, (_, k) => [min + 2.5 + (k % 4) * 2, min + 2.5 + Math.floor(k / 4) * 3] as const);
     const taps = cells.map(([x, y]) => screen(x, y));
-    // Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
-    await tap(plantButton!, 500);
+    // Walk chosen on the right-hand panel (it is at the start): her taps only send the spirit there (ADR-0038 D2).
+    await tap(walkButton!, 500);
     const startAt = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     await tap(taps[0]!, 0);
     await page.waitForTimeout(300 * profile.throttle ** 0.5);
@@ -180,12 +182,20 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const target = aim(taps[0]!.x, taps[0]!.y, WIDTH, HEIGHT)!;
     const whole = Math.hypot(target.x - startAt.x, target.y - startAt.y);
     const toGo = Math.hypot(target.x - midway.x, target.y - midway.y);
-    check(1, toGo > 0.05 && toGo < whole - 0.05 && midway.flowers === 0, `the spirit is on its way, running, before it plants (${toGo.toFixed(2)} of ${whole.toFixed(2)} cells to go, ${midway.flowers} planted)`);
+    check(1, toGo > 0.05 && toGo < whole - 0.05 && midway.flowers === 0, `the spirit is on its way, running (${toGo.toFixed(2)} of ${whole.toFixed(2)} cells to go, ${midway.flowers} planted)`);
     await page.waitForTimeout(2500);
     for (const at of taps.slice(1)) await tap(at, 1800);
     await page.waitForTimeout(1500);
+    check(1, (await game(page, (g) => g.meadow.flowerCount)) === 0, "her walking taps planted nothing");
+    await page.evaluate(
+      (at) => {
+        const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+        for (const { x, y } of at) meadow.plant(x, y);
+      },
+      taps.map((at) => aim(at.x, at.y, WIDTH, HEIGHT)!),
+    );
     const planted = await game(page, (g) => Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]! })));
-    check(1, planted.length === 8, `eight taps planted eight seedlings (${planted.length})`);
+    check(1, planted.length === 8, `eight seedlings sown where she tapped (${planted.length})`);
     check(1, planted.every((f, k) => { const want = aim(taps[k]!.x, taps[k]!.y, WIDTH, HEIGHT)!; return Math.floor(f.x) === Math.floor(want.x) && Math.floor(f.y) === Math.floor(want.y); }), "each in the cell its tap landed in");
     const spirit = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     const lastAim = aim(taps[7]!.x, taps[7]!.y, WIDTH, HEIGHT)!;
@@ -199,7 +209,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
-    // 7. A barrage of stray taps on what she planted: mashing, double taps, drags across them, and (on touch) palms and
+    // 7. A barrage of stray taps on the plants: mashing, double taps, drags across them, and (on touch) palms and
     // a second finger. None removes, replaces or moves a plant.
     const flowersAt = planted.map((f) => screen(f.x, f.y, 0.15));
     for (const at of flowersAt) {
@@ -231,8 +241,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, "07-barrage");
     await page.waitForTimeout(2500);
     const barraged = await game(page, (g) => Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]!, health: g.meadow.flowerHealth[k]! })));
-    check(7, barraged.length === 8, `after ${flowersAt.length * 4} mashed taps, ${flowersAt.length - 1} drags${profile.touch ? `, ${flowersAt.length} palms and ${flowersAt.length} two-finger touches` : ""} on her plants, all eight stand (${barraged.length})`);
-    check(7, barraged.every((f, k) => f.x === planted[k]!.x && f.y === planted[k]!.y && f.health === 1), "each where she planted it, whole");
+    check(7, barraged.length === 8, `after ${flowersAt.length * 4} mashed taps, ${flowersAt.length - 1} drags${profile.touch ? `, ${flowersAt.length} palms and ${flowersAt.length} two-finger touches` : ""} on the plants, all eight stand (${barraged.length})`);
+    check(7, barraged.every((f, k) => f.x === planted[k]!.x && f.y === planted[k]!.y && f.health === 1), "each where it was sown, whole");
 
     // Moves the held meadow on a tick at a time, keeping track of every animal by its id; stops once `until` holds.
     const step = (ticks: number, until: string): Promise<number> =>
@@ -272,7 +282,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       await shoot(page, name);
     };
 
-    // 3. Grass and the flowers she planted grow.
+    // 3. Grass and the flowers sown grow.
     const grassMean = (): Promise<number> =>
       game(page, (g) => {
         const { min, max } = g.meadow.glade;
@@ -287,7 +297,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const grassAfter = await grassMean();
     await snapshot("03-grown");
     check(3, grassAfter > grassBefore + 0.1, `the glade's grass grew in 45 s (mean ${grassBefore.toFixed(2)} to ${grassAfter.toFixed(2)})`);
-    check(3, grown.growth.every((g) => g > 0.5), `every flower she planted grew (${grown.growth.map((g) => g.toFixed(2)).join(", ")})`);
+    check(3, grown.growth.every((g) => g > 0.5), `every flower sown grew (${grown.growth.map((g) => g.toFixed(2)).join(", ")})`);
     check(3, grown.blooms.filter((s) => s === BLOOM).length >= 6, `${grown.blooms.filter((s) => s === BLOOM).length} of them are in bloom`);
     result.readings.growth = { grassBefore, grassAfter, ...grown };
 
@@ -302,7 +312,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       check(4, Math.hypot(near.x - firstBee.first.x, near.y - firstBee.first.y) < 0.3, `it flew in from the forest's edge (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
     }
 
-    // 5. With her plants grown and a water hole dug in the glade and rained on for them to drink at, rabbits walk in from
+    // 5. With its plants grown and a water hole dug in the glade and rained on for them to drink at, rabbits walk in from
     // the forest's edge once the meadow is lush, and graze.
     await game(page, (g) => {
       const at = g.meadow.glade.min + 2.5;

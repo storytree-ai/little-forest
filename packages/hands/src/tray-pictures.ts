@@ -1,9 +1,8 @@
 import type { Control } from "./tray.ts";
 
 // The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops, a sun with rays; and her actions,
-// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a little
-// spade dug into brown soil beside a small dark hole, and a daisy standing in the grass. Pictures only: nothing on them
-// is ever read.
+// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, and a
+// little spade dug into brown soil beside a small dark hole. Pictures only: nothing on them is ever read.
 const PICTURES: Record<Control, string> = {
   rain: [
     `<path d="M24 52 C12 52 12 34 26 34 C28 20 48 16 54 28 C60 20 78 24 76 38 C88 38 88 52 76 52 Z" fill="#f4f7fb" stroke="#c9d6e3" stroke-width="3"/>`,
@@ -38,16 +37,6 @@ const PICTURES: Record<Control, string> = {
       [64, 74, 6],
       [74, 76, 14],
     ].map(([x, y, lean]) => `<path d="M${x! - 4} ${y} C${x! - 2} ${y! - 18} ${x! + lean!} ${y! - 30} ${x! + lean!} ${y! - 38} C${x! + 2} ${y! - 24} ${x! + 4} ${y! - 14} ${x! + 4} ${y} Z" fill="${x! % 20 === 4 ? "#5f9a3a" : "#8cc463"}"/>`),
-  ].join(""),
-  flowers: [
-    `<path d="M14 82 C22 70 78 70 86 82 C78 88 22 88 14 82 Z" fill="#7fb35a"/>`,
-    `<path d="M50 80 C50 66 50 54 50 42" fill="none" stroke="#5f9a3a" stroke-width="5" stroke-linecap="round"/>`,
-    `<path d="M50 68 C40 68 32 62 30 54 C40 54 48 58 50 68 Z" fill="#7fb35a"/>`,
-    ...Array.from({ length: 6 }, (_, k) => {
-      const turn = (k * Math.PI * 2) / 6;
-      return `<ellipse cx="${(50 + Math.sin(turn) * 13).toFixed(1)}" cy="${(32 - Math.cos(turn) * 13).toFixed(1)}" rx="10" ry="10" fill="#fbf5ea"/>`;
-    }),
-    `<circle cx="50" cy="32" r="9" fill="#f2b33d"/>`,
   ].join(""),
   dig: [
     `<ellipse cx="50" cy="76" rx="40" ry="15" fill="#8a5a36"/>`,
