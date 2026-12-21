@@ -47,27 +47,44 @@ export function islandOutline(points = 360, level = 0): [number, number][] {
   });
 }
 
-// The island's top, at the ground's height: a fan from the middle out to the rim's inner line, and a strip from there
-// to the edge, each corner carrying how far across the rim it stands (0 inside it, 1 at the edge), so the ground's
-// shader lays the sand by it without working out the edge itself.
-export function islandTopGeometry(points = 360): BufferGeometry {
-  const inner = islandOutline(points, -RIM_CELLS);
-  const outer = islandOutline(points);
-  const positions: number[] = [0, 0, 0];
-  const rim: number[] = [0];
-  for (const [x, z] of inner) positions.push(x, 0, z), rim.push(0);
-  for (const [x, z] of outer) positions.push(x, 0, z), rim.push(1);
+// The island's top: a grid of LAND_VERTICES vertices a cell each way over the land (research_d7bf9e6fe83a (a): finer
+// than the cells, so a dug hole has sides and a floor), every square with a corner on the land kept, each vertex
+// carrying how far across the rim it stands (0 inside it, 1 at the edge and past it), so the ground's shader lays the
+// sand by it without working out the edge itself. Flat until the land's heights shape it (meadow-stage.ts), with a
+// place for how far each vertex is dug below the natural land and how far it lies in a hollow.
+export const LAND_VERTICES = 3;
+// How far either way of the middle the grid runs, in cells: just past the land's farthest edge.
+export const LAND_REACH = ISLAND_HALF + 1;
+
+export function islandTopGeometry(perCell = LAND_VERTICES): BufferGeometry {
+  const side = Math.round(2 * LAND_REACH * perCell) + 1;
+  const positions: number[] = [];
+  const rim: number[] = [];
+  const edge: number[] = [];
+  for (let j = 0; j < side; j += 1) {
+    for (let i = 0; i < side; i += 1) {
+      const [x, z] = [-LAND_REACH + i / perCell, -LAND_REACH + j / perCell];
+      const away = islandEdge(x, z);
+      positions.push(x, 0, z);
+      rim.push(Math.min(1, Math.max(0, (away + RIM_CELLS) / RIM_CELLS)));
+      edge.push(away);
+    }
+  }
   const index: number[] = [];
-  for (let k = 0; k < points; k += 1) {
-    const next = (k + 1) % points;
-    const [a, b, c, d] = [1 + k, 1 + next, 1 + points + k, 1 + points + next];
-    // Wound so each faces up.
-    index.push(0, b, a, a, b, c, b, d, c);
+  for (let j = 0; j + 1 < side; j += 1) {
+    for (let i = 0; i + 1 < side; i += 1) {
+      const [a, b, c, d] = [j * side + i, (j + 1) * side + i, j * side + i + 1, (j + 1) * side + i + 1];
+      if (Math.min(edge[a]!, edge[b]!, edge[c]!, edge[d]!) >= 0) continue;
+      // Wound so each faces up.
+      index.push(a, b, c, c, b, d);
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   geometry.setAttribute("rim", new Float32BufferAttribute(rim, 1));
+  geometry.setAttribute("dug", new Float32BufferAttribute(new Float32Array(side * side), 1));
+  geometry.setAttribute("hollow", new Float32BufferAttribute(new Float32Array(side * side), 1));
   geometry.setIndex(index);
   return geometry;
 }

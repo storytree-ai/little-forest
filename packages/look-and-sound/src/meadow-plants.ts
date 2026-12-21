@@ -159,22 +159,33 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const clump = new Quaternion();
   const tint = new Color();
 
-  // Which tufts stand in the water (the stream, hers and the rain's pools), worked out again only when it changes.
+  // Which tufts stand in the water (the stream, or a cell of standing water), worked out again only when it changes; and
+  // how high the land stands under each, again only when the land changes.
   const drowned = new Uint8Array(cells);
+  const tuftY = new Float32Array(cells);
   let watered = -1;
+  let shaped = -1;
 
   function update(state: Meadow, seconds = 0): void {
     if (state.waterChanges !== watered) {
       watered = state.waterChanges;
-      for (let cell = 0; cell < cells; cell += 1) drowned[cell] = waterDistance(state.allWater, tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2) < 0.05 ? 1 : 0;
+      const stream = state.stream === undefined ? [] : [state.stream];
+      for (let cell = 0; cell < cells; cell += 1) {
+        const [x, y] = [tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2];
+        drowned[cell] = state.open[Math.floor(y) * size + Math.floor(x)] === 1 || waterDistance(stream, x, y) < 0.05 ? 1 : 0;
+      }
+    }
+    if (state.landChanges !== shaped) {
+      shaped = state.landChanges;
+      for (let cell = 0; cell < cells; cell += 1) tuftY[cell] = state.heightAt(tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2);
     }
     let cracked = 0;
     for (let cell = 0; cell < cells; cell += 1) {
       const grows = ashore[cell] && drowned[cell] === 0 && brownness(state.ground[cell]!, tuftDirt[cell]!, tuftDrift[cell]!) < 0.5;
       const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
-      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, 0, tuftZ[cell]!), tuftTurn[cell]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
+      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, tuftY[cell]!, tuftZ[cell]!), tuftTurn[cell]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1) continue;
-      cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, 0, Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
+      cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, state.heightAt((cell % size) + 0.5, Math.floor(cell / size) + 0.5), Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
       cracked += 1;
     }
     tufts.count = cells;
@@ -195,7 +206,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       drawnIndex[flower] = index;
       const stageHeight = heights[kind][stage] / DRAWN[kind][stage]!;
       const grown = grownHeight(state.flowerGrowth[flower]!, heights[kind]) / (stageHeight > 0 ? stageHeight : 1);
-      at.set(state.flowerX[flower]! - size / 2, 0, state.flowerY[flower]! - size / 2);
+      at.set(state.flowerX[flower]! - size / 2, state.heightAt(state.flowerX[flower]!, state.flowerY[flower]!), state.flowerY[flower]! - size / 2);
       const since = seconds - wiggledAt[flower]!;
       const turn = since >= 0 && since < WIGGLE_SECONDS ? lean.setFromAxisAngle(sideways, WIGGLE_LEAN * (1 - since / WIGGLE_SECONDS) * Math.sin(since * WIGGLE_SPEED)) : still;
       const harm = state.harm(flower);

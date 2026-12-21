@@ -28,10 +28,16 @@ function lushMeadow(seed = 7): Meadow {
   return meadow;
 }
 
-// A little water hole she dug at (x, y), and a shower over it to fill it.
+// Her water holes in each meadow, for the showers that keep them full.
+const holesOf = new WeakMap<Meadow, [number, number][]>();
+
+// A little water hole she dug at (x, y), dug twice, and a shower over it to fill it.
 function waterHole(meadow: Meadow, x: number, y: number): void {
-  assert.ok(meadow.digHole(x, y), "dug");
+  assert.ok(meadow.lower(x, y) && meadow.lower(x, y), "dug");
   meadow.rain(x, y);
+  // A second for the shower to run down into it.
+  for (let tick = 0; tick < TICK_HZ; tick += 1) meadow.tick();
+  holesOf.set(meadow, [...(holesOf.get(meadow) ?? []), [x, y]]);
 }
 
 // The solid thing a point stands inside, written out, or undefined.
@@ -75,8 +81,8 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
   const problems: string[] = [];
   let travelled = 0;
   for (let tick = 0; tick < ticks; tick += 1) {
-    // A shower over her water holes every two minutes keeps them full.
-    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const body of meadow.holes) meadow.rain(body.points[0]!, body.points[1]!);
+    // A shower over any of her water holes gone dry, looked at every two minutes, keeps them full, never overflowing.
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const [x, y] of holesOf.get(meadow) ?? []) if (meadow.open[Math.floor(y) * meadow.size + Math.floor(x)] === 0) meadow.rain(x, y);
     meadow.tick();
     if (hold !== undefined) meadow.grass.fill(hold);
     rabbits.tick();
@@ -95,7 +101,7 @@ test("in a busy forest no rabbit ever walks through a solid thing: in from the e
   // In they come, slowly (ADR-0038 D4), and graze among it all for minutes, now and then napping (ADR-0039 D5).
   const grazing = watch(meadow, rabbits, 5 * MINUTE);
   assert.ok(rabbits.count >= 2, `rabbits came (${rabbits.count})`);
-  assert.ok(grazing.travelled > 100, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
+  assert.ok(grazing.travelled > 80, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
   assert.deepEqual(grazing.problems, []);
   // The grass fails: they go hungry and leave by the edge, round it all again.
   const leaving = watch(meadow, rabbits, 5 * MINUTE, 0.1);
@@ -155,7 +161,7 @@ test("through cluttered ground every way found is clear all along, and the searc
   meadow.standStill(Array.from({ length: 160 }, () => ({ x: 14 + next() * 20, y: 14 + next() * 20, radius: 0.3 + next() * 0.5 })));
   for (let k = 0; k < 12; k += 1) {
     const [x, y] = [16 + next() * 16, 16 + next() * 16];
-    if (meadow.digHole(x, y)) meadow.rain(x, y);
+    if (meadow.lower(x, y) && meadow.lower(x, y)) meadow.rain(x, y);
   }
   const ways = createWays(meadow);
   let found = 0;

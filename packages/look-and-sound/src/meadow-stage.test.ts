@@ -5,9 +5,9 @@ import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "thre
 
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { heightAt, HOLE_RADIUS } from "@little-forest/meadow/water";
 
 import {
+  BANK_WIDTH,
   buildMeadowStage,
   CELLS_ACROSS,
   CRACKED_COLOUR,
@@ -17,14 +17,12 @@ import {
   groundBrown,
   GROUND_CELLS,
   grassColour,
-  landLight,
-  landLightDrawn,
   PUDDLE_COLOUR,
   RABBIT_CELLS,
   SUN_ELEVATION_DEGREES,
   waterDistanceDrawn,
 } from "./meadow-stage.ts";
-import { ISLAND_HALF, islandEdge, RIM_CELLS } from "./island.ts";
+import { ISLAND_HALF, islandEdge, LAND_REACH, LAND_VERTICES, RIM_CELLS } from "./island.ts";
 
 const SCREENS: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
@@ -57,7 +55,10 @@ test("1.1 the app module builds a scene with the natural ground under the fixed 
   assert.equal(stage.field.image.height, GROUND_CELLS);
   // Her patch is a section of a wider forest (ADR-0032 D1): no stone sides frame it as a garden.
   assert.equal("sides" in stage, false, "no stone sides");
-  assert.deepEqual(stage.scene.children.filter((child) => child instanceof Mesh), [stage.ground], "the ground is the only mesh the stage draws");
+  // The ground, the standing water over it and the stream are the only meshes the stage draws. (Compared by identity:
+  // a deep comparison of three.js meshes walks their whole geometry.)
+  const meshes = stage.scene.children.filter((child) => child instanceof Mesh);
+  assert.ok(meshes.length === 3 && [stage.ground, stage.water, stage.stream].every((mesh) => meshes.includes(mesh)), "the ground, the water and the stream are the only meshes the stage draws");
 });
 
 test("1.2 the camera is orthographic at about 50 degrees elevation and a fixed azimuth", () => {
@@ -301,52 +302,86 @@ test("ADR-0032 the ground wears its life: green where the meadow's ground is gre
   assert.ok(changes > 6, `brown and green come and go along a line (${changes} changes)`);
 });
 
-test("ADR-0032 the water is drawn from its own shapes, smoothly, an eighth of a cell at a time, not as squares of cells: her little hole round, the stream along its course", () => {
+test("ADR-0039 the land is drawn at its own heights: a dug hole reads as a hole, its floor and sides below the ground round it and bare earth, and a raise as a hill", () => {
+  const meadow = createMeadow({ seed: 5 });
+  const stage = buildMeadowStage();
+  const half = GROUND_CELLS / 2;
+  const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
+  const vertexAt = (x: number, y: number): number => Math.round((y - half + LAND_REACH) * LAND_VERTICES) * side + Math.round((x - half + LAND_REACH) * LAND_VERTICES);
+  const position = () => stage.ground.geometry.getAttribute("position");
+  const dug = () => stage.ground.geometry.getAttribute("dug");
+  stage.shapeLand(meadow);
+  for (const [x, y] of [[26, 21], [30, 18], [24, 24]] as const) {
+    assert.ok(Math.abs(position().getY(vertexAt(x, y)) - meadow.heightAt(x, y)) < 1e-4, `the ground stands at the land's height at ${x}, ${y}`);
+  }
+  // A new forest opens on other heights, and the ground is drawn on them.
+  const other = createMeadow({ seed: 6 });
+  stage.shapeLand(other);
+  assert.ok(Math.abs(position().getY(vertexAt(30, 18)) - other.heightAt(30, 18)) < 1e-4);
+  assert.notEqual(other.heightAt(30, 18).toFixed(3), meadow.heightAt(30, 18).toFixed(3), "two forests, two lands");
+
+  const [hx, hy] = [27.5, 21.5];
+  const [kx, ky] = [21.5, 27.5];
+  const before = { hole: meadow.heightAt(hx, hy), hill: meadow.heightAt(kx, ky) };
+  for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.lower(hx, hy), "she digs");
+  for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.raise(kx, ky), "she raises");
+  stage.shapeLand(meadow);
+  const floor = position().getY(vertexAt(hx, hy));
+  assert.ok(floor < before.hole - 0.4, `the hole's floor is well down (${(before.hole - floor).toFixed(2)} cells)`);
+  for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2]] as const) {
+    assert.ok(position().getY(vertexAt(hx + dx, hy + dy)) > floor + 0.3, "the ground round it stands above its floor, so it has sides");
+  }
+  assert.ok(dug().getX(vertexAt(hx, hy)) > 0.9, "its floor is bare dug earth");
+  assert.equal(dug().getX(vertexAt(10, 10)), 0, "and the land she left alone is not");
+  const top = position().getY(vertexAt(kx, ky));
+  assert.ok(top > before.hill + 0.4, `the raise stands as a hill (${(top - before.hill).toFixed(2)} cells up)`);
+  for (const [dx, dy] of [[3, 0], [0, 3], [-3, 0], [0, -3]] as const) assert.ok(position().getY(vertexAt(kx + dx, ky + dy)) < top - 0.3, "falling away all round");
+});
+
+test("ADR-0039 the standing water lies in its own sheet at the water's surface where the land holds it open, and under the ground where it is dry", () => {
+  const meadow = createMeadow({ seed: 5 });
+  const stage = buildMeadowStage();
+  const [hx, hy] = [27.5, 21.5];
+  for (let tap = 0; tap < 3; tap += 1) meadow.lower(hx, hy);
+  meadow.rain(hx, hy);
+  for (let tick = 0; tick < 40; tick += 1) meadow.tick();
+  const cell = Math.floor(hy) * GROUND_CELLS + Math.floor(hx);
+  assert.equal(meadow.open[cell], 1, "rain poured in her hole stands in it");
+  stage.shapeLand(meadow);
+  stage.paintWater(meadow);
+  const sheet = stage.water.geometry.getAttribute("position");
+  assert.ok(Math.abs(sheet.getY(cell) - (meadow.height[cell]! + meadow.depth[cell]!)) < 1e-5, "the sheet stands at the water's surface");
+  assert.ok(sheet.getY(cell) > meadow.height[cell]!, "over the hole's floor");
+  const dry = 10 * GROUND_CELLS + 34;
+  assert.equal(meadow.open[dry], 0);
+  assert.ok(sheet.getY(dry) < meadow.height[dry]!, "and sunk under the dry ground");
+});
+
+test("ADR-0039 the stream is drawn thin and clean: a narrow ribbon along its course, a thin bank of mud and then grass, no wide halo", () => {
   const meadow = createMeadow({ seed: 5 });
   const stage = buildMeadowStage();
   const shoreAt = (x: number, y: number): number => {
-    // The meadow's (x, y) on the bare ground's texture: an eighth of a cell a texel.
     const data = stage.paths.image.data as Uint8Array;
     const side = stage.paths.image.width;
     return data[(Math.floor(y * 8) * side + Math.floor(x * 8)) * 4 + 3]!;
   };
-  stage.paintWater(meadow.allWater);
-  assert.equal(shoreAt(10.5, 10.5), 0, "with no water there, none is drawn");
-
-  assert.ok(meadow.digHole(10.5, 10.5));
-  meadow.rain(10.5, 10.5);
-  stage.paintWater(meadow.allWater);
-  const at = (x: number, y: number) => waterDistanceDrawn(shoreAt(x, y));
-  assert.ok(at(10.5, 10.5) < -0.3, `the hole's middle is in the water (${at(10.5, 10.5).toFixed(2)})`);
-  for (const [x, y] of [[10.5 + HOLE_RADIUS, 10.5], [10.5, 10.5 - HOLE_RADIUS], [10.5 - HOLE_RADIUS * Math.SQRT1_2, 10.5 + HOLE_RADIUS * Math.SQRT1_2]] as const) {
-    assert.ok(Math.abs(at(x, y)) < 0.15, `its edge is round, a hole's radius out every way (${at(x, y).toFixed(2)} at ${x.toFixed(2)}, ${y.toFixed(2)})`);
-  }
+  stage.showStream(undefined);
+  assert.equal(shoreAt(10.5, 10.5), 0, "with no stream, none is drawn");
   const stream = meadow.stream!;
-  const mid = stream.points.length / 2 - (stream.points.length / 2) % 2;
-  assert.ok(at(stream.points[mid]!, stream.points[mid + 1]!) < 0, "the stream is drawn along its course");
+  stage.showStream(stream);
+  const at = (x: number, y: number) => waterDistanceDrawn(shoreAt(x, y));
+  const mid = stream.points.length / 2 - ((stream.points.length / 2) % 2);
+  const [mx, my] = [stream.points[mid]!, stream.points[mid + 1]!];
+  assert.ok(at(mx, my) < 0, "the stream is drawn along its course");
+  assert.ok(Math.abs(at(mx, my) + stream.radius) < 0.1, "its edge held to an eighth of a cell, smoothly");
   assert.ok(at(30, 10) > 1.9, "and the ground away from the water is dry land");
-});
-
-test("ADR-0038 D5 the land's gentle heights are drawn subtly on its ground: hollows a touch darker, slopes toward the low sun a touch lighter, so it still reads as flat", () => {
-  const stage = buildMeadowStage();
-  const data = stage.paths.image.data as Uint8Array;
-  const side = stage.paths.image.width;
-  const half = GROUND_CELLS / 2;
-  // The land's light as drawn, at (x, z) in world cells: an eighth of a cell a texel.
-  const drawn = (x: number, z: number): number => landLightDrawn(data[(Math.floor((z + half) * 8) * side + Math.floor((x + half) * 8)) * 4]!);
-  let [low, high] = [[0, 0, Infinity], [0, 0, -Infinity]];
-  let [darkest, lightest] = [Infinity, -Infinity];
-  for (let z = -DIRT_HALF; z <= DIRT_HALF; z += 0.5) {
-    for (let x = -DIRT_HALF; x <= DIRT_HALF; x += 0.5) {
-      const height = heightAt(x, z);
-      if (height < low[2]!) low = [x, z, height];
-      if (height > high[2]!) high = [x, z, height];
-      const light = landLight(x, z);
-      [darkest, lightest] = [Math.min(darkest, light), Math.max(lightest, light)];
-      assert.ok(Math.abs(drawn(x, z) - light) < 0.01, "the ground's texture holds the land's light");
-    }
+  // The ribbon: as wide as the stream, its two edges either side of its course.
+  const ribbon = stage.stream.geometry.getAttribute("position");
+  assert.equal(ribbon.count, stream.points.length);
+  for (let k = 0; k < ribbon.count; k += 2) {
+    const across = Math.hypot(ribbon.getX(k) - ribbon.getX(k + 1), ribbon.getZ(k) - ribbon.getZ(k + 1));
+    assert.ok(Math.abs(across - 2 * stream.radius) < 1e-4, "a ribbon its own width all along");
   }
-  assert.ok(landLight(low[0]!, low[1]!) < landLight(high[0]!, high[1]!), "the lowest hollow is darker than the highest rise");
-  assert.ok(darkest > 0.88 && lightest < 1.12, `subtly: never more than about a tenth darker or lighter (${darkest.toFixed(3)} to ${lightest.toFixed(3)})`);
-  assert.ok(lightest - darkest > 0.06, "but enough to see the lie of the land");
+  assert.ok(2 * stream.radius <= 0.5, "half a cell wide or less");
+  assert.ok(BANK_WIDTH <= 0.2, "its banks a thin line, not a halo");
 });

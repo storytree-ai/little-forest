@@ -182,9 +182,9 @@ async function seenAtCount(page: Page): Promise<void> {
   await game((g) => g.freeze(true));
   await page.waitForTimeout(200);
   const state = await game((g) => ({
-    bees: Array.from({ length: g.bees.count }, (_, k) => ({ x: g.bees.x[k]!, y: g.bees.y[k]!, kind: g.bees.kind[k]!, state: g.bees.state[k]! })),
-    rabbits: Array.from({ length: g.rabbits.count }, (_, k) => ({ x: g.rabbits.x[k]!, y: g.rabbits.y[k]! })),
-    flowers: Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]! })),
+    bees: Array.from({ length: g.bees.count }, (_, k) => ({ x: g.bees.x[k]!, y: g.bees.y[k]!, kind: g.bees.kind[k]!, state: g.bees.state[k]!, land: g.meadow.heightAt(g.bees.x[k]!, g.bees.y[k]!) })),
+    rabbits: Array.from({ length: g.rabbits.count }, (_, k) => ({ x: g.rabbits.x[k]!, y: g.rabbits.y[k]!, land: g.meadow.heightAt(g.rabbits.x[k]!, g.rabbits.y[k]!) })),
+    flowers: Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]!, land: g.meadow.heightAt(g.meadow.flowerX[k]!, g.meadow.flowerY[k]!) })),
     drawn: g.drawn(),
   }));
   check(state.drawn.bees === state.bees.length, `the drawing holds ${state.drawn.bees} bees for the meadow's ${state.bees.length}`);
@@ -221,15 +221,15 @@ async function seenAtCount(page: Page): Promise<void> {
     }
     return false;
   };
-  // Each flier at the height the drawing hangs it: a bee well over the blooms, a butterfly a little higher, either low
-  // when hungry or leaving.
+  // Each thing on the land where it stands (ADR-0039), and each flier at the height the drawing hangs it over the land: a
+  // bee well over the blooms, a butterfly a little higher, either low when hungry or leaving.
   const flight = ({ kind, state }: { kind: number; state: number }): number =>
     state === HUNGRY || state === LEAVING ? HUNGRY_HEIGHT : kind === BUTTERFLY ? BUTTERFLY_HEIGHT : FLY_HEIGHT;
   const onScreen = ({ x, y }: { x: number; y: number }): boolean => x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
   const kinds = [
-    { name: "bees", show: "showBees", things: state.bees.map((bee) => ({ ...bee, lift: flight(bee) })), reach: 8 },
-    { name: "rabbits", show: "showRabbits", things: state.rabbits.map((rabbit) => ({ ...rabbit, lift: 0.25 })), reach: 14 },
-    { name: "plants", show: "showFlowers", things: state.flowers.map((flower) => ({ ...flower, lift: 0.7 })), reach: 8 },
+    { name: "bees", show: "showBees", things: state.bees.map((bee) => ({ ...bee, lift: bee.land + flight(bee) })), reach: 8 },
+    { name: "rabbits", show: "showRabbits", things: state.rabbits.map((rabbit) => ({ ...rabbit, lift: rabbit.land + 0.25 })), reach: 14 },
+    { name: "plants", show: "showFlowers", things: state.flowers.map((flower) => ({ ...flower, lift: flower.land + 0.7 })), reach: 8 },
   ] as const;
   for (const kind of kinds) {
     const other = await without(kind.show);

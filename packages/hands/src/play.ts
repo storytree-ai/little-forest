@@ -11,9 +11,11 @@ import type { Action } from "./tray.ts";
 //   (a wiggle); on the water it stops on the nearest free bank rather than stand in it.
 // - Green: the spirit runs there, plays its planting gesture and greens the ground (ADR-0038 D3): grass, and no plant;
 //   on a plant it greens round it and makes it react.
-// - Dig: the spirit runs there, plays its planting gesture as a dig and digs a very small hole in that cell (ADR-0038
-//   D5; water.ts), run from the water beside it if any, never under a plant or a still thing; on a plant it makes it
-//   react and digs nothing. Then it steps out onto the nearest free ground, never standing in the hole or the water.
+// - Dig: the spirit runs there, plays its planting gesture as a dig and lowers the land at that cell (ADR-0038 D5,
+//   ADR-0039; terrain.ts): a small hole, deeper tap after tap, that water runs into; never under a plant or a still
+//   thing; on a plant it makes it react and digs nothing. Then it steps back out of the hole onto free ground on the
+//   side it came from, so it never stands in the water that runs in.
+// - Raise: the same, but it raises the land there (ADR-0039): a round hill, higher tap after tap.
 // No tap plants anything (ADR-0039): flowers open by themselves where her green grows lush, and long grass, shrubs and
 // trees come up there by themselves too (meadow.ts). Rain and sun are not the spirit's: they are the whole forest's
 // weather, from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The
@@ -21,6 +23,8 @@ import type { Action } from "./tray.ts";
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
 export const BANK_RADIUS = 0.3;
+// How far from the middle of the cell it dug the spirit steps back to, in cells.
+export const STEP_OUT = 1;
 
 export interface Play {
   tap(target: Aim): void;
@@ -29,7 +33,7 @@ export interface Play {
   readonly action: Action;
 }
 
-// react: a plant she tapped; greened: she greened; dug: a hole was dug at (x, y).
+// react: a plant she tapped; greened: she greened; dug: the land was dug or raised at (x, y).
 export function createPlay(
   meadow: Meadow,
   spirit: Spirit,
@@ -39,11 +43,16 @@ export function createPlay(
 ): Play {
   let action: Action = "walk";
 
-  // Standing at (x, y) in the water or a hole, the spirit steps out onto the nearest free ground beside it.
-  function clear(x: number, y: number): void {
-    if (waterDistance(meadow.holes, x, y) >= BANK_RADIUS) return ashore(x, y);
-    const bank = meadow.room(x, y, BANK_RADIUS);
-    if (bank !== undefined) spirit.goTo(bank.x, bank.y, () => {});
+  // Having dug at the cell at (x, y), the spirit steps back out of it onto free ground STEP_OUT from its middle, as near
+  // the side it came from, (fromX, fromY), as it can.
+  function stepOut(x: number, y: number, fromX: number, fromY: number): void {
+    const [cx, cy] = [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
+    const back = Math.atan2(fromY - cy, fromX - cx);
+    for (let k = 0; k < 12; k += 1) {
+      const turn = back + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+      const [px, py] = [cx + Math.cos(turn) * STEP_OUT, cy + Math.sin(turn) * STEP_OUT];
+      if (meadow.fits(px, py, BANK_RADIUS)) return spirit.goTo(px, py, () => {});
+    }
   }
 
   // Standing at (x, y) in the water, the spirit steps out onto the nearest free bank.
@@ -61,18 +70,22 @@ export function createPlay(
       action = chosen;
     },
     tap({ x, y, flower }) {
-      if (flower < 0 && action === "dig") {
-        // On the water or a hole, there is nothing to dig: she walks to its bank.
-        if ((meadow.nearestWater(x, y)?.distance ?? 1) <= 0 || waterDistance(meadow.holes, x, y) <= 0) {
-          spirit.goTo(x, y, () => clear(x, y));
+      if (flower < 0 && (action === "dig" || action === "raise")) {
+        // In the stream there is nothing to dig or raise: she walks to its bank.
+        if (meadow.stream !== undefined && waterDistance([meadow.stream], x, y) <= 0) {
+          spirit.goTo(x, y, () => ashore(x, y));
           return;
         }
+        const [fromX, fromY] = [spirit.x, spirit.y];
+        const digging = action === "dig";
         spirit.goTo(
           x,
           y,
           () => {
-            if (meadow.digHole(x, y)) dug(x, y);
-            clear(x, y);
+            if (!(digging ? meadow.lower(x, y) : meadow.raise(x, y))) return ashore(x, y);
+            dug(x, y);
+            if (digging) stepOut(x, y, fromX, fromY);
+            else ashore(x, y);
           },
           PLANT_SECONDS,
         );
@@ -102,7 +115,7 @@ export function createPlay(
         );
         return;
       }
-      spirit.goTo(x, y, () => clear(x, y));
+      spirit.goTo(x, y, () => ashore(x, y));
     },
   };
 }

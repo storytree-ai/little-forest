@@ -9,6 +9,13 @@
     "./dirt": "./src/dirt.ts",
     "./health": "./src/health.ts",
     "./spatial-grid": "./src/spatial-grid.ts",
-    "./water": "./src/water.ts"
+    "./water": "./src/water.ts",
+    "./terrain": "./src/terrain.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
   }
 }

@@ -60,8 +60,9 @@ export interface DrawnBees {
   place(bees: Bees, alpha: number, seconds: number): void;
 }
 
-// Room for the game's most bees, or for `most` (the performance harness's crowd).
-export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = BEES_MOST): DrawnBees {
+// Room for the game's most bees, or for `most` (the performance harness's crowd); each flies over the land at the height
+// `ground` gives at its (x, y) in meadow cells.
+export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = BEES_MOST, ground: (x: number, y: number) => number = () => 0): DrawnBees {
   const flying = kinds.draw(BEE_KIND, "default", most, beeGeometry, ramp, "smooth");
   // A hungry bee is the same bee, wings and all, unless its asset draws a hungry state of its own.
   const hungry = kinds.draw(BEE_KIND, kinds.has(BEE_KIND, "hungry") ? "hungry" : "default", most, () => flying.geometry, ramp, "smooth");
@@ -96,6 +97,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
       const x = bees.lastX[bee]! + (bees.x[bee]! - bees.lastX[bee]!) * alpha - half;
       const z = bees.lastY[bee]! + (bees.y[bee]! - bees.lastY[bee]!) * alpha - half;
       const phase = bees.id[bee]! * 1.7;
+      const floor = ground(x + half, z + half);
       const low = bees.state[bee] === HUNGRY || bees.state[bee] === LEAVING;
       const butterfly = bees.kind[bee] === BUTTERFLY;
       const height = low
@@ -106,12 +108,12 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
       turn.setFromEuler(euler.set(0, -bees.heading[bee]!, low ? DROOP : 0));
       // A butterfly's wings beat, slowly when it is hungry.
       span.z = butterfly ? WINGS_SHUT + (1 - WINGS_SHUT) * Math.abs(Math.cos(seconds * (low ? FLAP / 3 : FLAP) + phase)) : 1;
-      matrix.compose(at.set(x, height, z), turn, span);
+      matrix.compose(at.set(x, floor + height, z), turn, span);
       const mesh = (butterfly ? 2 : 0) + (low ? 1 : 0);
       into[mesh]!.setMatrixAt(placed[mesh]!, matrix);
       if (low) into[mesh]!.setColorAt(placed[mesh]!, HUNGRY_TINT);
       placed[mesh]! += 1;
-      shadows.setMatrixAt(bee, matrix.compose(at.set(x, 0.1, z), turn.identity(), unscaled));
+      shadows.setMatrixAt(bee, matrix.compose(at.set(x, floor + 0.1, z), turn.identity(), unscaled));
     }
     into.forEach((mesh, k) => (mesh.count = placed[k]!));
     shadows.count = bees.count;

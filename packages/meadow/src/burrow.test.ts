@@ -18,11 +18,11 @@ test("a burrow is dug only on free ground, and then holds its footprint", () => 
   const tree = meadow.plant(26, 26, TREE);
   assert.equal(meadow.dig(26.2, 26), false, "not under a tree");
   assert.ok(tree >= 0);
-  meadow.digHole(21, 21);
+  meadow.lower(21, 21);
+  meadow.lower(21, 21);
   meadow.rain(21, 21);
+  for (let tick = 0; tick < 100; tick += 1) meadow.tick();
   assert.equal(meadow.dig(21.5, 21.5), false, "not in the water");
-  meadow.digHole(31, 31);
-  assert.equal(meadow.dig(31.5, 31.5), false, "not in a hole she dug");
   assert.equal(meadow.dig(-1, 5), false, "not off the meadow");
 });
 
@@ -31,7 +31,7 @@ test("what she plants or digs on a burrow goes beside it, and a start-over fills
   meadow.dig(24, 24);
   const flower = meadow.plant(24, 24, FLOWER);
   assert.ok(Math.hypot(meadow.flowerX[flower]! - 24, meadow.flowerY[flower]! - 24) >= BURROW_RADIUS + PLANT_SPREAD[FLOWER] - 1e-6, "the flower goes beside it");
-  assert.equal(meadow.digHole(24.2, 24.6), false, "no hole dug under it");
+  assert.equal(meadow.lower(24.2, 24.6), false, "no hole dug under it");
   meadow.reset(4);
   assert.deepEqual(meadow.burrows, []);
 });

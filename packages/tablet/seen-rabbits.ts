@@ -226,7 +226,7 @@ async function watch(name: string, scale: number): Promise<void> {
   // 2. A small hole is dug just off the glade, in sight, where there is room clear of the forest's things, so its water
   // greens little of the glade, and she taps rain: a spell of it fills the hole. She chooses green and taps once in the
   // glade, and the spirit greens there.
-  const dugAt = await game<Point | undefined>("for (const at of a) if (g.meadow.digHole(at.x, at.y)) return at;", holes);
+  const dugAt = await game<Point | undefined>("for (const at of a) if (g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y)) return at;", holes);
   check(dugAt !== undefined, `a small hole by the glade (${JSON.stringify(dugAt)})`);
   await tap(middleOf("rain"), 300);
   await advance((SPELL_SECONDS + 2) * TICK_HZ);

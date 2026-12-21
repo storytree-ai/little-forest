@@ -60,6 +60,8 @@ export interface FlatPieces {
   // By piece id: its cards, and its shapes casting their shadows.
   readonly cards: ReadonlyMap<string, InstancedMesh>;
   readonly shapes: ReadonlyMap<string, InstancedMesh>;
+  // Stands every piece on the land as it now lies: at the height `ground` gives at its (x, z).
+  stand(ground: (x: number, z: number) => number): void;
 }
 
 // How far a pixel's place is nudged toward the sun before the sun's shadow is looked up there, in cells: the proxy is
@@ -207,17 +209,26 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
     shape.castShadow = true;
     shape.layers.set(SHAPE_LAYER);
     shape.name = `${piece.id}-shape`;
-    mine.forEach((placement, i) => {
-      matrix.compose(at.set(placement.x, 0, placement.z), still, size.setScalar(placement.scale));
-      card.setMatrixAt(i, matrix);
-      shape.setMatrixAt(i, matrix);
-    });
     card.frustumCulled = shape.frustumCulled = false;
     cards.set(piece.id, card);
     shapes.set(piece.id, shape);
     group.add(card, shape);
   }
-  return { group, cards, shapes };
+  function stand(ground: (x: number, z: number) => number): void {
+    for (const [id, card] of cards) {
+      const shape = shapes.get(id)!;
+      placements
+        .filter((placement) => placement.id === id)
+        .forEach((placement, i) => {
+          matrix.compose(at.set(placement.x, ground(placement.x, placement.z), placement.z), still, size.setScalar(placement.scale));
+          card.setMatrixAt(i, matrix);
+          shape.setMatrixAt(i, matrix);
+        });
+      card.instanceMatrix.needsUpdate = shape.instanceMatrix.needsUpdate = true;
+    }
+  }
+  stand(() => 0);
+  return { group, cards, shapes, stand };
 }
 
 // A piece's material: the game's Lambert light, its colour, facing and depth read from its pictures.

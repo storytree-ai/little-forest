@@ -16,7 +16,7 @@ function keep(forest: Forest, watered = true): void {
   const { min, max } = forest.meadow.glade;
   for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) forest.meadow.green(x, y);
   for (let k = 0; k < 8; k += 1) forest.meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, FLOWER);
-  if (watered && forest.meadow.digHole(min + 3.5, max - 2.5)) forest.meadow.rain(min + 3.5, max - 2.5);
+  if (watered && forest.meadow.lower(min + 3.5, max - 2.5) && forest.meadow.lower(min + 3.5, max - 2.5)) forest.meadow.rain(min + 3.5, max - 2.5);
 }
 
 // A forest she has kept so, grown three minutes: bees and rabbits have come (with no water hole, and without the land's own
