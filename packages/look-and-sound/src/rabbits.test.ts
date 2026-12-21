@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, THIRSTY } from "@little-forest/animals/rabbits";
+import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SLEEPING, THIRSTY } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
+import { buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -156,7 +156,40 @@ test("drinking, digging and resting at home are told by what the rabbit does", a
   assert.ok(down.y < -0.2, `digging, head down (${down.toArray()})`);
   const resting = placed(drawn.grazing, 4);
   assert.ok(Math.abs(resting.position.x - 0.5) < 0.01 && Math.abs(resting.position.z + 1.5) < 0.01, "at its burrow");
-  assert.ok(resting.position.y < -0.08, `down in it, its head and ears showing (${resting.position.y})`);
+  assert.ok(Math.abs(resting.position.y) < 0.01, "not yet gone down, it stands on the ground: never sunk in sitting on top");
+});
+
+test("ADR-0039 D5 a rabbit goes down into its burrow out of sight, and comes back up out of it", async () => {
+  const { meadow, rabbits } = fourMore();
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  const resting = 7;
+  rabbits.under[resting] = 0.5;
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  assert.equal(drawn.grazing.count, 5);
+  const half = placed(drawn.grazing, 4);
+  assert.ok(half.position.y < -0.25, `half way down its burrow, its head and ears still showing (${half.position.y})`);
+  assert.ok(half.position.y > -SINK, "but not yet gone");
+  rabbits.under[resting] = 1;
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  assert.equal(drawn.grazing.count, 4, "down in it, out of sight: not drawn");
+  assert.equal(drawn.shadows.count, rabbits.count - 1, "nor its shadow");
+  assert.equal(drawn.burrows.count, 2, "its burrow still there");
+  rabbits.under[resting] = 0;
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  assert.equal(drawn.grazing.count, 5, "back up out of it");
+});
+
+test("ADR-0039 D5 a sleepy rabbit with no burrow naps in the open, lying low and still", async () => {
+  const { meadow, rabbits } = fourMore();
+  rabbits.state[5] = SLEEPING;
+  rabbits.drinking[5] = 0;
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  const napping = placed(drawn.grazing, 2);
+  assert.ok(Math.abs(napping.position.x + 1) < 0.01 && Math.abs(napping.position.z - 1) < 0.01, "where it is");
+  assert.ok(napping.scale.y < 0.85, `curled up low (${napping.scale.y})`);
+  const nose = new Vector3(1, 0, 0).applyEuler(napping.turn);
+  assert.ok(Math.abs(nose.y) < 0.05, "its head resting, not nibbling or lapping");
 });
 
 test("the burrows are drawn where the meadow holds them, each a hole in a little mound of dug earth", async () => {

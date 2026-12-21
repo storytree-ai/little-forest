@@ -92,8 +92,8 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
 test("in a busy forest no rabbit ever walks through a solid thing: in from the edge, grazing all over, and out again", () => {
   const meadow = busyForest();
   const rabbits = createRabbits(meadow, { seed: 3 });
-  // In they come, slowly (ADR-0038 D4), and graze among it all for minutes.
-  const grazing = watch(meadow, rabbits, 4 * MINUTE);
+  // In they come, slowly (ADR-0038 D4), and graze among it all for minutes, now and then napping (ADR-0039 D5).
+  const grazing = watch(meadow, rabbits, 5 * MINUTE);
   assert.ok(rabbits.count >= 2, `rabbits came (${rabbits.count})`);
   assert.ok(grazing.travelled > 100, `and hopped about (${grazing.travelled.toFixed(0)} cells)`);
   assert.deepEqual(grazing.problems, []);
