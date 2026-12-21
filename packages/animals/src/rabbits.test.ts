@@ -57,10 +57,14 @@ function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(
   return meadow;
 }
 
-// A little water hole she dug at (x, y), and a shower over it to fill it.
+// Her water holes in each meadow, for the showers that keep them full.
+const holesOf = new WeakMap<Meadow, [number, number][]>();
+
+// A little water hole she dug at (x, y), dug twice, and a shower over it to fill it.
 function waterHole(meadow: Meadow, x: number, y: number): void {
-  assert.ok(meadow.digHole(x, y), "dug");
+  assert.ok(meadow.lower(x, y) && meadow.lower(x, y), "dug");
   meadow.rain(x, y);
+  holesOf.set(meadow, [...(holesOf.get(meadow) ?? []), [x, y]]);
 }
 
 // Where each rabbit was when it was last seen, by its id; and calls gone with each one that has left since.
@@ -79,7 +83,7 @@ function watchLeaving(rabbits: Rabbits): (gone: (id: number, x: number, y: numbe
 // whatever the rabbits eat.
 function run(meadow: Meadow, rabbits: Rabbits, ticks: number, watch: (tick: number) => void = () => {}, hold?: number): void {
   for (let tick = 0; tick < ticks; tick += 1) {
-    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const body of meadow.holes) meadow.rain(body.points[0]!, body.points[1]!);
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const [x, y] of holesOf.get(meadow) ?? []) meadow.rain(x, y);
     meadow.tick();
     if (hold !== undefined) holdGrass(meadow, hold);
     rabbits.tick();
@@ -199,7 +203,7 @@ test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
-  assert.ok(meadow.digHole(25.5, 22.5), "dug");
+  assert.ok(meadow.lower(25.5, 22.5), "dug");
   meadow.startWeather("rain");
   const came = new Map<number, number>();
   const tick = (ticks: number) => {
@@ -349,7 +353,7 @@ test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt befo
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
-  assert.ok(meadow.digHole(25.5, 22.5), "dug");
+  assert.ok(meadow.lower(25.5, 22.5), "dug");
   meadow.startWeather("rain");
   const lush = new Set<number>();
   const left: number[] = [];

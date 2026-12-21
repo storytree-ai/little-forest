@@ -2,8 +2,8 @@ import type { Control } from "./tray.ts";
 
 // The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops, a sun with rays; and her actions,
 // two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a little
-// spade dug into brown soil beside a small dark hole, and a daisy standing in the grass. Pictures only: nothing on them
-// is ever read.
+// spade dug into brown soil beside a small dark hole, a round green hill rising under a little arrow pointing up, and a
+// daisy standing in the grass. Pictures only: nothing on them is ever read.
 const PICTURES: Record<Control, string> = {
   rain: [
     `<path d="M24 52 C12 52 12 34 26 34 C28 20 48 16 54 28 C60 20 78 24 76 38 C88 38 88 52 76 52 Z" fill="#f4f7fb" stroke="#c9d6e3" stroke-width="3"/>`,
@@ -56,6 +56,16 @@ const PICTURES: Record<Control, string> = {
     `<path d="M73 14 L67 50" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
     `<path d="M64 12 L82 15" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
     `<path d="M58 48 L78 52 L74 70 C72 76 62 76 58 72 Z" fill="#9aa3ad" stroke="#6f7882" stroke-width="2.5" stroke-linejoin="round"/>`,
+  ].join(""),
+  raise: [
+    `<path d="M6 86 C20 86 28 40 50 38 C72 40 80 86 94 86 Z" fill="#8a5a36"/>`,
+    `<path d="M20 66 C28 48 38 40 50 40 C62 40 72 48 80 66 C68 60 32 60 20 66 Z" fill="#7fb35a"/>`,
+    ...[
+      [36, 54, -8],
+      [50, 50, 0],
+      [64, 54, 8],
+    ].map(([x, y, lean]) => `<path d="M${x! - 3} ${y} C${x! - 1} ${y! - 8} ${x! + lean!} ${y! - 14} ${x! + lean!} ${y! - 18} C${x! + 2} ${y! - 10} ${x! + 3} ${y! - 6} ${x! + 3} ${y} Z" fill="#5f9a3a"/>`),
+    `<path d="M50 4 L66 20 L57 20 L57 30 L43 30 L43 20 L34 20 Z" fill="#fbf5ea" stroke="#8a5a36" stroke-width="3" stroke-linejoin="round"/>`,
   ].join(""),
 };
 

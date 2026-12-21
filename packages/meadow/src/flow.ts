@@ -1,0 +1,86 @@
+// The water over the land (ADR-0039; research_d7bf9e6fe83a (c)): "virtual pipes" shallow water (O'Brien and Hodgins
+// 1995; Mei, Decaudin and Hu 2007, "Fast Hydraulic Erosion Simulation and Visualization on GPU"), the model Timberborn's
+// water is built on, written from the paper, on the meadow's own cells, on the CPU. Each cell holds a depth of water and
+// a flow out to each of its four neighbours. Each step rain adds to every cell; each flow grows by gravity times the
+// difference in water surface (ground and water) to that neighbour, damped a little and never below nothing; the flows
+// out of a cell are scaled down where they would take more than it holds; each cell's depth changes by what flows in
+// less what flows out; and drying takes a little off the top. So water is kept, runs downhill, settles level in the
+// hollows and spills over when one fills: rain pools in the low ground, and enough rain floods the land. The land's
+// edge is closed. Held cells (the stream's bed) never fall below a set surface, and carry away what runs into them up
+// to a set rate a second each: a source and a sink, which rain heavier than it carries away overfills, so the stream
+// floods its banks.
+
+// One step of the water, in seconds: three to the meadow's tick.
+export const FLOW_STEP = 1 / 30;
+const GRAVITY = 9.81;
+// Each step's flow keeps this much of the last (Lisyarus's damping), so the water settles rather than sloshing.
+const FRICTION = 0.98;
+// Water thinner than this is gone: well under one step's rain, or rain would be wiped as it fell (the research's trap).
+const GONE = 1e-5;
+
+export interface Flow {
+  // How deep the water stands on each cell, in cells.
+  readonly depth: Float32Array;
+  // One step over land of these heights: rain falling at `rain` cells of depth a second on every cell, and drying
+  // taking `drying` cells of depth a second off each.
+  step(height: ArrayLike<number>, rain: number, drying: number): void;
+  // Holds these cells' water at this surface or over it from now on, carrying away up to `carries` cells of depth a
+  // second from each (all of it, by default).
+  hold(held: Uint8Array, surface: number, carries?: number): void;
+  // Dries all the water and stills every flow.
+  clear(): void;
+}
+
+export function createFlow(size: number): Flow {
+  const cells = size * size;
+  const depth = new Float32Array(cells);
+  const [left, right, up, down] = [0, 1, 2, 3].map(() => new Float32Array(cells)) as [Float32Array, Float32Array, Float32Array, Float32Array];
+  let held: Uint8Array | undefined;
+  let surface = 0;
+  let carries = Infinity;
+
+  function step(height: ArrayLike<number>, rain: number, drying: number): void {
+    const pull = GRAVITY * FLOW_STEP;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const cell = y * size + x;
+        depth[cell] = depth[cell]! + rain * FLOW_STEP;
+        const here = height[cell]! + depth[cell]!;
+        left[cell] = x > 0 ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
+        right[cell] = x < size - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;
+        up[cell] = y > 0 ? Math.max(0, FRICTION * up[cell]! + pull * (here - height[cell - size]! - depth[cell - size]!)) : 0;
+        down[cell] = y < size - 1 ? Math.max(0, FRICTION * down[cell]! + pull * (here - height[cell + size]! - depth[cell + size]!)) : 0;
+        const out = (left[cell]! + right[cell]! + up[cell]! + down[cell]!) * FLOW_STEP;
+        if (out > depth[cell]!) {
+          const share = depth[cell]! / out;
+          [left[cell], right[cell], up[cell], down[cell]] = [left[cell]! * share, right[cell]! * share, up[cell]! * share, down[cell]! * share];
+        }
+      }
+    }
+    const dried = drying * FLOW_STEP;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const cell = y * size + x;
+        const inflow = (x > 0 ? right[cell - 1]! : 0) + (x < size - 1 ? left[cell + 1]! : 0) + (y > 0 ? down[cell - size]! : 0) + (y < size - 1 ? up[cell + size]! : 0);
+        const next = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!) - dried;
+        if (held?.[cell] === 1) {
+          const least = Math.max(0, surface - height[cell]!);
+          depth[cell] = Math.max(least, next - carries * FLOW_STEP);
+          continue;
+        }
+        depth[cell] = next < GONE ? 0 : next;
+      }
+    }
+  }
+
+  return {
+    depth,
+    step,
+    hold(cells, at, most = Infinity) {
+      [held, surface, carries] = [cells, at, most];
+    },
+    clear() {
+      for (const column of [depth, left, right, up, down]) column.fill(0);
+    },
+  };
+}

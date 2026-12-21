@@ -59,7 +59,15 @@ importers:
         specifier: 8.4.3
         version: 8.4.3(@types/node@24.19.5)
 
-  packages/meadow: {}
+  packages/meadow:
+    dependencies:
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
 
   packages/tablet:
     dependencies:

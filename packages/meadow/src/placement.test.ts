@@ -39,8 +39,6 @@ function overlaps(meadow: Meadow): string[] {
   ];
   const problems: string[] = [];
   things.forEach((a, i) => {
-    const wet = meadow.holes.length === 0 ? Infinity : waterDistance(meadow.holes, a.x, a.y);
-    if (i >= meadow.still.length && wet < a.radius - 1e-4) problems.push(`${a.what} at (${a.x.toFixed(2)}, ${a.y.toFixed(2)}) is in the water`);
     for (const b of things.slice(i + 1)) {
       const apart = Math.hypot(a.x - b.x, a.y - b.y);
       if (apart < a.radius + b.radius - 1e-4) problems.push(`${a.what} and ${b.what} overlap (${apart.toFixed(2)} apart)`);
@@ -86,22 +84,24 @@ test("among her plants there is still room for a tree beside them, and none righ
 
 test("a plant never goes in on open water: it goes to the shore", () => {
   const meadow = comfortable();
-  assert.ok(meadow.digHole(24, 24));
+  assert.ok(meadow.lower(24, 24) && meadow.lower(24, 24));
   meadow.rain(24, 24);
+  for (let tick = 0; tick < 100; tick += 1) meadow.tick();
+  assert.equal(meadow.open[24 * meadow.size + 24], 1, "water stands in the hole");
   const plant = meadow.plant(24.5, 24.5, SHRUB);
   assert.ok(plant >= 0);
   assert.ok(waterDistance(meadow.allWater, meadow.flowerX[plant]!, meadow.flowerY[plant]!) >= PLANT_SPREAD[SHRUB] - 1e-4, "on dry ground by the water");
   assert.deepEqual(overlaps(meadow), []);
 });
 
-test("water keeps clear of a tree's and a still thing's whole footprint, not just where it stands", () => {
+test("she never digs under a tree's or a still thing's whole footprint, not just where it stands", () => {
   const meadow = comfortable();
   meadow.standStill([{ x: 20, y: 24, radius: 0.9 }]);
   meadow.plant(28, 24, TREE);
-  assert.ok(meadow.digHole(24, 24));
-  assert.ok(meadow.digHole(25.2, 24), "a hole dug from it");
-  assert.equal(meadow.digHole(27.5, 24), false, "none under the tree's footprint");
-  assert.equal(meadow.digHole(20.5, 24), false, "nor the still thing's");
+  assert.ok(meadow.lower(24, 24));
+  assert.ok(meadow.lower(25.2, 24), "a hole dug beside it");
+  assert.equal(meadow.lower(27.5, 24), false, "none under the tree's footprint");
+  assert.equal(meadow.lower(20.5, 24), false, "nor the still thing's");
   assert.deepEqual(overlaps(meadow), []);
 });
 
@@ -110,10 +110,11 @@ test("a busy forest: tap after tap all over it, on its still things, its plants 
   meadow.standStill(STILL);
   let random = 7;
   const next = () => ((random = (random * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < 6; k += 1) meadow.digHole(17 + next() * 14, 17 + next() * 14);
+  let dug = 0;
+  for (let k = 0; k < 6; k += 1) if (meadow.lower(17 + next() * 14, 17 + next() * 14)) dug += 1;
   for (let tap = 0; tap < 50; tap += 1) {
     meadow.plant(18 + next() * 12, 18 + next() * 12);
-    if (tap % 20 === 0) meadow.digHole(18 + next() * 12, 18 + next() * 12);
+    if (tap % 20 === 0 && meadow.lower(18 + next() * 12, 18 + next() * 12)) dug += 1;
   }
   // Every flower in bloom, so they spread by themselves over the glade.
   for (let flower = 0; flower < meadow.flowerCount; flower += 1) meadow.flowerGrowth[flower] = 1;
@@ -123,6 +124,6 @@ test("a busy forest: tap after tap all over it, on its still things, its plants 
     meadow.tick();
   }
   assert.ok(meadow.flowerCount > before, `flowers spread (${before} to ${meadow.flowerCount})`);
-  assert.ok(meadow.holes.length >= 3, "there are holes among it");
+  assert.ok(dug >= 3, "there are holes among it");
   assert.deepEqual(overlaps(meadow), []);
 });

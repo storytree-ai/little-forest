@@ -77,7 +77,8 @@ export interface ForestSpirit {
   place(x: number, y: number, seconds: number, running: boolean, planting?: number): void;
 }
 
-export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: number): ForestSpirit {
+// It stands on the land at the height `ground` gives at its (x, y) in meadow cells.
+export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: number, ground: (x: number, y: number) => number = () => 0): ForestSpirit {
   // One flat shade for every pose, seen from either side: a shadow has no light on it.
   const shade = new MeshBasicMaterial({ color: SHADE, side: DoubleSide });
   // Lying back, its head is over the ground behind it, where a flower there would poke through: drawn at the depth of
@@ -136,11 +137,12 @@ export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: n
         ? plantingPose(planting)
         : "stand";
     for (const each of SPIRIT_POSES) poses[each].visible = each === pose;
-    at.set(x - half, BOUNCE[pose] ?? 0, y - half);
+    const floor = ground(x, y);
+    at.set(x - half, floor + (BOUNCE[pose] ?? 0), y - half);
     const turn = pose === "stand" ? facing.stand : goingLeft ? facing.left : facing.right;
     poses[pose].setMatrixAt(0, matrix.compose(at, turn, size));
     poses[pose].instanceMatrix.needsUpdate = true;
-    shadow.position.set(at.x, 0.1, at.z);
+    shadow.position.set(at.x, floor + 0.1, at.z);
   }
 
   place(half, half, 0, false);

@@ -20,29 +20,58 @@ export interface Aim {
   flower: number;
 }
 
-// Aims through the stage's camera; the ground is the plane y = 0, centred on the meadow's middle.
+// The land's heights a touch is looked for between, in cells: over the highest hill she can raise, under her deepest
+// hole; and how finely, in cells along the ray, before closing in on the ground.
+const ABOVE = 3;
+const BELOW = -2;
+const MARCH = 0.1;
+
+// Aims through the stage's camera onto the land as it stands (the meadow's heights), centred on the meadow's middle: the
+// first point down the ray under the ground, closed in on, so a touch on a hill's near side lands on it.
 export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number, width: number, height: number) => Aim | undefined {
   const ray = new Raycaster();
-  const ground = new Plane(new Vector3(0, 1, 0), 0);
+  const top = new Plane(new Vector3(0, 1, 0), -ABOVE);
   const ndc = new Vector2();
   const hit = new Vector3();
   const seen = new Vector3();
-  const top = new Vector3();
+  const high = new Vector3();
   const half = meadow.size / 2;
+  // How far over the ground the point the ray reaches at `along` is.
+  const over = (along: number): number => {
+    ray.ray.at(along, hit);
+    return hit.y - meadow.heightAt(hit.x + half, hit.z + half);
+  };
 
   return (x, y, width, height) => {
     ndc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
     ray.setFromCamera(ndc, camera);
-    if (ray.ray.intersectPlane(ground, hit) === null) return undefined;
+    if (ray.ray.intersectPlane(top, hit) === null) return undefined;
+    let [above, below] = [ray.ray.origin.distanceTo(hit), Infinity];
+    const step = MARCH / Math.max(0.1, -ray.ray.direction.y);
+    for (let along = above; hit.y > BELOW; along += step) {
+      if (over(along) <= 0) {
+        below = along;
+        break;
+      }
+      above = along;
+    }
+    if (below === Infinity) return undefined;
+    for (let k = 0; k < 20; k += 1) {
+      const middle = (above + below) / 2;
+      if (over(middle) > 0) above = middle;
+      else below = middle;
+    }
+    ray.ray.at(below, hit);
     const target = { x: hit.x + half, y: hit.z + half, flower: -1 };
     if (target.x < 0 || target.y < 0 || target.x >= meadow.size || target.y >= meadow.size) return undefined;
     let nearest = REACH_PX;
     for (let flower = 0; flower < meadow.flowerCount; flower += 1) {
       const [fx, fz] = [meadow.flowerX[flower]! - half, meadow.flowerY[flower]! - half];
-      const high = Math.max(PLANT_MIDDLE, PLANT_TOP[meadow.flowerKind[flower] as PlantKind] * meadow.flowerGrowth[flower]!);
-      seen.set(fx, PLANT_MIDDLE, fz).project(camera);
-      top.set(fx, high, fz).project(camera);
-      const off = toSegment(x, y, ((seen.x + 1) / 2) * width, ((1 - seen.y) / 2) * height, ((top.x + 1) / 2) * width, ((1 - top.y) / 2) * height);
+      const tall = Math.max(PLANT_MIDDLE, PLANT_TOP[meadow.flowerKind[flower] as PlantKind] * meadow.flowerGrowth[flower]!);
+      const ground = meadow.heightAt(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+      seen.set(fx, ground + PLANT_MIDDLE, fz).project(camera);
+      high.set(fx, ground + tall, fz).project(camera);
+      const off = toSegment(x, y, ((seen.x + 1) / 2) * width, ((1 - seen.y) / 2) * height, ((high.x + 1) / 2) * width, ((1 - high.y) / 2) * height);
       if (off <= nearest) {
         nearest = off;
         target.flower = flower;

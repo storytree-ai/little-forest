@@ -28,10 +28,14 @@ function lushMeadow(seed = 7): Meadow {
   return meadow;
 }
 
-// A little water hole she dug at (x, y), and a shower over it to fill it.
+// Her water holes in each meadow, for the showers that keep them full.
+const holesOf = new WeakMap<Meadow, [number, number][]>();
+
+// A little water hole she dug at (x, y), dug twice, and a shower over it to fill it.
 function waterHole(meadow: Meadow, x: number, y: number): void {
-  assert.ok(meadow.digHole(x, y), "dug");
+  assert.ok(meadow.lower(x, y) && meadow.lower(x, y), "dug");
   meadow.rain(x, y);
+  holesOf.set(meadow, [...(holesOf.get(meadow) ?? []), [x, y]]);
 }
 
 // The solid thing a point stands inside, written out, or undefined.
@@ -76,7 +80,7 @@ function watch(meadow: Meadow, rabbits: Rabbits, ticks: number, hold?: number): 
   let travelled = 0;
   for (let tick = 0; tick < ticks; tick += 1) {
     // A shower over her water holes every two minutes keeps them full.
-    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const body of meadow.holes) meadow.rain(body.points[0]!, body.points[1]!);
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const [x, y] of holesOf.get(meadow) ?? []) meadow.rain(x, y);
     meadow.tick();
     if (hold !== undefined) meadow.grass.fill(hold);
     rabbits.tick();
@@ -155,7 +159,7 @@ test("through cluttered ground every way found is clear all along, and the searc
   meadow.standStill(Array.from({ length: 160 }, () => ({ x: 14 + next() * 20, y: 14 + next() * 20, radius: 0.3 + next() * 0.5 })));
   for (let k = 0; k < 12; k += 1) {
     const [x, y] = [16 + next() * 16, 16 + next() * 16];
-    if (meadow.digHole(x, y)) meadow.rain(x, y);
+    if (meadow.lower(x, y) && meadow.lower(x, y)) meadow.rain(x, y);
   }
   const ways = createWays(meadow);
   let found = 0;

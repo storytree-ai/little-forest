@@ -25,7 +25,6 @@ import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnima
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
-import type { WaterBody } from "@little-forest/meadow/water";
 
 import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
@@ -38,11 +37,12 @@ guardPage(window);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
-// spirit and tray out, to see the ground's own colours; &land=dry leaves out the land's own stream and pools, for a
-// drought that can empty it). Otherwise a meadow that lives. A held meadow can be moved on by a picture check through
+// spirit and tray out, to see the ground's own colours; &land=dry leaves out the land's own stream and rain's water,
+// for a drought that can empty it). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
+// new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
-const seed = Number(query.get("seed") ?? 1);
+const seed = query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 31);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
 const landWater = query.get("land") !== "dry";
 
@@ -65,26 +65,30 @@ const tick = (): void => {
 };
 const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
 const stage = buildMeadowStage(pictures);
+stage.showStream(meadow.stream);
+// Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
+const half = MEADOW_SIZE / 2;
+const ground = (x: number, y: number): number => meadow.heightAt(x, y);
 const kinds = await gameArtKinds();
 const ramp = stage.ramp;
 // What she plants, a flower, a shrub or a sapling at random, drawn from the art factory's assets as it grows.
 const plants = buildMeadowPlants(meadow, kinds, ramp);
-const ground = query.get("plants") === "0";
-if (!ground) stage.scene.add(plants.group);
+const bare = query.get("plants") === "0";
+if (!bare) stage.scene.add(plants.group);
 const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
-const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE);
-if (!ground) stage.scene.add(figure.group);
+const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE, ground);
+if (!bare) stage.scene.add(figure.group);
 // The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
 // the glade, set out once, so a start-over keeps it. Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
 const scenery = buildScenery(flatSources, MEADOW_SIZE);
 // What she plants and makes keeps clear of their footprints and the emblem tree's, and the rabbits go round them.
 meadow.standStill([...sceneryPieces(MEADOW_SIZE).map(footprint), { x: EMBLEM_AT.x, y: EMBLEM_AT.y, radius: EMBLEM_FOOTPRINT }]);
-const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most);
-const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most);
+const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most, ground);
+const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most, ground);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(MEADOW_SIZE);
-if (!ground) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
+if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather(MEADOW_SIZE);
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
@@ -128,7 +132,7 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
-// forest; a tap on an action down the right-hand edge (walk, green, dig, flowers) chooses what her taps on the forest
+// forest; a tap on an action down the right-hand edge (walk, green, dig, raise, flowers) chooses what her taps on the forest
 // do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
 // nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
@@ -144,13 +148,13 @@ const play = createPlay(
   },
   (x, y) => {
     drawn = -1;
-    // A hole dug from the stream fills from it at once, and is heard washing in.
-    if (meadow.allWater.includes(meadow.holes.at(-1)!)) sound.water(view(x, y).x);
+    // A hole dug beside the water fills from it, and is heard washing in.
+    if (play.action === "dig" && (meadow.nearestWater(x, y)?.distance ?? Infinity) < 1) sound.water(view(x, y).x);
   },
 );
 const tray = createTray();
 const trayView = mountTray(document.body);
-trayView.visible(!ground);
+trayView.visible(!bare);
 // Once the meadow has collapsed and dusk has fallen it rests, and a seed in a hand shows: a tap on it starts over.
 const startOver = mountStartOver(document.body);
 const resting = (): boolean => health.collapsed && health.dusk >= 1;
@@ -251,22 +255,8 @@ if (still !== undefined) {
 }
 
 let drawn = -1;
-// The water the ground has drawn, as last changed; and each dry hole she dug, drawn as a little muddy dip: a tight
-// spiral of no width, so the ground's thin muddy edge, drawn round every course, covers the hole's middle.
-let watersDrawn = -1;
-const dips = new WeakMap<WaterBody, WaterBody>();
-const dip = (hole: WaterBody): WaterBody => {
-  if (!dips.has(hole)) {
-    const [x, y] = hole.points.slice(-2) as [number, number];
-    const points: number[] = [];
-    for (let k = 0; k <= 40; k += 1) {
-      const [turn, out] = [(k / 40) * 6 * Math.PI, (k / 40) * hole.radius];
-      points.push(x + out * Math.cos(turn), y + out * Math.sin(turn));
-    }
-    dips.set(hole, { points, radius: 0 });
-  }
-  return dips.get(hole)!;
-};
+// The land as the ground was last shaped to it: shaped again, and all that stands on it set on it again, when it changes.
+let shaped = -1;
 let wiggled = false;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
@@ -350,14 +340,18 @@ function draw(alpha = 1): void {
   }
   startOver.show(resting());
   trayView.show(meadow.weather, play.action);
-  if (watersDrawn !== meadow.waterChanges) {
-    stage.paintWater([...meadow.allWater, ...meadow.holes.filter((hole) => !meadow.allWater.includes(hole)).map(dip)]);
-    watersDrawn = meadow.waterChanges;
+  if (shaped !== meadow.landChanges) {
+    shaped = meadow.landChanges;
+    stage.shapeLand(meadow);
+    scenery.stand((x, z) => ground(x + half, z + half));
+    emblem.group.position.y = ground(EMBLEM_AT.x, EMBLEM_AT.y);
   }
+  stage.flow(now);
   const wiggling = plants.wiggling(now);
   if (drawn !== meadow.ticks || wiggling || wiggled) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
     else stage.paintGrass(everywhere);
+    stage.paintWater(meadow);
     plants.update(meadow, now);
     drawn = meadow.ticks;
   }

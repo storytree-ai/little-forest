@@ -76,8 +76,9 @@ export interface DrawnRabbits {
   place(rabbits: Rabbits, alpha: number, seconds: number, burrows?: readonly Footprint[]): void;
 }
 
-// Room for the game's most rabbits, or for `most` (the performance harness's crowd).
-export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = RABBITS_MOST): DrawnRabbits {
+// Room for the game's most rabbits, or for `most` (the performance harness's crowd); each stands on the land at the height
+// `ground` gives at its (x, y) in meadow cells.
+export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = RABBITS_MOST, ground: (x: number, y: number) => number = () => 0): DrawnRabbits {
   const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
   const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
   const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
@@ -112,6 +113,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const x = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha - half;
       const z = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha - half;
       const phase = rabbits.id[rabbit]! * 1.7;
+      const floor = ground(x + half, z + half);
       const state = rabbits.state[rabbit];
       const low = state === HUNGRY || state === THIRSTY || state === LEAVING;
       const hop = rabbits.hop[rabbit]!;
@@ -131,11 +133,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       turn.setFromEuler(euler.set(0, -rabbits.heading[rabbit]!, nose));
       // Stretched a little long in the air, as a hop does.
       const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
-      matrix.compose(at.set(x, lift, z), turn, low ? size.set(stretch, SAGS, THIN) : size.set(stretch, 1, 1));
+      matrix.compose(at.set(x, floor + lift, z), turn, low ? size.set(stretch, SAGS, THIN) : size.set(stretch, 1, 1));
       if (low) {
         hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
-        const over = matrix.compose(at.set(x, THOUGHT_HEIGHT + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
+        const over = matrix.compose(at.set(x, floor + THOUGHT_HEIGHT + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
         if (rabbits.thirsty[rabbit] === 1) thirsts.setMatrixAt(drops++, over);
         else thoughts.setMatrixAt(bowls++, over);
         sad += 1;
@@ -143,11 +145,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         grazing.setMatrixAt(well, matrix);
         well += 1;
       }
-      shadows.setMatrixAt(rabbit, matrix.compose(at.set(x, 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
+      shadows.setMatrixAt(rabbit, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
     }
     const shown = Math.min(dug.length, BURROWS_MOST);
     for (let burrow = 0; burrow < shown; burrow += 1) {
-      burrows.setMatrixAt(burrow, matrix.compose(at.set(dug[burrow]!.x - half, 0, dug[burrow]!.y - half), turn.identity(), flat));
+      burrows.setMatrixAt(burrow, matrix.compose(at.set(dug[burrow]!.x - half, ground(dug[burrow]!.x, dug[burrow]!.y), dug[burrow]!.y - half), turn.identity(), flat));
     }
     grazing.count = well;
     hungry.count = sad;

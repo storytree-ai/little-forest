@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 import {
+  BufferGeometry,
   Color,
   DataTexture,
   DirectionalLight,
+  Float32BufferAttribute,
   HemisphereLight,
   LinearFilter,
   LinearMipmapNearestFilter,
@@ -24,9 +26,10 @@ import {
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { heightAt, waterDistance, type WaterBody } from "@little-forest/meadow/water";
+import { landAt, LAND_STEP, STREAM_SURFACE } from "@little-forest/meadow/terrain";
+import { nearestOnCourse, OPEN_ABOVE, waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
-import { islandTopGeometry } from "./island.ts";
+import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
 // pans or zooms it.
@@ -78,9 +81,11 @@ export const GROUND_PALETTE = {
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const CRACKED_COLOUR = GROUND_PALETTE.baked;
-// The water she makes (ADR-0032) deepens from the palette's water at its edge to this in its middle, the blue of the
-// water control's picture.
+// The water deepens from the palette's water in the shallows to this where it stands deep, the blue of the water
+// control's picture, in flat bands: pale at its shallow edge, the palette's water, then deep.
 const DEEP_WATER = new Color("#3f86c4");
+const SHALLOW_WATER = GROUND_PALETTE.water.clone().lerp(new Color("#ffffff"), 0.35);
+const WATER_BANDS = [0.08, 0.25] as const;
 // Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
@@ -89,15 +94,29 @@ export interface GroundPictures {
   readonly normal: Texture;
 }
 
+// The land as the stage draws it (the meadow holds all of it): its heights as she has shaped them and as the forest
+// opened, the stream's bed, the water's depth over each cell and which cells stand under open water.
+export interface Land {
+  readonly size: number;
+  readonly height: ArrayLike<number>;
+  readonly natural: ArrayLike<number>;
+  readonly bed: ArrayLike<number>;
+  readonly depth: ArrayLike<number>;
+  readonly open: ArrayLike<number>;
+}
+
 export interface MeadowStage {
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
   readonly ground: Mesh;
+  // The standing water, one sheet over the land; and the stream, a thin ribbon along its course.
+  readonly water: Mesh;
+  readonly stream: Mesh;
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
   // green a puddle, blue cracked ground, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
   readonly field: DataTexture;
   // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround), its alpha how far each texel lies
-  // from the water she made (waterDistanceDrawn).
+  // from the stream's edge (waterDistanceDrawn).
   readonly paths: DataTexture;
   // The light ramp the game's toon-shaded live things wear.
   readonly ramp: Texture;
@@ -106,9 +125,14 @@ export interface MeadowStage {
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground).
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
-  // Draws the water from its own shapes, smoothly (the stream, the ponds and rivers she made and the rain's pools): the
-  // water, its muddy edge and the lush grass round it.
-  paintWater(waters: readonly WaterBody[]): void;
+  // Shapes the ground to the land's heights: its hollows and hills, her holes with their earthy sides and floor.
+  shapeLand(land: Land): void;
+  // Lays the standing water over the land, from how deep it stands on each cell.
+  paintWater(land: Land): void;
+  // Draws the stream, a thin ribbon along its course with a thin muddy bank either side (none, given none).
+  showStream(stream: WaterBody | undefined): void;
+  // Moves the stream's ripples on to this moment, in seconds, so she sees which way it runs.
+  flow(seconds: number): void;
 }
 
 // How lush a cell's grass is, 0 grazed bare to 1 full.
@@ -161,8 +185,18 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
 
   const paths = bareGround();
   const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths));
-  ground.receiveShadow = true;
+  // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
+  ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
+  const water = new Mesh(waterSheet(), new MeshLambertMaterial({ vertexColors: true }));
+  water.receiveShadow = true;
+  scene.add(water);
+  const ribbon = streamMaterial();
+  const stream = new Mesh(new BufferGeometry(), ribbon);
+  stream.receiveShadow = true;
+  scene.add(stream);
+  // How far each of the ground's vertices lies from the stream's course, for the groove its ribbon lies in.
+  let fromCourse: Float32Array | undefined;
 
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
   const sun = new DirectionalLight("#fffbe8", 1.8);
@@ -207,44 +241,98 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     field.needsUpdate = true;
   }
 
-  // Each body's drawing, worked out once: the water that stays (the stream, hers) is drawn again from it as the rain's
-  // pools come and go.
-  const shapes = new WeakMap<WaterBody, { row: number; column: number; columns: number; shades: Uint8Array }>();
-  function shapeOf(body: WaterBody, side: number): { row: number; column: number; columns: number; shades: Uint8Array } {
-    let shape = shapes.get(body);
-    if (shape !== undefined) return shape;
-    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let k = 0; k + 1 < body.points.length; k += 2) {
-      [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
-      [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
+  // The land's heights as drawn: the meadow's, but the stream's bed raised to just over its water, so the valley's floor
+  // never shows through the ribbon; the ribbon lies in a groove of its own instead.
+  const drawn = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  function shapeLand(land: Land): void {
+    drawn.set(land.height);
+    for (let cell = 0; cell < drawn.length; cell += 1) if (land.bed[cell] === 1) drawn[cell] = Math.max(drawn[cell]!, STREAM_SURFACE + BANK_LIFT);
+    const geometry = ground.geometry;
+    const position = geometry.getAttribute("position") as Float32BufferAttribute;
+    const facing = geometry.getAttribute("normal") as Float32BufferAttribute;
+    const dug = geometry.getAttribute("dug") as Float32BufferAttribute;
+    const hollow = geometry.getAttribute("hollow") as Float32BufferAttribute;
+    const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
+    const half = GROUND_CELLS / 2;
+    for (let vertex = 0; vertex < position.count; vertex += 1) {
+      const [x, z] = [position.getX(vertex) + half, position.getZ(vertex) + half];
+      let y = landAt(drawn, GROUND_CELLS, x, z);
+      const off = fromCourse?.[vertex] ?? Infinity;
+      if (off < GROOVE_REACH) y = Math.min(y, STREAM_SURFACE - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
+      position.setY(vertex, y);
+      dug.setX(vertex, Math.min(1, Math.max(0, (landAt(land.natural, GROUND_CELLS, x, z) - landAt(land.height, GROUND_CELLS, x, z)) / LAND_STEP)));
     }
-    const reach = body.radius + WATER_DRAWN_REACH;
-    const [row, column] = [Math.max(0, Math.floor((minY - reach) * PATH_TEXELS)), Math.max(0, Math.floor((minX - reach) * PATH_TEXELS))];
-    const [rows, columns] = [Math.max(0, Math.min(side, Math.ceil((maxY + reach) * PATH_TEXELS)) - row), Math.max(0, Math.min(side, Math.ceil((maxX + reach) * PATH_TEXELS)) - column)];
-    const shades = new Uint8Array(rows * columns);
-    for (let j = 0; j < rows; j += 1) {
-      for (let i = 0; i < columns; i += 1) shades[j * columns + i] = Math.round(waterShade(waterDistance([body], (column + i + 0.5) / PATH_TEXELS, (row + j + 0.5) / PATH_TEXELS)) * 255);
+    // Each vertex faces up the slope's way, and lies in a hollow by how far below the four round it it stands.
+    const step = 1 / LAND_VERTICES;
+    for (let j = 0; j < side; j += 1) {
+      for (let i = 0; i < side; i += 1) {
+        const vertex = j * side + i;
+        const at = (a: number, b: number): number => position.getY(Math.min(side - 1, Math.max(0, b)) * side + Math.min(side - 1, Math.max(0, a)));
+        const [dx, dz] = [(at(i + 1, j) - at(i - 1, j)) / (2 * step), (at(i, j + 1) - at(i, j - 1)) / (2 * step)];
+        const length = Math.hypot(dx, 1, dz);
+        facing.setXYZ(vertex, -dx / length, 1 / length, -dz / length);
+        const below = (at(i + 1, j) + at(i - 1, j) + at(i, j + 1) + at(i, j - 1)) / 4 - at(i, j);
+        hollow.setX(vertex, Math.min(1, Math.max(0, below * HOLLOW_DARK)));
+      }
     }
-    shape = { row, column, columns, shades };
-    shapes.set(body, shape);
-    return shape;
+    for (const attribute of [position, facing, dug, hollow]) attribute.needsUpdate = true;
+    geometry.computeBoundingSphere();
   }
 
-  function paintWater(waters: readonly WaterBody[]): void {
+  // The sheet: each cell's middle at the water's surface where it stands open (and where the stream overfills its bed),
+  // else sunk under the ground, so the shore is where the sheet meets the ground, rounded between the cells' middles.
+  function paintWater(land: Land): void {
+    const geometry = water.geometry;
+    const position = geometry.getAttribute("position") as Float32BufferAttribute;
+    const colours = geometry.getAttribute("color") as Float32BufferAttribute;
+    for (let cell = 0; cell < GROUND_CELLS * GROUND_CELLS; cell += 1) {
+      const deep = land.depth[cell]!;
+      const surface = land.height[cell]! + deep;
+      const shown = land.bed[cell] === 1 ? surface > STREAM_SURFACE + OPEN_ABOVE : land.open[cell] === 1;
+      position.setY(cell, shown ? surface : Math.min(land.height[cell]!, drawn[cell]!) - SHEET_SUNK);
+      const colour = deep < WATER_BANDS[0] ? SHALLOW_WATER : deep < WATER_BANDS[1] ? GROUND_PALETTE.water : DEEP_WATER;
+      colours.setXYZ(cell, colour.r, colour.g, colour.b);
+    }
+    position.needsUpdate = colours.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  }
+
+  function showStream(course: WaterBody | undefined): void {
+    stream.geometry.dispose();
+    stream.geometry = course === undefined ? new BufferGeometry() : ribbonGeometry(course);
+    const half = GROUND_CELLS / 2;
+    const position = ground.geometry.getAttribute("position") as Float32BufferAttribute;
+    fromCourse = course === undefined ? undefined : Float32Array.from({ length: position.count }, (_, vertex) => {
+      const [x, z] = [position.getX(vertex) + half, position.getZ(vertex) + half];
+      return waterDistance([course], x, z);
+    });
     const data = paths.image.data as Uint8Array;
     const side = paths.image.width;
-    for (let texel = 3; texel < data.length; texel += 4) data[texel] = 0;
-    for (const body of waters) {
-      const { row, column, columns, shades } = shapeOf(body, side);
-      for (let k = 0; k < shades.length; k += 1) {
-        const texel = ((row + Math.floor(k / columns)) * side + column + (k % columns)) * 4 + 3;
-        data[texel] = Math.max(data[texel]!, shades[k]!);
-      }
+    for (let texel = 0; texel < side * side; texel += 1) {
+      const [x, y] = [((texel % side) + 0.5) / PATH_TEXELS, (Math.floor(texel / side) + 0.5) / PATH_TEXELS];
+      data[texel * 4 + 3] = course === undefined ? 0 : Math.round(waterShade(nearestOnCourse(course, x, y).distance - course.radius) * 255);
     }
     paths.needsUpdate = true;
   }
 
-  return { scene, camera, ground, field, paths, ramp: bands(), resize, paintGrass, paintWater };
+  return {
+    scene,
+    camera,
+    ground,
+    water,
+    stream,
+    field,
+    paths,
+    ramp: bands(),
+    resize,
+    paintGrass,
+    shapeLand,
+    paintWater,
+    showStream,
+    flow(seconds) {
+      ribbon.userData.flowing.value = seconds;
+    },
+  };
 }
 
 // The direction toward the sun.
@@ -313,8 +401,9 @@ function smooth(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
-// How far from the water she made the ground's texture tells, in cells either way of its edge; and how a distance is
-// held there, 0 to 1 (0 at the reach and beyond, 1/2 at the edge, more inside), and read back.
+// How far from the stream the ground's texture tells, in cells either way of its edge; and how a distance is held there,
+// 0 to 1 (0 at the reach and beyond, 1/2 at the edge, more inside), and read back. Linearly filtered at eight texels a
+// cell and cut in the shader, the bank's edges come out crisp (Valve's distance fields, Green 2007).
 const WATER_DRAWN_REACH = 2;
 function waterShade(distance: number): number {
   return Math.min(1, Math.max(0, 0.5 - distance / (2 * WATER_DRAWN_REACH)));
@@ -323,28 +412,27 @@ export function waterDistanceDrawn(shade: number): number {
   return (0.5 - shade / 255) * 2 * WATER_DRAWN_REACH;
 }
 
-// The land's gentle heights (ADR-0038 D5), drawn subtly so the forest still reads as flat ground: the ground a touch
-// darker in its hollows and lighter on its rises, by HOLLOW_LIGHT for each step of height from the land's middling
-// height, and a touch lighter where it slopes toward the low sun, darker where it slopes away, by SLOPE_LIGHT for each
-// step of height a cell. Held in the bare ground's texture as LIGHT_LOW to LIGHT_LOW + LIGHT_SPAN.
-const HOLLOW_LIGHT = 0.12;
-const MIDDLING_HEIGHT = 0.45;
-const SLOPE_LIGHT = 0.35;
-const LIGHT_LOW = 0.85;
-const LIGHT_SPAN = 0.3;
-// How the land's light falls at (x, z), in world cells: 1 on flat ground of middling height.
-export function landLight(x: number, z: number): number {
-  const step = 0.25;
-  const [slopeX, slopeZ] = [(heightAt(x + step, z) - heightAt(x - step, z)) / (2 * step), (heightAt(x, z + step) - heightAt(x, z - step)) / (2 * step)];
-  const light = 1 + HOLLOW_LIGHT * (heightAt(x, z) - MIDDLING_HEIGHT) - SLOPE_LIGHT * (slopeX * SUN_FROM.x + slopeZ * SUN_FROM.z);
-  return Math.min(LIGHT_LOW + LIGHT_SPAN, Math.max(LIGHT_LOW, light));
-}
-export function landLightDrawn(shade: number): number {
-  return LIGHT_LOW + (LIGHT_SPAN * shade) / 255;
-}
+// The stream's banks (Mick, voice.note_e51dcd4b2fd0: "too wide ... and blotchy"; research_d7bf9e6fe83a (d)): a band of
+// wet mud BANK_WIDTH wide either side of the ribbon and a thin darker line BANK_LINE wide at the water's edge, each edge
+// a pixel, then grass: no green halo, no broken-up edge.
+export const BANK_WIDTH = 0.15;
+const BANK_LINE = 0.04;
+// The ribbon lies in a groove of its own: the ground under it GROOVE_DEPTH below its water, rising GROOVE_SLOPE a cell
+// from its edge, out to GROOVE_REACH from its course; the valley's floor round it is drawn BANK_LIFT over the water.
+const GROOVE_DEPTH = 0.05;
+const GROOVE_SLOPE = 0.25;
+const GROOVE_REACH = 0.8;
+const BANK_LIFT = 0.02;
+// How dark a hollow goes (research (a)): by this much for each cell its ground lies below the four round it.
+const HOLLOW_DARK = 6;
+// Where the water stands no deeper than a cell's open-water line, the sheet sinks this far under the ground.
+const SHEET_SUNK = 0.15;
+// The stream's ripples: this many to a cell along it, moving along its course this fast, in cells a second.
+const RIPPLES = 1.4;
+const RIPPLE_SPEED = 0.5;
 
-// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: red the land's
-// light (landLight), green the dirt patches, blue the drift browning ground goes dirt by, alpha the water (paintWater).
+// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: green the dirt
+// patches, blue the drift browning ground goes dirt by, alpha the stream (showStream).
 const PATH_TEXELS = 8;
 function bareGround(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
@@ -354,7 +442,6 @@ function bareGround(): DataTexture {
     for (let column = 0; column < side; column += 1) {
       const [x, z] = [(column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half];
       const texel = (row * side + column) * 4;
-      data[texel] = Math.round(((landLight(x, z) - LIGHT_LOW) / LIGHT_SPAN) * 255);
       data[texel + 1] = Math.round(dirtAt(x, z) * 255);
       data[texel + 2] = Math.round(groundDrift(x, z) * 255);
     }
@@ -364,6 +451,90 @@ function bareGround(): DataTexture {
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+// The water's sheet: a vertex at each cell's middle, two triangles to each square between four, each vertex coloured
+// by how deep the water stands there.
+function waterSheet(): BufferGeometry {
+  const half = GROUND_CELLS / 2;
+  const positions: number[] = [];
+  for (let j = 0; j < GROUND_CELLS; j += 1) for (let i = 0; i < GROUND_CELLS; i += 1) positions.push(i + 0.5 - half, -SHEET_SUNK, j + 0.5 - half);
+  const index: number[] = [];
+  for (let j = 0; j + 1 < GROUND_CELLS; j += 1) {
+    for (let i = 0; i + 1 < GROUND_CELLS; i += 1) {
+      const [a, b, c, d] = [j * GROUND_CELLS + i, (j + 1) * GROUND_CELLS + i, j * GROUND_CELLS + i + 1, (j + 1) * GROUND_CELLS + i + 1];
+      index.push(a, b, c, c, b, d);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(new Float32Array(positions.length), 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+// The stream's ribbon (research (d): a spline ribbon in a carved channel, as Unreal's water and Godot's Waterways draw
+// rivers): two vertices across its course at each of its points, its radius either side, at its water's surface; each
+// carrying how far along the course it is and which side (uv).
+function ribbonGeometry(course: WaterBody): BufferGeometry {
+  const half = GROUND_CELLS / 2;
+  const { points, radius } = course;
+  const count = points.length / 2;
+  const positions: number[] = [];
+  const uv: number[] = [];
+  let along = 0;
+  for (let k = 0; k < count; k += 1) {
+    const [x, y] = [points[2 * k]!, points[2 * k + 1]!];
+    const [before, after] = [Math.max(0, k - 1), Math.min(count - 1, k + 1)];
+    const [tx, ty] = [points[2 * after]! - points[2 * before]!, points[2 * after + 1]! - points[2 * before + 1]!];
+    const length = Math.hypot(tx, ty) || 1;
+    const [nx, ny] = [-ty / length, tx / length];
+    if (k > 0) along += Math.hypot(x - points[2 * k - 2]!, y - points[2 * k - 1]!);
+    positions.push(x + nx * radius - half, STREAM_SURFACE, y + ny * radius - half, x - nx * radius - half, STREAM_SURFACE, y - ny * radius - half);
+    uv.push(along, 0, along, 1);
+  }
+  const index: number[] = [];
+  for (let k = 0; k + 1 < count; k += 1) {
+    const [a, b, c, d] = [2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 3];
+    // Wound so each faces up whichever way the course turns.
+    const cross = (positions[3 * c]! - positions[3 * a]!) * (positions[3 * b + 2]! - positions[3 * a + 2]!) - (positions[3 * c + 2]! - positions[3 * a + 2]!) * (positions[3 * b]! - positions[3 * a]!);
+    index.push(...(cross > 0 ? [a, b, c, c, b, d] : [a, c, b, c, d, b]));
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+// The stream's water, toon-flat: deep blue down its middle, the palette's water toward its edges and a thin pale line at
+// each, with pale ripples moving slowly down it, so a child sees which way it runs.
+function streamMaterial(): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ color: GROUND_PALETTE.water });
+  const flowing = { value: 0 };
+  material.userData.flowing = flowing;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { flowing, streamDeep: { value: DEEP_WATER }, streamPale: { value: SHALLOW_WATER } });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vStream;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvStream = uv;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vStream;\nuniform float flowing;\nuniform vec3 streamDeep;\nuniform vec3 streamPale;")
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
+        float across = abs(vStream.y - 0.5) * 2.0;
+        vec3 stream = mix(streamDeep, diffuseColor.rgb, step(0.45, across));
+        float ripple = step(0.82, fract(vStream.x * ${RIPPLES.toFixed(2)} - flowing * ${(RIPPLE_SPEED * RIPPLES).toFixed(2)})) * step(across, 0.6);
+        stream = mix(stream, streamPale, max(ripple * 0.6, step(0.8, across)));
+        diffuseColor.rgb = stream;
+        `,
+      );
+  };
+  material.customProgramCacheKey = () => "little-forest-stream";
+  return material;
 }
 
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
@@ -381,13 +552,17 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundStraw: { value: tint(GROUND_PALETTE.straw) },
       groundDirt: { value: tint(BARE_COLOUR) },
       groundSand: { value: GROUND_PALETTE.sand },
-      groundWater: { value: GROUND_PALETTE.water },
       groundBaked: { value: GROUND_PALETTE.baked },
-      groundDeep: { value: DEEP_WATER },
     });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float rim;\nvarying vec2 vGround;\nvarying float vRim;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;\nvRim = rim;");
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute float rim;\nattribute float dug;\nattribute float hollow;\nvarying vec2 vGround;\nvarying float vRim;\nvarying float vDug;\nvarying float vHollow;\nvarying vec3 vLand;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;\nvRim = rim;\nvDug = dug;\nvHollow = hollow;\nvLand = objectNormal;",
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -395,6 +570,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "#include <common>",
           "varying vec2 vGround;",
           "varying float vRim;",
+          "varying float vDug;",
+          "varying float vHollow;",
+          "varying vec3 vLand;",
           "uniform sampler2D groundPaint;",
           "uniform sampler2D groundNormal;",
           "uniform sampler2D groundField;",
@@ -402,9 +580,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundStraw;",
           "uniform vec3 groundDirt;",
           "uniform vec3 groundSand;",
-          "uniform vec3 groundWater;",
           "uniform vec3 groundBaked;",
-          "uniform vec3 groundDeep;",
         ].join("\n"),
       )
       .replace(
@@ -430,23 +606,30 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
         grass = mix(grass, groundBaked * 1.12, field.b);
-        grass = mix(grass, groundWater * (0.9 + 0.3 * paintLuma), field.g * 0.88);
-        // The water she made, from its own shape: lush grass round it, a thin muddy edge, then water deepening to its
-        // middle, the edge broken up a little by the strokes.
-        float shore = (0.5 - bareSample.a) * ${(2 * WATER_DRAWN_REACH).toFixed(1)} + jitter * 0.4;
-        grass = mix(grass, paint * 0.95, (1.0 - smoothstep(0.2, 1.4, shore)) * step(0.0005, bareSample.a));
-        grass = mix(grass, groundDirt * paintLuma * 0.8, (1.0 - smoothstep(0.02, 0.2, shore)) * 0.7);
-        float openWater = 1.0 - smoothstep(-0.07, 0.0, shore);
-        grass = mix(grass, mix(groundWater * 1.05, groundDeep * 0.85, smoothstep(-0.1, -0.9, shore)), openWater);
-        // The lie of the land: its hollows and slopes, subtly, on the ground but not on the water.
-        grass *= mix(${LIGHT_LOW.toFixed(2)} + ${LIGHT_SPAN.toFixed(2)} * bareSample.r, 1.0, openWater);
+        // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
+        grass *= 1.0 - 0.18 * field.g;
+        // The land's shape (research_d7bf9e6fe83a (a)), in flat bands: earthier on its steeper sides and bare earth on
+        // the steepest, bare earth where she dug, and darker the deeper a hollow lies, so a dug hole reads as a hole.
+        float up = normalize(vLand).y;
+        float earth = max(0.5 * (1.0 - smoothstep(0.88, 0.9, up)), 1.0 - smoothstep(0.75, 0.77, up));
+        earth = max(earth, smoothstep(0.25, 0.35, vDug));
+        grass = mix(grass, groundDirt * paintLuma * (1.0 - 0.15 * smoothstep(0.7, 0.8, vDug)), earth * 0.9);
+        grass *= 1.0 - 0.15 * step(0.15, vHollow) - 0.15 * step(0.5, vHollow);
+        // The stream's banks, from its own course: a thin band of wet mud and a thinner dark line at the water's edge,
+        // each edge a pixel wide.
+        float bank = (0.5 - bareSample.a) * ${(2 * WATER_DRAWN_REACH).toFixed(1)};
+        float edge = fwidth(bank);
+        float nearStream = step(0.0005, bareSample.a);
+        float mud = (1.0 - smoothstep(${BANK_WIDTH.toFixed(3)} - edge, ${BANK_WIDTH.toFixed(3)} + edge, bank)) * nearStream;
+        grass = mix(grass, groundDirt * paintLuma * 0.75, mud);
+        grass = mix(grass, groundDirt * paintLuma * 0.45, (1.0 - smoothstep(${BANK_LINE.toFixed(3)} - edge, ${BANK_LINE.toFixed(3)} + edge, bank)) * nearStream);
         diffuseColor.rgb *= grass;
         `,
       )
       .replace(
         "#include <normal_fragment_maps>",
         /* glsl */ `
-        vec3 groundFacing = normalize(mix(vec3(0.0, 1.0, 0.0), texture2D(groundNormal, tileUv).xyz * 2.0 - 1.0, 0.8 * (1.0 - max(field.g, openWater))));
+        vec3 groundFacing = normalize(normalize(vLand) + 0.8 * (1.0 - mud) * (texture2D(groundNormal, tileUv).xyz * 2.0 - 1.0 - vec3(0.0, 1.0, 0.0)));
         normal = normalize((viewMatrix * vec4(groundFacing, 0.0)).xyz);
         `,
       );

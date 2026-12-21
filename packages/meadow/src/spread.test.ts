@@ -99,8 +99,9 @@ test("the water she digs is enough water: on dry ground, blooms by a channel she
   const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
   const [px, py] = [stream.points.at(-4)!, stream.points.at(-3)!];
   const along = Math.hypot(ex - px, ey - py);
-  for (let k = 1; k <= 3; k += 1) meadow.digHole(ex + ((ex - px) / along) * k, ey + ((ey - py) / along) * k);
-  assert.ok(meadow.holes.length >= 2, "a channel dug");
+  let dug = 0;
+  for (let k = 1; k <= 3; k += 1) for (let tap = 0; tap < 3; tap += 1) if (meadow.lower(ex + ((ex - px) / along) * k, ey + ((ey - py) / along) * k)) dug += 1;
+  assert.ok(dug >= 6, "a channel dug");
   const near = [[18.6, 23], [18.6, 25], [19.6, 24]] as const;
   const far = [[31, 23], [31, 25], [32, 24]] as const;
   for (const [x, y] of [...near, ...far]) meadow.flowerGrowth[meadow.plant(x, y, FLOWER)] = 1;
