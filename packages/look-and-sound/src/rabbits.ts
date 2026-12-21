@@ -122,7 +122,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const phase = rabbits.id[rabbit]! * 1.7;
       const floor = ground(x + half, z + half);
       const state = rabbits.state[rabbit];
-      const low = state === HUNGRY || state === THIRSTY || state === LEAVING;
+      // One run off by a flood goes as briskly as it came, showing no want.
+      const low = (state === HUNGRY || state === THIRSTY || state === LEAVING) && rabbits.flooded[rabbit] === 0;
       const hop = rabbits.hop[rabbit]!;
       const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
       // A hungry or thirsty rabbit's hops are half as high; at home it sinks into its burrow.

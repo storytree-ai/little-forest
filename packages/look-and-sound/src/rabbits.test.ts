@@ -159,6 +159,16 @@ test("drinking, digging and resting at home are told by what the rabbit does", a
   assert.ok(Math.abs(resting.position.y) < 0.01, "not yet gone down, it stands on the ground: never sunk in sitting on top");
 });
 
+test("a rabbit run off by a flood hops off as a happy one does: no hunger shown, no thought over it", async () => {
+  const { rabbits } = fourRabbits();
+  rabbits.flooded[3] = 1;
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0);
+  assert.equal(drawn.hungry.count, 1, "only the hungry one shows hunger");
+  assert.equal(drawn.thoughts.count, 1);
+  assert.equal(drawn.grazing.count, 3, "the one run off by the flood hops as it ever does");
+});
+
 test("ADR-0039 D5 a rabbit goes down into its burrow out of sight, and comes back up out of it", async () => {
   const { meadow, rabbits } = fourMore();
   const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
