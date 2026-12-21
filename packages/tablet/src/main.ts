@@ -224,9 +224,9 @@ if (still !== undefined) {
       showBees(shown: boolean) {
         flying.group.visible = shown;
       },
-      // And the rabbits alone.
+      // And the rabbits alone: their burrows, dug into the ground, stay.
       showRabbits(shown: boolean) {
-        hopping.group.visible = shown;
+        for (const mesh of hopping.group.children) if (mesh !== hopping.burrows) mesh.visible = shown;
       },
       // And the plants alone (with the mounds she dug for them).
       showFlowers(shown: boolean) {

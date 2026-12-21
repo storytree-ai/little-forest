@@ -10,6 +10,7 @@ import {
   BURROWS_MOST,
   createRabbits,
   DIGGING,
+  DOWN_SECONDS,
   DRINK_SECONDS,
   DRINKING,
   FED_GRASS,
@@ -31,6 +32,9 @@ import {
   RABBIT_GREENINGS,
   RABBITS_MOST,
   RESTING,
+  SLEEP_SECONDS,
+  SLEEPING,
+  SLEEPY_AFTER,
   THIRSTY,
   THIRSTY_AFTER,
   THIRSTY_SECONDS,
@@ -703,4 +707,79 @@ test("the burrow: in a forest left to the rabbits' own grazing beside her water 
   const rabbits = createRabbits(meadow, { seed: 14 });
   run(meadow, rabbits, 6 * MINUTE);
   assert.ok(meadow.burrows.length > 0, "a burrow is dug");
+});
+
+test("sleep: each rabbit grows sleepy awake, goes down into its burrow out of sight, sleeps, and comes back up", () => {
+  assert.ok(SLEEPY_AFTER >= 45 && SLEEPY_AFTER <= 180, `a rhythm she sees in a play session (${SLEEPY_AFTER} s awake)`);
+  assert.ok(SLEEP_SECONDS >= 10 && SLEEP_SECONDS <= 60, `and a sleep she waits out (${SLEEP_SECONDS} s)`);
+  assert.ok(DOWN_SECONDS > 0 && DOWN_SECONDS <= 1.5, "going down and coming up are quick, but seen");
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 13 });
+  // By id: ticks asleep out of sight in a row, the sleeps it slept, and the ticks it has stood at its burrow showing.
+  const hidden = new Map<number, number>();
+  const sleeps = new Map<number, number>();
+  const showing = new Map<number, number>();
+  let cameUp = 0;
+  run(
+    meadow,
+    rabbits,
+    12 * MINUTE,
+    () => {
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        const id = rabbits.id[rabbit]!;
+        const under = rabbits.under[rabbit]!;
+        assert.ok(under >= 0 && under <= 1);
+        if (under > 0) assert.ok(rabbits.home[rabbit]! >= 0, "only a rabbit with a burrow goes down into one");
+        if (under > 0) {
+          const burrow = meadow.burrows[rabbits.home[rabbit]!]!;
+          assert.ok(Math.hypot(burrow.x - rabbits.x[rabbit]!, burrow.y - rabbits.y[rabbit]!) < 0.05, "down its own burrow");
+        }
+        if (under === 1 && rabbits.state[rabbit] === SLEEPING) hidden.set(id, (hidden.get(id) ?? 0) + 1);
+        else if ((hidden.get(id) ?? 0) > 0) {
+          assert.ok(hidden.get(id)! * TICK_SECONDS >= SLEEP_SECONDS - 2 * DOWN_SECONDS - 0.1, `it slept a good while out of sight (${hidden.get(id)! * TICK_SECONDS} s)`);
+          sleeps.set(id, (sleeps.get(id) ?? 0) + 1);
+          hidden.set(id, 0);
+        }
+        if (rabbits.state[rabbit] === GRAZING && (sleeps.get(id) ?? 0) > 0 && rabbits.under[rabbit] === 0) cameUp += 1;
+        // Never sitting on top of its burrow: at it and not hopping, it is going down, down, or coming up.
+        const home = rabbits.home[rabbit]!;
+        const at = home >= 0 && Math.hypot(meadow.burrows[home]!.x - rabbits.x[rabbit]!, meadow.burrows[home]!.y - rabbits.y[rabbit]!) < 0.05;
+        const resting = rabbits.state[rabbit] === SLEEPING || rabbits.state[rabbit] === RESTING;
+        if (at && resting && rabbits.hop[rabbit] === 0 && under === 0) showing.set(id, (showing.get(id) ?? 0) + 1);
+        else showing.set(id, 0);
+        assert.ok((showing.get(id) ?? 0) <= 2, `rabbit ${id} never sits on top of its burrow`);
+      }
+    },
+    0.9,
+  );
+  assert.ok(sleeps.size >= 1, "rabbits slept down in their burrows");
+  assert.ok([...sleeps.values()].some((n) => n >= 2), `and slept again: a rhythm (${[...sleeps.values()]})`);
+  assert.ok(cameUp > 0, "and came back up to graze");
+});
+
+test("sleep: the need grows while it is awake and is met by sleep, each rabbit on its own rhythm", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 13 });
+  const one = rabbits.crowdIn(24, 24);
+  const two = rabbits.crowdIn(26, 26);
+  // Without a burrow yet, a sleepy rabbit naps where it is, in sight.
+  rabbits.thirst[one] = rabbits.thirst[two] = 0;
+  let napped = false;
+  let firstNap = -1;
+  let awakeAtNap = 0;
+  const startOne = rabbits.awake[one]!;
+  const startTwo = rabbits.awake[two]!;
+  assert.notEqual(startOne, startTwo, "each starts at its own point in its rhythm");
+  run(meadow, rabbits, 3 * MINUTE, (tick) => {
+    if (rabbits.state[one] === SLEEPING) {
+      if (!napped) [firstNap, awakeAtNap] = [tick, rabbits.awake[one]!];
+      napped = true;
+      assert.equal(rabbits.under[one], 0, "napping in the open, in sight");
+    }
+    rabbits.thirst[one] = rabbits.thirst[two] = 0;
+  }, 0.9);
+  assert.ok(napped, "the sleepy rabbit slept");
+  assert.ok(awakeAtNap >= SLEEPY_AFTER * 0.7, `only once it had been awake a while (${awakeAtNap.toFixed(1)} s)`);
+  assert.ok(firstNap >= 0);
+  assert.ok(rabbits.awake[one]! < SLEEPY_AFTER, "sleep met the need");
 });

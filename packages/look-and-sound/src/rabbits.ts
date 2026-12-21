@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
@@ -25,8 +25,9 @@ import { coloured } from "./shapes.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
 // rabbit while there is none. A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
-// down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; and at
-// home it sits down in its burrow, its head and ears showing. A hungry or thirsty rabbit (and one on its way out, which
+// down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
+// resting or asleep, it goes down into its burrow, sinking through the hole till it is out of sight, not drawn at all,
+// and comes back up out of it (ADR-0039 D5); and with no burrow yet it naps curled up low where it is. A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
 // only so: never a bar or a number. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
@@ -56,8 +57,10 @@ const DIG = -0.5;
 const DIG_BOB = 0.15;
 const DIG_SPEED = 18;
 const DIG_LIFT = 0.03;
-// At home, how far down in its burrow it sits.
-export const IN_BURROW = 0.16;
+// How far down a rabbit sinks into its burrow as it goes out of sight: below its ears' tips. Napping in the open, it
+// curls up this low.
+export const SINK = 0.7;
+const CURLED = 0.75;
 export const HUNGRY_TINT = new Color("#c4c0cc");
 // The thought bubble floats over the ears, bobbing slowly.
 export const THOUGHT_HEIGHT = 1.2;
@@ -109,7 +112,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     let sad = 0;
     let bowls = 0;
     let drops = 0;
+    let shadowed = 0;
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+      // Down in its burrow, out of sight.
+      const under = rabbits.under[rabbit]!;
+      if (under >= 1) continue;
       const x = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha - half;
       const z = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha - half;
       const phase = rabbits.id[rabbit]! * 1.7;
@@ -118,9 +125,9 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const low = state === HUNGRY || state === THIRSTY || state === LEAVING;
       const hop = rabbits.hop[rabbit]!;
       const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
-      // A hungry or thirsty rabbit's hops are half as high; at home it sits down in its burrow.
-      const home = state === RESTING && hop === 0 && rabbits.home[rabbit]! >= 0;
-      const lift = Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - (home ? IN_BURROW : 0);
+      // A hungry or thirsty rabbit's hops are half as high; at home it sinks into its burrow.
+      const napping = state === SLEEPING && rabbits.home[rabbit]! < 0;
+      const lift = Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - under * SINK;
       const nose = low
         ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
         : rabbits.munching[rabbit] === 1
@@ -133,7 +140,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       turn.setFromEuler(euler.set(0, -rabbits.heading[rabbit]!, nose));
       // Stretched a little long in the air, as a hop does.
       const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
-      matrix.compose(at.set(x, floor + lift, z), turn, low ? size.set(stretch, SAGS, THIN) : size.set(stretch, 1, 1));
+      matrix.compose(at.set(x, floor + lift, z), turn, low ? size.set(stretch, SAGS, THIN) : size.set(stretch, napping ? CURLED : 1, 1));
       if (low) {
         hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
@@ -145,7 +152,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         grazing.setMatrixAt(well, matrix);
         well += 1;
       }
-      shadows.setMatrixAt(rabbit, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
+      if (under === 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
     }
     const shown = Math.min(dug.length, BURROWS_MOST);
     for (let burrow = 0; burrow < shown; burrow += 1) {
@@ -155,7 +162,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     hungry.count = sad;
     thoughts.count = bowls;
     thirsts.count = drops;
-    shadows.count = rabbits.count;
+    shadows.count = shadowed;
     burrows.count = shown;
     for (const mesh of [grazing, hungry, thoughts, thirsts, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
     if (hungry.instanceColor) hungry.instanceColor.needsUpdate = true;

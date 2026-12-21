@@ -17,8 +17,11 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to
 // the nearest water (the stream, a hole she dug or a rain pool) to drink at its edge; with none to drink at it shows
 // its thirst and wanders off too, and no more come till there is water. A rabbit well fed and watered for a while digs
-// a burrow in the glade, which stays its home: it goes back to rest there after a drink. Nothing shows how fed or
-// watered a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
+// a burrow in the glade, which stays its home: it goes back to rest there after a drink. Each rabbit sleeps on its own
+// rhythm (there is no day and night): awake a while it grows sleepy, goes home and down into its burrow, out of sight,
+// sleeps, and comes back up out of it (ADR-0039 D5; Mick, voice.note_b67976f611d0: "they don't really disappear into the
+// burrow ... It seems like they just sit on it"); one with no burrow yet naps where it is. Nothing shows how fed,
+// watered or sleepy a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
 // Wherever they hop they go round the solid things in the way (ways.ts), never through one. Structure of arrays, packed
 // (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate, seeded.
 
@@ -71,6 +74,13 @@ export const BURROW_HOLDS = 3;
 export const BURROWS_MOST = 3;
 export const DIG_SECONDS = 4;
 export const REST_SECONDS = 5;
+// A rabbit grows sleepy SLEEPY_AFTER seconds after it last slept (each rabbit a little sooner or later, its own rhythm,
+// and each coming in part way through it), and between mouthfuls goes home to sleep for SLEEP_SECONDS. At home, resting
+// or asleep, it goes down into its burrow over DOWN_SECONDS, out of sight, and comes back up out of it as long at the end.
+export const SLEEPY_AFTER = 90;
+export const SLEEP_SECONDS = 20;
+export const DOWN_SECONDS = 0.8;
+const RHYTHM_SPREAD = 0.2;
 // Hopping speeds, in cells a second: brisk while grazing, slow and short when hungry or thirsty, a tired pace on the way
 // out. Each hop takes HOP_SECONDS.
 export const HOP_SPEED = 1.5;
@@ -86,7 +96,8 @@ export const THIRSTY = 4;
 export const DRINKING = 5;
 export const DIGGING = 6;
 export const RESTING = 7;
-export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING;
+export const SLEEPING = 8;
+export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING;
 
 // How many points round the edge a leaving rabbit looks over for the nearest it can get to.
 const EDGE_LOOKS = 400;
@@ -94,6 +105,10 @@ const EDGE_LOOKS = 400;
 const ARRIVED = 0;
 const MOVING = 1;
 const STUCK = 2;
+// Where a resting or sleeping rabbit is: on its way, there at its burrow, or napping in the open.
+const ON_ITS_WAY = 0;
+const IN_BURROW = 1;
+const IN_THE_OPEN = 2;
 
 export interface RabbitsOptions {
   seed?: number;
@@ -125,6 +140,10 @@ export interface Rabbits {
   readonly thirsty: Uint8Array;
   readonly digging: Uint8Array;
   readonly home: Int32Array;
+  // Its sleep need: seconds since it last slept; how far down into its burrow it is, 0 up on the ground to 1 out of
+  // sight in it.
+  readonly awake: Float32Array;
+  readonly under: Float32Array;
   // The glade's lushness, as last measured.
   readonly lushness: number;
   // How many are hungry, thirsty or on their way out, for the forest's health.
@@ -176,6 +195,12 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const thirsty = new Uint8Array(most);
   const digging = new Uint8Array(most);
   const home = new Int32Array(most);
+  const awake = new Float32Array(most);
+  const under = new Float32Array(most);
+  // How long it can stay awake before it is sleepy, its own rhythm; where it rests or sleeps (ON_ITS_WAY, IN_BURROW or
+  // IN_THE_OPEN).
+  const sleepyAfter = new Float32Array(most);
+  const restingAt = new Uint8Array(most);
   // How long it has been well fed and watered, in seconds, and whether it has drunk since it came.
   const content = new Float32Array(most);
   const drank = new Uint8Array(most);
@@ -192,7 +217,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const along = new Int32Array(most);
   const avoid = new Int32Array(most).fill(-1);
   const route: number[][] = Array.from({ length: most }, () => []);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, sleepyAfter, restingAt, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow, edge.reach);
   const { size } = meadow;
@@ -350,6 +375,10 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     thirsty[rabbit] = 0;
     digging[rabbit] = 0;
     home[rabbit] = -1;
+    sleepyAfter[rabbit] = SLEEPY_AFTER * (1 - RHYTHM_SPREAD + 2 * RHYTHM_SPREAD * random());
+    awake[rabbit] = random() * 0.5 * sleepyAfter[rabbit]!;
+    under[rabbit] = 0;
+    restingAt[rabbit] = ON_ITS_WAY;
     content[rabbit] = 0;
     drank[rabbit] = 0;
     wayFor[rabbit] = -1;
@@ -362,6 +391,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     state[rabbit] = LEAVING;
     target[rabbit] = -1;
     munching[rabbit] = drinking[rabbit] = digging[rabbit] = 0;
+    under[rabbit] = 0;
     const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
     const near = edge.nearest(x[rabbit]!, y[rabbit]!);
     let best = Infinity;
@@ -405,8 +435,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     aimAt(rabbit, bestGrass(rabbit, () => 0));
   }
 
-  // A happy rabbit makes its home: the nearest burrow with room, or a new one dug nearby; whether it found one.
-  function makeHome(rabbit: number): boolean {
+  // The nearest burrow with room that the rabbit can get to; -1 for none.
+  function roomyBurrow(rabbit: number): number {
     let nearest = -1;
     let nearestAway = Infinity;
     meadow.burrows.forEach((burrow, k) => {
@@ -415,6 +445,12 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       const away = Math.hypot(burrow.x - x[rabbit]!, burrow.y - y[rabbit]!);
       if (living < BURROW_HOLDS && away < nearestAway && ways.regionOf(burrow.x, burrow.y) === ways.regionOf(x[rabbit]!, y[rabbit]!)) [nearest, nearestAway] = [k, away];
     });
+    return nearest;
+  }
+
+  // A happy rabbit makes its home: the nearest burrow with room, or a new one dug nearby; whether it found one.
+  function makeHome(rabbit: number): boolean {
+    const nearest = roomyBurrow(rabbit);
     if (nearest >= 0) {
       home[rabbit] = nearest;
       goHome(rabbit);
@@ -442,13 +478,21 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     return false;
   }
 
-  function goHome(rabbit: number): void {
-    const burrow = meadow.burrows[home[rabbit]!]!;
-    state[rabbit] = RESTING;
+  // It goes home to rest, or (as) to sleep: down into its burrow. A sleepy rabbit with no home yet moves into a burrow
+  // with room, or else naps where it is.
+  function goHome(rabbit: number, as: typeof RESTING | typeof SLEEPING = RESTING): void {
+    if (home[rabbit]! < 0) home[rabbit] = roomyBurrow(rabbit);
+    state[rabbit] = as;
     target[rabbit] = -1;
     munching[rabbit] = 0;
     timer[rabbit] = 0;
-    [spotX[rabbit], spotY[rabbit]] = [burrow.x, burrow.y];
+    restingAt[rabbit] = home[rabbit]! < 0 ? IN_THE_OPEN : ON_ITS_WAY;
+    const burrow = meadow.burrows[home[rabbit]!];
+    [spotX[rabbit], spotY[rabbit]] = burrow === undefined ? [x[rabbit]!, y[rabbit]!] : [burrow.x, burrow.y];
+  }
+
+  function sleepy(rabbit: number): boolean {
+    return awake[rabbit]! >= sleepyAfter[rabbit]!;
   }
 
   function graze(rabbit: number): void {
@@ -456,6 +500,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     target[rabbit] = -1;
     munching[rabbit] = drinking[rabbit] = digging[rabbit] = 0;
     hop[rabbit] = 0;
+    under[rabbit] = 0;
+    restingAt[rabbit] = ON_ITS_WAY;
   }
 
   function goHungry(rabbit: number): void {
@@ -502,7 +548,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       lastX[rabbit] = x[rabbit]!;
       lastY[rabbit] = y[rabbit]!;
       picked[rabbit] = 0;
-      const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING;
+      const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING || state[rabbit] === SLEEPING;
+      if (state[rabbit] !== SLEEPING) awake[rabbit] = awake[rabbit]! + TICK_SECONDS;
       if (settled) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
       content[rabbit] = settled && wellFed && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       switch (state[rabbit]) {
@@ -516,6 +563,10 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
             break;
           }
           if (munching[rabbit] === 0 && home[rabbit]! < 0 && content[rabbit]! >= HAPPY_AFTER && makeHome(rabbit)) break;
+          if (munching[rabbit] === 0 && sleepy(rabbit)) {
+            goHome(rabbit, SLEEPING);
+            break;
+          }
           if (target[rabbit]! < 0) {
             // Nothing in reach left to eat, it eaten down round it: it looks over the whole glade for green.
             const best = bestGrass(rabbit, (cell) => meadow.grass[cell]!);
@@ -564,7 +615,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           thirst[rabbit] = 0;
           drank[rabbit] = 1;
           drinking[rabbit] = 0;
-          if (home[rabbit]! >= 0) goHome(rabbit);
+          if (sleepy(rabbit)) goHome(rabbit, SLEEPING);
+          else if (home[rabbit]! >= 0) goHome(rabbit);
           else graze(rabbit);
           break;
         }
@@ -604,15 +656,24 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           goHome(rabbit);
           break;
         }
-        case RESTING: {
-          if (timer[rabbit] === 0) {
+        case RESTING:
+        case SLEEPING: {
+          if (restingAt[rabbit] === ON_ITS_WAY) {
             const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
-            if (went === STUCK) graze(rabbit);
-            if (went !== ARRIVED) break;
+            // No way home: a sleepy rabbit naps where it is, a resting one grazes on.
+            if (went === STUCK && state[rabbit] === RESTING) graze(rabbit);
+            if (went === STUCK) restingAt[rabbit] = IN_THE_OPEN;
+            if (went === MOVING || state[rabbit] === GRAZING) break;
+            if (went === ARRIVED) restingAt[rabbit] = IN_BURROW;
           }
           hop[rabbit] = 0;
           timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
-          if (timer[rabbit]! + 1e-6 >= REST_SECONDS) graze(rabbit);
+          const length = state[rabbit] === SLEEPING ? SLEEP_SECONDS : REST_SECONDS;
+          // Down into its burrow, out of sight, and back up out of it at the end.
+          if (restingAt[rabbit] === IN_BURROW) under[rabbit] = Math.max(0, Math.min(1, Math.min(timer[rabbit]!, length - timer[rabbit]!) / DOWN_SECONDS));
+          if (timer[rabbit]! + 1e-6 < length) break;
+          if (state[rabbit] === SLEEPING) awake[rabbit] = 0;
+          graze(rabbit);
           break;
         }
         case HUNGRY: {
@@ -656,6 +717,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     thirsty,
     digging,
     home,
+    awake,
+    under,
     get lushness() {
       return lush;
     },
