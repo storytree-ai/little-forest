@@ -166,7 +166,8 @@ test("the same seed gives the same forest after N ticks", () => {
 
 // A minute of forest stays cheap. The first minute pays for compiling the tick, so it is run once untimed, and the
 // fastest of three warm minutes is what is held to the bound: the test suite runs its files in parallel on every core,
-// and a slow minute there is the machine being busy, not the tick being dear. Alone a warm minute takes about 70 ms.
+// and a slow minute there is the machine being busy, not the tick being dear. Alone a warm minute takes about 130 ms,
+// about half of it the land's water running (flow.ts, ADR-0039), so the bound has room for a busy machine.
 test("a minute of forest stays cheap", () => {
   function minute(): void {
     const meadow = createMeadow({ seed: 7 });
@@ -182,7 +183,7 @@ test("a minute of forest stays cheap", () => {
     minute();
     fastest = Math.min(fastest, performance.now() - started);
   }
-  assert.ok(fastest < 400, `the fastest warm minute of forest ran in ${fastest.toFixed(0)} ms`);
+  assert.ok(fastest < 700, `the fastest warm minute of forest ran in ${fastest.toFixed(0)} ms`);
 });
 
 test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it is given, with nothing she planted left", () => {

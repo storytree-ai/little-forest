@@ -46,6 +46,11 @@ export function createFlow(size: number): Flow {
         const cell = y * size + x;
         const water = depth[cell]! + rain * FLOW_STEP;
         depth[cell] = water;
+        // A dry cell sends nothing anywhere.
+        if (water === 0) {
+          left[cell] = right[cell] = up[cell] = down[cell] = 0;
+          continue;
+        }
         const here = height[cell]! + water;
         let l = x > 0 ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
         let r = x < size - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;

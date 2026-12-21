@@ -565,7 +565,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
         warmth[cell] = WARM_SECONDS;
       }
       if (open[cell] === 1) {
-        [water[cell], ground[cell], grass[cell], puddle[cell], cracked[cell], wetFor[cell], dryFor[cell], lushFor[cell]] = [FED_WATER, 1, GRASS_FLOOR, 0, 0, 0, 0, 0];
+        water[cell] = FED_WATER;
+        ground[cell] = 1;
+        grass[cell] = GRASS_FLOOR;
+        puddle[cell] = cracked[cell] = 0;
+        wetFor[cell] = dryFor[cell] = lushFor[cell] = 0;
         continue;
       }
       const feeding = fed[cell]!;
