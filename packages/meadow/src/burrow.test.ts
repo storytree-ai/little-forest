@@ -35,3 +35,18 @@ test("what she plants or digs on a burrow goes beside it, and a start-over fills
   meadow.reset(4);
   assert.deepEqual(meadow.burrows, []);
 });
+
+// Mick, 2026-12-21 (voice.note_31b90dc02517, ADR-0039 D5): "they naturally pick higher topology places to put their
+// burrow."
+test("ADR-0039 D5 with a hill and flat ground both free, a burrow's ground is on the hill", () => {
+  const meadow = createMeadow({ seed: 3, growing: false });
+  const flat = meadow.higherGround(24, 24, BURROW_RADIUS, 4)!;
+  assert.ok(flat !== undefined, "free ground on the even glade");
+  for (let tap = 0; tap < 3; tap += 1) assert.equal(meadow.raise(26.5, 24.5), true);
+  const spot = meadow.higherGround(24, 24, BURROW_RADIUS, 4)!;
+  assert.ok(Math.hypot(spot.x - 26.5, spot.y - 24.5) < 1, `on the hill (${spot.x.toFixed(2)}, ${spot.y.toFixed(2)})`);
+  assert.ok(meadow.heightAt(spot.x, spot.y) > meadow.heightAt(24, 24) + 0.4, "high above the flat ground beside it");
+  assert.equal(meadow.fits(spot.x, spot.y, BURROW_RADIUS), true, "and free");
+  assert.equal(meadow.higherGround(24, 24, BURROW_RADIUS, 4, (x) => x < 25.5)!.x < 25.5, true, "only where it may go");
+  assert.equal(meadow.dig(spot.x, spot.y), true);
+});

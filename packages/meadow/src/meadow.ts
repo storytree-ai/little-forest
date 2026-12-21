@@ -139,6 +139,10 @@ export const FLOWER_SPACING = 1.8;
 // every ROOM_STEP outward.
 export const ROOM_REACH = 4;
 const ROOM_STEP = 0.2;
+// Looking for higher ground (a rabbit's burrow, ADR-0039 D5), the meadow tries points HIGHER_STEP apart over its reach,
+// and goes a cell further only for ground at least HIGHER_FOR higher.
+const HIGHER_STEP = 0.3;
+const HIGHER_FOR = 0.03;
 
 export const SEEDLING = 0;
 export const BUD = 1;
@@ -347,6 +351,10 @@ export interface Meadow {
   fits(x: number, y: number, radius: number): boolean;
   // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none.
   room(x: number, y: number, radius: number): { x: number; y: number } | undefined;
+  // The free ground within `reach` of (x, y) for a footprint this wide that stands highest, going further only for
+  // ground higher by HIGHER_FOR a cell, where `allowed` lets it go; undefined with none. Rabbits dig their burrows on
+  // higher ground (ADR-0039 D5, Mick: "they naturally pick higher topology places to put their burrow").
+  higherGround(x: number, y: number, radius: number, reach: number, allowed?: (x: number, y: number) => boolean): { x: number; y: number } | undefined;
   // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
   nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
   // For tests and the harnesses only, never her play (no tap plants anything, ADR-0039): sows a seedling at (x, y) in
@@ -521,6 +529,23 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       }
     }
     return undefined;
+  }
+
+  function higherGround(x: number, y: number, radius: number, reach: number, allowed: (x: number, y: number) => boolean = () => true): { x: number; y: number } | undefined {
+    let best: { x: number; y: number } | undefined;
+    let bestScore = -Infinity;
+    const steps = Math.floor(reach / HIGHER_STEP);
+    for (let j = -steps; j <= steps; j += 1) {
+      for (let i = -steps; i <= steps; i += 1) {
+        const [px, py] = [x + i * HIGHER_STEP, y + j * HIGHER_STEP];
+        const away = Math.hypot(i, j) * HIGHER_STEP;
+        if (away > reach) continue;
+        const score = landAt(height, size, px, py) - HIGHER_FOR * away;
+        if (score <= bestScore || !fits(px, py, radius) || !allowed(px, py)) continue;
+        [best, bestScore] = [{ x: px, y: py }, score];
+      }
+    }
+    return best;
   }
 
   // How far (x, y) lies from the stream's edge: negative inside it, Infinity without it.
@@ -892,6 +917,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     },
     fits,
     room,
+    higherGround,
     startWeather(chosen) {
       weather = chosen;
       spellLeft = SPELL_SECONDS;

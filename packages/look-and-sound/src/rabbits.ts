@@ -6,6 +6,8 @@ import {
   Euler,
   Group,
   IcosahedronGeometry,
+  SphereGeometry,
+  TorusGeometry,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -31,7 +33,7 @@ import { coloured } from "./shapes.ts";
 // left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
 // only so: never a bar or a number. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
-// the ground when it hops, and each burrow a hole in a little mound of dug earth.
+// the ground when it hops, and each burrow an opening dug into the slope, facing down the hill.
 export const RABBIT_KIND = "rabbit";
 export const THOUGHT_KIND = "hunger-thought";
 export const THIRST_KIND = "thirst-thought";
@@ -61,6 +63,10 @@ const DIG_LIFT = 0.03;
 // curls up this low.
 export const SINK = 0.7;
 const CURLED = 0.75;
+// A burrow's slope is read SLOPE_STEP either side of it; flatter than EVEN (the glade's own gentle unevenness), the
+// ground counts as even and its mouth faces the camera.
+const SLOPE_STEP = 0.3;
+const EVEN = 0.12;
 export const HUNGRY_TINT = new Color("#c4c0cc");
 // The thought bubble floats over the ears, bobbing slowly.
 export const THOUGHT_HEIGHT = 1.2;
@@ -106,6 +112,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const euler = new Euler(0, 0, 0, "YZX");
   const size = new Vector3();
   const flat = new Vector3(1, 1, 1);
+  const camera = towardCamera();
 
   function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = []): void {
     let well = 0;
@@ -157,7 +164,13 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     }
     const shown = Math.min(dug.length, BURROWS_MOST);
     for (let burrow = 0; burrow < shown; burrow += 1) {
-      burrows.setMatrixAt(burrow, matrix.compose(at.set(dug[burrow]!.x - half, ground(dug[burrow]!.x, dug[burrow]!.y), dug[burrow]!.y - half), turn.identity(), flat));
+      const { x, y } = dug[burrow]!;
+      // Its mouth turned down the hill and tipped with the slope; on even ground, toward the camera.
+      const [slopeX, slopeY] = [(ground(x + SLOPE_STEP, y) - ground(x - SLOPE_STEP, y)) / (2 * SLOPE_STEP), (ground(x, y + SLOPE_STEP) - ground(x, y - SLOPE_STEP)) / (2 * SLOPE_STEP)];
+      const steep = Math.hypot(slopeX, slopeY);
+      const facing = steep < EVEN ? Math.atan2(-camera.z, camera.x) : Math.atan2(slopeY, -slopeX);
+      turn.setFromEuler(euler.set(0, facing, -Math.atan(steep)));
+      burrows.setMatrixAt(burrow, matrix.compose(at.set(x - half, ground(x, y), y - half), turn, flat));
     }
     grazing.count = well;
     hungry.count = sad;
@@ -217,12 +230,21 @@ export function thirstGeometry(): BufferGeometry {
   ])!;
 }
 
-// A burrow: a low mound of dug earth, its footprint wide, with a dark hole in its middle and a few clods thrown out.
+// A burrow dug into the hill (ADR-0039 D5, Mick: "so it looks like a burrow into a hill"): a low bank of earth with
+// the dark mouth of the hole in its face, leaning back a little, an arch of dug earth round it, and the soil thrown out spread down
+// the slope in front, with a few clods. Its mouth faces +x, turned down the hill where it stands; the bank's foot and
+// the spread soil go a little below the ground, so on a slope they sit into the land.
+export const BURROW_HOLE = "#20160f";
 export function burrowGeometry(): BufferGeometry {
+  // The mouth leans back a little, so from the camera high over the forest she sees into it.
+  const [mouth, lean, front] = [0.19, 0.55, 0.24];
+  const inFace = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).rotateZ(lean).translate(front, -0.02, 0);
   return mergeGeometries([
-    coloured(new CylinderGeometry(BURROW_RADIUS * 0.62, BURROW_RADIUS, 0.07, 16).translate(0, 0.035, 0), "#8a6440"),
-    coloured(new CircleGeometry(BURROW_RADIUS * 0.45, 16).rotateX(-Math.PI / 2).translate(0, 0.072, 0), "#2b1d14"),
-    ...[0.4, 2.3, 4.4].map((turn) => coloured(new IcosahedronGeometry(0.05, 0).translate(Math.cos(turn) * BURROW_RADIUS * 0.9, 0.03, Math.sin(turn) * BURROW_RADIUS * 0.9), "#7a5636")),
+    coloured(new SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1.15).translate(-0.1, -0.03, 0), "#9a7048"),
+    coloured(inFace(new CircleGeometry(mouth, 16, 0, Math.PI)), BURROW_HOLE),
+    coloured(inFace(new TorusGeometry(mouth, 0.035, 6, 12, Math.PI)), "#7a5636"),
+    coloured(new IcosahedronGeometry(0.12, 1).scale(1, 0.25, 1.6).translate(0.38, -0.01, 0), "#8a6440"),
+    ...[-0.9, 0.2, 1.1].map((turn) => coloured(new IcosahedronGeometry(0.045, 0).translate(0.36 + Math.cos(turn) * 0.08, 0.015, Math.sin(turn) * 0.22), "#7a5636")),
   ])!;
 }
 
