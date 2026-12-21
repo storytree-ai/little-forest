@@ -10,15 +10,15 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
 
 // The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made),
-// standing taller where the grass is lusher (and sunk under a puddle); and what grows, her flowers and the long grass,
-// shrubs and saplings that grow into trees which lush green grows by itself (ADR-0038 D3), each drawn from the art
-// factory's own asset in its stage (long grass, as yet, in code: a clump of tall blades, its look varied by where it
-// stands), growing in sight from a small first sprout to full size: within each stage it grows a little every tick, and
-// each stage takes over from the last at the height that one reached, so it never jumps. Each one she sowed stands in a
-// little mound of dug soil, so where she planted shows against the grass from the moment the seed goes in, and the wild
-// flowers their seed sprouts stand in the grass alone, so what she placed reads as hers. A plant in trouble leans over
-// and fades into its trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown
-// wilting in drought, and straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per
+// standing taller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
+// themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
+// by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (long grass, as yet, in code: a
+// clump of tall blades, its look varied by where it stands), growing in sight from a small first sprout to full size:
+// within each stage it grows a little every tick, and each stage takes over from the last at the height that one
+// reached, so it never jumps. One sown (no tap sows any more, ADR-0039: only a test or a harness) stands in a little
+// mound of dug soil; the forest's own stand in the grass alone. A plant in trouble leans over and fades into its
+// trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
+// straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it.
 
 // A tuft's height in cells, from grazed bare to lush.

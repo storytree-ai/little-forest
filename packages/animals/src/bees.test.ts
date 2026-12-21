@@ -27,9 +27,9 @@ const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
 // A comfortable meadow the game's size, wet enough for its flowers to spread, whose flowers are planted in its glade
-// and grown at once to bloom.
+// and grown at once to bloom. Its lush grass is left unflowered (ADR-0039), so its blooms are these and their seeds.
 function meadowWith(blooms: number, seed = 7): Meadow {
-  const meadow = createMeadow({ seed });
+  const meadow = createMeadow({ seed, flowering: false });
   meadow.water.fill(0.65);
   meadow.restWater.fill(0.65);
   meadow.sun.fill(0.6);
@@ -91,6 +91,30 @@ test("ADR-0032 D3 bees work flowers only: however many shrubs and trees stand fu
   addBloom(meadow, ARRIVE_BLOOMS + 11);
   run(meadow, bees, 10 * SECOND);
   assert.equal(bees.count, 1, "and one comes once a sixth flower blooms");
+});
+
+test("ADR-0039 a lush green with nothing planted in it flowers by itself, and the bees and butterflies come to it", () => {
+  // All dirt but the green she makes.
+  const meadow = createMeadow({ seed: 7, landWater: false });
+  meadow.water.fill(0.6);
+  meadow.restWater.fill(0.6);
+  meadow.sun.fill(0.6);
+  meadow.ground.fill(0);
+  for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
+  for (let k = 0; k < 4; k += 1) meadow.green(20 + 3 * (k % 2), 20 + 3 * Math.floor(k / 2));
+  assert.equal(meadow.flowerCount, 0, "nothing planted");
+  const bees = createBees(meadow, { seed: 7 });
+  const kinds = new Set<number>();
+  run(meadow, bees, 5 * MINUTE, () => {
+    for (let bee = 0; bee < bees.count; bee += 1) kinds.add(bees.kind[bee]!);
+  });
+  assert.ok(bees.blooms >= ARRIVE_BLOOMS, `the lush green is in flower (${bees.blooms} blooms)`);
+  assert.ok(kinds.has(BEE) && kinds.has(BUTTERFLY), "and bees and butterflies have come to it");
+  for (let bee = 0; bee < bees.count; bee += 1) {
+    if (bees.state[bee] !== FORAGING || bees.target[bee]! < 0) continue;
+    const flower = bees.target[bee]!;
+    assert.ok(Math.hypot(meadow.flowerX[flower]! - 21.5, meadow.flowerY[flower]! - 21.5) < 6, "working the flowers in the green");
+  }
 });
 
 test("1.1 2.1 once six blooms hold for a few seconds, a bee comes, and only then", () => {

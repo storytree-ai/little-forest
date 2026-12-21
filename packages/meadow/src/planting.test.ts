@@ -6,12 +6,14 @@ import { BLOOM, BUD, createMeadow, FLOWER, GROWTH_SECONDS, SEEDLING, SHRUB, TREE
 
 const KINDS = [FLOWER, SHRUB, TREE] as const;
 
-// What grows (ADR-0032 D3, ADR-0038 D3): her tap plants a flower; shrubs and saplings that grow into trees come up by
-// themselves from lush green; each grows slowly in sight from its first sprout through its stages to full size.
+// What grows (ADR-0032 D3, ADR-0038 D3, ADR-0039): no tap plants anything; flowers open by themselves in lush grass,
+// and shrubs and saplings that grow into trees come up by themselves from lush green; each grows slowly in sight from
+// its first sprout through its stages to full size. A test sows what it watches with plant().
 
-// A meadow whose every cell suits a plant: water and sun in its comfortable band, its ground green.
+// A meadow whose every cell suits a plant: water and sun in its comfortable band, its ground green. Its lush grass
+// is left unflowered, so every flower is one sown here or its seeds'.
 function comfortable(seed = 1, maxFlowers = 256): Meadow {
-  const meadow = createMeadow({ seed, size: 24, maxFlowers, landWater: false });
+  const meadow = createMeadow({ seed, size: 24, maxFlowers, landWater: false, flowering: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -19,7 +21,7 @@ function comfortable(seed = 1, maxFlowers = 256): Meadow {
   return meadow;
 }
 
-test("ADR-0038 D3 no tap plants a shrub or a tree: what she plants is a flower", () => {
+test("what plant() sows, unless told another kind, is a flower", () => {
   const meadow = comfortable(4);
   for (let k = 0; k < 20; k += 1) assert.equal(meadow.flowerKind[meadow.plant(1.5 + k, 1.5)], FLOWER);
 });

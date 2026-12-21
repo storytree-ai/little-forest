@@ -1,10 +1,11 @@
 // Whole-forest weather as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and
 // plays it through Chrome's touch input. It shoots the forest under a clear sky with the weather controls in the
 // top-left corner; taps rain there and shoots the rain falling, then moves the meadow on a spell
-// (window.littleForest.advance) and reads the water risen in every corner of the forest in sight, not one spot; taps sun
-// and does the same for the sun's warmth and drying; taps the forest under rain and sees a seed planted, the controls
-// never planting; and keeps the rain up spell after spell until the forest floods, then leaves it to soak away. It
-// checks the pictures against the clear sky's, quarter by quarter of the screen: rain and sun change every quarter.
+// (window.littleForest.advance) and reads the water risen in every corner of the forest in sight, not one spot; taps
+// sun and does the same for the sun's warmth and drying; with green chosen, taps the forest under rain and sees the
+// ground greened, the weather controls never greening (no tap plants anything: ADR-0039); and keeps the rain up spell
+// after spell until the forest floods, then leaves it to soak away. It checks the pictures against the clear sky's,
+// quarter by quarter of the screen: rain and sun change every quarter.
 //
 //   node packages/tablet/seen-weather.ts [out dir] [chrome path]
 //
@@ -51,12 +52,12 @@ async function tap(at: Point, settle = 2200): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-// Her taps plant once plant is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
-await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, 300);
-// A tap on the forest sends the spirit to run there and kneel to plant, and only her newest tap acts. The spirit moves
-// by the drawing's frames, at most a tenth of a second each: on a slow headless frame rate that takes longer than her
-// eye would see, so wait until it has done what she sent it to before the next tap.
+// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with walk chosen only walks.
+const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
+await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, 300);
+// A tap on the forest sends the spirit to run there and kneel to green the ground, and only her newest tap acts. The
+// spirit moves by the drawing's frames, at most a tenth of a second each: on a slow headless frame rate that takes
+// longer than her eye would see, so wait until it has done what she sent it to before the next tap.
 async function tapForest(at: Point): Promise<void> {
   await tap(at, 300);
   await page.waitForFunction(() => {
@@ -134,17 +135,19 @@ after = await water();
 check(cells.every((cell) => after[cell]! < before[cell]! - SPELL_WATER * 0.5), `a spell of sun dries the forest everywhere in sight (${cells.map((c) => `${before[c]!.toFixed(2)}→${after[c]!.toFixed(2)}`).join(", ")})`);
 await page.waitForTimeout(1200);
 
-// A tap on the forest still plants, rain or no rain; the controls never plant.
+// A tap on the forest still greens, rain or no rain, and plants nothing; the weather controls never green.
+const greened = () => game<number>("g.meadow.greened");
 const flowers = () => game<number>("g.meadow.flowerCount");
-const planted = await flowers();
+const [greenedBefore, flowersBefore] = [await greened(), await flowers()];
 await tap(rainButton!, 400);
 await tap(sunButton!, 400);
 await tap(rainButton!, 400);
-check((await flowers()) === planted, "taps on the controls plant nothing");
+check((await greened()) === greenedBefore, "taps on the weather controls green nothing");
 await tapForest({ x: 600, y: 520 });
 await tapForest({ x: 760, y: 470 });
-check((await flowers()) === planted + 2, `a tap on the forest, in the rain, still plants (${planted} to ${await flowers()})`);
-await shot("planting-in-rain");
+check((await greened()) === greenedBefore + 2, `a tap on the forest, in the rain, still greens (${greenedBefore} to ${await greened()})`);
+check((await flowers()) === flowersBefore, `and plants nothing (${flowersBefore} plants, ${await flowers()} after)`);
+await shot("greening-in-rain");
 
 // Rain kept up spell after spell floods the forest; left alone, it soaks away again, slowly.
 const puddles = () => game<number>("Array.from(g.meadow.puddle).filter((p) => p === 1).length");

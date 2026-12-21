@@ -2,8 +2,9 @@
 // at 1280x800 on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
 // fresh forest, mostly dirt; digs a hole on dirt from the dig picture, rains from the rain picture till it holds water,
 // and greens three spots beside it from the green picture, shooting before and after the green has had three minutes
-// to spread there; runs on until the lush green has grown long grass and small bushes by itself, then longer until a
-// tree; and, with the flowers picture chosen, taps dirt (the spirit only walks there) and then green (a flower goes in).
+// to spread there; runs on until the lush green has grown long grass and small bushes and opened flowers by itself,
+// then longer until a tree; and checks there is no flowers picture on the panel (no tap plants anything: ADR-0039), the
+// flowers near her green having opened by themselves.
 //
 //   node packages/tablet/seen-green.ts [out dir] [chrome path]
 //
@@ -171,7 +172,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const early = await kinds();
   const count = (list: number[], kind: number) => list.filter((each) => each === kind).length;
   check(count(early, LONG_GRASS) + count(early, SHRUB) > 0 && count(early, TREE) === 0, `long grass (${count(early, LONG_GRASS)}) and small bushes (${count(early, SHRUB)}) come up by themselves, and no tree yet${name}`);
-  check(count(early, FLOWER) === 0, `and no flower: flowers are hers to plant${name}`);
+  check(count(early, FLOWER) > 0, `and flowers open by themselves in the lush green (${count(early, FLOWER)})${name}`);
   await shoot("4-lush");
   // Close on what came up by itself in sight: long grass and a bush.
   for (const [kind, what] of [[LONG_GRASS, "long-grass"], [SHRUB, "bush"]] as const) {
@@ -191,31 +192,17 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check(count(later, TREE) > 0 && seconds > TREE_AFTER, `a tree, only after much longer (${count(later, TREE)} at ${Math.round(seconds / 60)} minutes, among ${count(later, LONG_GRASS)} long grass and ${count(later, SHRUB)} bushes)${name}`);
   await shoot("5-tree");
 
-  // 5. Flowers: on dirt she only walks there; on green, a flower goes in.
-  await tap(middleOf("flowers"));
-  await page.waitForTimeout(300);
-  check((await game<string>("g.play.action")) === "flowers", `the flowers picture chooses flowers${name}`);
-  const now = await ground();
-  const plants = await kinds();
-  const onDirt = spots.find(([x, y]) => inSight(x, y) && clear(x, y, 2) && groundAt(now, x, y) <= DIRT_GROUND + 0.02 && Math.hypot(x - px, y - py) < 12);
-  check(onDirt !== undefined, `dirt in sight to tap${name}`);
-  if (onDirt !== undefined) {
-    await tap(screen(...onDirt));
-    await page.waitForTimeout(300);
-    await settled();
-    const at = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
-    check((await game<number>("g.meadow.flowerCount")) === plants.length && Math.hypot(at.x - onDirt[0], at.y - onDirt[1]) < 0.6, `a flower tap on dirt plants nothing: she only walks there${name}`);
-    await shoot("6-flower-on-dirt");
-  }
-  const onGreen = spots.find(([x, y]) => inSight(x, y) && clear(x, y, 2) && groundAt(now, x, y) === 1 && Math.hypot(x - px, y - py) > 2 && Math.hypot(x - px, y - py) < 6);
-  check(onGreen !== undefined, `green in sight to tap${name}`);
-  if (onGreen !== undefined) {
-    await tap(screen(...onGreen));
-    await page.waitForTimeout(400);
-    await settled();
-    const after = await kinds();
-    check(after.length === plants.length + 1 && after.at(-1) === FLOWER, `a flower tap on green plants a flower${name}`);
-    await shoot("7-flower-on-green");
+  // 5. No flowers picture on the panel: the flowers by her green opened by themselves, none planted by a tap.
+  const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
+  check(actions.join(" ") === "walk green dig", `the panel holds walk, green and dig, and no flowers picture (${actions.join(", ")})${name}`);
+  const flowers = await game<(Point & { sown: number })[]>(`Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], sown: g.meadow.flowerSown[k] }))`);
+  const byHer = flowers.filter(({ x, y }) => Math.hypot(x - px, y - py) < 7);
+  check(byHer.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers opened by themselves by her green (${byHer.length} within 7 cells of the hole), none of them planted${name}`);
+  const shown = byHer.find(({ x, y }) => inSight(x, y));
+  if (shown !== undefined) {
+    const middle = screen(shown.x, shown.y);
+    const clip = { x: Math.round(Math.min(WIDTH - 320, Math.max(0, middle.x - 160))), y: Math.round(Math.min(HEIGHT - 240, Math.max(0, middle.y - 150))), width: 320, height: 240 };
+    await page.screenshot({ path: path.join(out, `green-6-flowers-close${name}.png`), clip });
   }
   await page.close();
 }

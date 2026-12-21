@@ -3,9 +3,10 @@
 // right-hand action panel with walk lit at the start; taps free ground with nothing chosen and checks the spirit only
 // walked there (nothing planted, nothing greened, no hole); taps the green picture and checks it is lit; taps dirt and
 // holds the clock at each frame of her planting gesture in turn (kneeling down, digging, scooping, patting) for close
-// pictures, and the ground there greens with no plant; taps the flowers picture and her green, and a flower goes in (the
-// sprout), and taps her green again to show flowers stays chosen; and last taps the dig picture and dirt, and a small
-// hole is dug there.
+// pictures, and the ground there greens with no plant; checks there is no flowers picture on the panel (no tap plants
+// anything: ADR-0039) and moves the clock on (window.littleForest.advance) until her green, grown lush, flowers by
+// itself; taps her green again to show green stays chosen; and last taps the dig picture and dirt, and a small hole is
+// dug there.
 //
 //   node packages/tablet/seen-actions.ts [out dir] [chrome path]
 //
@@ -26,7 +27,8 @@ import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { plantingPose } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { DIRT_GROUND, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { TICK_HZ } from "@little-forest/meadow/clock";
+import { DIRT_GROUND, FLOWER, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -54,6 +56,7 @@ type Game = {
   meadow: import("@little-forest/meadow/meadow").Meadow;
   spirit: import("@little-forest/hands/spirit").Spirit;
   play: import("@little-forest/hands/play").Play;
+  advance(ticks: number): void;
   freeze(held: boolean): void;
 };
 
@@ -199,39 +202,46 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   frames.push({ picture: await page.screenshot({ clip: box(screen(greenAt!.x, greenAt!.y, 0.3), 200, 160) }), said: "green" });
   await page.screenshot({ path: path.join(out, `actions-5-greened${name}.jpg`), quality: 85 });
 
-  // 4. Flowers chosen, and a tap on her green: a flower goes in.
-  await tap(middleOf("flowers"));
-  await page.waitForTimeout(400);
-  check((await game<string>("g.play.action")) === "flowers", `the flowers picture chooses flowers${name}`);
-  check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=flowers]")?.dataset.chosen)) === "true", `and it is lit${name}`);
-  await page.screenshot({ path: path.join(out, `actions-panel-flowers${name}.png`), clip: panelBox });
-  await tap(screen(greenAt!.x, greenAt!.y));
-  await page.waitForTimeout(500);
-  await settled();
-  await page.waitForTimeout(300);
-  check((await game<number>("g.meadow.flowerCount")) === 1, `a flower tap on her green plants a flower${name}`);
-  const sprout = await game<Point>("({ x: g.meadow.flowerX[0], y: g.meadow.flowerY[0] })");
-  frames.push({ picture: await page.screenshot({ clip: box(screen(sprout.x, sprout.y, 0.3), 200, 160) }), said: "the sprout" });
-  await page.screenshot({ path: path.join(out, `actions-6-planted${name}.jpg`), quality: 85 });
+  // 4. No flowers picture on the panel: her green, grown lush, flowers by itself as the clock moves on.
+  const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
+  check(actions.join(" ") === "walk green dig", `the panel holds walk, green and dig, and no flowers picture (${actions.join(", ")})${name}`);
+  const flowerNear = (x: number, y: number) =>
+    game<Point | null>(`(() => {
+      const m = g.meadow;
+      for (let k = 0; k < m.flowerCount; k += 1) if (m.flowerKind[k] === ${FLOWER} && Math.hypot(m.flowerX[k] - ${x}, m.flowerY[k] - ${y}) < 2.5) return { x: m.flowerX[k], y: m.flowerY[k] };
+      return null;
+    })()`);
+  let flowered = await flowerNear(greenAt!.x, greenAt!.y);
+  for (let minutes = 0; minutes < 6 && flowered === null; minutes += 1) {
+    await game(`g.advance(${60 * TICK_HZ})`);
+    flowered = await flowerNear(greenAt!.x, greenAt!.y);
+  }
+  await page.waitForTimeout(600);
+  const seconds = await game<number>(`g.meadow.ticks / ${TICK_HZ}`);
+  check(flowered !== null, `her green, grown lush, flowers by itself (${Math.round(seconds)} s on the clock)${name}`);
+  if (flowered !== null) frames.push({ picture: await page.screenshot({ clip: box(screen(flowered.x, flowered.y, 0.3), 200, 160) }), said: "flowered" });
+  await page.screenshot({ path: path.join(out, `actions-6-flowered${name}.jpg`), quality: 85 });
   pictures[`frames${name}`] = await strip(frames);
 
-  // Flowers stays chosen: another tap on her green plants again.
+  // Green stays chosen: another tap greens again.
+  const greenings = await game<number>("g.meadow.greened");
   await tap(screen(greenAt!.x + 1.1, greenAt!.y));
   await page.waitForTimeout(500);
   await settled();
   await page.waitForTimeout(300);
-  check((await game<number>("g.meadow.flowerCount")) === 2 && (await game<string>("g.play.action")) === "flowers", `flowers stays chosen: the next tap on green plants again${name}`);
+  check((await game<number>("g.meadow.greened")) === greenings + 1 && (await game<string>("g.play.action")) === "green", `green stays chosen: the next tap greens again${name}`);
 
   // 5. Dig chosen, and a tap on dirt: she digs a small hole there.
   await tap(middleOf("dig"));
   await page.waitForTimeout(400);
   check((await game<string>("g.play.action")) === "dig", `the dig picture chooses dig${name}`);
   await page.screenshot({ path: path.join(out, `actions-panel-dig${name}.png`), clip: panelBox });
+  const plants = await game<number>("g.meadow.flowerCount");
   await tap(screen(digAt!.x, digAt!.y));
   await page.waitForTimeout(500);
   await settled();
   await page.waitForTimeout(300);
-  check((await game<number>("g.meadow.holes.length")) === 1 && (await game<number>("g.meadow.flowerCount")) === 2, `a dig tap on dirt digs a small hole, and plants nothing${name}`);
+  check((await game<number>("g.meadow.holes.length")) === 1 && (await game<number>("g.meadow.flowerCount")) === plants, `a dig tap on dirt digs a small hole, and plants nothing${name}`);
   await page.screenshot({ path: path.join(out, `actions-7-dug${name}.jpg`), quality: 85 });
   await page.close();
 }
