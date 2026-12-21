@@ -92,7 +92,7 @@ async function settledRun(land: "" | "dry" = ""): Promise<void> {
     const { min, max } = meadow.glade;
     for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) meadow.green(x, y);
     for (let k = 0; k < 8; k += 1) meadow.plant(min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3, 0 /* a flower */);
-    if (watered && meadow.digHole(min + 3.5, max - 2.5)) meadow.rain(min + 3.5, max - 2.5);
+    if (watered && meadow.lower(min + 3.5, max - 2.5) && meadow.lower(min + 3.5, max - 2.5)) meadow.rain(min + 3.5, max - 2.5);
   }, land === "");
   const wobbled = await advance(1800);
   check(!wobbled, "the forest never read wobbling while it grew and the animals came");

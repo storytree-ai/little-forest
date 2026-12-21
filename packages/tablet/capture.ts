@@ -306,7 +306,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     // the forest's edge once the meadow is lush, and graze.
     await game(page, (g) => {
       const at = g.meadow.glade.min + 2.5;
-      if (g.meadow.digHole(at, at)) g.meadow.rain(at, at);
+      if (g.meadow.lower(at, at) && g.meadow.lower(at, at)) g.meadow.rain(at, at);
     });
     await step(1500, "rabbit");
     await step(15, "");
@@ -338,7 +338,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       const forest = createForest(7, sizes);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
       const at = forest.meadow.glade.min + 2.5;
-      if (forest.meadow.digHole(at, at)) forest.meadow.rain(at, at);
+      if (forest.meadow.lower(at, at) && forest.meadow.lower(at, at)) forest.meadow.rain(at, at);
       for (let t = 0; t < settled.ticks; t += 1) forest.tick();
       return forest;
     };
