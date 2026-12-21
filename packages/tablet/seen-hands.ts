@@ -1,9 +1,10 @@
 // Her hands as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, screenshots it,
 // plays a scripted run of touches through Chrome's touch input (a tap, a held tap, a double tap, a drag, a touch on
-// the bottom strip, a second finger while one is down, a tap on something planted, a last tap), screenshots it again,
-// and checks the pictures against the meadow's plant list and the spirit in the game's own state: every touch that
-// should plant did, once, in the cell she touched, and nothing else did; every planted cell shows a seedling; the
-// spirit stands at the last tap.
+// the bottom strip, a second finger while one is down, a last tap) with green chosen, screenshots it again, and checks
+// the pictures against the meadow's count of her greenings and where the spirit stood for each in the game's own
+// state: every touch that should green did, once, in the cell she touched, and nothing else did; every greened cell
+// shows the ground changed; the spirit stands at the last tap. No tap plants anything (ADR-0039), so green is the
+// action her touches are checked by.
 //
 //   node packages/tablet/seen-hands.ts [out dir] [chrome path]
 //
@@ -63,15 +64,33 @@ const B = { x: 860, y: 360 };
 const C = { x: 600, y: 520 };
 const D = { x: 980, y: 360 };
 const E = { x: 700, y: 190 };
-// Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
-const plantButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "flowers")!;
-await tap({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 }, { settle: 300 });
+// Green chosen first on the right-hand panel: a tap with walk chosen only walks (ADR-0038 D2).
+const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
+await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, { settle: 300 });
+// After each touch, how many times she has greened and where the spirit stands: it stays where it greened.
+const read = () =>
+  page.evaluate(() => {
+    const { meadow, spirit } = (window as unknown as { littleForest: { meadow: { greened: number }; spirit: { x: number; y: number } } }).littleForest;
+    return { greened: meadow.greened, spirit: { x: spirit.x, y: spirit.y } };
+  });
+const greenings: Point[] = [];
+let greenedSoFar = (await read()).greened;
+async function note(): Promise<void> {
+  const now = await read();
+  for (let k = greenedSoFar; k < now.greened; k += 1) greenings.push(now.spirit);
+  greenedSoFar = now.greened;
+}
 await tap(A);
+await note();
 await tap(B, { hold: 2000 });
+await note();
 await tap(C, { settle: 120 });
 await tap({ x: C.x + 4, y: C.y + 3 });
+await note();
 await tap({ x: 260, y: 560 }, { to: { x: 420, y: 580 } });
+await note();
 await tap({ x: 640, y: HEIGHT - 20 });
+await note();
 await touches("touchStart", [{ id: 1, ...D }]);
 await touches("touchStart", [{ id: 1, ...D }, { id: 2, x: 200, y: 200 }]);
 await page.waitForTimeout(60);
@@ -79,15 +98,13 @@ await touches("touchEnd", [{ id: 1, ...D }]);
 await page.waitForTimeout(60);
 await touches("touchEnd", []);
 await page.waitForTimeout(2200);
-const plantedBeforeA = await page.evaluate(() => (window as unknown as { littleForest: { meadow: { flowerCount: number } } }).littleForest.meadow.flowerCount);
-await tap({ x: A.x + 20, y: A.y - 15 });
+await note();
+const greenedBeforeE = greenings.length;
 await tap(E);
+await note();
 await page.waitForTimeout(500);
 const after = await page.screenshot();
-const state = await page.evaluate(() => {
-  const { meadow, spirit } = (window as unknown as { littleForest: { meadow: { flowerCount: number; flowerX: Float32Array; flowerY: Float32Array }; spirit: { x: number; y: number } } }).littleForest;
-  return { flowers: Array.from({ length: meadow.flowerCount }, (_, k) => ({ x: meadow.flowerX[k]!, y: meadow.flowerY[k]! })), spirit: { x: spirit.x, y: spirit.y } };
-});
+const state = await read();
 
 const decode = (png: Buffer) =>
   page.evaluate(async (data) => {
@@ -132,13 +149,13 @@ const check = (ok: boolean, said: string) => {
   if (!ok) failures.push(said);
 };
 const expected = [A, B, C, D, E].map(ground);
-check(plantedBeforeA === 4, `the tap, the held tap, the double tap (once) and the first of two fingers planted 4; the drag, the bottom strip and the second finger nothing (${plantedBeforeA})`);
-check(state.flowers.length === 5, `the tap on what she planted planted nothing over it, and the last tap planted: 5 in all (${state.flowers.length})`);
-state.flowers.forEach((flower, k) => {
+check(greenedBeforeE === 4, `the tap, the held tap, the double tap (once) and the first of two fingers greened 4 times; the drag, the bottom strip and the second finger not at all (${greenedBeforeE})`);
+check(state.greened === 5 && greenings.length === 5, `the last tap greened: 5 in all (${state.greened})`);
+greenings.forEach((spot, k) => {
   const want = expected[k];
-  check(want !== undefined && Math.floor(flower.x) === Math.floor(want.x) && Math.floor(flower.y) === Math.floor(want.y), `plant ${k + 1} is in the cell its touch landed in (${flower.x.toFixed(2)}, ${flower.y.toFixed(2)})`);
-  const shown = around(screen(flower.x, flower.y, 0.15), 10, changed);
-  check(shown >= 25, `plant ${k + 1}'s cell shows a seedling (${shown} pixels changed there)`);
+  check(want !== undefined && Math.floor(spot.x) === Math.floor(want.x) && Math.floor(spot.y) === Math.floor(want.y), `greening ${k + 1} is in the cell its touch landed in (${spot.x.toFixed(2)}, ${spot.y.toFixed(2)})`);
+  const shown = around(screen(spot.x, spot.y), 10, changed);
+  check(shown >= 25, `greening ${k + 1}'s cell shows the ground changed (${shown} pixels changed there)`);
 });
 const last = expected[4]!;
 check(Math.hypot(state.spirit.x - last.x, state.spirit.y - last.y) < 0.01, `the spirit's position is the last tap's (${state.spirit.x.toFixed(2)}, ${state.spirit.y.toFixed(2)})`);

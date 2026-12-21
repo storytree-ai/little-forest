@@ -55,7 +55,10 @@ test("1.1 the app module builds a scene with the natural ground under the fixed 
   assert.equal(stage.field.image.height, GROUND_CELLS);
   // Her patch is a section of a wider forest (ADR-0032 D1): no stone sides frame it as a garden.
   assert.equal("sides" in stage, false, "no stone sides");
-  assert.deepEqual(stage.scene.children.filter((child) => child instanceof Mesh), [stage.ground], "the ground is the only mesh the stage draws");
+  // The ground, the standing water over it and the stream are the only meshes the stage draws. (Compared by identity:
+  // a deep comparison of three.js meshes walks their whole geometry.)
+  const meshes = stage.scene.children.filter((child) => child instanceof Mesh);
+  assert.ok(meshes.length === 3 && [stage.ground, stage.water, stage.stream].every((mesh) => meshes.includes(mesh)), "the ground, the water and the stream are the only meshes the stage draws");
 });
 
 test("1.2 the camera is orthographic at about 50 degrees elevation and a fixed azimuth", () => {
@@ -308,7 +311,7 @@ test("ADR-0039 the land is drawn at its own heights: a dug hole reads as a hole,
   const position = () => stage.ground.geometry.getAttribute("position");
   const dug = () => stage.ground.geometry.getAttribute("dug");
   stage.shapeLand(meadow);
-  for (const [x, y] of [[20.5, 26.5], [30, 18], [24, 24]] as const) {
+  for (const [x, y] of [[26, 21], [30, 18], [24, 24]] as const) {
     assert.ok(Math.abs(position().getY(vertexAt(x, y)) - meadow.heightAt(x, y)) < 1e-4, `the ground stands at the land's height at ${x}, ${y}`);
   }
   // A new forest opens on other heights, and the ground is drawn on them.

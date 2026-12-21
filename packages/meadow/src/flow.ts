@@ -44,17 +44,25 @@ export function createFlow(size: number): Flow {
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
-        depth[cell] = depth[cell]! + rain * FLOW_STEP;
-        const here = height[cell]! + depth[cell]!;
-        left[cell] = x > 0 ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
-        right[cell] = x < size - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;
-        up[cell] = y > 0 ? Math.max(0, FRICTION * up[cell]! + pull * (here - height[cell - size]! - depth[cell - size]!)) : 0;
-        down[cell] = y < size - 1 ? Math.max(0, FRICTION * down[cell]! + pull * (here - height[cell + size]! - depth[cell + size]!)) : 0;
-        const out = (left[cell]! + right[cell]! + up[cell]! + down[cell]!) * FLOW_STEP;
-        if (out > depth[cell]!) {
-          const share = depth[cell]! / out;
-          [left[cell], right[cell], up[cell], down[cell]] = [left[cell]! * share, right[cell]! * share, up[cell]! * share, down[cell]! * share];
+        const water = depth[cell]! + rain * FLOW_STEP;
+        depth[cell] = water;
+        const here = height[cell]! + water;
+        let l = x > 0 ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
+        let r = x < size - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;
+        let u = y > 0 ? Math.max(0, FRICTION * up[cell]! + pull * (here - height[cell - size]! - depth[cell - size]!)) : 0;
+        let d = y < size - 1 ? Math.max(0, FRICTION * down[cell]! + pull * (here - height[cell + size]! - depth[cell + size]!)) : 0;
+        const out = (l + r + u + d) * FLOW_STEP;
+        if (out > water) {
+          const share = water / out;
+          l *= share;
+          r *= share;
+          u *= share;
+          d *= share;
         }
+        left[cell] = l;
+        right[cell] = r;
+        up[cell] = u;
+        down[cell] = d;
       }
     }
     const dried = drying * FLOW_STEP;

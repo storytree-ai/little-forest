@@ -6,9 +6,9 @@
 // mostly dirt, with the thin stream flowing in from one edge; a tap with nothing chosen, and the spirit only walks
 // there; green chosen on the right-hand panel, and three taps on dirt by the stream, each with her planting gesture;
 // dig chosen, a very small hole on open ground, and rain from the top-left filling it and the low ground; the green
-// spreading by the water; the lush green growing long grass and small bushes by itself; flowers chosen, a tap on green
-// planting a flower; the rabbits, counted as they come; a long dry spell, the water drying very slowly; and a tree, at
-// last, among what the green grew.
+// spreading by the water; the lush green growing long grass and small bushes by itself; no flowers picture on the
+// panel, and flowers opening by themselves in the lush green (no tap plants anything: ADR-0039); the rabbits, counted
+// as they come; a long dry spell, the water drying very slowly; and a tree, at last, among what the green grew.
 //
 //   node packages/tablet/capture-round-three.ts [out dir] [chrome path] [--profiles desktop,tablet]
 //
@@ -249,7 +249,7 @@ async function session(profile: Profile): Promise<void> {
   await shot("spread-3min");
   await advance(3 * MINUTE, `return g.meadow.flowerKind.slice(0, g.meadow.flowerCount).some((k) => k === ${SHRUB});`);
   const lush = await kinds();
-  check(count(lush, LONG_GRASS) + count(lush, SHRUB) > 0 && count(lush, TREE) === 0 && count(lush, FLOWER) === 0, `the lush green grows long grass (${count(lush, LONG_GRASS)}) and small bushes (${count(lush, SHRUB)}) by itself, no tree or flower yet`);
+  check(count(lush, LONG_GRASS) + count(lush, SHRUB) > 0 && count(lush, TREE) === 0, `the lush green grows long grass (${count(lush, LONG_GRASS)}) and small bushes (${count(lush, SHRUB)}) by itself, no tree yet (${count(lush, FLOWER)} flowers)`);
   await advance(30 * TICK_HZ);
   await shot("lush");
 
@@ -271,20 +271,15 @@ async function session(profile: Profile): Promise<void> {
     await game("g.showRabbits(true)");
   }
 
-  // 3. Flowers chosen: a tap on green plants a flower.
-  await tap(middleOf("flowers"), 400, false);
-  const now = await ground();
-  const growing = await game<Point[]>("return Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k] }))");
-  const onGreen = spots.filter((p) => now[cellOf(p)]! >= GREEN_GROUND && from(end)(p) > 2 && growing.every((q) => from(q)(p) > 1.2)).sort((a, b) => from(end)(a) - from(end)(b))[0];
-  check(onGreen !== undefined, "green in sight to plant a flower on");
-  if (onGreen !== undefined) {
-    const before = (await kinds()).length;
-    await tap(screen(onGreen.x, onGreen.y));
-    const after = await kinds();
-    check(after.length === before + 1 && after.at(-1) === FLOWER, "a flower tap on green plants a flower");
-  }
+  // 3. No flowers picture on the panel: flowers open by themselves in the lush green, none planted by a tap.
+  const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
+  check(actions.join(" ") === "walk green dig", `the panel holds walk, green and dig, and no flowers picture (${actions.join(", ")})`);
   await advance(40 * TICK_HZ);
-  await shot("flower-on-green");
+  const flowers = await game<(Point & { sown: number })[]>(`return Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], sown: g.meadow.flowerSown[k] }))`);
+  check(flowers.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers open by themselves in the lush green (${flowers.length}), none of them planted`);
+  await shot("flowers-on-green");
+  const seenFlower = flowers.filter((p) => inSight(p)).sort((a, b) => from(end)(a) - from(end)(b))[0];
+  if (seenFlower !== undefined) await shot("flowers-on-green-close", screen(seenFlower.x, seenFlower.y));
 
   // 4. The rabbits, so far: one can come early.
   console.log(`  [${profile.name}] rabbits so far (the count, the second it came): ${JSON.stringify(rabbitsCame.map(([c, t]) => [c, Math.round(t / TICK_HZ)]))}`);

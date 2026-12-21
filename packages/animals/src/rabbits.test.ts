@@ -87,7 +87,7 @@ function watchLeaving(rabbits: Rabbits): (gone: (id: number, x: number, y: numbe
 // whatever the rabbits eat.
 function run(meadow: Meadow, rabbits: Rabbits, ticks: number, watch: (tick: number) => void = () => {}, hold?: number): void {
   for (let tick = 0; tick < ticks; tick += 1) {
-    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const [x, y] of holesOf.get(meadow) ?? []) meadow.rain(x, y);
+    if (tick > 0 && tick % (2 * MINUTE) === 0) for (const [x, y] of holesOf.get(meadow) ?? []) if (meadow.open[Math.floor(y) * meadow.size + Math.floor(x)] === 0) meadow.rain(x, y);
     meadow.tick();
     if (hold !== undefined) holdGrass(meadow, hold);
     rabbits.tick();

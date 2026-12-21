@@ -95,4 +95,4 @@ export const POOL_DRYING = 1 / 10000;
 export const STREAM_CARRIES = 0.02;
 export const SUN_DRYING = 3;
 export const POOL_CELL = 0.55;
-export const RAIN_POUR = 0.15;
+export const RAIN_POUR = 0.05;

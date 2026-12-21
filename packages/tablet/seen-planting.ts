@@ -1,10 +1,12 @@
-// Planting as seen (ADR-0032 D3): builds the game, opens it at 1280x800 on a fixed seed with the meadow held still,
-// and plays it through Chrome's touch input. It taps free, comfortable ground near the middle of the screen and shoots
-// the spirit running there, kneeling to plant, and the first sprout in its mound; then taps on beside it until the
-// meadow's random choice has brought up a flower, a shrub and a sapling. Then it moves the meadow on, a few seconds at
-// a time (window.littleForest.advance), and shoots each of the three close up from its first sprout to full size, set
-// in a strip, and the three together, full grown. It checks the meadow (the kinds, their stages in order, each full
-// grown) and the spirit (planting before the seed goes in).
+// Plants growing as seen (ADR-0032 D3): builds the game, opens it at 1280x800 on a fixed seed with the meadow held
+// still, and plays it through Chrome's touch input. No tap plants anything any more (ADR-0038, ADR-0039): flowers open
+// by themselves where her green grows lush, and shrubs and trees come up there too. So with green chosen it taps free,
+// comfortable ground near the middle of the screen and shoots the spirit running there, kneeling at its gesture, and
+// the ground greened; then sows a flower, a shrub and a sapling beside it through the game's own state
+// (g.meadow.plant(x, y, kind)). Then it moves the meadow on, a few seconds at a time (window.littleForest.advance), and
+// shoots each of the three close up from its first sprout to full size, set in a strip, and the three together, full
+// grown. It checks the meadow (the kinds, their stages in order, each full grown) and the spirit (the gesture before
+// the ground greens).
 //
 //   node packages/tablet/seen-planting.ts [out dir] [chrome path]
 //
@@ -23,7 +25,7 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, FLOWER_SUN_BAND, FLOWER_WATER_BAND, GROWTH_SECONDS, MEADOW_SIZE, TREE } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, FLOWER_SUN_BAND, FLOWER_WATER_BAND, GROWTH_SECONDS, MEADOW_SIZE, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -84,7 +86,7 @@ const corner = Math.max(...tray.filter((button) => button.y === 0).map((button) 
 const panel = Math.min(...tray.filter((button) => button.y > 0).map((button) => button.x));
 
 // The same meadow, here: free ground near the middle of the screen, clear of the forest's still things by a tree's
-// width, its water and sun in the plants' comfortable band, so what she plants grows.
+// width, its water and sun in the plants' comfortable band, so what is sown there grows.
 const meadow = createMeadow({ seed: SEED });
 for (let tick = 0; tick < HELD; tick += 1) meadow.tick();
 const still = [...sceneryPieces(MEADOW_SIZE), EMBLEM_AT];
@@ -107,16 +109,16 @@ check(free.length > 0, `free, comfortable ground near the middle of the screen (
 const chosen: [number, number][] = [];
 for (const spot of free) if (chosen.every(([x, y]) => Math.hypot(x - spot[0], y - spot[1]) >= 3)) chosen.push(spot);
 
-// Her first tap, a few cells from where the spirit stands at the meadow's middle: shoot it on its way, then kneeling
-// to plant, then the sprout in its mound.
+// Her tap, a few cells from where the spirit stands at the meadow's middle: shoot it on its way, then kneeling at its
+// gesture, then the ground greened.
 const first = chosen.findIndex(([x, y]) => Math.hypot(x - MEADOW_SIZE / 2, y - MEADOW_SIZE / 2) > 4);
 chosen.unshift(...chosen.splice(first, 1));
 const [fx, fy] = chosen[0]!;
-// Plant chosen first on the right-hand panel: a tap with nothing chosen only walks (ADR-0038 D2).
-const plantButton = tray.find((button) => button.control === "flowers")!;
-await press({ x: plantButton.x + plantButton.width / 2, y: plantButton.y + plantButton.height / 2 });
+// Green chosen first on the right-hand panel: a tap with walk chosen only walks (ADR-0038 D2).
+const greenButton = tray.find((button) => button.control === "green")!;
+await press({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 });
 await page.waitForTimeout(300);
-console.log(`the first tap at (${fx}, ${fy}), on screen (${screen(fx, fy).x.toFixed(0)}, ${screen(fx, fy).y.toFixed(0)})`);
+console.log(`the tap at (${fx}, ${fy}), on screen (${screen(fx, fy).x.toFixed(0)}, ${screen(fx, fy).y.toFixed(0)})`);
 await press(screen(fx, fy));
 await page.waitForTimeout(250);
 await page.screenshot({ path: path.join(out, "planting-1-running.png") });
@@ -132,36 +134,28 @@ await page.waitForFunction(
   { timeout: 5000 },
 );
 await page.waitForTimeout(300);
-check((await game<number>("g.meadow.flowerCount")) === 0, `the spirit kneels to plant (${(await game<number>("g.spirit.planting")).toFixed(2)} through), and nothing is in the ground yet`);
+check((await game<number>("g.meadow.greened")) === 0, `the spirit kneels at its gesture (${(await game<number>("g.spirit.planting")).toFixed(2)} through), and the ground is not greened yet`);
 await page.screenshot({ path: path.join(out, "planting-2-kneeling.png") });
 await page.screenshot({ path: path.join(out, "planting-2-kneeling-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
 await game("g.freeze(false)");
-await page.waitForFunction(() => (window as unknown as { littleForest: Game }).littleForest.meadow.flowerCount === 1, null, { timeout: 5000 });
-check((await game<number>("g.spirit.planting")) === -1, "the gesture over, the seed is in");
+await page.waitForFunction(() => (window as unknown as { littleForest: Game }).littleForest.meadow.greened === 1, null, { timeout: 5000 });
+check((await game<number>("g.spirit.planting")) === -1 && (await game<number>("g.meadow.flowerCount")) === 0, "the gesture over, the ground is greened, and nothing is planted");
 await page.waitForTimeout(300);
 await page.screenshot({ path: path.join(out, "planting-3-sprout.png") });
 await page.screenshot({ path: path.join(out, "planting-3-sprout-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
 
-// Taps on beside it until the random choice has brought up each kind.
-const plants: number[] = [];
+// A flower, a shrub and a sapling sown on the spots from her tap on, through the game's own state.
 const kinds = new Map<number, number>();
-let tapped = 0;
-for (const [x, y] of chosen) {
-  if (tapped > 0) {
-    await press(screen(x, y));
-    await page.waitForFunction((n) => (window as unknown as { littleForest: Game }).littleForest.meadow.flowerCount === n, tapped + 1, { timeout: 6000 });
-  }
-  const kind = await game<number>(`g.meadow.flowerKind[${tapped}]`);
-  if (!kinds.has(kind)) kinds.set(kind, tapped);
-  plants.push(tapped);
-  tapped += 1;
-  if (kinds.size === 3 || tapped >= 12) break;
+for (const [k, kind] of [FLOWER, SHRUB, TREE].entries()) {
+  const [x, y] = chosen[k] ?? [0, 0];
+  const plant = await game<number>(`g.meadow.plant(${x}, ${y}, ${kind})`);
+  if (plant >= 0 && (await game<number>(`g.meadow.flowerKind[${plant}]`)) === kind) kinds.set(kind, plant);
 }
 const all = await game<number[]>(`Array.from(g.meadow.flowerKind.slice(0, g.meadow.flowerCount))`);
-console.log(`she tapped ${tapped} times: ${all.map((kind) => NAMES[kind]).join(", ")}`);
-check(kinds.size === 3, "her taps brought up a flower, a shrub and a sapling, at random");
+console.log(`sown: ${all.map((kind) => NAMES[kind]).join(", ")}`);
+check(kinds.size === 3, "a flower, a shrub and a sapling sown");
 
-// The spirit steps off the last she planted, so it does not stand in front of it (the pictures' doing, not hers).
+// The spirit steps off where she greened, so it does not stand in front of the flower (the pictures' doing, not hers).
 await page.evaluate(() => {
   const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
   spirit.goTo(spirit.x + 1.5, spirit.y + 2, () => {});
@@ -195,7 +189,7 @@ for (const [kind, seen] of stages) {
 await page.screenshot({ path: path.join(out, "planting-5-grown.png") });
 for (const [kind, shown] of frames) writeFileSync(path.join(out, `planting-grow-${NAMES[kind]}.png`), await strip(shown, kind === TREE ? 260 : 180));
 
-// Pictures in a row, each with the seconds since it was planted under it, for Mick.
+// Pictures in a row, each with the seconds since it was sown under it, for Mick.
 async function strip(items: { picture: Buffer; said: string }[], height: number): Promise<Buffer> {
   const sheet = await browser.newPage({ viewport: { width: 230 * items.length, height: height + 40 }, deviceScaleFactor: 1 });
   const cells = items.map(({ picture, said }) => `<figure><img src="data:image/png;base64,${picture.toString("base64")}"><figcaption>${said}</figcaption></figure>`).join("");
@@ -208,7 +202,7 @@ async function strip(items: { picture: Buffer; said: string }[], height: number)
 await browser.close();
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
-writeFileSync(path.join(out, "planting-kinds.json"), JSON.stringify({ seed: SEED, tapped, kinds: all.map((kind) => NAMES[kind]) }, null, 2) + "\n");
+writeFileSync(path.join(out, "planting-kinds.json"), JSON.stringify({ seed: SEED, kinds: all.map((kind) => NAMES[kind]) }, null, 2) + "\n");
 if (failures.length > 0) {
   console.log(`${failures.length} check(s) failed`);
   process.exit(1);
