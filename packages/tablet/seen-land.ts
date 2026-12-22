@@ -1,10 +1,9 @@
 // Light water and terrain, as seen (ADR-0038 D5): builds the game and opens it at 1280x800 on a fixed seed with the
 // meadow held still, once in a desktop browser and once tablet-emulated (1.5 device pixel ratio, touch). It shoots the
 // fresh forest, the thin stream flowing in from the left of her screen with green round it; taps the rain control
-// twice and lets the rain fall (window.littleForest.advance), and shoots the rain pooled as thin water in the land's low
-// ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
+// twice and lets the rain fall (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
 // (the stream open water from the start with green round it, pools in view after the rain, fewer pooled cells later
-// but not yet gone, the water a thin part of the land) and the pictures (blue at the stream and at a pool).
+// but not yet gone, the water lower than the land left dry and most of the land dry, ADR-0039) and the pictures (blue at the stream and at a pool).
 //
 //   node packages/tablet/seen-land.ts [out dir] [chrome path]
 //
@@ -130,8 +129,11 @@ async function play(name: string, tablet: boolean): Promise<void> {
   const pools = await poolsInView();
   const pooled = await game<number>("g.meadow.pools.length");
   check(pools.length >= 4, `rain pooled in the low ground in view (${pools.length} pooled cells in view, ${pooled} in all)`);
-  const land = await game<number>(`(() => { const m = g.meadow; let [n, wet] = [0, 0]; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5 - m.size / 2, y = Math.floor(c / m.size) + 0.5 - m.size / 2; if (Math.abs(x) > 21 || Math.abs(y) > 21) continue; n += 1; wet += m.open[c]; } return wet / n; })()`);
-  check(land < 0.08, `the water stays thin (${(land * 100).toFixed(1)}% of the land)`);
+  // The fourth round's water pools and floods (ADR-0039): two taps of rain gather in the low ground, lower on average
+  // than the land left dry, and most of the land stays dry.
+  const [land, wetHeight, dryHeight] = await game<[number, number, number]>(`(() => { const m = g.meadow; let [n, wet, wetSum, drySum] = [0, 0, 0, 0]; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5 - m.size / 2, y = Math.floor(c / m.size) + 0.5 - m.size / 2; if (Math.abs(x) > 21 || Math.abs(y) > 21) continue; n += 1; wet += m.open[c]; if (m.open[c]) wetSum += m.height[c]; else drySum += m.height[c]; } return [wet / n, wetSum / wet, drySum / (n - wet)]; })()`);
+  check(wetHeight < dryHeight, `the water lies in the low ground (its ground ${wetHeight.toFixed(3)} high on average, the dry land's ${dryHeight.toFixed(3)})`);
+  check(land < 0.5, `and most of the land stays dry (${(land * 100).toFixed(1)}% of it under water)`);
   const rained = await shot("2-rain-pooled");
   const pool = pools[0]!;
   check(blue(rained, pool, 5) > blue(fresh, pool, 5) + 0.05, `a pool shows blue where there was ground (${blue(fresh, pool, 5).toFixed(3)} → ${blue(rained, pool, 5).toFixed(3)})`);

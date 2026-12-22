@@ -27,3 +27,9 @@ How it works (`packages/meadow/src/meadow.ts`):
 - **Bushes among them.** Long grass and shrubs keep 2.5 cells from each other as before, but only 1.1 cells
   (`SPROUT_SPACING`) from a flower, so a flowering green still grows its bushes and, later, a tree.
 - **Bees and butterflies** were already drawn by blooms (`packages/animals/src/bees.ts`), so they come to these.
+
+## Run again, 2026-12-22
+
+Mended for the panel as it is now (increment_8b2c732063b6): since increment_5922b2a331de it holds walk, green, dig and
+raise, so the panel check expects those four, still with no flowers picture. All 16 checks passed, 8 at each size. The
+panel pictures above are from before raise came.
