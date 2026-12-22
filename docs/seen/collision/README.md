@@ -36,3 +36,13 @@ How it works:
 
 Burrows are not in the game yet: when the rabbits dig them (increment_e985f9b0dd70), a burrow is a still thing with a
 footprint like any other, and the rabbits go round it.
+
+## Run again, 2026-12-22
+
+Mended for the game as it is now (increment_86b2638a42b9): no tap plants (ADR-0039), so its taps green, and the spirit
+greens standing beside each rock and log, 0.72 to 0.88 cells from its middle, and on a pond's shore, 0.37 cells from
+the water; water comes as holes she digs and rain runs into (ADR-0038 D5), so its ponds are four holes dug in the
+glade through the game's own state and a spell of rain, which pooled 321 cells of water in the low ground. Rabbits now
+come only after many greenings and a minute or more apart, so it greens 24 times more through the game's state and
+runs four minutes: three rabbits came and grazed among it all, and not one ever stood inside a solid thing, and no
+footprint overlapped another. The pictures above are from 2026-12-19; a run now writes a fourth, `collision-busy-4min.png`.

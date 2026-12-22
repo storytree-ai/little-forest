@@ -1,11 +1,12 @@
 // Collision and placement, as seen (Mick's voice note, 2026-12-17: rabbits "running into things and walking through
 // things", flowers "growing in the middle of other items"): builds the game, opens it at 1280x800 on a fixed seed with
 // the meadow held still, and makes a busy forest. Through Chrome's touch input, with green chosen, it taps on rocks,
-// logs and bushes by the glade and on a pond, and the spirit greens standing on the free ground beside each, never in
-// it (no tap plants anything: ADR-0039); then many plants sown all over the glade through the game's own state, and
-// ponds and a river among them, all grown full. It moves the meadow on a tick at a time while the rabbits come in by
-// the gap and graze among it all, checking after every tick that no rabbit stands inside a solid thing, and at the end
-// that no footprint overlaps another. It shoots the busy forest as she sees it, and close.
+// logs and bushes by the glade and on a pond (holes dug and a spell of rain run into them, as water comes since
+// ADR-0038 D5), and the spirit greens standing on the free ground beside each, never in it (no tap plants anything:
+// ADR-0039); then many plants sown all over the glade through the game's own state among the water, all grown full.
+// It moves the meadow on four minutes, a tick at a time, while the rabbits come in by the gap and graze among it all,
+// checking after every tick that no rabbit stands inside a solid thing, and at the end that no footprint overlaps
+// another. It shoots the busy forest as she sees it, and close.
 //
 //   node packages/tablet/seen-collision.ts [out dir] [chrome path]
 //
@@ -23,7 +24,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { glade, MEADOW_SIZE, PLANT_SPREAD } from "@little-forest/meadow/meadow";
+import { glade, MEADOW_SIZE, PLANT_SPREAD, SPELL_SECONDS } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -90,35 +91,40 @@ for (const piece of pieces) {
   check(apart >= footprint(piece).radius, `standing beside the ${piece.kind}, not in it (${apart.toFixed(2)} cells from it)`);
 }
 
-// Ponds and a river in the glade, then a tap on a pond: the spirit greens standing on the shore.
-await game(`
-  const [min, max] = a;
-  g.meadow.makeWater(min + 3, min + 3);
-  g.meadow.makeWater(min + 6.5, min + 4);
-  g.meadow.makeWater(max - 3, max - 3.5);
-`, [min, max]);
-check((await game<number>("return g.meadow.waters.length")) >= 3, "ponds and a river in the glade");
+// Water in the glade, as it comes now (ADR-0038 D5, ADR-0039): holes dug through the game's own state and a spell of
+// rain run down into them and the low ground; then a tap on a pond: the spirit greens standing on its shore.
+const holes = [[min + 3, min + 3], [min + 4, min + 3], [min + 6.5, min + 4], [max - 3, max - 3.5]];
+const dug = await game<number>(`
+  let dug = 0;
+  for (const [x, y] of a) for (let k = 0; k < 3; k += 1) dug += g.meadow.lower(x, y) ? 1 : 0;
+  g.meadow.startWeather("rain");
+  g.advance(${SPELL_SECONDS * TICK_HZ + 2});
+  return dug;
+`, holes);
+const filled = await game<number>("return a.filter(([x, y]) => g.meadow.open[Math.floor(y) * g.meadow.size + Math.floor(x)] === 1).length", holes);
+check(dug === 3 * holes.length && filled === holes.length, `holes dug in the glade and filled by the rain (${dug} digs, ${filled} of ${holes.length} holes holding water, ${await game<number>("return g.meadow.pools.length")} cells of water in all)`);
 {
   const before = await game<number>("return g.meadow.greened");
-  await tap(screen(min + 3, min + 3));
+  await tap(screen(min + 3.5, min + 3.5));
   const shore = await game<number>("return g.meadow.nearestWater(g.spirit.x, g.spirit.y).distance");
   check((await game<number>("return g.meadow.greened")) === before + 1 && shore > 0, `a tap on the pond greened, standing on its shore (${shore.toFixed(2)} cells from the water)`);
 }
 
 // Many plants all over the glade, sown at random through the game's own state, all grown full, and the glade's grass
-// lush so the rabbits come.
+// lush and greened often enough (RABBIT_GREENINGS) that the rabbits come, one a minute or so after another.
 await game(`
   const [min, max] = a;
   let seed = 11;
   const next = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 45; k += 1) g.meadow.plant(min + next() * (max - min), min + next() * (max - min));
+  for (let k = 0; k < 24; k += 1) g.meadow.green(min + next() * (max - min), min + next() * (max - min));
   for (let k = 0; k < g.meadow.flowerCount; k += 1) g.meadow.flowerGrowth[k] = 1;
   g.meadow.water.fill(0.6);
   g.meadow.restWater.fill(0.6);
   g.meadow.ground.fill(1);
   for (let cell = 0; cell < g.meadow.grass.length; cell += 1) g.meadow.grass[cell] = g.meadow.capacity(cell);
 `, [min, max]);
-console.log(`a busy forest: ${await game<number>("return g.meadow.flowerCount")} plants, ${await game<number>("return g.meadow.waters.length")} ponds and rivers`);
+console.log(`a busy forest: ${await game<number>("return g.meadow.flowerCount")} plants, ${await game<number>("return g.meadow.pools.length")} cells of standing water`);
 
 // The meadow moved on a tick at a time; after each, every rabbit is checked against every solid thing.
 const SOLID = `
@@ -142,7 +148,7 @@ const SOLID = `
 `;
 let seen = 0;
 let travelled = 0;
-for (const minutes of [1, 2, 3]) {
+for (const minutes of [1, 2, 3, 4]) {
   const run = await game<{ problems: string[]; rabbits: number; travelled: number }>(SOLID, [PLANT_SPREAD, 60 * TICK_HZ]);
   seen = Math.max(seen, run.rabbits);
   travelled += run.travelled;
