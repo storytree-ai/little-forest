@@ -9,8 +9,8 @@ import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SL
 import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
+import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
+import { BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -202,7 +202,7 @@ test("ADR-0039 D5 a sleepy rabbit with no burrow naps in the open, lying low and
   assert.ok(Math.abs(nose.y) < 0.05, "its head resting, not nibbling or lapping");
 });
 
-test("the burrows are drawn where the meadow holds them, each a hole in a little mound of dug earth", async () => {
+test("the burrows are drawn where the meadow holds them, each a hole in a low bank of dug earth", async () => {
   const { meadow, rabbits } = fourMore();
   const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
   drawn.place(rabbits, 1, 0, meadow.burrows);
@@ -212,6 +212,38 @@ test("the burrows are drawn where the meadow holds them, each a hole in a little
   drawn.burrows.geometry.computeBoundingBox();
   const box = drawn.burrows.geometry.boundingBox!;
   assert.ok(box.max.x - box.min.x <= 2 * BURROW_RADIUS + 0.2 && box.max.x - box.min.x >= 2 * BURROW_RADIUS - 0.1, "its footprint's size");
-  assert.ok(box.max.y < 0.15, "low: nothing a rabbit cannot step over");
+  assert.ok(box.max.y < 0.25, "low: nothing a rabbit cannot hop over");
   assert.ok(drawn.group.children.includes(drawn.burrows));
+});
+
+// Mick, 2026-12-21 (voice.note_b67976f611d0, ADR-0039 D5): "maybe even add topology so it looks like a burrow into a
+// hill." The burrow is an opening in the slope's face, not a mark on flat ground.
+test("ADR-0039 D5 a burrow is an opening dug into the slope, facing down the hill", async () => {
+  const { meadow, rabbits } = fourMore();
+  const facing = async (ground: (x: number, y: number) => number): Promise<Vector3> => {
+    const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48, undefined, ground);
+    drawn.place(rabbits, 1, 0, meadow.burrows);
+    const matrix = new Matrix4();
+    drawn.burrows.getMatrixAt(0, matrix);
+    return new Vector3(1, 0, 0).transformDirection(matrix);
+  };
+  // The hole: the dark of it stands in the burrow's face, its opening out along +x more than up.
+  const geometry = burrowGeometry();
+  const [colours, normals] = [geometry.getAttribute("color"), geometry.getAttribute("normal")];
+  const dark = new Color(BURROW_HOLE);
+  const out = new Vector3();
+  for (let vertex = 0; vertex < colours.count; vertex += 1) {
+    if (Math.abs(colours.getX(vertex) - dark.r) + Math.abs(colours.getY(vertex) - dark.g) + Math.abs(colours.getZ(vertex) - dark.b) < 1e-3) out.add(new Vector3().fromBufferAttribute(normals, vertex));
+  }
+  assert.ok(out.normalize().x > 0.75 && out.x > out.y, `the opening faces out of the slope, not up at the sky (${out.toArray().map((n) => n.toFixed(2))})`);
+  // Downhill toward +x on the land (meadow x): it faces that way, tipped down with the slope.
+  const east = await facing((x) => 0.3 * (40 - x));
+  assert.ok(east.x > 0.9 && east.y < -0.15, `down the hill toward +x (${east.toArray().map((n) => n.toFixed(2))})`);
+  // Downhill toward -y on the land (world -z).
+  const north = await facing((_x, y) => 0.3 * y);
+  assert.ok(north.z < -0.9 && north.y < -0.15, `down the hill toward -z (${north.toArray().map((n) => n.toFixed(2))})`);
+  // On even ground it faces the camera, so she sees into it.
+  const even = await facing(() => 0);
+  const camera = towardCamera().setY(0).normalize();
+  assert.ok(even.dot(camera) > 0.9, "on even ground, toward the camera");
 });

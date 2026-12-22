@@ -76,6 +76,8 @@ export const THIRSTY_SECONDS = 10;
 export const HAPPY_AFTER = 45;
 export const BURROW_HOLDS = 3;
 export const BURROWS_MOST = 3;
+// How far from where it is a rabbit looks for the higher ground to dig its burrow on, in cells.
+export const BURROW_REACH = 4;
 export const DIG_SECONDS = 4;
 export const REST_SECONDS = 5;
 // A rabbit grows sleepy SLEEPY_AFTER seconds after it last slept (each rabbit a little sooner or later, its own rhythm,
@@ -482,23 +484,21 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     let dug = meadow.burrows.length;
     for (let other = 0; other < count; other += 1) if (state[other] === DIGGING) dug += 1;
     if (dug >= BURROWS_MOST) return false;
-    // Free ground near it in the glade, clear of its near sides, that it can get to.
+    // The highest free ground near it in the glade (ADR-0039 D5: "they naturally pick higher topology places to put
+    // their burrow"), clear of its near sides, that it can get to.
     const last = max - NEAR_SIDE - 0.6;
     const [cx, cy] = [Math.min(last, Math.max(min + 0.6, x[rabbit]!)), Math.min(last, Math.max(min + 0.6, y[rabbit]!))];
-    for (let tries = 0; tries < 12; tries += 1) {
-      const turn = random() * Math.PI * 2;
-      const reach = tries === 0 ? 0 : 0.5 + random() * 2;
-      const spot = meadow.room(cx + Math.cos(turn) * reach, cy + Math.sin(turn) * reach, BURROW_RADIUS + 0.1);
-      if (spot === undefined || spot.x < min + 0.5 || spot.y < min + 0.5 || spot.x > last || spot.y > last) continue;
-      if (!ways.open(spot.x, spot.y) || ways.regionOf(spot.x, spot.y) !== ways.regionOf(x[rabbit]!, y[rabbit]!)) continue;
-      state[rabbit] = DIGGING;
-      target[rabbit] = -1;
-      munching[rabbit] = 0;
-      timer[rabbit] = 0;
-      [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
-      return true;
-    }
-    return false;
+    const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
+    const spot = meadow.higherGround(cx, cy, BURROW_RADIUS + 0.1, BURROW_REACH, (px, py) =>
+      px >= min + 0.5 && py >= min + 0.5 && px <= last && py <= last && ways.open(px, py) && ways.regionOf(px, py) === region,
+    );
+    if (spot === undefined) return false;
+    state[rabbit] = DIGGING;
+    target[rabbit] = -1;
+    munching[rabbit] = 0;
+    timer[rabbit] = 0;
+    [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+    return true;
   }
 
   // It goes home to rest, or (as) to sleep: down into its burrow. A sleepy rabbit with no home yet moves into a burrow

@@ -898,3 +898,15 @@ test("the flood: still water is no flood: a rabbit grazes beside a settled pool 
     assert.notEqual(rabbits.state[0], FLEEING, "the still pool scares no one");
   }, 0.9);
 });
+
+test("ADR-0039 D5 a happy rabbit digs its burrow on the hill beside it, not the flat ground", () => {
+  const meadow = lushMeadow();
+  const { min, max } = meadow.glade;
+  const [hillX, hillY] = [(min + max) / 2 + 1.5, (min + max) / 2 + 1.5];
+  for (let tap = 0; tap < 3; tap += 1) meadow.raise(hillX, hillY);
+  const rabbits = createRabbits(meadow, { seed: 13 });
+  run(meadow, rabbits, 5 * MINUTE, () => {}, 0.9);
+  assert.ok(meadow.burrows.length > 0, "a burrow was dug");
+  const first = meadow.burrows[0]!;
+  assert.ok(Math.hypot(first.x - hillX, first.y - hillY) < 1.5, `on the hill (${first.x.toFixed(2)}, ${first.y.toFixed(2)})`);
+});
