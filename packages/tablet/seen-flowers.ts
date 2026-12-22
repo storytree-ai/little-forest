@@ -1,10 +1,10 @@
 // Flowers from lush grass as seen (ADR-0039; Mick, voice.note_b2eac94ffebe: "remove flowers ... flowers should happen
 // ... whenever the grass grows and that space becomes lush ... attract insects ... butterflies and your bees"): builds
 // the game and opens it on a fixed seed with the meadow held still, at 1280x800 on the desktop (1x, the mouse) and at
-// her tablet's size (1.5 device pixel ratio, touch). It shoots the right-hand panel, walk, green and dig with no flowers
-// picture; chooses green and greens a small patch of dirt near the middle with four taps; then moves the meadow on
+// her tablet's size (1.5 device pixel ratio, touch). It shoots the right-hand panel, walk, green, dig and raise with no
+// flowers picture; chooses green and greens a small patch of dirt near the middle with four taps; then moves the meadow on
 // (window.littleForest.advance) and shoots the patch as its grass, grown lush, comes into flower by itself, and again
-// once the bees and butterflies have come to the flowers. It checks the game's state: the panel's three actions, no
+// once the bees and butterflies have come to the flowers. It checks the game's state: the panel's four actions, no
 // flower in the patch at first and none sown by any tap, flowers open in it in a few minutes, and bees and butterflies
 // come.
 //
@@ -117,9 +117,9 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     await page.waitForTimeout(600);
   };
 
-  // The panel: walk, green and dig, and no flowers picture.
+  // The panel: walk, green, dig and raise (increment_5922b2a331de), and no flowers picture.
   const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (button) => button.dataset.action));
-  check(JSON.stringify(actions) === JSON.stringify(["walk", "green", "dig"]), `the panel holds walk, green and dig, no flowers (${actions.join(", ")})${name}`);
+  check(JSON.stringify(actions) === JSON.stringify(["walk", "green", "dig", "raise"]), `the panel holds walk, green, dig and raise, no flowers (${actions.join(", ")})${name}`);
   await page.screenshot({ path: path.join(out, `flowers-panel${name}.png`), clip: panelBox });
 
   // A patch of four spots near the middle, round one of dirt, none of them green yet, each two and a half to five cells

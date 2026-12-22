@@ -18,3 +18,11 @@ mouse) and at her tablet's size (1920x1200 pixels, 1.5 device pixel ratio, touch
 
 The land's heights are drawn very lightly, so the forest still reads as flat ground: its hollows are a few percent
 darker, and slopes facing the low sun are a few percent lighter.
+
+## Run again, 2026-12-22
+
+Mended for the fourth round's water (increment_8b2c732063b6; ADR-0039): rain now pools and floods, so the third round's
+"the water stays thin" (under 8% of the land) is replaced by two checks of the fourth round's intent: the water lies in
+the low ground (its cells' ground 0.186 high on average, the dry land's 0.453) and most of the land stays dry (23.5% of
+it under water after two taps of rain, 535 cells, drying to 441 three minutes on). All 22 checks passed, 11 at each size.
+The pictures above are from 2026-12-20.
