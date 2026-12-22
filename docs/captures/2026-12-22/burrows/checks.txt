@@ -1,0 +1,7 @@
+ok   the burrow's chosen ground is on the hill (26.4, 25.5)
+ok   high above the glade's middle (1.32 over 0.40)
+ok   three burrows dug
+ok   the burrow's chosen ground is on the hill (26.4, 25.5)-tablet
+ok   high above the glade's middle (1.32 over 0.40)-tablet
+ok   three burrows dug-tablet
+exit 0

@@ -1,0 +1,53 @@
+{"animals":50,"plants":300,"throttle":1,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":25,"rabbits":25,"plants":300,"ticks":22},"after":{"bees":25,"rabbits":25,"plants":300,"ticks":102},"reading":{"frames":479,"fps":60.00175370470084,"p50":16.699999999999818,"p95":16.700000000000728,"p99":16.800000000000182,"over":0,"workMean":1.2018789145667768,"workP95":2.0999999940395355,"ticksPerSecond":9.895905099522686}}
+{"animals":100,"plants":600,"throttle":1,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":50,"rabbits":50,"plants":600,"ticks":22},"after":{"bees":50,"rabbits":50,"plants":600,"ticks":102},"reading":{"frames":479,"fps":60.00250532381282,"p50":16.699999999999818,"p95":16.799999999999272,"p99":16.800000000000182,"over":0,"workMean":1.4246346561047627,"workP95":2.7000000178813934,"ticksPerSecond":10.021295252411326}}
+{"animals":50,"plants":300,"throttle":4,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":25,"rabbits":25,"plants":300,"ticks":22},"after":{"bees":25,"rabbits":25,"plants":300,"ticks":102},"reading":{"frames":480,"fps":60.00300015000718,"p50":16.69999999999891,"p95":16.799999999999272,"p99":16.80000000000109,"over":0,"workMean":4.283750000285606,"workP95":7.600000023841858,"ticksPerSecond":10.000500025001196}}
+{"animals":100,"plants":600,"throttle":4,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":50,"rabbits":50,"plants":600,"ticks":22},"after":{"bees":50,"rabbits":50,"plants":600,"ticks":102},"reading":{"frames":480,"fps":60.00300015000716,"p50":16.69999999999891,"p95":16.700000000000728,"p99":16.80000000000109,"over":0,"workMean":4.269166667262713,"workP95":8.900000005960464,"ticksPerSecond":10.000500025001193}}
+{"animals":50,"plants":300,"throttle":6,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":25,"rabbits":25,"plants":300,"ticks":22},"after":{"bees":25,"rabbits":25,"plants":300,"ticks":102},"reading":{"frames":480,"fps":60.002250084377856,"p50":16.69999999999891,"p95":16.700000000000728,"p99":16.799999999999272,"over":0,"workMean":6.093124999354283,"workP95":11,"ticksPerSecond":10.000375014062975}}
+{"animals":100,"plants":600,"throttle":6,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":50,"rabbits":50,"plants":600,"ticks":22},"after":{"bees":50,"rabbits":50,"plants":600,"ticks":102},"reading":{"frames":479,"fps":60.003256961755426,"p50":16.69999999999891,"p95":16.700000000000728,"p99":16.80000000000109,"over":0,"workMean":7.199373695447201,"workP95":15.400000005960464,"ticksPerSecond":10.021420786932012}}
+
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 1.2 / 2.1 | 9.9 | 50:300 |
+| 100:600 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 479 | 1.4 / 2.7 | 10.0 | 100:600 |
+| 50:300 | 4x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 480 | 4.3 / 7.6 | 10.0 | 50:300 |
+| 100:600 | 4x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 4.3 / 8.9 | 10.0 | 100:600 |
+| 50:300 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 6.1 / 11.0 | 10.0 | 50:300 |
+| 100:600 | 6x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 479 | 7.2 / 15.4 | 10.0 | 100:600 |
+
+Drawn by ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2) into a 1280x800 buffer.
+
+ok   50:300 at 1x: the meadow held 50 animals and 300 plants as the measuring began
+ok   50:300 at 1x: and 50 and 300 as it ended
+ok   50:300 at 1x: the meadow ticked 9.9 times a second at 60.0 fps
+ok   50:300 at 1x: 60.0 fps unthrottled, 60 on the box
+ok   100:600 at 1x: the meadow held 100 animals and 600 plants as the measuring began
+ok   100:600 at 1x: and 100 and 600 as it ended
+ok   100:600 at 1x: the meadow ticked 10.0 times a second at 60.0 fps
+ok   100:600 at 1x: 60.0 fps unthrottled, 60 on the box
+ok   50:300 at 4x: the meadow held 50 animals and 300 plants as the measuring began
+ok   50:300 at 4x: and 50 and 300 as it ended
+ok   50:300 at 4x: the meadow ticked 10.0 times a second at 60.0 fps
+ok   50:300 at 4x: p95 frame 16.8 ms, at or under 33.4
+ok   100:600 at 4x: the meadow held 100 animals and 600 plants as the measuring began
+ok   100:600 at 4x: and 100 and 600 as it ended
+ok   100:600 at 4x: the meadow ticked 10.0 times a second at 60.0 fps
+ok   100:600 at 4x: p95 frame 16.7 ms, at or under 33.4
+ok   50:300 at 6x: the meadow held 50 animals and 300 plants as the measuring began
+ok   50:300 at 6x: and 50 and 300 as it ended
+ok   50:300 at 6x: the meadow ticked 10.0 times a second at 60.0 fps
+ok   100:600 at 6x: the meadow held 100 animals and 600 plants as the measuring began
+ok   100:600 at 6x: and 100 and 600 as it ended
+ok   100:600 at 6x: the meadow ticked 10.0 times a second at 60.0 fps
+ok   the drawing holds 25 bees for the meadow's 25
+ok   the drawing holds 25 rabbits for the meadow's 25
+ok   the drawing holds 300 plants for the meadow's 300
+ok   the meadow holds the target: 50 animals, 300 plants
+ok   all 25 bees stand on the screen (25)
+ok   the picture shows 25 bees where the meadow puts its 25
+ok   all 25 rabbits stand on the screen (25)
+ok   the picture shows 25 rabbits where the meadow puts its 25
+ok   all 300 plants stand on the screen (300)
+ok   the picture shows 300 plants where the meadow puts its 300
+
+every check passed
+exit 0
