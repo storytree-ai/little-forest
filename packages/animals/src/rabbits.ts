@@ -187,7 +187,7 @@ export function lushness(meadow: Meadow): number {
 export function gladeGreen(meadow: Meadow): number {
   const { min, max } = meadow.glade;
   let sum = 0;
-  for (let y = min; y < max - NEAR_SIDE; y += 1) for (let x = min; x < max - NEAR_SIDE; x += 1) sum += meadow.grass[y * meadow.size + x]! - GRASS_FLOOR;
+  for (let y = min; y < max - NEAR_SIDE; y += 1) for (let x = min; x < max - NEAR_SIDE; x += 1) sum += Math.max(0, meadow.grass[y * meadow.size + x]! - GRASS_FLOOR);
   return sum / (GRASS_MOST - GRASS_FLOOR);
 }
 

@@ -31,8 +31,8 @@ import {
 // How many cells a side of the meadow has: one per ground cell of the stage.
 export const MEADOW_SIZE = 48;
 
-// Grass never falls below its floor (roots survive), so bare ground always regrows: no permanent dead ground. Rounded
-// to what a Float32Array holds, so a cell at the floor is exactly the floor.
+// Grazed or dried, grass never falls below its floor (roots survive), so bare ground regrows: only too much sun kept up
+// kills it (PARCH_SECONDS). Rounded to what a Float32Array holds, so a cell at the floor is exactly the floor.
 export const GRASS_FLOOR = Math.fround(0.08);
 // The most grass the best-watered, sunniest cell holds.
 export const GRASS_MOST = 0.95;
@@ -178,6 +178,13 @@ export const PUDDLE_AFTER = 4;
 export const CRACK_BELOW = 0.15;
 export const CRACK_GONE = 0.25;
 export const CRACK_AFTER = 6;
+// Too much sun kills grass back to dirt (ADR-0039 D4; Mick, voice.note_ea0e72842e82: "too much sun dries out the grass";
+// voice.note_c197148ba266: "She can always grow it back"). Where the sun is on cracked ground, its grass parches: the
+// warning, while it dries to straw. Parched for PARCH_SECONDS of sun it dies, to none, below its floor, and its ground
+// goes back to dirt; until then, water back up mends it three times as fast (ADR-0008: slow, with a warning rain can
+// undo). Dead grass stays dead until its ground is green again, as she greens it or green spreads into it.
+export const PARCH_SECONDS = 60;
+const PARCH_MEND = 3;
 // A seedling in a puddle droops, and any plant on cracked ground wilts: it loses health at HEALTH_LOSS a second, dying
 // at none (about half a minute after the warning shows). Out of harm it regains health three times as fast.
 export const HEALTH_LOSS = 1 / 30;
@@ -275,6 +282,8 @@ export interface Meadow {
   // 1 where the cell holds a puddle, or its ground is cracked dry.
   readonly puddle: Uint8Array;
   readonly cracked: Uint8Array;
+  // How far each cell's grass has parched under too much sun, 0 to 1, when it dies (PARCH_SECONDS).
+  readonly parched: Float32Array;
   // 1 where the cell is open water, standing over its ground; and the water each cell is fed toward by the water (0 out
   // of its reach).
   readonly open: Uint8Array;
@@ -388,6 +397,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   const warmth = new Float32Array(cells);
   const puddle = new Uint8Array(cells);
   const cracked = new Uint8Array(cells);
+  const parched = new Float32Array(cells);
   // How long each cell's water has been held past the puddle or crack line, in seconds.
   const wetFor = new Float32Array(cells);
   const dryFor = new Float32Array(cells);
@@ -455,7 +465,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [warmth, puddle, cracked, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
+    for (const column of [warmth, puddle, cracked, parched, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
     const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     const wave = (x: number, y: number, a: number, b: number, c: number): number =>
       (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
@@ -593,7 +603,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
         water[cell] = FED_WATER;
         ground[cell] = 1;
         grass[cell] = GRASS_FLOOR;
-        puddle[cell] = cracked[cell] = 0;
+        puddle[cell] = cracked[cell] = parched[cell] = 0;
         wetFor[cell] = dryFor[cell] = lushFor[cell] = 0;
         continue;
       }
@@ -619,8 +629,19 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
       const warm = warmth[cell]! > 0;
       if (warm) warmth[cell] = Math.max(0, warmth[cell]! - TICK_SECONDS);
-      const held = capacity(cell);
       const now = grass[cell]!;
+      if (now === 0 && ground[cell]! < GREEN_GROUND) {
+        lushFor[cell] = 0;
+        continue;
+      }
+      if (now > 0 && cracked[cell] === 1 && warm) parched[cell] = parched[cell]! + TICK_SECONDS / PARCH_SECONDS;
+      else if (cracked[cell] === 0) parched[cell] = Math.max(0, parched[cell]! - (PARCH_MEND * TICK_SECONDS) / PARCH_SECONDS);
+      if (parched[cell]! >= 1 - 1e-6) {
+        grass[cell] = ground[cell] = parched[cell] = 0;
+        lushFor[cell] = 0;
+        continue;
+      }
+      const held = capacity(cell);
       const rate = GRASS_GROWTH * (warm ? WARM_GRASS_GROWTH : 1);
       const next = now < held ? now + rate * TICK_SECONDS * now * (1 - now / held) : now - GRASS_DIEBACK * TICK_SECONDS * (now - held);
       grass[cell] = Math.max(GRASS_FLOOR, next);
@@ -864,6 +885,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     warmth,
     puddle,
     cracked,
+    parched,
     open,
     fed,
     height,

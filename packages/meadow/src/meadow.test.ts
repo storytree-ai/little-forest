@@ -71,13 +71,13 @@ test("2.1 grass grows logistically toward its capacity and settles", () => {
   assert.ok(down >= 2 * up, `drying out takes ${down} ticks, greening again ${up}: losses run at least twice as slow`);
 });
 
-test("2.3 grass never falls below its floor, so bare ground regrows", () => {
+test("2.3 grass never falls below its floor to grazing or dry ground, so bare ground regrows (only too much sun kills it)", () => {
   assert.ok(GRASS_FLOOR >= 0.05 && GRASS_FLOOR <= 0.1);
   const meadow = createMeadow({ seed: 4, size: 8 });
   meadow.graze(3, 3, 5);
   assert.equal(meadow.grass[3 * 8 + 3], GRASS_FLOOR, "grazing bare leaves the floor");
 
-  meadow.grass.fill(0);
+  meadow.grass.fill(GRASS_FLOOR);
   meadow.water.fill(0);
   meadow.sun.fill(1);
   run(meadow, MINUTE);
