@@ -1,0 +1,27 @@
+the hole at (24.5, 23.5); the hill at (27.5, 27.5)
+ok   [desktop] the panel's controls: rain, sun, walk, green, dig, raise
+ok   [desktop] the hole's floor is down 0.47 cells
+ok   [desktop] the ground round it stands above its floor (0.53, 0.39, 0.49, 0.47)
+ok   [desktop] and it is dry
+ok   [desktop] the hill's top is up 0.75 cells
+ok   [desktop] and the land falls away all round it
+ok   [desktop] after a spell of rain the hole holds water
+ok   [desktop] and the rain pooled in the low ground (322 cells), not everywhere
+ok   [desktop] the filled hole shows blue (0.243 → 0.459 blue's share)
+ok   [desktop] rain kept up floods the land (1981 of 2304 cells under water)
+ok   [desktop] the flood shows blue (0.252 → 0.494)
+ok   [desktop] no page errors
+ok   [tablet] the panel's controls: rain, sun, walk, green, dig, raise
+ok   [tablet] the hole's floor is down 0.47 cells
+ok   [tablet] the ground round it stands above its floor (0.53, 0.39, 0.49, 0.47)
+ok   [tablet] and it is dry
+ok   [tablet] the hill's top is up 0.75 cells
+ok   [tablet] and the land falls away all round it
+ok   [tablet] after a spell of rain the hole holds water
+ok   [tablet] and the rain pooled in the low ground (322 cells), not everywhere
+ok   [tablet] the filled hole shows blue (0.243 → 0.458 blue's share)
+ok   [tablet] rain kept up floods the land (1981 of 2304 cells under water)
+ok   [tablet] the flood shows blue (0.252 → 0.494)
+ok   [tablet] no page errors
+ok   two new games open on different natural heights (1851 cells differ)
+exit 0

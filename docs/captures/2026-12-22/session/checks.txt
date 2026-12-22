@@ -1,0 +1,58 @@
+her patch: [{"x":23.5,"y":23.5},{"x":25.5,"y":24.5},{"x":24.5,"y":21.5},{"x":23.5,"y":26.5},{"x":26.5,"y":22.5}]
+ok   [desktop] the forest opens on natural heights (1.12 cells from lowest to highest, 0.34 across the glade)
+ok   [desktop] the panel's actions: walk, green, dig, raise; dig and raise, and no flowers picture
+ok   [desktop] walk is chosen at the start
+ok   [desktop] the stream is a thin part of the land (0 open-water cells of 2304)
+ok   [desktop] the panel's green picture chooses green
+ok   [desktop] each of her 5 spots is green
+ok   [desktop] greening plants nothing
+ok   [desktop] rain ran down and pooled in the low ground (320 cells off the stream, their land at 0.19 against the dry land's 0.44)
+ok   [desktop] flowers open by themselves in the lush grass (1 by 46 s), none planted by a tap
+ok   [desktop] bees and butterflies come to them (the first bee at 108 s, the first butterfly at 111 s)
+  [desktop] 60 flowers open, 8 in sight
+ok   [desktop] a rabbit dug a burrow (1 by 145 s)
+ok   [desktop] the burrow at (19.6, 22.2) is dug on the highest ground it could reach: 0.40, the highest within 4 cells in the glade 0.43
+  [desktop] the glade the rabbits keep to spans heights 0.14 to 0.49 (the whole land 1.12)
+ok   [desktop] a rabbit goes down into its burrow to sleep
+ok   [desktop] out of sight: 0 of 1 rabbits drawn while it sleeps
+ok   [desktop] and comes back up (down at 212 s, up at 231 s)
+  [desktop] rabbit 1 came at 16 s; down to sleep at [212,337,474] s, up at [231,356,493] s
+ok   [desktop] a rabbit sleeps again after waking: a rhythm, not once
+ok   [desktop] rain kept up floods the land (2063 of 2304 cells under water)
+ok   [desktop] the rabbits run from the rising water (1 of 1 ran, the first at 622 s; 0 still in the forest)
+ok   [desktop] no page errors
+ok   [desktop] her patch is green (0.94, 0.93, 0.95, 0.94, 0.94 grass)
+ok   [desktop] the warning: the grass parches while it still stands (parched 0.53, 0.46, 0.55, 0.52, 0.50 after 10 spells of sun)
+  [desktop] spells of sun: 1: parched 0.00, ground 1.00; 2: parched 0.00, ground 0.99; 3: parched 0.00, ground 0.98; 4: parched 0.00, ground 0.96; 5: parched 0.00, ground 0.93; 6: parched 0.02, ground 0.90; 7: parched 0.15, ground 0.86; 8: parched 0.29, ground 0.82; 9: parched 0.42, ground 0.77; 10: parched 0.55, ground 0.73; 11: parched 0.69, ground 0.68; 12: parched 0.82, ground 0.64; 13: parched 0.95, ground 0.59; 14: parched 0.99, ground 0.00
+ok   [desktop] kept up, the sun kills it back to dirt (after 14 spells: ground 0.00, 0.58, 0.00, 0.00, 0.00, grass 0.00, 0.15, 0.00, 0.00, 0.00)
+ok   [desktop] green chosen again, she greens the dirt (1.00, 1.00, 1.00, 1.00, 1.00)
+ok   [desktop] no page errors
+ok   [tablet] the forest opens on natural heights (1.12 cells from lowest to highest, 0.34 across the glade)
+ok   [tablet] the panel's actions: walk, green, dig, raise; dig and raise, and no flowers picture
+ok   [tablet] walk is chosen at the start
+ok   [tablet] the stream is a thin part of the land (0 open-water cells of 2304)
+ok   [tablet] the panel's green picture chooses green
+ok   [tablet] each of her 5 spots is green
+ok   [tablet] greening plants nothing
+ok   [tablet] rain ran down and pooled in the low ground (320 cells off the stream, their land at 0.19 against the dry land's 0.44)
+ok   [tablet] flowers open by themselves in the lush grass (1 by 46 s), none planted by a tap
+ok   [tablet] bees and butterflies come to them (the first bee at 108 s, the first butterfly at 111 s)
+  [tablet] 60 flowers open, 8 in sight
+ok   [tablet] a rabbit dug a burrow (1 by 145 s)
+ok   [tablet] the burrow at (19.6, 22.2) is dug on the highest ground it could reach: 0.40, the highest within 4 cells in the glade 0.43
+  [tablet] the glade the rabbits keep to spans heights 0.14 to 0.49 (the whole land 1.12)
+ok   [tablet] a rabbit goes down into its burrow to sleep
+ok   [tablet] out of sight: 0 of 1 rabbits drawn while it sleeps
+ok   [tablet] and comes back up (down at 212 s, up at 231 s)
+  [tablet] rabbit 1 came at 16 s; down to sleep at [212,337,474] s, up at [231,356,493] s
+ok   [tablet] a rabbit sleeps again after waking: a rhythm, not once
+ok   [tablet] rain kept up floods the land (2063 of 2304 cells under water)
+ok   [tablet] the rabbits run from the rising water (1 of 1 ran, the first at 622 s; 0 still in the forest)
+ok   [tablet] no page errors
+ok   [tablet] her patch is green (0.94, 0.93, 0.95, 0.94, 0.94 grass)
+ok   [tablet] the warning: the grass parches while it still stands (parched 0.53, 0.46, 0.55, 0.52, 0.50 after 10 spells of sun)
+  [tablet] spells of sun: 1: parched 0.00, ground 1.00; 2: parched 0.00, ground 0.99; 3: parched 0.00, ground 0.98; 4: parched 0.00, ground 0.96; 5: parched 0.00, ground 0.93; 6: parched 0.02, ground 0.90; 7: parched 0.15, ground 0.86; 8: parched 0.29, ground 0.82; 9: parched 0.42, ground 0.77; 10: parched 0.55, ground 0.73; 11: parched 0.69, ground 0.68; 12: parched 0.82, ground 0.64; 13: parched 0.95, ground 0.59; 14: parched 0.99, ground 0.00
+ok   [tablet] kept up, the sun kills it back to dirt (after 14 spells: ground 0.00, 0.58, 0.00, 0.00, 0.00, grass 0.00, 0.15, 0.00, 0.00, 0.00)
+ok   [tablet] green chosen again, she greens the dirt (1.00, 1.00, 1.00, 1.00, 1.00)
+ok   [tablet] no page errors
+exit 0

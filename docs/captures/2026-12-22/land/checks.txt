@@ -1,0 +1,22 @@
+ok   desktop: the stream runs into view (17 of its points)
+ok   from past the left edge of her screen
+ok   green round the stream (100% of the ground beside it)
+ok   no pools yet
+ok   the stream shows blue on screen (0.459 blue's share)
+ok   the rain has stopped
+ok   rain pooled in the low ground in view (33 pooled cells in view, 534 in all)
+FAIL the water stays thin (23.4% of the land)
+ok   a pool shows blue where there was ground (0.260 → 0.436)
+ok   three minutes on, the pools are smaller but still there (534 → 440 cells)
+ok   -tablet: the stream runs into view (17 of its points)
+ok   from past the left edge of her screen
+ok   green round the stream (100% of the ground beside it)
+ok   no pools yet
+ok   the stream shows blue on screen (0.459 blue's share)
+ok   the rain has stopped
+ok   rain pooled in the low ground in view (33 pooled cells in view, 534 in all)
+FAIL the water stays thin (23.4% of the land)
+ok   a pool shows blue where there was ground (0.260 → 0.436)
+ok   three minutes on, the pools are smaller but still there (534 → 440 cells)
+2 check(s) failed
+exit 1

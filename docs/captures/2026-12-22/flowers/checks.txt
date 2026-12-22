@@ -1,0 +1,18 @@
+FAIL the panel holds walk, green and dig, no flowers (walk, green, dig, raise)
+ok   a patch of four spots of brown ground near the middle ([[24.5,28],[27,28],[20.5,26],[22,28]])
+ok   the green picture chooses green
+ok   four taps, four greened spots
+ok   no flower in the patch she greened yet
+ok   the lush patch has flowered by itself (9 flowers in it)
+ok   and no flower in the forest was sown by a tap
+ok   bees and butterflies have come to the flowers (3 of them)
+FAIL the panel holds walk, green and dig, no flowers (walk, green, dig, raise)-tablet
+ok   a patch of four spots of brown ground near the middle ([[24.5,28],[27,28],[20.5,26],[22,28]])-tablet
+ok   the green picture chooses green-tablet
+ok   four taps, four greened spots-tablet
+ok   no flower in the patch she greened yet-tablet
+ok   the lush patch has flowered by itself (9 flowers in it)-tablet
+ok   and no flower in the forest was sown by a tap-tablet
+ok   bees and butterflies have come to the flowers (3 of them)-tablet
+2 check(s) failed
+exit 1
