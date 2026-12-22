@@ -88,9 +88,9 @@ number of ticks (`?seed=7&ticks=60`) in headless Chrome and checks each ground c
 grass biomass of the same meadow grown headlessly.
 
 `node packages/tablet/seen-hands.ts docs/seen/hands` plays a scripted run of touches through Chrome's touch input on
-the same fixed meadow and checks the before and after pictures against the plant list and the spirit in the game's
-state: every touch that should plant did, once, in its cell, every planted cell shows a seedling, and the spirit
-stands at the last tap.
+the same fixed meadow with green chosen and checks the before and after pictures against the meadow's count of her
+greenings and the spirit in the game's state: every touch that should green did, once, in its cell, every greened
+cell shows the ground changed, and the spirit stands at the last tap.
 
 `node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
 tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit

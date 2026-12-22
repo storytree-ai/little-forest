@@ -49,19 +49,30 @@ const fingertip = { radiusX: 6, radiusY: 6 };
 async function touches(type: "touchStart" | "touchMove" | "touchEnd", points: (Point & { id: number })[]): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p) => ({ ...p, ...fingertip })) });
 }
-// A finger down at a point, held, wandering to another, lifted; then time for the spirit to run there.
-async function tap(at: Point, { hold = 80, to = at, settle = 2200 } = {}): Promise<void> {
+// The spirit has done what she sent it to: it is neither running nor in its gesture.
+const idle = () =>
+  page.waitForFunction(() => {
+    const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
+    return !spirit.travelling && spirit.planting < 0;
+  }, null, { timeout: 30_000 });
+// A finger down at a point, held, wandering to another, lifted; then a moment, and, unless another touch follows at
+// once, time for the spirit to run there and green. Its run and gesture take up to three seconds (spirit.ts), and it
+// moves by the drawing's frames, at most a tenth of a second each, so on a slow headless frame rate longer: wait until
+// it has done what she sent it to rather than for a fixed time.
+async function tap(at: Point, { hold = 80, to = at, settle = 300, wait = true } = {}): Promise<void> {
   await touches("touchStart", [{ id: 1, ...at }]);
   await page.waitForTimeout(hold / 2);
   await touches("touchMove", [{ id: 1, ...to }]);
   await page.waitForTimeout(hold / 2);
   await touches("touchEnd", []);
   await page.waitForTimeout(settle);
+  if (wait) await idle();
 }
 
 const A = { x: 420, y: 300 };
 const B = { x: 860, y: 360 };
-const C = { x: 600, y: 520 };
+// C on bare dirt, clear of the green the forest opens with round the middle, so its greening shows.
+const C = { x: 200, y: 400 };
 const D = { x: 980, y: 360 };
 const E = { x: 700, y: 190 };
 // Green chosen first on the right-hand panel: a tap with walk chosen only walks (ADR-0038 D2).
@@ -84,7 +95,7 @@ await tap(A);
 await note();
 await tap(B, { hold: 2000 });
 await note();
-await tap(C, { settle: 120 });
+await tap(C, { settle: 120, wait: false });
 await tap({ x: C.x + 4, y: C.y + 3 });
 await note();
 await tap({ x: 260, y: 560 }, { to: { x: 420, y: 580 } });
@@ -97,7 +108,8 @@ await page.waitForTimeout(60);
 await touches("touchEnd", [{ id: 1, ...D }]);
 await page.waitForTimeout(60);
 await touches("touchEnd", []);
-await page.waitForTimeout(2200);
+await page.waitForTimeout(300);
+await idle();
 await note();
 const greenedBeforeE = greenings.length;
 await tap(E);

@@ -138,3 +138,10 @@ while their trunks stand apart (observation C).
   picture from the pond on). This is queued as increment_c79f499c9aaa, not blocking.
 - **Rabbits come quickly and many.** Ten in under three minutes after twelve plantings, and the grass they graze yellows
   round them.
+
+## Retired, 2026-12-22
+
+`packages/tablet/capture-round-two.ts` is retired (increment_86b2638a42b9). Its round is past: since ADR-0038 and
+ADR-0039 there are no plant or water buttons for it to tap (her panel is walk, green, dig and raise, and water is rain
+run into holes she digs), and the fourth round's capture, `capture-round-four.ts`, plays the game as it is now. The
+script as it ran for this capture is in the repository's history, last at `ff4501e`.
