@@ -76,8 +76,9 @@ export const THIRSTY_SECONDS = 10;
 export const HAPPY_AFTER = 45;
 export const BURROW_HOLDS = 3;
 export const BURROWS_MOST = 3;
-// How far from where it is a rabbit looks for the higher ground to dig its burrow on, in cells.
-export const BURROW_REACH = 4;
+// How far from where it is a rabbit looks for the higher ground to dig its burrow on, in cells: across the glade it
+// grazes, so it finds the glade's rise wherever it is.
+export const BURROW_REACH = 8;
 export const DIG_SECONDS = 4;
 export const REST_SECONDS = 5;
 // A rabbit grows sleepy SLEEPY_AFTER seconds after it last slept (each rabbit a little sooner or later, its own rhythm,

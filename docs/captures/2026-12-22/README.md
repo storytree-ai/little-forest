@@ -32,6 +32,9 @@ rabbit does dig on the highest ground it can reach, but that ground is level, so
 unless she raises one. That is now its own increment on the arc (increment_d1f69972fc8d). Mick's look, point 9, waits
 on it.
 
+**Followed up** by increment_d1f69972fc8d: each forest now opens with a gentle rise on the glade's far side, and the
+burrow goes into its slope. See [burrows-on-a-rise](burrows-on-a-rise/README.md).
+
 | point | Mick's feedback | desktop | tablet, emulated | her tablet | evidence |
 |---|---|---|---|---|---|
 | 1 | A research record says how standard games sculpt and randomise terrain and draw cheap pooling water and thin rivers, naming the technique chosen | PASS | PASS | NOT RUN: Mick's look, point 9 | research_d7bf9e6fe83a, [its copy](../../research/terrain-and-water/README.md) |

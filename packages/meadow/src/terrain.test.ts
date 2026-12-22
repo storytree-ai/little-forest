@@ -62,12 +62,29 @@ test("the natural land is gentle: hills and hollows within its relief, no slope 
   }
 });
 
-test("the glade where she starts is held nearly even, whatever the seed", () => {
-  for (const seed of [1, 2, 3, 7, 11]) {
+test("the glade's middle where she starts is held nearly even, whatever the seed", () => {
+  for (const seed of [1, 2, 3, 7, 8, 11]) {
     const height = naturalLand(seed, SIZE);
     const glade: number[] = [];
-    for (let y = half - 3; y < half + 3; y += 1) for (let x = half - 3; x < half + 3; x += 1) glade.push(height[y * SIZE + x]!);
+    for (let y = half - 2; y < half + 2; y += 1) for (let x = half - 2; x < half + 2; x += 1) glade.push(height[y * SIZE + x]!);
     assert.ok(Math.max(...glade) - Math.min(...glade) <= GLADE_EVEN, `seed ${seed}: the glade is even (${(Math.max(...glade) - Math.min(...glade)).toFixed(3)})`);
+  }
+});
+
+// Mick, 2026-12-21 (voice.note_31b90dc02517): "they naturally pick higher topology places to put their burrow"; the
+// fourth round's capture found the glade so even that the highest ground a rabbit reached read as level.
+test("each forest's glade has a gentle natural rise on its far side, away from where she starts", () => {
+  const stream = streamIn(SIZE);
+  for (const seed of [1, 2, 3, 7, 8, 11]) {
+    const height = naturalLand(seed, SIZE, stream);
+    const start = height[half * SIZE + half]!;
+    let [top, topX, topY] = [-Infinity, 0, 0];
+    for (let y = half - 5; y < half + 4; y += 1) {
+      for (let x = half - 5; x < half + 4; x += 1) if (height[y * SIZE + x]! > top) [top, topX, topY] = [height[y * SIZE + x]!, x + 0.5, y + 0.5];
+    }
+    assert.ok(top - start >= 0.35, `seed ${seed}: a rise ${(top - start).toFixed(2)} above where she starts`);
+    assert.ok(Math.hypot(topX - half, topY - half) >= 3, `seed ${seed}: its top away from her start (${topX}, ${topY})`);
+    assert.ok(topX + topY < 2 * half, `seed ${seed}: on the glade's far side (${topX}, ${topY})`);
   }
 });
 
