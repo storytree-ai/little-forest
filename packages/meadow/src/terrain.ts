@@ -44,6 +44,13 @@ const GLADE_BLEND = 4;
 const GLADE_HOLD = 0.75;
 const MIDDLING = RELIEF * 0.45;
 export const GLADE_EVEN = 0.2;
+// And on the glade's far side, away from her (the camera looks from its high x and y), a gentle natural rise for the
+// rabbits' burrows (Mick, voice.note_31b90dc02517: "they naturally pick higher topology places to put their burrow"):
+// a round knoll RISE_AWAY cells from the middle in a direction drawn from the seed, its top drawn up to RISE_TOP and
+// falling away over RISE_REACH cells, gently enough that it settles as it stands.
+const RISE_AWAY = 4.2;
+const RISE_REACH = 2.6;
+const RISE_TOP = RELIEF * 0.95;
 // The stream (water.ts) runs level, its water at STREAM_SURFACE, below all the natural land, STREAM_DEPTH deep over its
 // bed: the cells whose middles lie within BED_REACH of its course, a run of cells joined across or down. Its valley
 // rises from just over its water to the land round it over VALLEY cells.
@@ -54,6 +61,7 @@ const VALLEY = 4;
 const VALLEY_FLOOR = 0.04;
 // A stream of its own for the land, so the land never shifts where the meadow's own draws fall.
 const LAND_SEED = 0x5bd1e995;
+const RISE_SEED = 0x27d4eb2f;
 
 // The stream's bed: 1 for each cell of a meadow this many cells a side whose middle lies within BED_REACH of its course.
 export function streamBed(size: number, stream: WaterBody | undefined): Uint8Array {
@@ -87,11 +95,14 @@ export function naturalLand(seed: number, size: number, stream?: WaterBody): Flo
   for (const value of smoothed) [low, high] = [Math.min(low, value), Math.max(high, value)];
   const height = new Float32Array(cells);
   const bed = streamBed(size, stream);
+  const turn = Math.PI * (1.05 + 0.4 * mulberry32(seed ^ RISE_SEED)());
+  const [riseU, riseV] = [Math.cos(turn) * RISE_AWAY, Math.sin(turn) * RISE_AWAY];
   for (let cell = 0; cell < cells; cell += 1) {
     const [u, v] = [(cell % size) + 0.5 - size / 2, Math.floor(cell / size) + 0.5 - size / 2];
     let h = (RELIEF * (smoothed[cell]! - low)) / (high - low || 1);
     const held = GLADE_HOLD * (1 - smooth((Math.max(Math.abs(u), Math.abs(v)) - GLADE_FLAT) / GLADE_BLEND));
     h += (MIDDLING - h) * held;
+    h += (RISE_TOP - h) * (1 - smooth(Math.hypot(u - riseU, v - riseV) / RISE_REACH));
     if (stream !== undefined) {
       const away = nearestOnCourse(stream, u + size / 2, v + size / 2).distance;
       const floor = STREAM_SURFACE + VALLEY_FLOOR;

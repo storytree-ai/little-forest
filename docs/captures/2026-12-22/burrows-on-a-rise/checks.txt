@@ -1,0 +1,19 @@
+ok   the burrow's chosen ground is on the hill (26.1, 25.5)
+ok   high above the glade's middle (1.23 over 0.40)
+ok   three burrows dug
+ok   the burrow's chosen ground is on the hill (26.1, 25.5)-tablet
+ok   high above the glade's middle (1.23 over 0.40)-tablet
+ok   three burrows dug-tablet
+ok   seed 7: the burrow at (21.4, 21.7) is on visibly higher ground (0.74 over the glade's middling 0.45)
+ok   seed 7: the burrow at (21.4, 21.7) stands above 99% of the glade
+ok   seed 7: the burrow at (21.4, 21.7) is dug into the rise's slope (0.20 a cell)
+ok   seed 7-tablet: the burrow at (21.4, 21.7) is on visibly higher ground (0.74 over the glade's middling 0.45)
+ok   seed 7-tablet: the burrow at (21.4, 21.7) stands above 99% of the glade
+ok   seed 7-tablet: the burrow at (21.4, 21.7) is dug into the rise's slope (0.20 a cell)
+ok   seed 8: the burrow at (20.8, 23.5) is on visibly higher ground (0.70 over the glade's middling 0.42)
+ok   seed 8: the burrow at (20.8, 23.5) stands above 96% of the glade
+ok   seed 8: the burrow at (20.8, 23.5) is dug into the rise's slope (0.25 a cell)
+ok   seed 8-tablet: the burrow at (20.8, 23.5) is on visibly higher ground (0.70 over the glade's middling 0.42)
+ok   seed 8-tablet: the burrow at (20.8, 23.5) stands above 96% of the glade
+ok   seed 8-tablet: the burrow at (20.8, 23.5) is dug into the rise's slope (0.25 a cell)
+exit 0

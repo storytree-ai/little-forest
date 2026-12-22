@@ -50,3 +50,24 @@ test("ADR-0039 D5 with a hill and flat ground both free, a burrow's ground is on
   assert.equal(meadow.higherGround(24, 24, BURROW_RADIUS, 4, (x) => x < 25.5)!.x < 25.5, true, "only where it may go");
   assert.equal(meadow.dig(spot.x, spot.y), true);
 });
+
+// The fourth round's capture (increment_d1f69972fc8d): on her own forest, no hill raised, the burrow goes on the glade's
+// natural rise, dug into its slope just below its top on the side the rabbit comes from, so it reads as dug into a hill.
+test("ADR-0039 D5 on a fresh forest, the highest ground a rabbit reaches is the glade's rise, and its burrow goes into its slope", () => {
+  for (const seed of [7, 8, 1, 2, 3]) {
+    const meadow = createMeadow({ seed, growing: false });
+    const middle = (meadow.glade.min + meadow.glade.max) / 2;
+    const spot = meadow.higherGround(middle + 1, middle + 1, BURROW_RADIUS + 0.1, 8)!;
+    assert.ok(spot !== undefined, `seed ${seed}: free ground`);
+    const heights: number[] = [];
+    for (let y = meadow.glade.min + 0.5; y < meadow.glade.max; y += 1) for (let x = meadow.glade.min + 0.5; x < meadow.glade.max; x += 1) heights.push(meadow.heightAt(x, y));
+    heights.sort((a, b) => a - b);
+    const at = meadow.heightAt(spot.x, spot.y);
+    const median = heights[Math.floor(heights.length / 2)]!;
+    assert.ok(at >= median + 0.25, `seed ${seed}: visibly higher than the glade (${at.toFixed(2)} against its middling ${median.toFixed(2)})`);
+    assert.ok(heights.filter((h) => h < at).length >= 0.85 * heights.length, `seed ${seed}: above most of the glade`);
+    const step = 0.3;
+    const slope = Math.hypot(meadow.heightAt(spot.x + step, spot.y) - meadow.heightAt(spot.x - step, spot.y), meadow.heightAt(spot.x, spot.y + step) - meadow.heightAt(spot.x, spot.y - step)) / (2 * step);
+    assert.ok(slope >= 0.15, `seed ${seed}: on the rise's slope, not its flat top (${slope.toFixed(2)})`);
+  }
+});

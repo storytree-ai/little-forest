@@ -140,9 +140,11 @@ export const FLOWER_SPACING = 1.8;
 export const ROOM_REACH = 4;
 const ROOM_STEP = 0.2;
 // Looking for higher ground (a rabbit's burrow, ADR-0039 D5), the meadow tries points HIGHER_STEP apart over its reach,
-// and goes a cell further only for ground at least HIGHER_FOR higher.
+// and goes a cell further only for ground at least HIGHER_FOR higher; then it takes the nearest ground within BROW of the
+// best, on the brow of the rise facing where it looked from, so a burrow is dug into the slope, not on the flat top.
 const HIGHER_STEP = 0.3;
 const HIGHER_FOR = 0.03;
+const BROW = 0.1;
 
 export const SEEDLING = 0;
 export const BUD = 1;
@@ -361,8 +363,8 @@ export interface Meadow {
   // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none.
   room(x: number, y: number, radius: number): { x: number; y: number } | undefined;
   // The free ground within `reach` of (x, y) for a footprint this wide that stands highest, going further only for
-  // ground higher by HIGHER_FOR a cell, where `allowed` lets it go; undefined with none. Rabbits dig their burrows on
-  // higher ground (ADR-0039 D5, Mick: "they naturally pick higher topology places to put their burrow").
+  // ground higher by HIGHER_FOR a cell, where `allowed` lets it go: of that, the nearest within BROW of the best, on
+  // the rise's brow; undefined with none. Rabbits dig their burrows on higher ground (ADR-0039 D5, Mick: "they naturally pick higher topology places to put their burrow").
   higherGround(x: number, y: number, radius: number, reach: number, allowed?: (x: number, y: number) => boolean): { x: number; y: number } | undefined;
   // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
   nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
@@ -542,20 +544,22 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   }
 
   function higherGround(x: number, y: number, radius: number, reach: number, allowed: (x: number, y: number) => boolean = () => true): { x: number; y: number } | undefined {
-    let best: { x: number; y: number } | undefined;
+    const free: { x: number; y: number; away: number; score: number }[] = [];
     let bestScore = -Infinity;
     const steps = Math.floor(reach / HIGHER_STEP);
     for (let j = -steps; j <= steps; j += 1) {
       for (let i = -steps; i <= steps; i += 1) {
         const [px, py] = [x + i * HIGHER_STEP, y + j * HIGHER_STEP];
         const away = Math.hypot(i, j) * HIGHER_STEP;
-        if (away > reach) continue;
+        if (away > reach || !fits(px, py, radius) || !allowed(px, py)) continue;
         const score = landAt(height, size, px, py) - HIGHER_FOR * away;
-        if (score <= bestScore || !fits(px, py, radius) || !allowed(px, py)) continue;
-        [best, bestScore] = [{ x: px, y: py }, score];
+        free.push({ x: px, y: py, away, score });
+        bestScore = Math.max(bestScore, score);
       }
     }
-    return best;
+    let best: { x: number; y: number; away: number } | undefined;
+    for (const spot of free) if (spot.score >= bestScore - BROW && (best === undefined || spot.away < best.away)) best = spot;
+    return best === undefined ? undefined : { x: best.x, y: best.y };
   }
 
   // How far (x, y) lies from the stream's edge: negative inside it, Infinity without it.

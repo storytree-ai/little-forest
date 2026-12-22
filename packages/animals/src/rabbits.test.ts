@@ -910,3 +910,24 @@ test("ADR-0039 D5 a happy rabbit digs its burrow on the hill beside it, not the 
   const first = meadow.burrows[0]!;
   assert.ok(Math.hypot(first.x - hillX, first.y - hillY) < 1.5, `on the hill (${first.x.toFixed(2)}, ${first.y.toFixed(2)})`);
 });
+
+// The fourth round's capture (increment_d1f69972fc8d): with no hill raised, the burrow still goes on higher ground, the
+// glade's own natural rise, wherever in the glade the rabbit was when it grew happy.
+test("ADR-0039 D5 on her own forest, no hill raised, a happy rabbit digs its burrow on the glade's natural rise", () => {
+  for (const seed of [7, 8]) {
+    const meadow = lushMeadow(seed, { hole: false });
+    const { min, max } = meadow.glade;
+    waterHole(meadow, max - 3, min + 2);
+    const heights: number[] = [];
+    for (let y = min + 0.5; y < max; y += 1) for (let x = min + 0.5; x < max; x += 1) heights.push(meadow.heightAt(x, y));
+    heights.sort((a, b) => a - b);
+    const median = heights[Math.floor(heights.length / 2)]!;
+    const rabbits = createRabbits(meadow, { seed: 13 });
+    run(meadow, rabbits, 5 * MINUTE, () => {}, 0.9);
+    assert.ok(meadow.burrows.length > 0, `seed ${seed}: a burrow was dug`);
+    for (const burrow of meadow.burrows) {
+      const at = meadow.heightAt(burrow.x, burrow.y);
+      assert.ok(at >= median + 0.25, `seed ${seed}: the burrow at (${burrow.x.toFixed(1)}, ${burrow.y.toFixed(1)}) is on the rise (${at.toFixed(2)} against the glade's middling ${median.toFixed(2)})`);
+    }
+  }
+});
