@@ -1,14 +1,14 @@
-// The forest spirit as seen (ADR-0032 D7): builds the game, opens it at 1280x800 on a fixed seed, greens the glade and
-// grows it lush until a rabbit comes, and screenshots the spirit standing among them and the plants, then mid-run on its way to a far
-// tap, then a strip of the run's frames close up, on the desktop (1x) and at her tablet's 1.5 device pixel ratio. Then
-// it sets the old round lavender ghost (a crop of an earlier picture of the game, docs/seen/forest by default) beside
-// the new spirit standing and running, as big as the tablet draws them.
+// The forest spirit as seen (ADR-0040 D10): builds the game, opens it at 1280x800 on a fixed seed, greens the glade and
+// grows it lush until a rabbit comes, and screenshots her standing among them and the plants, then mid-run on her way to
+// a far tap, on the desktop (1x) and at her tablet's 1.5 device pixel ratio; then strips close up of her walking to a
+// near tap, running to a far one and running back. Then it sets her beside herself as she
+// was: the same two moments, from earlier pictures of the same forest at 1x.
 //
-//   node packages/tablet/seen-spirit.ts [out dir] [chrome path] [old picture]
+//   node packages/tablet/seen-spirit.ts [out dir] [chrome path] [folder of earlier pictures]
 //
-// Writes spirit-standing.png, spirit-running.png (desktop), spirit-standing-tablet.png, spirit-running-tablet.png,
-// spirit-run-frames.png and spirit-beside-old.png; docs/seen/spirit holds them. It exits non-zero unless the spirit
-// runs on its way and stands where it was sent, with rabbits about.
+// Writes spirit-standing.png and spirit-running.png (desktop), the same -tablet.png, spirit-steps.png and
+// spirit-before-after.png; docs/seen/spirit-shadow holds them. It exits non-zero unless she runs on her way and stands
+// where she was sent, with rabbits about.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -26,9 +26,7 @@ const HEIGHT = 800;
 const out = process.argv[2] ?? ".";
 const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
 const root = fileURLToPath(new URL(".", import.meta.url));
-const old = process.argv[4] ?? path.join(root, "../../docs/seen/forest/play-desktop-600.png");
-// Where the old ghost stood in that picture, at the meadow's middle, in its CSS px.
-const OLD_AT = { x: 640, y: 372 };
+const old = process.argv[4] ?? path.join(root, "../../docs/seen/spirit-shadow/before");
 
 const dist = mkdtempSync(path.join(tmpdir(), "little-forest-spirit-"));
 await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true } });
@@ -109,6 +107,7 @@ async function running(page: Page, wait: number): Promise<void> {
 }
 
 const pictures: Record<string, Buffer> = {};
+const spots: Record<string, { x: number; y: number }> = {};
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: scale > 1 });
   const { rabbits } = await lush(page);
@@ -122,17 +121,22 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const { picture, at: midway } = await caught(page);
   writeFileSync(path.join(out, `spirit-running${name}.png`), picture);
   check(midway.travelling, `the spirit is on its way, running${name} (${midway.x.toFixed(2)}, ${midway.y.toFixed(2)})`);
+  if (scale === 1) Object.assign(spots, { standing, running: midway });
   pictures[`running${name}`] = await crop(picture, scale, round(midway.x, midway.y, 120, 120));
   if (scale > 1) {
-    // The run's frames as the tablet draws them: the spirit sent back the other way, held a few times on its way.
-    const frames: Buffer[] = [];
-    await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.spirit.goTo(16, 25, () => {}));
-    for (let k = 0; k < 6; k += 1) {
-      await moment(page, 70);
-      const { picture: frame, at } = await caught(page);
-      frames.push(await crop(frame, scale, round(at.x, at.y, 120, 120)));
+    // Her steps as the tablet draws them, held a few times on her way: to a tap close by, then across the glade and back.
+    const steps: { picture: Buffer; said: string }[] = [];
+    for (const [said, x, y] of [["walking", 32.2, 21.2], ["running", 17, 24], ["running back", 30, 23]] as const) {
+      await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.freeze(false));
+      await page.waitForFunction(() => !(window as unknown as { littleForest: Game }).littleForest.spirit.travelling, null, { timeout: 20_000 });
+      await page.evaluate(([toX, toY]) => (window as unknown as { littleForest: Game }).littleForest.spirit.goTo(toX, toY, () => {}), [x, y] as const);
+      for (let k = 0; k < (said === "walking" ? 4 : 5); k += 1) {
+        await moment(page, 60);
+        const { picture: frame, at } = await caught(page);
+        steps.push({ picture: await crop(frame, scale, round(at.x, at.y, 120, 120)), said });
+      }
     }
-    pictures.frames = await strip(frames.map((frame) => ({ picture: frame, said: "" })));
+    pictures.steps = await strip(steps);
   }
   await page.close();
 }
@@ -168,14 +172,15 @@ async function strip(items: { picture: Buffer; said: string }[]): Promise<Buffer
   return picture;
 }
 
-writeFileSync(path.join(out, "spirit-run-frames.png"), pictures.frames!);
-const oldGhost = await crop(readFileSync(old), 1.5, { x: OLD_AT.x - 60, y: OLD_AT.y - 60, width: 120, height: 120 });
+writeFileSync(path.join(out, "spirit-steps.png"), pictures.steps!);
+const was = async (name: string, at: { x: number; y: number }): Promise<Buffer> => crop(readFileSync(path.join(old, `${name}.png`)), 1, round(at.x, at.y, 120, 120));
 writeFileSync(
-  path.join(out, "spirit-beside-old.png"),
+  path.join(out, "spirit-before-after.png"),
   await strip([
-    { picture: oldGhost, said: "before: the round ghost" },
-    { picture: pictures["standing-tablet"]!, said: "now: standing" },
-    { picture: pictures["running-tablet"]!, said: "now: running" },
+    { picture: await was("spirit-standing", spots.standing!), said: "before: standing" },
+    { picture: pictures.standing!, said: "now" },
+    { picture: await was("spirit-running", spots.running!), said: "before: running" },
+    { picture: pictures.running!, said: "now" },
   ]),
 );
 await browser.close();

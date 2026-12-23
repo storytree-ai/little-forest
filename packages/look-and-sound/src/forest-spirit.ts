@@ -1,207 +1,392 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
   CircleGeometry,
-  ConeGeometry,
+  Color,
   DoubleSide,
-  IcosahedronGeometry,
-  type BufferGeometry,
   Group,
-  InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  Quaternion,
+  NoBlending,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
   type Texture,
   Vector3,
+  Vector4,
+  type WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
-import { coloured } from "./shapes.ts";
+import {
+  between,
+  createTrail,
+  DANCES,
+  goingPose,
+  idlePose,
+  JOINTS,
+  PIECES,
+  placePieces,
+  type Piece,
+  type Point,
+  type Pose,
+  posePiece,
+  type SpiritDance,
+  type View,
+} from "./spirit-puppet.ts";
 
-// The forest spirit as drawn: a flat shadow of a little girl (ADR-0032 D7, ADR-0037), her outline in one unlit shade of
-// the dusky violet spirit-shadow, no light, shading or highlight on it, that stands facing the camera and runs about.
-// Its outline comes through the art seam in nine poses, one shown at a time: "stand"; the run's three frames, played
-// over and over while it moves; and its dances' frames (ADR-0040 D2). Standing or dancing, its face (+X) is turned to
-// the camera; running, its flat side is, its +X the way it last went across the screen. Either way it leans back square
-// to the camera's line of sight, so no thickness shows under the high camera: a drawing on the forest, not a figure in
-// it. Every pose is a drawn frame, never a squashed standing one.
+export { DANCES, type SpiritDance } from "./spirit-puppet.ts";
+
+// The forest spirit as drawn: the living shadow of a small girl (ADR-0040 D10). She is a shadow puppet: the art
+// factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances
+// smoothly, her hair and skirt trailing. Her pieces are drawn together, in no light at all, to a small picture of her
+// outline alone, and that picture stands in the forest square to the camera: so she is one soft-edged shadow, never a
+// shaded figure and never pieces, in the palette's spirit-shadow, thinning to dusk at her feet, with a thin halo of
+// moonlight round her that finds her against the greens, the dirt and the trees' shade alike, and two small lit eyes.
 export const SPIRIT_KIND = "spirit";
-export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c", "twirl", "stamp", "crouch", "leap", "sway"] as const;
-export type SpiritPose = (typeof SPIRIT_POSES)[number];
-const RUN: readonly SpiritPose[] = ["run-a", "run-b", "run-c"];
-// The poses drawn facing the camera; the rest are side on.
-export const FACING_POSES: ReadonlySet<SpiritPose> = new Set(["stand", "twirl", "stamp", "crouch", "leap", "sway"]);
+export const SPIRIT_VIEWS = ["stand", "side"] as const satisfies readonly View[];
 
-// Each of her powers is a dance of its own, told apart by its shape and its motion alone, four beats long; the power
-// works halfway through a beat (hands' spirit.ts), as the stamp lands or the leap leaves the ground:
-// - green, a twirl: she spins round and round with her arms out, a turn a beat;
-// - dig (lowering), a stamp: one knee up, then down low onto that foot, then the other, pressing the land down;
-// - raise, a leap: crouched low, then springing up with her arms flung high, higher each time, drawing the land up;
-// - rain, a sway: her arms up over to one side, then the other, leaning like a tree in the wind.
-export type SpiritDance = "green" | "dig" | "raise" | "rain";
-const DANCE_BEATS = 4;
-const HOP = 0.05;
-const LEAP = 0.2;
-const LEAP_MORE = 0.1;
-const SWAY = 0.24;
-
-export interface DanceFrame {
-  readonly pose: SpiritPose;
-  // Turned about: its back to the camera (its mirror image, in one flat shade), or side on facing left.
-  readonly turned: boolean;
-  // How high off the ground, in cells; and how far it leans to the screen's right, in radians.
-  readonly lift: number;
-  readonly lean: number;
-}
-
-// The frame of a dance this far through it (0 to 1).
-export function danceFrame(dance: SpiritDance, through: number): DanceFrame {
-  const along = Math.min(DANCE_BEATS - 1e-6, Math.max(0, through * DANCE_BEATS));
-  const beat = Math.floor(along);
-  const t = along - beat;
-  const odd = beat % 2 === 1;
-  const arc = (from: number): number => Math.sin((Math.PI * (t - from)) / 0.5);
-  switch (dance) {
-    case "green": {
-      const quarter = Math.floor(t * 4);
-      return { pose: quarter % 2 === 0 ? "twirl" : "run-b", turned: quarter >= 2, lift: HOP * Math.sin(Math.PI * t), lean: 0 };
-    }
-    case "dig":
-      return t < 0.5 ? { pose: "stamp", turned: odd, lift: HOP * arc(0), lean: 0 } : { pose: "crouch", turned: odd, lift: 0, lean: 0 };
-    case "raise":
-      return t < 0.5 ? { pose: "crouch", turned: false, lift: 0, lean: 0 } : { pose: "leap", turned: false, lift: (LEAP + LEAP_MORE * beat) * arc(0.5), lean: 0 };
-    case "rain":
-      // Drawn, her arms are over to the screen's right; she leans the way they go.
-      return { pose: "sway", turned: odd, lift: 0, lean: (odd ? -1 : 1) * SWAY * Math.sin(Math.PI * t) };
-  }
-}
-
-// Its one shade: the palette's spirit-shadow, a dusky violet darker than every green and ground (ADR-0035), kept
-// equal by a test.
-const SHADE = "#4b4378";
-// How much nearer the camera than its feet it is drawn, in cells.
+// Her colours, the art factory's palette's own, kept equal by a test: her shadow, the halo round her, her eyes' light.
+export const SPIRIT_COLOURS = { shadow: "#4b4378", halo: "#b79be0", light: "#fdf6e3" } as const;
+// Drawn larger than her figure, so she is found at a glance: about a cell tall.
+export const SPIRIT_SCALE = 1.5;
+// The piece of her plane her picture holds, in cells of her figure: this far either way of her middle, and from below
+// her feet up over her head at full stretch; and how many pixels it is across, about three to each of the screen's.
+export const PICTURE = { half: 0.46, low: -0.08 } as const;
+const PICTURE_PIXELS = 256;
+// How much nearer the camera than her feet she is drawn, in cells.
 const FEET_NEARER = 0.3;
-// Its placeholder head's radius and height, in cells.
-const HEAD = 0.17;
-const HEAD_AT = 0.46;
-// Drawn a little larger than its figure, so she finds it at a glance: about a cell tall.
-export const SPIRIT_SCALE = 1.3;
-// How far it leans back from the camera, in radians: as high as the camera looks down, so it lies square to its sight.
+// How she leans back from the camera, in radians: as high as it looks down, so she lies square to its sight.
 const LEAN_BACK = (ELEVATION_DEGREES * Math.PI) / 180;
-// The run's frames a second: a cartoon's few, a stride about every third of a second.
-const RUN_FRAMES = 10;
-// How high each run frame bounces it, in cells: off the ground passing, higher in flight.
-const BOUNCE: Partial<Record<SpiritPose, number>> = { "run-b": 0.03, "run-c": 0.07 };
+// Going slower than the first she walks, faster than the second she runs, in cells a second (hands' trips: a tap close by
+// is a walk, one across the glade a run); how far a double step takes her at each; and the most double steps a second her legs make.
+const WALKS = 3;
+const RUNS = 8;
+// The longest a frame moves her on, in seconds, as hands' trips have it: a long gap never throws her hair about.
+const LONGEST = 0.1;
+const STRIDE = { walk: 0.45, run: 1.15 } as const;
+const QUICKEST = { walk: 2.2, run: 3 } as const;
+// How long she takes to pass from one thing she does to the next, in seconds.
+const EASE = 0.14;
 
 export interface ForestSpirit {
   readonly group: Group;
-  readonly poses: Readonly<Record<SpiritPose, InstancedMesh>>;
+  // The picture of her standing in the forest, and the soft spot under her.
+  readonly figure: Mesh<PlaneGeometry, ShaderMaterial>;
   readonly shadow: Mesh;
-  // Puts it at (x, y) in meadow cells at this many seconds of real time, running on its way somewhere or standing, or
+  // Each view's pieces as posed, two numbers a corner across and up her plane, and where each piece's corners start.
+  readonly outline: Readonly<Record<View, Outline>>;
+  // The pose she is in, and whether she faces the screen's left in profile.
+  readonly pose: Pose;
+  readonly facingLeft: boolean;
+  // Puts her at (x, y) in meadow cells at this many seconds of real time, running on her way somewhere or standing, or
   // dancing this dance, this far through it (0 to 1).
   place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through?: number): void;
 }
 
-// It stands on the land at the height `ground` gives at its (x, y) in meadow cells.
-export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: number, ground: (x: number, y: number) => number = () => 0): ForestSpirit {
-  // One flat shade for every pose, seen from either side: a shadow has no light on it.
-  const shade = new MeshBasicMaterial({ color: SHADE, side: DoubleSide });
-  // Lying back, its head is over the ground behind it, where a flower there would poke through: drawn at the depth of
-  // its feet (a little nearer the camera, clear of the ground), it sorts like a drawing standing where its feet are.
-  shade.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <project_vertex>",
-      `#include <project_vertex>
-      vec4 feet = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
-      feet.z += ${FEET_NEARER.toFixed(2)};
-      feet = projectionMatrix * feet;
-      gl_Position.z = feet.z / feet.w * gl_Position.w;`,
-    );
+export interface Outline {
+  readonly corners: Readonly<Record<Piece, Float32Array>>;
+  readonly from: Readonly<Record<Piece, number>>;
+  readonly posed: Float32Array;
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+}
+
+// She stands on the land at the height `ground` gives at her (x, y) in meadow cells.
+export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number, ground: (x: number, y: number) => number = () => 0): ForestSpirit {
+  const outline = Object.fromEntries(SPIRIT_VIEWS.map((view) => [view, readOutline(view, kinds, ramp)])) as Record<View, Outline>;
+  const puppet = new Scene();
+  for (const view of SPIRIT_VIEWS) puppet.add(outline[view].mesh);
+
+  const picture = new WebGLRenderTarget(PICTURE_PIXELS, PICTURE_PIXELS, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+  const across = PICTURE.half * 2 * SPIRIT_SCALE;
+  const material = shadowMaterial(picture.texture);
+  // Her soles at its origin.
+  const figure = new Mesh(new PlaneGeometry(across, across).translate(0, across / 2 + PICTURE.low * SPIRIT_SCALE, 0), material);
+  figure.frustumCulled = false;
+  figure.matrixAutoUpdate = false;
+  // After the water and the other see-through things on the ground.
+  figure.renderOrder = 2;
+  let stale = true;
+  const eye = new Camera();
+  figure.onBeforeRender = (renderer) => {
+    if (!stale) return;
+    stale = false;
+    drawPicture(renderer as WebGLRenderer, puppet, eye, picture);
   };
-  const poses = Object.fromEntries(
-    SPIRIT_POSES.map((pose) => {
-      const mesh: InstancedMesh = new InstancedMesh(kinds.geometry(SPIRIT_KIND, pose, spiritGeometry), shade, 1);
-      mesh.userData.fromAsset = kinds.has(SPIRIT_KIND, pose);
-      mesh.frustumCulled = false;
-      return [pose, mesh];
-    }),
-  ) as Record<SpiritPose, InstancedMesh>;
-  const shadow = new Mesh(new CircleGeometry(0.2, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.28, depthWrite: false }));
+
+  const shadow = new Mesh(softSpot(0.27), new MeshBasicMaterial({ color: SPIRIT_COLOURS.shadow, vertexColors: true, transparent: true, depthWrite: false }));
   const group = new Group();
-  group.add(shadow, ...Object.values(poses));
+  group.add(shadow, figure);
 
   const half = meadowSize / 2;
   const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
   const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
-  const up = new Vector3(0, 1, 0);
-  const lean = new Quaternion().setFromAxisAngle(right, -LEAN_BACK);
-  // Standing, +X to the camera; running, +X to the screen's right (or, turned round, its left) and +Z to the camera.
-  const facing = {
-    stand: new Quaternion().setFromAxisAngle(up, azimuth - Math.PI / 2).premultiply(lean),
-    right: new Quaternion().setFromAxisAngle(up, azimuth).premultiply(lean),
-    left: new Quaternion().setFromAxisAngle(up, azimuth + Math.PI).premultiply(lean),
-  };
-  const about = new Quaternion().setFromAxisAngle(up, Math.PI);
-  const toCamera = new Vector3().crossVectors(right, up).applyQuaternion(lean);
-  const leaning = new Quaternion();
-  const turn = new Quaternion();
-  const matrix = new Matrix4();
-  const at = new Vector3();
-  const size = new Vector3().setScalar(SPIRIT_SCALE);
-  let last: { x: number; y: number; seconds: number } | undefined;
-  // How long it has been running, in seconds, and which way across the screen.
-  let ran = 0;
-  let goingLeft = false;
+  const up = new Vector3(0, 1, 0).applyAxisAngle(right, -LEAN_BACK);
+  const square = new Matrix4().makeBasis(right, up, new Vector3().crossVectors(right, up));
+
+  const trail = createTrail();
+  let pose = idlePose(0);
+  let shown = pose;
+  let last: { x: number; y: number; seconds: number; through: number; doing: string } | undefined;
+  // How fast she goes, smoothed; her double steps so far; which way she faces; and what she is passing from, how long ago.
+  let speed = 0;
+  let cycle = 0;
+  let facingLeft = false;
+  let from: Pose | undefined;
+  let since = 0;
 
   function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through = 0): void {
-    if (running && last !== undefined) {
-      ran += Math.max(0, seconds - last.seconds);
-      const across = (x - last.x) * right.x + (y - last.y) * right.z;
-      if (Math.abs(across) > 1e-4) goingLeft = across < 0;
-    } else if (!running) ran = 0;
-    last = { x, y, seconds };
-    const step = running || dance === undefined ? undefined : danceFrame(dance, through);
-    const pose: SpiritPose = running ? RUN[Math.floor(ran * RUN_FRAMES) % RUN.length]! : (step?.pose ?? "stand");
-    for (const each of SPIRIT_POSES) poses[each].visible = each === pose;
+    const doing = running ? "going" : (dance ?? "standing");
+    // A dance stepped on while the clock is held (a picture check) moves her hair on with it.
+    const danced = last !== undefined && doing === last.doing && dance !== undefined ? Math.max(0, through - last.through) * 2 : 0;
+    const passed = last === undefined ? 0 : Math.min(LONGEST, Math.max(0, seconds - last.seconds) || danced);
+    if (last !== undefined && passed > 0) {
+      const [dx, dy] = [x - last.x, y - last.y];
+      const now = running ? Math.hypot(dx, dy) / passed : 0;
+      speed += (now - speed) * (running ? 1 - Math.exp(-passed / 0.05) : 1);
+      const over = dx * right.x + dy * right.z;
+      if (running && Math.abs(over) > 1e-4) {
+        if (over < 0 !== facingLeft && shown.view === "side") turnTrail(trail.now);
+        facingLeft = over < 0;
+      }
+    }
+    const run = Math.min(1, Math.max(0, (speed - WALKS) / (RUNS - WALKS)));
+    if (running) cycle += passed * Math.min(speed / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * run), QUICKEST.walk + (QUICKEST.run - QUICKEST.walk) * run);
+    else cycle = 0;
+
+    if (last !== undefined && doing !== last.doing) {
+      from = shown;
+      since = 0;
+    } else since += passed;
+    const target = running ? goingPose(cycle + 0.1, run) : dance === undefined ? idlePose(seconds) : DANCES[dance](through);
+    pose = from === undefined || since >= EASE ? target : between(from, target, since / EASE);
+
+    // Seen from the front she swings the way she swung in profile, to the screen's left or right.
+    if (pose.view !== shown.view && facingLeft) turnTrail(trail.now);
+    if (passed > 0) {
+      const same = pose.view === shown.view;
+      const over = same ? (pose.x + 0.3 * pose.lean - shown.x - 0.3 * shown.lean) / passed : 0;
+      const rose = same ? (pose.lift + pose.y - shown.lift - shown.y) / passed : 0;
+      const spun = same ? (pose.spin - shown.spin) / passed : 0;
+      trail.step(passed, over * 1.6 + (running ? speed * 0.55 : 0), rose, Math.abs(spun) > 40 ? 0 : spun, pose.lean + pose.head);
+    }
+    shown = pose;
+    last = { x, y, seconds, through, doing };
+
+    for (const view of SPIRIT_VIEWS) outline[view].mesh.visible = view === pose.view;
+    poseOutline(outline[pose.view], pose, trail.now, pose.view === "side" && facingLeft);
+    stale = true;
+
     const floor = ground(x, y);
-    at.set(x - half, floor + (step?.lift ?? BOUNCE[pose] ?? 0), y - half);
-    if (FACING_POSES.has(pose)) {
-      turn.copy(facing.stand);
-      if (step?.turned) turn.multiply(about);
-    } else turn.copy((step?.turned ?? goingLeft) ? facing.left : facing.right);
-    if (step !== undefined && step.lean !== 0) turn.premultiply(leaning.setFromAxisAngle(toCamera, -step.lean));
-    poses[pose].setMatrixAt(0, matrix.compose(at, turn, size));
-    poses[pose].instanceMatrix.needsUpdate = true;
-    shadow.position.set(at.x, floor + 0.1, at.z);
+    const [atX, atZ] = [x - half, y - half];
+    figure.matrix.copy(square).setPosition(atX, floor + pose.lift * SPIRIT_SCALE, atZ);
+    figure.matrixWorldNeedsUpdate = true;
+    material.uniforms.glow!.value = pose.glow;
+    material.uniforms.seconds!.value = seconds % 1000;
+    // Her soft spot stays on the ground, smaller and fainter as she leaves it.
+    shadow.position.set(atX, floor + 0.1, atZ);
+    shadow.scale.setScalar(1 / (1 + pose.lift * 1.6));
   }
 
   place(half, half, 0, false);
-  return { group, poses, shadow, place };
+  return {
+    group,
+    figure,
+    shadow,
+    outline,
+    get pose() {
+      return shown;
+    },
+    get facingLeft() {
+      return facingLeft;
+    },
+    place,
+  };
 }
 
-// The placeholder while there is no accepted asset, in every pose: the first, round ghost, about 0.6 cells tall, its
-// feet at the origin, facing the camera, nothing on its crown (ADR-0038 D1).
-export function spiritGeometry(): BufferGeometry {
-  const toward = (AZIMUTH_DEGREES * Math.PI) / 180;
-  const face = new Vector3(Math.sin(toward), 0, Math.cos(toward));
-  const side = new Vector3(face.z, 0, -face.x);
-  const parts = [
-    // A soft teardrop body, wider at the hem, lavender.
-    coloured(new ConeGeometry(0.17, 0.36, 8, 1).translate(0, 0.18, 0), "#b79be0"),
-    coloured(new IcosahedronGeometry(0.15, 1).scale(1, 0.6, 1).translate(0, 0.06, 0), "#a98bd6"),
-    // A round head, of a piece with the body.
-    coloured(new IcosahedronGeometry(HEAD, 1).translate(0, HEAD_AT, 0), "#b79be0"),
-    // Rosy cheeks and two dark eyes, turned toward the camera.
-    ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.065, 0.47, 0.021), "#2b2b33")),
-    ...[-1, 1].map((k) => coloured(onHead(face, side, k * 0.1, 0.41, 0.024), "#f6b8b0")),
-  ];
-  return mergeGeometries(parts)!;
+function turnTrail(trailing: { hairL: number; hairR: number; skirt: number }): void {
+  [trailing.hairL, trailing.hairR, trailing.skirt] = [-trailing.hairR, -trailing.hairL, -trailing.skirt];
 }
 
-// A small sphere on the head's face: across it by dx, at height y.
-function onHead(face: Vector3, side: Vector3, dx: number, y: number, radius: number): BufferGeometry {
-  const out = Math.sqrt(Math.max(0, HEAD ** 2 - dx ** 2 - (y - HEAD_AT) ** 2));
-  const at = new Vector3().addScaledVector(side, dx).addScaledVector(face, out);
-  return new IcosahedronGeometry(radius, 0).translate(at.x, y, at.z);
+function poseOutline(outline: Outline, pose: Pose, trailing: Parameters<typeof posePiece>[4], left: boolean): void {
+  const placed = placePieces(pose, trailing);
+  for (const piece of PIECES) posePiece(piece, outline.corners[piece], pose, placed[piece], trailing, outline.posed, outline.from[piece] * 2);
+  if (left) for (let i = 0; i < outline.posed.length; i += 2) outline.posed[i] = -outline.posed[i]!;
+  outline.mesh.geometry.getAttribute("position").needsUpdate = true;
+}
+
+// A view's pieces from the art seam: each one's face toward us, flattened to (u, v, sway) corners in her own plane.
+function readOutline(view: View, kinds: ArtKinds, ramp: Texture): Outline {
+  const drawn = kinds.has(SPIRIT_KIND, view) ? kinds.draw(SPIRIT_KIND, view, 1, () => new BufferGeometry(), ramp) : undefined;
+  const parts = (drawn?.userData.parts ?? {}) as Record<string, Mesh>;
+  const corners = {} as Record<Piece, Float32Array>;
+  const from = {} as Record<Piece, number>;
+  let total = 0;
+  for (const piece of PIECES) {
+    const geometry = piece === "body" ? drawn?.geometry : parts[view === "side" ? `${piece}side` : piece]?.geometry;
+    corners[piece] = geometry === undefined ? standIn(piece, view) : facing(geometry, view);
+    from[piece] = total;
+    total += corners[piece].length / 3;
+  }
+  const posed = new Float32Array(total * 2);
+  const light = new Float32Array(total);
+  // At the size she is seen, a pupil would only dim the little light her eyes give: lit whole.
+  for (const lit of ["eyes", "pupils"] as const) light.fill(1, from[lit], from[lit] + corners[lit].length / 3);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(posed, 2));
+  geometry.setAttribute("light", new BufferAttribute(light, 1));
+  const mesh = new Mesh(geometry, outlineMaterial());
+  mesh.frustumCulled = false;
+  mesh.userData.fromAsset = drawn !== undefined;
+  return { corners, from, posed, mesh };
+}
+
+// The corners of the faces toward the viewer: standing she faces +X, her left hand toward -Z; in profile +Z is to us.
+function facing(geometry: BufferGeometry, view: View): Float32Array {
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const sway = geometry.getAttribute("sway");
+  const out: number[] = [];
+  for (let i = 0; i < position.count; i += 1) {
+    if ((view === "stand" ? normal.getX(i) : normal.getZ(i)) < 0.5) continue;
+    out.push(view === "stand" ? -position.getZ(i) : position.getX(i), position.getY(i), sway.getX(i));
+  }
+  return new Float32Array(out);
+}
+
+// Her pieces while there is no accepted asset: plain strokes from joint to joint, a round head and a bell of a skirt.
+function standIn(piece: Piece, view: View): Float32Array {
+  const joints = JOINTS[view];
+  const way = piece.endsWith("r") && view === "stand" ? -1 : 1;
+  const side = ([u, v]: Point): Point => [u * way, v];
+  const oval = (u: number, v: number, ru: number, rv: number): Point[] => Array.from({ length: 16 }, (_, k): Point => [u + ru * Math.cos((k * Math.PI) / 8), v + rv * Math.sin((k * Math.PI) / 8)]);
+  const stroke = (a: Point, b: Point, r: number): Point[] => {
+    const along = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return ([[b, along - Math.PI / 2], [a, along + Math.PI / 2]] as const).flatMap(([p, start]) => Array.from({ length: 5 }, (_, k): Point => [p[0] + r * Math.cos(start + (k * Math.PI) / 4), p[1] + r * Math.sin(start + (k * Math.PI) / 4)]));
+  };
+  const outlineOf = (): Point[] => {
+    switch (piece) {
+      case "head": return oval(joints.neck[0], 0.59, 0.11, 0.11);
+      case "eyes": case "pupils": return oval(joints.neck[0] + (view === "side" ? 0.06 : 0), 0.575, piece === "eyes" ? 0.012 : 0.006, 0.014);
+      case "body": return stroke(joints.neck, joints.pelvis, 0.04);
+      case "skirt": return [[joints.pelvis[0] - 0.035, 0.39], [joints.pelvis[0] - 0.13, 0.2], [joints.pelvis[0] + 0.13, 0.2], [joints.pelvis[0] + 0.035, 0.39]];
+      case "hairl": case "hairr": return stroke(side(joints.tie), side([joints.tie[0] + (view === "side" ? -0.05 : 0.05), 0.42]), 0.025);
+      case "upperarml": case "upperarmr": return stroke(side(joints.shoulder), side(joints.elbow), 0.016);
+      case "forearml": case "forearmr": return stroke(side(joints.elbow), side(joints.wrist), 0.013);
+      case "thighl": case "thighr": return stroke(side(joints.hip), side(joints.knee), 0.018);
+      case "shinl": case "shinr": return stroke(side(joints.knee), side(joints.ankle), 0.014);
+      case "footl": case "footr": return stroke(side(joints.ankle), side([joints.ankle[0] + 0.025, 0.015]), 0.014);
+    }
+  };
+  const points = outlineOf();
+  const out: number[] = [];
+  for (let k = 1; k + 1 < points.length; k += 1) for (const p of [points[0]!, points[k]!, points[k + 1]!]) out.push(p[0], p[1], 0);
+  return new Float32Array(out);
+}
+
+// Her outline's picture: red where she is, green where her eyes are lit.
+function outlineMaterial(): ShaderMaterial {
+  const middle = PICTURE.low + PICTURE.half;
+  return new ShaderMaterial({
+    side: DoubleSide,
+    blending: NoBlending,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `attribute float light;
+varying float lit;
+void main() {
+  lit = light;
+  gl_Position = vec4( position.x / ${PICTURE.half.toFixed(3)}, ( position.y - ${middle.toFixed(3)} ) / ${PICTURE.half.toFixed(3)}, 0.0, 1.0 );
+}`,
+    fragmentShader: `varying float lit;
+void main() { gl_FragColor = vec4( 1.0, lit, 0.0, 1.0 ); }`,
+  });
+}
+
+const cleared = new Vector4();
+const kept = new Color();
+function drawPicture(renderer: WebGLRenderer, puppet: Scene, eye: Camera, picture: WebGLRenderTarget): void {
+  const target = renderer.getRenderTarget();
+  const shadows = renderer.shadowMap.autoUpdate;
+  renderer.getClearColor(kept);
+  cleared.w = renderer.getClearAlpha();
+  renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(picture);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(puppet, eye);
+  renderer.setClearColor(kept, cleared.w);
+  renderer.shadowMap.autoUpdate = shadows;
+  renderer.setRenderTarget(target);
+}
+
+// Herself, from her outline's picture: soft-edged, one flat shade a little deeper at her crown and thinning at her feet,
+// lit by nothing; outside her edge the halo, brightest where it touches her.
+function shadowMaterial(picture: Texture): ShaderMaterial {
+  return new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      picture: { value: picture },
+      shade: { value: new Color(SPIRIT_COLOURS.shadow) },
+      halo: { value: new Color(SPIRIT_COLOURS.halo) },
+      light: { value: new Color(SPIRIT_COLOURS.light) },
+      glow: { value: 0 },
+      seconds: { value: 0 },
+    },
+    // Lying back, her head is over the ground behind her, where a flower there would poke through: drawn at the depth of
+    // her feet (a little nearer the camera, clear of the ground), she sorts like a drawing standing where her feet are.
+    vertexShader: `varying vec2 at;
+void main() {
+  at = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  vec4 feet = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+  feet.z += ${FEET_NEARER.toFixed(2)};
+  feet = projectionMatrix * feet;
+  gl_Position.z = feet.z / feet.w * gl_Position.w;
+}`,
+    fragmentShader: `uniform sampler2D picture;
+uniform vec3 shade;
+uniform vec3 halo;
+uniform vec3 light;
+uniform float glow;
+uniform float seconds;
+varying vec2 at;
+float ring( float away, float blur ) {
+  float sum = 0.0;
+  for ( int k = 0; k < 8; k ++ ) {
+    float turn = 0.7853982 * float( k ) + away * 9.0;
+    sum += textureLod( picture, at + away * vec2( cos( turn ), sin( turn ) ), blur ).r;
+  }
+  return sum / 8.0;
+}
+void main() {
+  vec4 her = texture2D( picture, at );
+  float near = ring( 0.022, 2.0 );
+  float wide = ring( 0.055, 3.2 );
+  float moon = 0.42 * smoothstep( 0.0, 0.7, near ) + wide * ( 0.4 + 0.75 * glow + 0.05 * sin( seconds * 1.8 ) );
+  vec3 body = shade * mix( 1.12, 0.74, smoothstep( 0.1, 0.8, at.y ) );
+  float solid = mix( 0.86, 0.98, smoothstep( 0.08, 0.35, at.y ) );
+  vec3 colour = mix( mix( halo, light, 0.22 + 0.3 * glow ), body, her.r );
+  colour = mix( colour, light, her.g );
+  float alpha = mix( min( moon, 0.85 ), solid, her.r );
+  gl_FragColor = vec4( colour, alpha );
+  #include <colorspace_fragment>
+}`,
+  });
+}
+
+// A round spot on the ground, dark in its middle and fading to nothing at its rim.
+function softSpot(radius: number): BufferGeometry {
+  const geometry = new CircleGeometry(radius, 20).rotateX(-Math.PI / 2);
+  const colour = new Float32Array(geometry.getAttribute("position").count * 4).fill(1);
+  for (let i = 0; i < colour.length / 4; i += 1) colour[i * 4 + 3] = i === 0 ? 0.62 : 0;
+  geometry.setAttribute("color", new BufferAttribute(colour, 4));
+  return geometry;
 }

@@ -1,144 +1,82 @@
-# The forest spirit in Sculta: the player's little child-form spirit, who runs to where she taps and acts there.
-# The same parts, sizes and colours as make.py: a thin, almost-2D cartoon shadow of a little girl (ADR-0032 D7), a flat
-# cut-out in the dusky violet spirit-shadow, with big white cartoon eyes (a dark pupil and a shine in each), rosy cheeks
-# and nothing rising from its round crown (ADR-0038 D1): pigtails and a ponytail hang low. "stand" and her dances'
-# frames (ADR-0040 D2) face +X, thin along X: "twirl" for greening, "stamp" for lowering the land, "crouch" and "leap" for
-# raising it, "sway" for rain; the three run frames are side on, thin along Y, their eyes on both flat sides: "run-a"
-# striding, "run-b" passing, "run-c" in flight.
+# The forest spirit in Sculta: the living shadow of a small girl (ADR-0040 D10), a shadow puppet of flat drawn outlines
+# thin as paper, point for point make.py's, which says how she is drawn and why. Two views: "stand", facing the camera,
+# and "side", in profile; each is its body and the named moving parts the game turns at her joints (asset.json's parts),
+# the side view's ending in "side". Nothing rises from her round crown (ADR-0038 D1).
 #   pnpm art make forest-spirit sculta
-# In modelling units about 0.75 tall standing, the size state; the library fits it to 0.7 cells and the run frames at
-# the same rate. The cut-out is 0.056 thick, so it is remeshed finer than a round animal.
+# Drawn at her size in cells, 0.7 from sole to crown.
 
-# Facing +X, her body `z` higher than standing, her hem `hem` wide: a big round head with a pigtail hanging each side, an
-# A-line dress; and thin arms and legs through their joints, each with its hand or foot.
-def _k_body(z, hem) = union([
-    blob(0.028, 0.13, 0.122, 0, 0, 0.565 + z),
-    blob(0.028, 0.04, 0.08, 0, 0, 0) | rot(15, 0, 0) | move(0, 0.145, 0.475 + z),
-    blob(0.028, 0.04, 0.08, 0, 0, 0) | rot(-15, 0, 0) | move(0, -0.145, 0.475 + z),
-    blob(0.028, 0.03, 0.03, 0, 0, 0.435 + z), blob(0.028, 0.068, 0.07, 0, 0, 0.375 + z),
-    blob(0.028, 0.095, 0.07, 0, 0, 0.295 + z), blob(0.028, hem, 0.035, 0, 0, 0.24 + z)])
-def _k_foot(y, z) = blob(0.028, 0.038, 0.022, 0, y, z)
-def _k_hand(y, z) = blob(0.026, 0.026, 0.026, 0, y, z)
+# A closed curve through the points (Catmull-Rom), s steps from each to the next, as make.py's smooth(): each point given
+# its place k in the ring, 0 to n - 1, and pulling on the curve as far as its neighbours' neighbours.
+def _pull_x(t, p, n) = sum([(0.5 * pow(max(0, 2 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 3) - 0.5 * pow(max(0, 2 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 2) + pow(max(0, 1 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 2) - 2 * pow(max(0, 1 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 3)) * x for (k, x, y) in p])
+def _pull_y(t, p, n) = sum([(0.5 * pow(max(0, 2 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 3) - 0.5 * pow(max(0, 2 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 2) + pow(max(0, 1 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 2) - 2 * pow(max(0, 1 - abs((t - k + 1.5 * n) % n - 0.5 * n)), 3)) * y for (k, x, y) in p])
+def _smooth(p, n, s) = [(_pull_x(j / s, p, n), _pull_y(j / s, p, n)) for j in range(n * s)]
+# Its other half in a mirror, the ring closing at m; the other way about in the ring, so it still runs round the same way.
+def _mirror(p, m) = [(m - k, 0 - x, y) for (k, x, y) in p]
+# A stroke from joint to joint, ra and rb half its width at each, round at both ends; and an oval.
+def _cap(x, y, r, turn) = [(x + r * cos(turn + pi * k / 4), y + r * sin(turn + pi * k / 4)) for k in range(5)]
+def _limb(ax, ay, ra, bx, by, rb) = _cap(bx, by, rb, atan2(by - ay, bx - ax) - pi / 2) + _cap(ax, ay, ra, atan2(by - ay, bx - ax) + pi / 2)
+def _oval(x, y, rx, ry, n) = [(x + rx * cos(2 * pi * k / n), y + ry * sin(2 * pi * k / n)) for k in range(n)]
+# An outline cut from paper and stood up: facing +X, or side on, set over so her middle is her outline's.
+def _front(p) = extrude2d(p, z0=-0.006, z1=0.006) | rot(90, 0, 90)
+def _side(p) = extrude2d(p, z0=-0.006, z1=0.006) | rot(90, 0, 0) | move(0.012, 0, 0)
 
-stand_body = _k_body(0, 0.15)
-  | add(tube([(0, 0.045, 0.24), (0, 0.05, 0.035)], r=0.03)) | add(_k_foot(0.062, 0.022))
-  | add(tube([(0, -0.045, 0.24), (0, -0.05, 0.035)], r=0.03)) | add(_k_foot(-0.062, 0.022))
-  | add(tube([(0, 0.07, 0.405), (0, 0.125, 0.33), (0, 0.137, 0.25)], r=0.023)) | add(_k_hand(0.137, 0.25))
-  | add(tube([(0, -0.07, 0.405), (0, -0.125, 0.33), (0, -0.137, 0.25)], r=0.023)) | add(_k_hand(-0.137, 0.25))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("stand")
-stand_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
-  | decimate(faces=40) | flat() | paint("shine") | group("stand")
-stand_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("stand")
-stand_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.581)]
-  | decimate(faces=20) | flat() | paint("shine") | group("stand")
-stand_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("stand")
-twirl_body = _k_body(0, 0.18)
-  | add(tube([(0, -0.03, 0.24), (0, -0.012, 0.035)], r=0.03)) | add(_k_foot(-0.024, 0.022))
-  | add(tube([(0, 0.045, 0.24), (0, 0.115, 0.165), (0, 0.185, 0.11)], r=0.03)) | add(_k_foot(0.197, 0.097))
-  | add(tube([(0, 0.07, 0.405), (0, 0.165, 0.405), (0, 0.255, 0.45)], r=0.023)) | add(_k_hand(0.255, 0.45))
-  | add(tube([(0, -0.07, 0.405), (0, -0.165, 0.405), (0, -0.255, 0.45)], r=0.023)) | add(_k_hand(-0.255, 0.45))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("twirl")
-twirl_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
-  | decimate(faces=40) | flat() | paint("shine") | group("twirl")
-twirl_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("twirl")
-twirl_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.581)]
-  | decimate(faces=20) | flat() | paint("shine") | group("twirl")
-twirl_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("twirl")
-stamp_body = _k_body(0, 0.15)
-  | add(tube([(0, -0.045, 0.24), (0, -0.055, 0.035)], r=0.03)) | add(_k_foot(-0.067, 0.022))
-  | add(tube([(0, 0.045, 0.24), (0, 0.165, 0.225), (0, 0.16, 0.115)], r=0.03)) | add(_k_foot(0.172, 0.102))
-  | add(tube([(0, 0.07, 0.405), (0, 0.2, 0.37), (0, 0.215, 0.28)], r=0.023)) | add(_k_hand(0.215, 0.28))
-  | add(tube([(0, -0.07, 0.405), (0, -0.2, 0.37), (0, -0.215, 0.28)], r=0.023)) | add(_k_hand(-0.215, 0.28))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("stamp")
-stamp_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
-  | decimate(faces=40) | flat() | paint("shine") | group("stamp")
-stamp_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("stamp")
-stamp_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.581)]
-  | decimate(faces=20) | flat() | paint("shine") | group("stamp")
-stamp_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("stamp")
-crouch_body = _k_body(-0.12, 0.15)
-  | add(tube([(0, 0.045, 0.13), (0, 0.15, 0.125), (0, 0.115, 0.035)], r=0.03)) | add(_k_foot(0.127, 0.022))
-  | add(tube([(0, -0.045, 0.13), (0, -0.15, 0.125), (0, -0.115, 0.035)], r=0.03)) | add(_k_foot(-0.127, 0.022))
-  | add(tube([(0, 0.07, 0.285), (0, 0.2, 0.22), (0, 0.225, 0.115)], r=0.023)) | add(_k_hand(0.225, 0.115))
-  | add(tube([(0, -0.07, 0.285), (0, -0.2, 0.22), (0, -0.225, 0.115)], r=0.023)) | add(_k_hand(-0.225, 0.115))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("crouch")
-crouch_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.455), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.455)]
-  | decimate(faces=40) | flat() | paint("shine") | group("crouch")
-crouch_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.451), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.451)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("crouch")
-crouch_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.461), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.461)]
-  | decimate(faces=20) | flat() | paint("shine") | group("crouch")
-crouch_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.405), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.405)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("crouch")
-leap_body = _k_body(0, 0.15)
-  | add(tube([(0, 0.045, 0.24), (0, 0.1, 0.14), (0, 0.15, 0.035)], r=0.03)) | add(_k_foot(0.162, 0.022))
-  | add(tube([(0, -0.045, 0.24), (0, -0.1, 0.14), (0, -0.15, 0.035)], r=0.03)) | add(_k_foot(-0.162, 0.022))
-  | add(tube([(0, 0.07, 0.405), (0, 0.215, 0.5), (0, 0.255, 0.68)], r=0.023)) | add(_k_hand(0.255, 0.68))
-  | add(tube([(0, -0.07, 0.405), (0, -0.215, 0.5), (0, -0.255, 0.68)], r=0.023)) | add(_k_hand(-0.255, 0.68))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("leap")
-leap_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
-  | decimate(faces=40) | flat() | paint("shine") | group("leap")
-leap_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("leap")
-leap_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.581)]
-  | decimate(faces=20) | flat() | paint("shine") | group("leap")
-leap_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("leap")
-sway_body = _k_body(0, 0.15)
-  | add(tube([(0, 0.045, 0.24), (0, 0.03, 0.035)], r=0.03)) | add(_k_foot(0.042, 0.022))
-  | add(tube([(0, -0.045, 0.24), (0, -0.1, 0.035)], r=0.03)) | add(_k_foot(-0.112, 0.022))
-  | add(tube([(0, 0.07, 0.405), (0, 0.185, 0.49), (0, 0.215, 0.65)], r=0.023)) | add(_k_hand(0.215, 0.65))
-  | add(tube([(0, -0.07, 0.405), (0, -0.215, 0.5), (0, -0.175, 0.69), (0, -0.01, 0.765)], r=0.023)) | add(_k_hand(-0.01, 0.765))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("sway")
-sway_whites = [blob(0.006, 0.027, 0.036, 0.03, 0.048, 0.575), blob(0.006, 0.027, 0.036, 0.03, -0.048, 0.575)]
-  | decimate(faces=40) | flat() | paint("shine") | group("sway")
-sway_eyes = [blob(0.005, 0.016, 0.022, 0.035, 0.048, 0.571), blob(0.005, 0.016, 0.022, 0.035, -0.048, 0.571)]
-  | decimate(faces=30) | flat() | paint("eye-dark") | group("sway")
-sway_shines = [blob(0.003, 0.006, 0.006, 0.039, 0.054, 0.581), blob(0.003, 0.006, 0.006, 0.039, -0.042, 0.581)]
-  | decimate(faces=20) | flat() | paint("shine") | group("sway")
-sway_cheeks = [blob(0.004, 0.018, 0.012, 0.031, 0.085, 0.525), blob(0.004, 0.018, 0.012, 0.031, -0.085, 0.525)]
-  | decimate(faces=20) | flat() | paint("cheek-blush") | group("sway")
+#| sway hairl,hairr,hairlside,hairrside z 0.55 0.38
+#| sway skirt,skirtside z 0.38 0.2
 
-# Side on, leaning into the run: the head, the ponytail falling behind it at its own angle, the
-# flared dress.
-def _r_upper(tx, tz, tilt) = union([
-    blob(0.122, 0.028, 0.122, 0.06, 0, 0.56),
-    blob(0.04, 0.028, 0.08, 0, 0, 0) | rot(0, tilt, 0) | move(tx, 0, tz),
-    blob(0.03, 0.028, 0.03, 0.035, 0, 0.43),
-    blob(0.06, 0.028, 0.072, 0, 0, 0) | rot(0, 12, 0) | move(0.025, 0, 0.37),
-    blob(0.085, 0.028, 0.07, 0, 0, 0) | rot(0, 8, 0) | move(0, 0, 0.295),
-    blob(0.135, 0.028, 0.035, 0, 0, 0) | rot(0, -10, 0) | move(-0.025, 0, 0.24)])
-# A leg from the hip through its knee to its ankle, with its foot; an arm from the shoulder through its elbow.
-def _r_leg(kx, kz, ax, az) = tube([(0, 0, 0.25), (kx, 0, kz), (ax, 0, az)], r=0.03) | add(blob(0.038, 0.028, 0.02, ax + 0.025, 0, az - 0.008))
-def _r_arm(ex, ez, hx, hz) = tube([(0.035, 0, 0.405), (ex, 0, ez), (hx, 0, hz)], r=0.023) | add(blob(0.026, 0.026, 0.026, hx, 0, hz))
-# Its face's details, on both flat sides at the front of the head.
-def _r_two(sx, sz, x, y, z) = [blob(sx, 0.006, sz, x, y, z), blob(sx, 0.006, sz, x, -y, z)]
+# Facing the camera: a big round child's head, her hair cut round it to her cheeks; a bunch of hair either side, tied low
+# and flicked out at its tip; her bodice, and her skirt with its wavy hem.
+_half_head = [(1, 0.052, 0.691), (2, 0.095, 0.659), (3, 0.116, 0.608), (4, 0.114, 0.556), (5, 0.103, 0.520), (6, 0.080, 0.513), (7, 0.040, 0.487)]
+head = _front(_smooth([(0, 0, 0.700), (8, 0, 0.479)] + _half_head + _mirror(_half_head, 16), 16, 3)) | flat() | paint("spirit-shadow") | group("stand")
+_bunch = [(0, 0.100, 0.566), (1, 0.122, 0.556), (2, 0.160, 0.535), (3, 0.181, 0.480), (4, 0.176, 0.425), (5, 0.197, 0.372), (6, 0.150, 0.388), (7, 0.122, 0.435), (8, 0.114, 0.500), (9, 0.108, 0.538)]
+# Sculta counts every point it works out, so what is drawn twice is worked out once.
+_lock = _smooth(_bunch, 10, 3)
+hairl = _front(_lock) | flat() | paint("spirit-shadow") | group("stand")
+hairr = _front([(0 - x, y) for (x, y) in _lock]) | flat() | paint("spirit-shadow") | group("stand")
+_half_body = [(0, 0.021, 0.500), (1, 0.022, 0.468), (2, 0.050, 0.449), (3, 0.054, 0.415), (4, 0.043, 0.365), (5, 0.046, 0.320)]
+body = _front(_smooth(_half_body + _mirror(_half_body, 11), 12, 2)) | flat() | paint("spirit-shadow") | group("stand")
+_half_skirt = [(0, 0.034, 0.398), (1, 0.050, 0.362), (2, 0.096, 0.300), (3, 0.139, 0.222), (4, 0.112, 0.203), (5, 0.084, 0.214), (6, 0.056, 0.196), (7, 0.028, 0.208)]
+skirt = _front(_smooth(_half_skirt + [(8, 0, 0.193)] + _mirror(_half_skirt, 16), 17, 2)) | flat() | paint("spirit-shadow") | group("stand")
 
-run_a_body = _r_upper(-0.09, 0.51, -55) | add(_r_leg(0.085, 0.145, 0.15, 0.035)) | add(_r_leg(-0.07, 0.15, -0.165, 0.095))
-  | add(_r_arm(0.1, 0.345, 0.155, 0.39)) | add(_r_arm(-0.035, 0.335, -0.1, 0.3))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-a")
-run_b_body = _r_upper(-0.075, 0.49, -30) | add(_r_leg(0.02, 0.14, -0.005, 0.03)) | add(_r_leg(0.075, 0.18, 0.0, 0.12))
-  | add(_r_arm(0.06, 0.33, 0.115, 0.355)) | add(_r_arm(-0.01, 0.33, -0.06, 0.29))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-b")
-run_c_body = _r_upper(-0.1, 0.525, -65) | add(_r_leg(0.11, 0.2, 0.125, 0.085)) | add(_r_leg(-0.06, 0.14, -0.175, 0.17))
-  | add(_r_arm(0.095, 0.36, 0.16, 0.43)) | add(_r_arm(-0.04, 0.34, -0.115, 0.285))
-  | remesh(voxel_size=0.008) | facets() | flat() | paint("spirit-shadow") | group("run-c")
+# Her limbs through their joints, thick to thin.
+_foot = [(0, 0.033, 0.034), (1, 0.055, 0.034), (2, 0.073, 0.014), (3, 0.060, 0.0015), (4, 0.034, 0.0015), (5, 0.029, 0.014)]
+upperarml = _front(_limb(0.049, 0.431, 0.0225, 0.094, 0.342, 0.0115)) | flat() | paint("spirit-shadow") | group("stand")
+upperarmr = _front(_limb(-0.049, 0.431, 0.0225, -0.094, 0.342, 0.0115)) | flat() | paint("spirit-shadow") | group("stand")
+forearml = _front(_limb(0.094, 0.342, 0.0115, 0.124, 0.244, 0.0135)) | flat() | paint("spirit-shadow") | group("stand")
+forearmr = _front(_limb(-0.094, 0.342, 0.0115, -0.124, 0.244, 0.0135)) | flat() | paint("spirit-shadow") | group("stand")
+thighl = _front(_limb(0.036, 0.262, 0.023, 0.041, 0.142, 0.016)) | flat() | paint("spirit-shadow") | group("stand")
+thighr = _front(_limb(-0.036, 0.262, 0.023, -0.041, 0.142, 0.016)) | flat() | paint("spirit-shadow") | group("stand")
+shinl = _front(_limb(0.041, 0.142, 0.016, 0.043, 0.028, 0.011)) | flat() | paint("spirit-shadow") | group("stand")
+shinr = _front(_limb(-0.041, 0.142, 0.016, -0.043, 0.028, 0.011)) | flat() | paint("spirit-shadow") | group("stand")
+footl = _front(_smooth(_foot, 6, 2)) | flat() | paint("spirit-shadow") | group("stand")
+footr = _front(_smooth(_mirror(_foot, 6), 6, 2)) | flat() | paint("spirit-shadow") | group("stand")
+# Her eyes and their dark middles, lying on her face.
+def _lies(p, x) = extrude2d(p, z0=x, z1=x + 0.001) | rot(90, 0, 90)
+eyes = [_lies(_oval(0.043, 0.572, 0.0135, 0.019, 8), 0.006), _lies(_oval(-0.043, 0.572, 0.0135, 0.019, 8), 0.006)] | flat() | paint("shine") | group("stand")
+pupils = [_lies(_oval(0.043, 0.570, 0.0065, 0.010, 6), 0.007), _lies(_oval(-0.043, 0.570, 0.0065, 0.010, 6), 0.007)] | flat() | paint("eye-dark") | group("stand")
 
-run_a_whites = _r_two(0.027, 0.036, 0.125, 0.03, 0.575) | decimate(faces=40) | flat() | paint("shine") | group("run-a")
-run_a_eyes = _r_two(0.016, 0.022, 0.133, 0.035, 0.571) | decimate(faces=30) | flat() | paint("eye-dark") | group("run-a")
-run_a_shines = _r_two(0.006, 0.006, 0.139, 0.039, 0.581) | decimate(faces=20) | flat() | paint("shine") | group("run-a")
-run_a_cheeks = _r_two(0.018, 0.012, 0.13, 0.031, 0.52) | decimate(faces=20) | flat() | paint("cheek-blush") | group("run-a")
-run_b_whites = _r_two(0.027, 0.036, 0.125, 0.03, 0.575) | decimate(faces=40) | flat() | paint("shine") | group("run-b")
-run_b_eyes = _r_two(0.016, 0.022, 0.133, 0.035, 0.571) | decimate(faces=30) | flat() | paint("eye-dark") | group("run-b")
-run_b_shines = _r_two(0.006, 0.006, 0.139, 0.039, 0.581) | decimate(faces=20) | flat() | paint("shine") | group("run-b")
-run_b_cheeks = _r_two(0.018, 0.012, 0.13, 0.031, 0.52) | decimate(faces=20) | flat() | paint("cheek-blush") | group("run-b")
-run_c_whites = _r_two(0.027, 0.036, 0.125, 0.03, 0.575) | decimate(faces=40) | flat() | paint("shine") | group("run-c")
-run_c_eyes = _r_two(0.016, 0.022, 0.133, 0.035, 0.571) | decimate(faces=30) | flat() | paint("eye-dark") | group("run-c")
-run_c_shines = _r_two(0.006, 0.006, 0.139, 0.039, 0.581) | decimate(faces=20) | flat() | paint("shine") | group("run-c")
-run_c_cheeks = _r_two(0.018, 0.012, 0.13, 0.031, 0.52) | decimate(faces=20) | flat() | paint("cheek-blush") | group("run-c")
+# In profile: a round forehead, a button nose, a small chin, and her hair round behind to her nape.
+headside = _side(_smooth([(0, 0.006, 0.700), (1, 0.062, 0.686), (2, 0.099, 0.645), (3, 0.106, 0.600), (4, 0.104, 0.578), (5, 0.117, 0.561), (6, 0.106, 0.547), (7, 0.107, 0.530), (8, 0.094, 0.497), (9, 0.056, 0.486), (10, 0.024, 0.506), (11, -0.024, 0.504), (12, -0.080, 0.522), (13, -0.108, 0.586), (14, -0.092, 0.650), (15, -0.048, 0.690)], 16, 2)) | flat() | paint("spirit-shadow") | group("side")
+_tail = _smooth([(0, -0.044, 0.560), (1, -0.072, 0.566), (2, -0.112, 0.535), (3, -0.131, 0.480), (4, -0.124, 0.425), (5, -0.141, 0.374), (6, -0.092, 0.392), (7, -0.062, 0.440), (8, -0.052, 0.505)], 9, 3)
+hairlside = _side(_tail) | flat() | paint("spirit-shadow") | group("side")
+hairrside = _side(_tail) | move(0.014, 0, 0) | flat() | paint("spirit-shadow") | group("side")
+bodyside = _side(_smooth([(0, 0.022, 0.530), (1, 0.020, 0.468), (2, 0.036, 0.430), (3, 0.034, 0.380), (4, 0.038, 0.320), (5, -0.042, 0.320), (6, -0.030, 0.380), (7, -0.036, 0.430), (8, -0.024, 0.462), (9, -0.018, 0.530)], 10, 2)) | flat() | paint("spirit-shadow") | group("side")
+skirtside = _side(_smooth([(0, 0.026, 0.398), (1, 0.040, 0.362), (2, 0.078, 0.300), (3, 0.116, 0.222), (4, 0.092, 0.204), (5, 0.064, 0.214), (6, 0.036, 0.196), (7, 0.008, 0.208), (8, -0.022, 0.194), (9, -0.050, 0.207), (10, -0.082, 0.196), (11, -0.118, 0.215), (12, -0.084, 0.300), (13, -0.046, 0.362), (14, -0.030, 0.398)], 15, 2)) | flat() | paint("spirit-shadow") | group("side")
+# Her nearer and further limbs hang alike until the game moves them.
+def _upper() = _side(_limb(0, 0.430, 0.0225, -0.020, 0.334, 0.0115)) | flat()
+def _fore() = _side(_limb(-0.020, 0.334, 0.0115, 0.008, 0.238, 0.0135)) | flat()
+def _thigh() = _side(_limb(0, 0.262, 0.023, 0.006, 0.142, 0.016)) | flat()
+def _shin() = _side(_limb(0.006, 0.142, 0.016, 0, 0.028, 0.011)) | flat()
+_shoe = _side(_smooth([(0, -0.020, 0.030), (1, 0.010, 0.040), (2, 0.040, 0.022), (3, 0.050, 0.008), (4, 0.040, 0.0018), (5, -0.018, 0.0018), (6, -0.024, 0.012)], 7, 2)) | flat()
+upperarmlside = _upper() | paint("spirit-shadow") | group("side")
+upperarmrside = _upper() | paint("spirit-shadow") | group("side")
+forearmlside = _fore() | paint("spirit-shadow") | group("side")
+forearmrside = _fore() | paint("spirit-shadow") | group("side")
+thighlside = _thigh() | paint("spirit-shadow") | group("side")
+thighrside = _thigh() | paint("spirit-shadow") | group("side")
+shinlside = _shin() | paint("spirit-shadow") | group("side")
+shinrside = _shin() | paint("spirit-shadow") | group("side")
+footlside = _shoe | paint("spirit-shadow") | group("side")
+footrside = _shoe | paint("spirit-shadow") | group("side")
+def _through(p, out) = extrude2d(p, z0=-out, z1=out) | rot(90, 0, 0) | move(0.012, 0, 0)
+eyesside = _through(_oval(0.070, 0.578, 0.0105, 0.019, 8), 0.007) | flat() | paint("shine") | group("side")
+pupilsside = _through(_oval(0.074, 0.576, 0.0055, 0.010, 6), 0.008) | flat() | paint("eye-dark") | group("side")

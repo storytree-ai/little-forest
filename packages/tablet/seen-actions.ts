@@ -24,7 +24,7 @@ import { build, preview } from "vite";
 import { DANCE_SECONDS } from "@little-forest/hands/spirit";
 import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
-import { danceFrame } from "@little-forest/look-and-sound/forest-spirit";
+import { DANCES } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
@@ -38,10 +38,10 @@ const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
 // The dance's frames to hold, each at a moment it shows, how far through it: the clock is held as the dance
 // starts and the spirit stepped on to each exactly, as a slow headless frame rate would step past the short ones.
 const FRAMES = [
-  ["twirl", 0.02],
-  ["run-b", 0.09],
-  ["twirl", 0.15],
-  ["run-b", 0.22],
+  ["front", 0.02],
+  ["side", 0.0625],
+  ["back", 0.125],
+  ["other side", 0.1875],
 ] as const;
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -189,11 +189,12 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     await page.waitForTimeout(250);
     const now = await game<number>("g.spirit.dancing");
     const notYet = (await game<number>(`g.meadow.ground[${greenCell}]`)) < GREEN_GROUND;
-    check(danceFrame("green", now).pose === frame && notYet, `${frame}: ${now.toFixed(2)} through the dance, the ground not green yet${name}`);
+    const turned = Math.round((DANCES.green(now).spin / (Math.PI / 2)) % 4) % 4;
+    check(FRAMES[turned]![0] === frame && notYet, `${frame}: ${now.toFixed(2)} through the dance, the ground not green yet${name}`);
     const at = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
     const picture = await page.screenshot({ clip: box(screen(at.x, at.y, 0.3), 200, 160) });
     frames.push({ picture, said: frame });
-    if (through === 0.15) await page.screenshot({ path: path.join(out, `actions-4-greening${name}.jpg`), quality: 85 });
+    if (through === 0.125) await page.screenshot({ path: path.join(out, `actions-4-greening${name}.jpg`), quality: 85 });
   }
   await game("g.freeze(false)");
   await settled();
