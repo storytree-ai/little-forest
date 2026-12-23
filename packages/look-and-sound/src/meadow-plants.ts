@@ -7,7 +7,7 @@ import type { ArtKinds } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
-import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
+import { bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
 
 // The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made),
 // standing taller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
@@ -18,7 +18,7 @@ import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
 // reached, so it never jumps. One sown (no tap sows any more, ADR-0039: only a test or a harness) stands in a little
 // mound of dug soil; the forest's own stand in the grass alone. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
-// straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per
+// straightens again as it recovers. Cracked ground shows its cracks, till the sand of a desert buries them. One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
 // living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
 
@@ -59,6 +59,9 @@ const FADED = 0.25;
 const WIGGLE_SECONDS = 0.8;
 const WIGGLE_LEAN = 0.35;
 const WIGGLE_SPEED = 18;
+
+// Sand buries the cracks in ground this far turned to desert.
+const BURIED = 0.5;
 
 // The most of any one kind and stage drawn at once: well past what the limits on what grows near her let stand there, and
 // the performance harness's fullest crowd.
@@ -212,10 +215,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     let cracked = 0;
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
-      const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5;
+      const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
       const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
       tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
-      if (state.cracked[cell] !== 1) continue;
+      if (state.cracked[cell] !== 1 || state.desert[cell]! > BURIED) continue;
       const [x, y] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
       cracks.setMatrixAt(cracked, matrix.compose(at.set(x - size / 2, state.heightAt(x, y), y - size / 2), ownTurn[tuft]!, scale.set(1, 1, 1)));
       cracked += 1;

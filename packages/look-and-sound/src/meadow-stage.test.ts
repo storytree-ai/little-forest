@@ -11,14 +11,18 @@ import {
   buildMeadowStage,
   CELLS_ACROSS,
   CRACKED_COLOUR,
+  DESERT_COLOUR,
   dirtAt,
   ELEVATION_DEGREES,
-  greening,
-  groundBrown,
-  GROUND_CELLS,
   grassColour,
+  greening,
+  GROUND_CELLS,
+  GROUND_PALETTE,
+  groundBrown,
+  groundDrift,
   PUDDLE_COLOUR,
   RABBIT_CELLS,
+  sandiness,
   SUN_ELEVATION_DEGREES,
   waterDistanceDrawn,
 } from "./meadow-stage.ts";
@@ -271,6 +275,34 @@ test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by ce
   assert.ok(PUDDLE_COLOUR.b > PUDDLE_COLOUR.g && PUDDLE_COLOUR.g > PUDDLE_COLOUR.r, "water is blue");
   const palest = grassColour(GRASS_FLOOR);
   assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
+});
+
+test("3.5 a desert shows as warm sand, cell by cell, coming in over the ground in ragged blobs, nothing like its dirt", () => {
+  const meadow = createMeadow({ seed: 5 });
+  meadow.desert[30 * GROUND_CELLS + 4] = 1;
+  meadow.desert[30 * GROUND_CELLS + 5] = 0.4;
+  const stage = buildMeadowStage();
+  const version = stage.desert.version;
+  stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert);
+  assert.ok(stage.desert.version > version, "sent to the GPU");
+  const sand = stage.desert.image.data as Uint8Array;
+  assert.deepEqual([4, 5, 6].map((x) => sand[30 * GROUND_CELLS + x]), [255, 102, 0]);
+  stage.paintGrass(meadow.grass);
+  assert.ok(sand.every((value) => value === 0), "given none, no sand");
+
+  const half = GROUND_CELLS / 2;
+  const share = (desert: number): number => {
+    let [sandy, points] = [0, 0];
+    for (let z = -half; z < half; z += 0.25) for (let x = -half; x < half; x += 0.25) [sandy, points] = [sandy + (sandiness(desert, groundDrift(x, z)) > 0.5 ? 1 : 0), points + 1];
+    return sandy / points;
+  };
+  const shares = [0, 0.25, 0.5, 0.75, 1].map(share);
+  assert.equal(shares[0], 0);
+  assert.equal(shares[4], 1);
+  for (let k = 1; k < shares.length; k += 1) assert.ok(shares[k]! > shares[k - 1]! && shares[k]! - shares[k - 1]! < 0.7, `it comes in bit by bit (${shares.map((s) => s.toFixed(2)).join(", ")})`);
+
+  const dirt = GROUND_PALETTE.dirt;
+  assert.ok(DESERT_COLOUR.r - DESERT_COLOUR.b > 2 * (dirt.r - dirt.b) && DESERT_COLOUR.r > dirt.r * 1.5, "far yellower and brighter than bare dirt");
 });
 
 test("ADR-0032 the ground wears its life: green where the meadow's ground is green, brown dirt where it is brown, smoothly, the dirt patches browning first", () => {

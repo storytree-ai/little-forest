@@ -25,7 +25,7 @@ const MINUTE = 60 * TICK_HZ;
 // green and wet enough for them to spread (or as wet as asked). Each meadow here leaves its lush grass unflowered
 // (ADR-0039), so every flower is one of these or their seeds'.
 function blooming(seed = 3, wet = 0.65, growing = true): Meadow {
-  const meadow = createMeadow({ flowering: false, growing, seed, size: 16 });
+  const meadow = createMeadow({ drying: false, flowering: false, growing, seed, size: 16 });
   meadow.water.fill(wet);
   meadow.restWater.fill(wet);
   meadow.sun.fill(0.6);
@@ -81,7 +81,7 @@ test("the forest spreads only with enough water: the same blooms on comfortable 
 });
 
 test("and no water, no spread without flowers: wet ground with no bloom sprouts nothing by itself", () => {
-  const meadow = createMeadow({ flowering: false, seed: 3, size: 16 });
+  const meadow = createMeadow({ drying: false, flowering: false, seed: 3, size: 16 });
   meadow.water.fill(0.7);
   meadow.restWater.fill(0.7);
   meadow.sun.fill(0.6);
@@ -90,7 +90,7 @@ test("and no water, no spread without flowers: wet ground with no bloom sprouts 
 });
 
 test("the water she digs is enough water: on dry ground, blooms by a channel she dug from the stream spread and blooms far from it do not", () => {
-  const meadow = createMeadow({ flowering: false, seed: 4 });
+  const meadow = createMeadow({ drying: false, flowering: false, seed: 4 });
   meadow.water.fill(0.45);
   meadow.restWater.fill(0.45);
   meadow.sun.fill(0.6);
@@ -134,7 +134,7 @@ test("rain kept up is enough water: blooms on dry ground spread once it has rain
 test("greenery spreads with the flowers: a dirt patch beside her blooms greens where they sprout, given water", () => {
   // A dirt patch in green ground, with blooms round it.
   const patchy = (wet: number): { meadow: Meadow; patch: number[] } => {
-    const meadow = createMeadow({ flowering: false, seed: 8 });
+    const meadow = createMeadow({ drying: false, flowering: false, seed: 8 });
     meadow.water.fill(wet);
     meadow.restWater.fill(wet);
     meadow.sun.fill(0.6);
@@ -159,7 +159,7 @@ test("greenery spreads with the flowers: a dirt patch beside her blooms greens w
 });
 
 test("the spread saturates over the whole forest: never past WILD_MOST wild flowers, never off the land, and room is left for hers", () => {
-  const meadow = createMeadow({ flowering: false, seed: 12 });
+  const meadow = createMeadow({ drying: false, flowering: false, seed: 12 });
   meadow.water.fill(0.68);
   meadow.restWater.fill(0.68);
   meadow.sun.fill(0.6);

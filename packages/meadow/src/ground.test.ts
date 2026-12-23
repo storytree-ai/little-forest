@@ -14,7 +14,7 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A meadow whose every cell rests at the same water, in good sun, its ground all one shade.
 function evenGround(water: number, ground: number): Meadow {
-  const meadow = createMeadow({ seed: 1, size: 8, landWater: false });
+  const meadow = createMeadow({ seed: 1, size: 8, landWater: false, drying: false });
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);

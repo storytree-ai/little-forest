@@ -26,7 +26,7 @@ import {
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
 // enough water, greening the ground round it. It is sunny but where she has danced for rain, on the ground near her,
 // which wets it; too much or too little water, held for a while, makes a puddle or cracks the ground, and the
-// plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
+// plants there droop or wilt, then die; and land left long without water turns to desert. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
 // How many cells a side of the meadow lives at once, round where she is: one per ground cell of the stage. A meadow is
@@ -205,6 +205,28 @@ export const CRACK_AFTER = 6;
 export const HEALTH_LOSS = 1 / 30;
 export const HEALTH_GAIN = 1 / 10;
 
+// Land left long without water turns to desert (ADR-0040 D3, ADR-0041 D5; Mick, voice.note_c6f5f5ae92fa: "dry out uh, the
+// land as well as uh, kill the plants and turn the area into more of a desert"). Each cell counts the seconds it has gone
+// without: up to DRY_AFTER nothing shows; then for some minutes its soil stands nearly dry, at WARNING_WATER, and by the
+// rules above its grass pales to straw and its ground browns, the warning; from CRACKS_FROM the last of its water goes, so
+// it cracks, and its plants wilt and die; and from DESERT_AFTER to DESERT_SECONDS sand comes in over it. Naturally drier ground goes a little sooner and wetter a little
+// later, so it comes in patches. No cell the water feeds goes without: FED_MENDS seconds are made up there each second.
+// Rain makes up RAIN_MENDS each second, and is drunk at once by ground gone dry, so one spell saves land at the warning
+// or brings a desert back to bare earth; and what she greens is watered at once. Any dance of hers keeps all the
+// land within TENDED_REACH (her whole screen) that does not show it yet from going dry, so a forest she tends never
+// slides back while she plays in it.
+export const DRY_AFTER = 300;
+export const CRACKS_FROM = 540;
+const WARNING_WATER = 0.17;
+// How long the soil takes over each of those falls, in seconds, and what share of the gap it loses a second meanwhile.
+const DRIES_OVER = 60;
+const DRIES_AT = 1 / 30;
+export const DESERT_AFTER = 600;
+export const DESERT_SECONDS = 720;
+export const TENDED_REACH = 14;
+const RAIN_MENDS = 90;
+const FED_MENDS = 10;
+
 // The glade: the middle of the meadow, GLADE_HALF cells either side of its middle, where she starts and the rabbits
 // graze.
 export const GLADE_HALF = 5;
@@ -301,6 +323,9 @@ export interface MeadowOptions {
   // Whether the land's own water comes (ADR-0038 D5): the stream from its spring, and her weather's rain running down into its low
   // ground. Always in the game; a test of something else may do without it, so only the water it pours stands.
   landWater?: boolean;
+  // Whether land left without water dries (ADR-0041 D5): always in the game; a test of something else over many minutes
+  // may turn it off, so its ground keeps the water it was given.
+  drying?: boolean;
 }
 
 export interface Meadow {
@@ -323,6 +348,8 @@ export interface Meadow {
   // 1 where the cell holds a puddle, or its ground is cracked dry.
   readonly puddle: Uint8Array;
   readonly cracked: Uint8Array;
+  // How far each cell has turned to desert, 0 to 1.
+  readonly desert: Float32Array;
   // 1 where the cell is open water, standing over its ground; and the water each cell is fed toward by the water (0 out
   // of its reach).
   readonly open: Uint8Array;
@@ -432,7 +459,7 @@ export interface Meadow {
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
-export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size > MEADOW_SIZE ? FOREST_PLANTS_MOST : PLANTS_MOST, growing = true, flowering = true, landWater = true }: MeadowOptions = {}): Meadow {
+export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size > MEADOW_SIZE ? FOREST_PLANTS_MOST : PLANTS_MOST, growing = true, flowering = true, landWater = true, drying = true }: MeadowOptions = {}): Meadow {
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
@@ -441,6 +468,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const restWater = new Float32Array(cells);
   const puddle = new Uint8Array(cells);
   const cracked = new Uint8Array(cells);
+  const desert = new Float32Array(cells);
+  // How long each cell has gone without water, in seconds, up to DESERT_SECONDS.
+  const without = new Float32Array(cells);
   // How long each cell's water has been held past the puddle or crack line, in seconds.
   const wetFor = new Float32Array(cells);
   const dryFor = new Float32Array(cells);
@@ -533,7 +563,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [puddle, cracked, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [puddle, cracked, desert, without, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     stream = bound = first?.course;
     lowered = [];
@@ -711,7 +741,16 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     disc(x, y, GREEN_RADIUS, (cell, share) => {
       const away = (1 - share) * 2 * GREEN_RADIUS;
       ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
+      water[cell] = Math.max(water[cell]!, restWater[cell]!);
+      without[cell] = desert[cell] = cracked[cell] = dryFor[cell] = 0;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
+    });
+  }
+
+  // She has danced at (x, y): the land in her sight there that does not show the dry yet is kept from it.
+  function tend(x: number, y: number): void {
+    disc(x, y, TENDED_REACH, (cell) => {
+      if (without[cell]! <= DRY_AFTER) without[cell] = 0;
     });
   }
 
@@ -809,16 +848,23 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
         ground[cell] = 1;
         grass[cell] = GRASS_FLOOR;
         puddle[cell] = cracked[cell] = 0;
-        wetFor[cell] = dryFor[cell] = lushFor[cell] = 0;
+        wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = desert[cell] = 0;
         continue;
       }
       const feeding = fed[cell]!;
+      const rained = raining > 0 ? falling[cell]! : 0;
+      const dry = without[cell]!;
+      const mended = Math.max(rained * RAIN_MENDS, feeding > 0 ? FED_MENDS : 0);
+      without[cell] = mended > 0 ? Math.max(0, dry - mended * TICK_SECONDS) : drying ? Math.min(DESERT_SECONDS, dry + (1.5 - restWater[cell]!) * TICK_SECONDS) : 0;
+      desert[cell] = Math.max(0, (without[cell]! - DESERT_AFTER) / (DESERT_SECONDS - DESERT_AFTER));
+      const rests = restsAt(restWater[cell]!, without[cell]!);
+      if (rained > 0 && dry > 0 && water[cell]! < rests) water[cell] = water[cell]! + (rests - water[cell]!) * rained * FEED_RATE * TICK_SECONDS;
       if (feeding > 0) {
         if (water[cell]! < feeding) water[cell] = water[cell]! + (feeding - water[cell]!) * FEED_RATE * TICK_SECONDS;
         ground[cell] = Math.min(1, ground[cell]! + WATER_GREENING * ((feeding - GROUND_DRY) / (FED_WATER - GROUND_DRY)) * TICK_SECONDS);
       }
       const wet = water[cell]!;
-      water[cell] = wet + (restWater[cell]! - wet) * WATER_SETTLE * TICK_SECONDS;
+      water[cell] = wet + (rests - wet) * (rests < restWater[cell]! && wet > rests ? DRIES_AT : WATER_SETTLE) * TICK_SECONDS;
       wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + TICK_SECONDS : 0;
       dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + TICK_SECONDS : 0;
       if (wet < GROUND_DRY) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * TICK_SECONDS);
@@ -1024,6 +1070,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     }
     if (!lower(height, natural, size, x, y, bed, share, banks)) return false;
     landChanges += 1;
+    tend(x, y);
     routeStream();
     return true;
   }
@@ -1031,6 +1078,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function raiseAt(x: number, y: number, share = 1): boolean {
     if (!onMeadow(x, y) || inStream(Math.floor(x) + 0.5, Math.floor(y) + 0.5) || !raise(height, natural, size, x, y, bed, share, banks)) return false;
     landChanges += 1;
+    tend(x, y);
     routeStream();
     return true;
   }
@@ -1099,6 +1147,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     restWater,
     puddle,
     cracked,
+    desert,
     open,
     fed,
     height,
@@ -1162,6 +1211,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     rainNear(x, y) {
       shower = { x, y };
       spellLeft = SPELL_SECONDS;
+      tend(x, y);
       falling.fill(0);
       disc(x, y, SHOWER_REACH, (cell) => {
         const away = Math.hypot((cell % size) + 0.5 - x, Math.floor(cell / size) + 0.5 - y);
@@ -1181,6 +1231,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     },
     green(x, y) {
       green(x, y);
+      tend(x, y);
       greened += 1;
       // The first green she makes in a new place is its middle.
       if (!place.kept && place.greened === 0 && Math.max(Math.abs(x - focus.x), Math.abs(y - focus.y)) <= GLADE_HALF) {
@@ -1218,6 +1269,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     rain(x, y) {
       disc(x, y, RAIN_RADIUS, (cell, share) => {
         water[cell] = Math.min(1, water[cell]! + RAIN_WATER * share);
+        without[cell] = Math.min(without[cell]!, DRY_AFTER);
         if (bed[cell] === 0) flow.depth[cell] = flow.depth[cell]! + RAIN_POUR * share;
       });
     },
@@ -1280,6 +1332,14 @@ function chamfer(distance: Float32Array, size: number, { minX, minY, maxX, maxY 
 function smooth(t: number): number {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
+}
+
+// The level a cell's water soaks back to, given the one it rests at and how long it has gone without water.
+function restsAt(rest: number, without: number): number {
+  if (without <= DRY_AFTER) return rest;
+  const fall = (from: number): number => Math.min(1, Math.max(0, (without - from) / DRIES_OVER));
+  const warned = Math.min(rest, WARNING_WATER);
+  return (rest + (warned - rest) * fall(DRY_AFTER)) * (1 - fall(CRACKS_FROM));
 }
 
 // How well a level suits growth: 1 at the ideal, falling away to 0 a span either side.

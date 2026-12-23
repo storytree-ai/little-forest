@@ -328,6 +328,11 @@ test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks
   assert.equal(plants.cracks.count, 2, "cracks on each cracked cell");
   const at = placed(plants.cracks, 0).position;
   assert.ok(Math.abs(at.x - (5.5 - 4)) < 1e-6 && Math.abs(at.z - (5.5 - 4)) < 1e-6);
+  // Turned to desert, the sand buries them, and no grass stands in it.
+  meadow.desert[5 * 8 + 5] = 1;
+  plants.update(meadow);
+  assert.equal(plants.cracks.count, 1, "no cracks show in a desert");
+  assert.equal(placed(plants.tufts, 5 * 8 + 5).scale.y, 0, "nor any tuft");
   meadow.cracked.fill(0);
   plants.update(meadow);
   assert.equal(plants.cracks.count, 0, "and none once it is mended");

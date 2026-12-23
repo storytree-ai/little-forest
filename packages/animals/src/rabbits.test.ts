@@ -430,6 +430,25 @@ test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the
   assert.ok(rabbits.count > before, `greened again, a rabbit came back (${before} to ${rabbits.count})`);
 });
 
+test("ADR-0041 D5 rabbits leave land gone to desert as they leave bare ground: hungry, one by one, none dying", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 5 });
+  let [most, sandy] = [0, 0];
+  const { min, max } = meadow.glade;
+  const glade = [...meadow.desert.keys()].filter((at) => at % meadow.size >= min && at % meadow.size < max && Math.floor(at / meadow.size) >= min && Math.floor(at / meadow.size) < max);
+  for (let t = 0; t < 20 * MINUTE && (sandy < 1 || rabbits.count > 0); t += 1) {
+    meadow.tick();
+    rabbits.tick();
+    most = Math.max(most, rabbits.count);
+    // Her water hole dries up too.
+    if (t === 4 * MINUTE) meadow.depth.fill(0);
+    sandy = glade.reduce((sum, at) => sum + meadow.desert[at]!, 0) / glade.length;
+  }
+  assert.ok(most >= 1, "they came while it was green");
+  assert.equal(sandy, 1, "left alone, the glade is all desert");
+  assert.equal(rabbits.count, 0, "and every rabbit has wandered off");
+});
+
 test("1.2 3.3 a hungry rabbit shows it, sniffing slowly at bare ground, then wanders off by the nearest edge; it never dies", () => {
   assert.ok(HUNGRY_GRASS < FED_GRASS, "it goes hungry well under where it is fed");
   const meadow = lushMeadow();
