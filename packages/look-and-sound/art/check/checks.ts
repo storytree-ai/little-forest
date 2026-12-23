@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Layout } from "../render/shots.ts";
+import type { Faces, Layout } from "../render/shots.ts";
 import { parseGlb, stateMeshes, type Gltf, type StateMesh } from "./glb.ts";
 
 export type Category = "animal" | "plant" | "tree" | "scenery";
@@ -45,6 +45,8 @@ export interface AssetRecord {
   light?: Light;
   /** How modular scenery tiles (render/shots.ts), so the renderer can frame a meadow with it. */
   layout?: Layout;
+  /** Which way each flat state faces (render/shots.ts), so the renderer shows it face on. */
+  faces?: Faces;
 }
 
 export interface Palette {
@@ -114,6 +116,13 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
     else for (const part of record.parts) {
       if (typeof part !== "string" || !/^[a-z]+$/.test(part)) problem("record", `part "${part}" is not a lowercase name`);
       else if (record.states?.some((state) => record.states.includes(partMesh(state, part)))) problem("record", `part "${part}" makes a mesh name that is also a state`);
+    }
+  }
+  if (record.faces !== undefined) {
+    if (typeof record.faces !== "object" || record.faces === null || Array.isArray(record.faces)) problem("record", "faces is not a way to face for each flat state");
+    else for (const [state, way] of Object.entries(record.faces)) {
+      if (!record.states?.includes(state)) problem("record", `faces names "${state}", which is not one of its states`);
+      if (way !== "+X" && way !== "+Z") problem("record", `state "${state}" faces "${way}", neither +X nor +Z`);
     }
   }
   const table = style.sizes[record.kind];

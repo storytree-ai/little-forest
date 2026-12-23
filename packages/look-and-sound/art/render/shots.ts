@@ -18,6 +18,30 @@ export function renderShots(id: string, states: string[], layout?: Layout): { qu
   ];
 }
 
+/** Shoots a frozen view until two shots of it are the same, byte for byte, and gives that picture: now and then (about
+ * one page in eleven, on the busy Mint box) the browser draws a page with some of its things missing. Two alike can still both be wrong, only rarely: look at them. */
+export async function agreed(shoot: () => Promise<Buffer>, most = 6): Promise<Buffer> {
+  const seen: Buffer[] = [];
+  while (seen.length < most) {
+    const shot = await shoot();
+    if (seen.some((other) => other.equals(shot))) return shot;
+    seen.push(shot);
+  }
+  throw new Error(`no two of ${most} shots agree`);
+}
+
+/** Which way each of an asset's flat states faces, by state, as its asset.json declares it (a paper-thin drawing: the
+ * spirit). A state it does not name is not flat. */
+export type Faces = Record<string, "+X" | "+Z">;
+
+/** The turn about y, radians, a view stands a state at: a flat one square to the camera (at this azimuth, degrees from
+ * +z towards +x), as the game stands it, for any other turn shows its edge; any other the turn the view gives it. */
+export function facingTurn(record: { faces?: Faces }, state: string, azimuth: number, turn: number): number {
+  const faces = record.faces?.[state];
+  if (faces === undefined) return turn;
+  return (azimuth * Math.PI) / 180 - (faces === "+X" ? Math.PI / 2 : 0);
+}
+
 /** Things of these widths in a row, a gap apart, centred on 0: each one's centre along the row, and the row's length. */
 export function rowAlong(widths: number[], gap: number): { centres: number[]; total: number } {
   const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);

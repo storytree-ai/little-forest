@@ -68,12 +68,16 @@ outside tool, nothing of it ships) and headless Chrome.
    up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`), and each version's states in a row beside
    the rabbit (`<id>-<tool>-growth.png`); for modular scenery, each version framing a meadow at game scale and in a
    straight run closer (`<id>-<tool>-frame.png`, `<id>-<tool>-run.png`, below); and the drawn one beside the line-up.
-   Open the pictures and look.
+   Open the pictures and look. The browser now and then leaves a thing out of a picture; each is shot until two agree,
+   which catches nearly all of that, so if something is missing, render again before blaming the asset.
    - **Modular scenery** (pieces that tile, as the forest edge's gap did before it went) declares its `layout` in
      `asset.json`, so the renderer can lay the pieces out: each state runs along its z with its meadow side to +X and takes its `pitch` in cells
      along that z; `run` is the piece that repeats, `corner` closes a corner, `opening` is the way through. That
      edge's was: `{"pitch": {"gap": 3, "edge": 2, "edge-corner": 1}, "run": "edge", "corner": "edge-corner",
      "opening": "gap"}`. Judge seams and where the eye goes at the edge by the frame and the run, not by one piece.
+   - **A flat asset** (a paper-thin drawing, as the spirit is) declares in `asset.json` which way each flat state faces,
+     `"faces": {"stand": "+X", "side": "+Z"}`, and every view then stands that state square to the camera, the game-scale
+     and herd views too, where anything else is turned at random. Without it a flat state renders nearly edge on.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.

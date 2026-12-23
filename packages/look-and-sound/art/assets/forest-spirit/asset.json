@@ -10,6 +10,10 @@
     "cells": 0.7,
     "along": "height"
   },
+  "faces": {
+    "stand": "+X",
+    "side": "+Z"
+  },
   "drawn": "blender",
   "versions": {
     "blender": {
@@ -56,7 +60,7 @@
       },
       "note": {
         "well": "Drawn, not sculpted: each piece is a curve through a few named points, or a brush stroke from joint to joint, filled and given a paper's thickness by Blender's own mesh tools, so her outline is as fine as the points say and nothing swells where pieces meet, as the metaballs did. The whole of her is under a second to make, so the outline could be redrawn and looked at many times.",
-        "badly": "Nothing in the shared library draws flat shapes, so the script carries its own curve, stroke and paper; and a colour layer made in bmesh is exported second to an empty white one, so the colours are set on the finished mesh. The factory's renders stand every asset at 45 degrees, so the facing view shows nearly edge on there: judge her in the game (docs/seen/spirit-shadow).",
+        "badly": "Nothing in the shared library draws flat shapes, so the script carries its own curve, stroke and paper; and a colour layer made in bmesh is exported second to an empty white one, so the colours are set on the finished mesh.",
         "animates": "Best of her versions so far. She is a shadow puppet of seventeen pieces in each of two views, and the game turns them at her joints, so she moves smoothly at any speed and passes from one thing to the next, where the nine drawn frames flicked. In one flat shade the overlapping pieces melt into one outline. Another dance is one more function of poses, with no new art; her hair and hem carry sway and trail by themselves."
       }
     },

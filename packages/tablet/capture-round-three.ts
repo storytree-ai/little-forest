@@ -4,7 +4,7 @@
 //
 // The session, on a held forest (?seed=7&ticks=1, moved on through window.littleForest.advance): the fresh forest,
 // mostly dirt, with the thin stream flowing in from one edge; a tap with nothing chosen, and the spirit only walks
-// there; green chosen on the right-hand panel, and three taps on dirt by the stream, each with her planting gesture;
+// there; green chosen on the right-hand panel, and three taps on dirt by the stream, each with her greening dance;
 // dig chosen, a very small hole on open ground, and rain from the top-left filling it and the low ground; the green
 // spreading by the water; the lush green growing long grass and small bushes by itself; no flowers picture on the
 // panel, and flowers opening by themselves in the lush green (no tap plants anything: ADR-0039); the rabbits, counted
@@ -23,9 +23,9 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { DANCE_SECONDS } from "@little-forest/hands/spirit";
-import { createTray } from "@little-forest/hands/tray";
+import { ACTIONS, createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
-import { plantingPose } from "@little-forest/look-and-sound/forest-spirit";
+import { DANCES } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
@@ -182,7 +182,7 @@ async function session(profile: Profile): Promise<void> {
   check((await game<number>("return g.meadow.flowerCount")) === 0 && walked.every((v, k) => Math.abs(v - fresh[k]!) < 1e-6) && (await wet()) === freshWet, "and nothing was planted, greened or dug");
   await shot("walked");
 
-  // 2 and 3. Green chosen: three taps on dirt by the stream, each with her planting gesture; greening plants nothing.
+  // 2 and 3. Green chosen: three taps on dirt by the stream, each with her greening dance; greening plants nothing.
   await tap(middleOf("green"), 400, false);
   check((await game<string>("return g.play.action")) === "green", "the panel's green picture chooses green");
   const byStream = spots
@@ -194,7 +194,7 @@ async function session(profile: Profile): Promise<void> {
   for (const [k, p] of byStream.entries()) {
     await tap(screen(p.x, p.y), 250, false);
     if (k === 0) {
-      // Held at the gesture's dig and pat, the drawing frozen and the spirit's clock stepped exactly.
+      // Held twice in her twirl, the drawing frozen and the spirit's clock stepped exactly.
       await page.waitForFunction(() => {
         const g = (window as unknown as { littleForest: { spirit: { dancing: number }; freeze(held: boolean): void } }).littleForest;
         if (g.spirit.dancing < 0) return false;
@@ -204,10 +204,10 @@ async function session(profile: Profile): Promise<void> {
       for (const through of [0.19, 0.58]) {
         await game("g.spirit.step(Math.max(0, a[0] - g.spirit.dancing) * a[1]);", [through, DANCE_SECONDS]);
         await page.waitForTimeout(250);
-        const pose = plantingPose(await game<number>("return g.spirit.dancing"));
-        check(pose !== undefined && (await game<number>("return g.meadow.flowerCount")) === 0, `greening plays her planting gesture (${pose}), not a squat`);
+        const turned = DANCES.green(await game<number>("return g.spirit.dancing")).spin / (2 * Math.PI);
+        check((await game<string>("return g.spirit.dance")) === "green" && turned > 0 && (await game<number>("return g.meadow.flowerCount")) === 0, `greening dances her twirl (${turned.toFixed(2)} turns round)`);
         if (through === 0.19) await shot("greening");
-        await shot(`greening-${pose}-close`, await spiritOnScreen());
+        await shot(`greening-${through}-close`, await spiritOnScreen());
       }
       await game("g.freeze(false)");
     }
@@ -225,8 +225,11 @@ async function session(profile: Profile): Promise<void> {
   // 5. Dig chosen: a very small hole on open ground, dry; rain from the top-left fills it and pools in low ground.
   await tap(middleOf("dig"), 400, false);
   const hole = spots.filter((p) => from(end)(p) > 8 && fresh[cellOf(p)]! <= DIRT_GROUND + 0.02).sort(byMiddle)[2]!;
+  const heightThere = () => game<number>("return g.meadow.heightAt(a.x, a.y)", hole);
+  const high = await heightThere();
   await tap(screen(hole.x, hole.y));
-  check((await game<number>("return g.meadow.holes.length")) === 1 && (await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, "dig and a tap dig one small hole, dry");
+  const low = await heightThere();
+  check(low < high && (await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, `dig and a tap lower the land there (${high.toFixed(2)} to ${low.toFixed(2)}), dry`);
   await shot("hole-dry", screen(hole.x, hole.y));
   await tap(middleOf("rain"), 1200, false);
   check((await game<string>("return g.meadow.weather")) === "rain", "the rain control brings rain");
@@ -273,7 +276,7 @@ async function session(profile: Profile): Promise<void> {
 
   // 3. No flowers picture on the panel: flowers open by themselves in the lush green, none planted by a tap.
   const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
-  check(actions.join(" ") === "walk green dig", `the panel holds walk, green and dig, and no flowers picture (${actions.join(", ")})`);
+  check(actions.join(" ") === ACTIONS.join(" "), `the panel holds her actions, and no flowers picture (${actions.join(", ")})`);
   await advance(40 * TICK_HZ);
   const flowers = await game<(Point & { sown: number })[]>(`return Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], sown: g.meadow.flowerSown[k] }))`);
   check(flowers.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers open by themselves in the lush green (${flowers.length}), none of them planted`);

@@ -359,3 +359,11 @@ test("an asset's light is the game's banded toon or the scenery's smooth light, 
   const problems = checkAsset({ id: "rabbit", record: { ...record, light: "glossy" as AssetRecord["light"] }, glbs }, factory);
   assert.ok(problems.some((problem) => problem.startsWith("record:") && problem.includes("glossy")), problems.join("\n"));
 });
+
+test("a record's faces names one of its states and the way it faces, +X or +Z", () => {
+  const { record, glbs } = rabbit();
+  assert.deepEqual(problemsOf({ record: { ...record, faces: { default: "+X" } }, glbs }), []);
+  failsWith({ record: { ...record, faces: { stand: "+X" } }, glbs }, "record");
+  failsWith({ record: { ...record, faces: { default: "up" as "+X" } }, glbs }, "record");
+  failsWith({ record: { ...record, faces: "+X" as unknown as AssetRecord["faces"] }, glbs }, "record");
+});
