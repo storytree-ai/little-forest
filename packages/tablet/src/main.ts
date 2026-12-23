@@ -22,6 +22,7 @@ import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, footprint } from "@little-forest/look-and-sound/scenery";
+import { buildSpring, springFootprint } from "@little-forest/look-and-sound/spring";
 import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, heardStream, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
@@ -68,7 +69,10 @@ const tick = (): void => {
 };
 const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
 const stage = buildMeadowStage(pictures);
-stage.showStream(meadow.stream, meadow.size);
+// The stream as the stage last drew it: a new one each time it moves on or is turned.
+let streamed = meadow.stream;
+stage.showStream(streamed, meadow.size);
+let moved: Area | undefined;
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
 const half = meadow.size / 2;
 const ground = (x: number, y: number): number => meadow.heightAt(x, y);
@@ -108,7 +112,7 @@ function setOut(): void {
   }
   behind = over === undefined ? 0 : 2;
   over = meadow.live;
-  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }]);
+  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }, ...springFootprint(meadow.stream)]);
   standScenery();
   shaped = drawn = grown = -1;
 }
@@ -118,6 +122,9 @@ const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size);
 if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
+// The spring the stream rises at, on its hill.
+const spring = streamed === undefined ? undefined : buildSpring(streamed, meadow.size, ground);
+if (spring !== undefined && !bare) stage.scene.add(spring.group);
 const weather = buildWeather();
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
@@ -388,13 +395,24 @@ function draw(alpha = 1): void {
   // The rain picture lights as she begins to dance for it, and stays lit while it falls.
   trayView.show(spirit.dance === "rain" ? "rain" : meadow.weather, play.action);
   if (behind < 2) stage.over(meadow);
+  // Only the ground round where the stream moved is shaped again, and in the frame after its ribbon, so its end moving on
+  // never holds one up.
+  if (moved !== undefined) {
+    if (behind < 2 && shaped === meadow.landChanges) stage.shapeLand(meadow, moved);
+    moved = undefined;
+  } else if (streamed !== meadow.stream) {
+    streamed = meadow.stream;
+    moved = stage.showStream(streamed, meadow.size);
+  }
   if (behind < 2 && shaped !== meadow.landChanges) {
     shaped = meadow.landChanges;
     stage.shapeLand(meadow);
     standScenery();
+    spring?.stand();
     emblem.group.position.y = ground(emblemStands.x, emblemStands.y);
   }
   stage.flow(now);
+  spring?.update(now);
   const wiggling = plants.wiggling(now);
   const again = wiggling || wiggled;
   if (behind < 2 && (drawn !== meadow.ticks || again)) {

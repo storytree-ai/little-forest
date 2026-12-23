@@ -7,6 +7,8 @@ export interface WaterBody {
   readonly points: readonly number[];
   // How far either side of its course the water reaches.
   readonly radius: number;
+  // How high its water stands at each of those points, where it is not told by its cells' depths: the stream's.
+  readonly surfaces?: readonly number[];
 }
 
 // How far (x, y) lies from the water's edge: negative inside it.
@@ -49,17 +51,18 @@ export const PLANT_CLEAR = 0.45;
 
 // The water that comes by itself (ADR-0038 D5, ADR-0039; Mick, voice.note_07a3646ccda7: "when it rains ... the water
 // drips down into you know natural topology"): rain runs down the land's heights (terrain.ts) and pools in its low
-// ground (flow.ts), and a thin stream flows in from the land's edge at the left of her screen to just short of the
-// glade, in a valley carved for it. In world cells from the meadow's middle, as dirt.ts's.
+// ground (flow.ts); but rain is only a top-up (ADR-0040 D6). The forest's steady water is its one stream (ADR-0041 D2),
+// which rises at a spring on a hill off the left of her screen and runs down to just short of the glade, in a valley
+// carved for it. In world cells from the meadow's middle, as dirt.ts's.
 
 // The stream: thin (Mick, voice.note_e51dcd4b2fd0: rivers and banks "looked too wide ... and blotchy"), a ribbon
-// STREAM_RADIUS either side of its course, a point every STREAM_STEP along it, which runs from the land's edge (beyond the left of
+// STREAM_RADIUS either side of its course, a point every STREAM_STEP along it, which runs from its spring (beyond the left of
 // her screen, u -26 across it and v -5 down it) to just off the glade's left corner, meandering gently, between the
-// groves on that side.
+// groves on that side. That is its first course: land she lowers beside it can turn it (meadow.ts).
 export const STREAM_RADIUS = 0.2;
 const STREAM_FROM = [-26, -5] as const;
 const STREAM_TO = [-6.5, -3.5] as const;
-const STREAM_STEP = 0.25;
+export const STREAM_STEP = 0.25;
 export const STREAM_COURSE: readonly number[] = (() => {
   const length = Math.hypot(STREAM_TO[0] - STREAM_FROM[0], STREAM_TO[1] - STREAM_FROM[1]);
   const steps = Math.ceil(length / STREAM_STEP);
@@ -73,21 +76,20 @@ export const STREAM_COURSE: readonly number[] = (() => {
   return points;
 })();
 
-// On a map wider than that land (ADR-0040 D5) the stream comes from past the map's edge on that side, meandering more
-// widely, so however far she walks up it she never finds it starting out of nothing.
-const MEANDER = [2.2, 0.16] as const;
+// The stream's water stands at STREAM_SURFACE, below all the natural land, everywhere but on the spring's hill: there it
+// rises at SPRING_SURFACE and runs down over SPRING_RUN cells of its course.
+export const STREAM_SURFACE = -0.1;
+export const SPRING_SURFACE = 1.1;
+const SPRING_RUN = 7;
 
-// The stream in a meadow this many cells a side, in its cells.
+// The stream in a meadow this many cells a side, in its cells, from its spring down.
 export function streamIn(size: number): WaterBody {
-  const upstream: number[] = [];
-  for (let along = STREAM_STEP; size > 48; along += STREAM_STEP) {
-    const u = STREAM_FROM[0] - along;
-    const v = STREAM_FROM[1] + MEANDER[0] * Math.sin(along * MEANDER[1]) * Math.min(1, along / 20);
-    const [x, y] = [(u + v) * Math.SQRT1_2, (v - u) * Math.SQRT1_2];
-    upstream.unshift(x, y);
-    if (x < -size / 2 || y > size / 2) break;
+  const surfaces: number[] = [];
+  for (let k = 0; 2 * k < STREAM_COURSE.length; k += 1) {
+    const down = Math.min(1, (k * STREAM_STEP) / SPRING_RUN);
+    surfaces.push(SPRING_SURFACE + (STREAM_SURFACE - SPRING_SURFACE) * down * down * (3 - 2 * down));
   }
-  return { points: [...upstream, ...STREAM_COURSE].map((at) => at + size / 2), radius: STREAM_RADIUS };
+  return { points: STREAM_COURSE.map((at) => at + size / 2), radius: STREAM_RADIUS, surfaces };
 }
 
 // Rain's water on the land (ADR-0039; flow.ts): her rain falls at RAIN_RATE cells of depth a second on the ground near

@@ -33,12 +33,9 @@ test("ADR-0040 D5 the map is several screens across each way from where she star
   const forest = createMeadow({ seed: 7, size: FOREST_SIZE });
   assert.ok(MIDDLE - MEADOW_SIZE / 2 >= 3 * 22, "three screens and more to walk each way");
   const small = createMeadow({ seed: 7 });
-  // But for where the stream used to start, at that land's edge: now it comes down to there from further off.
-  const [startX, startY] = small.stream!.points as [number, number];
   let same = 0;
   for (let y = 2; y < MEADOW_SIZE - 2; y += 1) {
     for (let x = 2; x < MEADOW_SIZE - 2; x += 1) {
-      if (Math.hypot(x + 0.5 - startX, y + 0.5 - startY) < 8) continue;
       for (const [name, column] of Object.entries(columns(small))) {
         const there = columns(forest)[name as "height"][(y + OFF) * FOREST_SIZE + x + OFF]!;
         assert.ok(Math.abs(there - column[y * MEADOW_SIZE + x]!) < 1e-6, `${name} at ${x}, ${y}`);
@@ -180,12 +177,12 @@ test("ADR-0040 D5 the bare place she stands in is no collapse while something st
   assert.equal(health.collapsed, true, "with nothing left anywhere, it has collapsed");
 });
 
-test("ADR-0040 D5 the stream comes from past where she can walk: she never finds it starting out of nothing", () => {
+test("ADR-0041 D2 the big map has the one stream, from its one spring, the same as by where she starts, all within her walk", () => {
   const forest = createMeadow({ seed: 5, size: FOREST_SIZE });
-  const { points } = forest.stream!;
-  const { min, max } = forest.reach;
-  assert.ok(points[0]! < min - 14 || points[1]! > max + 14, `it comes in at (${points[0]!.toFixed(0)}, ${points[1]!.toFixed(0)})`);
-  for (let k = 2; k < points.length; k += 2) assert.ok(Math.hypot(points[k]! - points[k - 2]!, points[k + 1]! - points[k - 1]!) < 0.6, "in one unbroken course");
   const small = createMeadow({ seed: 5 }).stream!.points;
-  for (let k = 1; k <= small.length; k += 1) assert.ok(Math.abs(points.at(-k)! - OFF - small.at(-k)!) < 1e-9, "by where she starts it runs as it always has");
+  const { points } = forest.stream!;
+  assert.equal(points.length, small.length, "it starts at its spring there, and nowhere further off");
+  for (let k = 0; k < small.length; k += 1) assert.ok(Math.abs(points[k]! - OFF - small[k]!) < 1e-9, "the same course");
+  const { min, max } = forest.reach;
+  assert.ok(points[0]! > min && points[1]! < max, "she can walk up it to where it rises");
 });

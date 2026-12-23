@@ -101,8 +101,10 @@ export function createPlay(
     tap({ x: tapX, y: tapY, flower }) {
       const [x, y] = [within(tapX), within(tapY)];
       if (flower < 0 && (action === "dig" || action === "raise")) {
-        // In the stream there is nothing to dig or raise: she walks to its bank.
-        if (meadow.stream !== undefined && waterDistance([meadow.stream], x, y) <= 0) {
+        // In the stream there is nothing to dig or raise, but where she has turned it over land of her own shaping: she
+        // walks to its bank.
+        const steered = meadow.open[Math.floor(y) * meadow.size + Math.floor(x)] === 1;
+        if (!steered && meadow.stream !== undefined && waterDistance([meadow.stream], x, y) <= 0) {
           spirit.goTo(x, y, () => ashore(x, y));
           return;
         }

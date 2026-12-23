@@ -7,9 +7,10 @@
 // less what flows out; and drying takes a little off the top, and more off deep water where it sinks away. So water is kept, runs downhill, settles level in the
 // hollows and spills over when one fills: rain pools in the low ground, and enough rain floods the land. The land's
 // edge is closed, and so is the edge of the part of it told to run (ADR-0040 D5: water moves only near her): the rest
-// stays as it stands, to the drop, till it is told to run again. Held cells (the stream's bed) never fall below a set surface, and carry away what runs into them up
-// to a set rate a second each: a source and a sink, which rain heavier than it carries away overfills, so the stream
-// floods its banks.
+// stays as it stands, to the drop, till it is told to run again. Held cells are the stream's (meadow.ts): its bed's (SOURCE) never fall below their set
+// surface, for its spring feeds them, and the land its water has run out over (KEPT) never dries; both carry away what
+// runs into them over that surface, up to a set rate a second each, as a stream does down to its end. Rain heavier than
+// that overfills them, so the stream floods its banks.
 
 // One step of the water, in seconds: three to the meadow's tick.
 export const FLOW_STEP = 1 / 30;
@@ -33,6 +34,11 @@ export interface FlowArea {
   readonly maxY: number;
 }
 
+// What a cell is held as.
+export const FREE = 0;
+export const SOURCE = 1;
+export const KEPT = 2;
+
 export interface Flow {
   // How deep the water stands on each cell, in cells.
   readonly depth: Float32Array;
@@ -42,9 +48,10 @@ export interface Flow {
   step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void;
   // Runs the water in this part of the land alone from now on (all of it, until told).
   within(area: FlowArea): void;
-  // Holds these cells' water at this surface or over it from now on, carrying away up to `carries` cells of depth a
-  // second from each (all of it, by default).
-  hold(held: Uint8Array, surface: number, carries?: number): void;
+  // Holds these cells' water from now on, each as SOURCE or KEPT, at this surface, carrying away up to `carries` cells of
+  // depth a second of what stands over it (all of it, by default): one of each for every cell, or each cell's own. The
+  // arrays are read as they stand at every step.
+  hold(held: Uint8Array, surface: number | Float32Array, carries?: number | Float32Array): void;
   // Dries all the water and stills every flow.
   clear(): void;
 }
@@ -54,8 +61,8 @@ export function createFlow(size: number): Flow {
   const depth = new Float32Array(cells);
   const [left, right, up, down] = [0, 1, 2, 3].map(() => new Float32Array(cells)) as [Float32Array, Float32Array, Float32Array, Float32Array];
   let held: Uint8Array | undefined;
-  let surface = 0;
-  let carries = Infinity;
+  let surface = new Float32Array(0);
+  let carries = new Float32Array(0);
   let area: FlowArea = { minX: 0, minY: 0, maxX: size, maxY: size };
 
   function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void {
@@ -98,12 +105,14 @@ export function createFlow(size: number): Flow {
         const cell = y * size + x;
         const inflow = (x > minX ? right[cell - 1]! : 0) + (x < maxX - 1 ? left[cell + 1]! : 0) + (y > minY ? down[cell - size]! : 0) + (y < maxY - 1 ? up[cell + size]! : 0);
         const sunny = falling === undefined ? 1 : 1 - falling[cell]!;
-        const next = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!) - dried * sunny;
-        if (held?.[cell] === 1) {
-          const least = Math.max(0, surface - height[cell]!);
-          depth[cell] = Math.max(least, next - carries * FLOW_STEP);
+        const ran = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!);
+        const holding = held === undefined ? FREE : held[cell]!;
+        if (holding !== FREE) {
+          const full = Math.max(0, surface[cell]! - height[cell]!);
+          depth[cell] = holding === KEPT && ran < full ? Math.max(0, ran) : Math.max(full, ran - carries[cell]! * FLOW_STEP);
           continue;
         }
+        const next = ran - dried * sunny;
         depth[cell] = next < GONE ? 0 : next > over ? next - (next - over) * sunk * sunny : next;
       }
     }
@@ -116,7 +125,8 @@ export function createFlow(size: number): Flow {
       area = part;
     },
     hold(cells, at, most = Infinity) {
-      [held, surface, carries] = [cells, at, most];
+      const each = (value: number | Float32Array): Float32Array<ArrayBuffer> => (typeof value === "number" ? new Float32Array(cells.length).fill(value) : (value as Float32Array<ArrayBuffer>));
+      [held, surface, carries] = [cells, each(at), each(most)];
     },
     clear() {
       for (const column of [depth, left, right, up, down]) column.fill(0);

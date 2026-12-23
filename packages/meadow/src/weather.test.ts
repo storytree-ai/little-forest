@@ -256,7 +256,7 @@ test("ADR-0040 D2 a shower is a bit of the map: plainly seen on her screen, clea
 test("ADR-0041 D4 it is sunny wherever it is not raining: standing water far from her shower goes on drying, and under it fills", () => {
   const meadow = createMeadow({ seed: 1 });
   meadow.height.fill(0);
-  const [near, far] = [cell(meadow, 34, 34), cell(meadow, 8, 38)];
+  const [near, far] = [cell(meadow, 34, 34), cell(meadow, 8, 10)];
   meadow.depth.fill(0.2);
   const dry = createMeadow({ seed: 1 });
   dry.height.fill(0);
