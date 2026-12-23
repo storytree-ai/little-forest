@@ -85,7 +85,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
   once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
   an empty bowl in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
-  eat grass, never her flowers, and never die.
+  eat grass, never her flowers, and never die. Two or more that have eaten, drunk, made a burrow and slept have babies,
+  up to two at a time and a minute and a half apart at the least, while the glade holds grass enough for one more and
+  water is near; they come up out of the burrow small and are grown in two minutes. So a well-kept glade carries eight
+  rabbits or more, and one left to them thins again.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -142,6 +145,9 @@ dirt; it stays alone for minutes, until she greens much more and a second comes;
 and one digs a burrow and rests in it; then the forest is held dry and they go hungry and wander off by the nearest
 edge, the burrow staying. Each picture with rabbits is set against the same frozen frame without them, each rabbit
 where the animal arrays put it.
+
+`node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
+shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.
 
 `node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
 minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it
