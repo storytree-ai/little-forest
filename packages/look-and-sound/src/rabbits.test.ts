@@ -10,7 +10,7 @@ import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
+import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -91,6 +91,25 @@ test("2.4 a hungry rabbit shows it: thin, nose to the bare ground, dulled, and a
   const thought = placed(drawn.thoughts, 0);
   assert.ok(Math.abs(thought.position.x - hungry.position.x) < 0.5 && Math.abs(thought.position.z - hungry.position.z) < 0.5, "the thought is over that rabbit");
   assert.ok(thought.position.y > THOUGHT_HEIGHT - 0.1 && THOUGHT_HEIGHT > 0.8, "above its ears");
+});
+
+test("ADR-0040 D8 a baby rabbit draws as the same rabbit, small, hopping lower with a smaller shadow, and grows", async () => {
+  const { rabbits } = fourRabbits();
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0);
+  const [grownUp, grownShadow] = [placed(drawn.grazing, 1), placed(drawn.shadows, 1)];
+  const sizes: number[] = [];
+  for (const grown of [0, 0.5, 1]) {
+    rabbits.grown[1] = grown;
+    drawn.place(rabbits, 1, 0);
+    const baby = placed(drawn.grazing, 1);
+    sizes.push(baby.scale.y / grownUp.scale.y);
+    if (grown > 0) continue;
+    assert.ok(baby.position.y < grownUp.position.y * 0.6, "its hops are little");
+    assert.ok(placed(drawn.shadows, 1).scale.x < grownShadow.scale.x * 0.7, "and its shadow small");
+  }
+  assert.ok(Math.abs(sizes[0]! - BABY_SIZE) < 1e-3 && BABY_SIZE >= 0.35 && BABY_SIZE <= 0.6, `small, but seen (${sizes[0]})`);
+  assert.ok(sizes[1]! > sizes[0]! && Math.abs(sizes[2]! - 1) < 1e-3, `it grows to a grown rabbit's size (${sizes})`);
 });
 
 test("2.4 rabbits draw through the art seam: the accepted rabbit asset in both states", async () => {
