@@ -16,6 +16,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the meadow
   holds the nearest shore for the rabbits to drink at. Water never covers what she planted or the forest's trees, rocks
   and logs: a pond shrinks clear of them, a river stops short.
+  The forest's steady water is its one stream (ADR-0040 D6): it rises at a spring on a hill and runs with no rain at all.
+  Land she lowers beside it fills into a pond, and a channel led away from it turns it (`stream.ts`): it drains wherever
+  it then ends, never rising over its own level, so it never floods the land.
   It is sunny unless she makes it rain (ADR-0041): one spell of rain makes small pools in the hollows, only many spells
   kept up flood the land, and whenever it is not raining standing water dries, a flood drawing back within a minute and
   one spell's pools lasting about a quarter of an hour. Each cell's soil water soaks slowly back to its own level.

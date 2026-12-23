@@ -1,6 +1,8 @@
 import { SimplexNoise } from "three/examples/jsm/math/SimplexNoise.js";
 
-import { nearestOnCourse, type WaterBody } from "./water.ts";
+import { nearestOnCourse, SPRING_SURFACE, STREAM_SURFACE, type WaterBody } from "./water.ts";
+
+export { STREAM_SURFACE } from "./water.ts";
 
 // The land with real height (ADR-0039; research_d7bf9e6fe83a (a) and (b), what standard games do): a height for every
 // cell of the meadow, in world cells up, that the ground is drawn at and everything stands on.
@@ -47,14 +49,16 @@ export const GLADE_EVEN = 0.2;
 const RISE_AWAY = 4.2;
 const RISE_REACH = 2.6;
 const RISE_TOP = RELIEF * 0.95;
-// The stream (water.ts) runs level, its water at STREAM_SURFACE, below all the natural land, STREAM_DEPTH deep over its
-// bed: the cells whose middles lie within BED_REACH of its course, a run of cells joined across or down. Its valley
-// rises from just over its water to the land round it over VALLEY cells.
-export const STREAM_SURFACE = -0.1;
+// The stream (water.ts) runs STREAM_DEPTH deep over its bed: the cells whose middles lie within BED_REACH of its course,
+// a run of cells joined across or down. Its valley rises from just over its water to the land round it over VALLEY cells.
 export const STREAM_DEPTH = 0.12;
 const BED_REACH = 0.72;
 const VALLEY = 4;
 const VALLEY_FLOOR = 0.04;
+// The hill its spring rises on (ADR-0040 D6): a round one, its top a little over the spring's water, falling away to the
+// land round it HILL_REACH cells off.
+const HILL_TOP = SPRING_SURFACE + 0.1;
+const HILL_REACH = 5.5;
 // A stream of its own for the land, so the land never shifts where the meadow's own draws fall.
 const LAND_SEED = 0x5bd1e995;
 const RISE_SEED = 0x27d4eb2f;
@@ -63,17 +67,23 @@ const RISE_SEED = 0x27d4eb2f;
 const FIRST_LAND = 48;
 
 // How far each cell's middle lies from the course of a stream, out to `reach` cells from it; Infinity further off.
-export function courseDistance(size: number, stream: WaterBody | undefined, reach: number): Float64Array {
-  const away = new Float64Array(size * size).fill(Infinity);
+// Worked out again in `away`, given one, for the cells from `within`'s min up to its max alone. Given `level`, tells it how high the stream's water stands at the nearest point of its course to each of those cells.
+export function courseDistance(size: number, stream: WaterBody | undefined, reach: number, level?: Float32Array, away: Float32Array | Float64Array = new Float64Array(size * size), within = { minX: 0, minY: 0, maxX: size, maxY: size }): Float32Array | Float64Array {
+  const { minX, minY, maxX, maxY } = within;
+  for (let j = minY; j < maxY; j += 1) away.fill(Infinity, j * size + minX, j * size + maxX);
   if (stream === undefined) return away;
-  const { points } = stream;
+  const { points, surfaces } = stream;
   for (let k = 0; k + 1 < points.length; k += 2) {
     const [ax, ay, bx, by] = [points[k]!, points[k + 1]!, points[k + 2] ?? points[k]!, points[k + 3] ?? points[k + 1]!];
     const piece = { points: [ax, ay, bx, by], radius: 0 };
-    for (let j = Math.max(0, Math.floor(Math.min(ay, by) - reach)); j <= Math.min(size - 1, Math.floor(Math.max(ay, by) + reach)); j += 1) {
-      for (let i = Math.max(0, Math.floor(Math.min(ax, bx) - reach)); i <= Math.min(size - 1, Math.floor(Math.max(ax, bx) + reach)); i += 1) {
-        const distance = nearestOnCourse(piece, i + 0.5, j + 0.5).distance;
-        if (distance <= reach && distance < away[j * size + i]!) away[j * size + i] = distance;
+    for (let j = Math.max(minY, Math.floor(Math.min(ay, by) - reach)); j <= Math.min(maxY - 1, Math.floor(Math.max(ay, by) + reach)); j += 1) {
+      for (let i = Math.max(minX, Math.floor(Math.min(ax, bx) - reach)); i <= Math.min(maxX - 1, Math.floor(Math.max(ax, bx) + reach)); i += 1) {
+        const { x, y, distance } = nearestOnCourse(piece, i + 0.5, j + 0.5);
+        if (distance > reach || distance >= away[j * size + i]!) continue;
+        away[j * size + i] = distance;
+        if (level === undefined) continue;
+        const [from, to] = [surfaces?.[k / 2] ?? STREAM_SURFACE, surfaces?.[k / 2 + 1] ?? surfaces?.[k / 2] ?? STREAM_SURFACE];
+        level[j * size + i] = from + (to - from) * (Math.hypot(x - ax, y - ay) / (Math.hypot(bx - ax, by - ay) || 1));
       }
     }
   }
@@ -83,6 +93,25 @@ export function courseDistance(size: number, stream: WaterBody | undefined, reac
 // The stream's bed: 1 for each cell of a meadow this many cells a side whose middle lies within BED_REACH of its course.
 export function streamBed(size: number, stream: WaterBody | undefined): Uint8Array {
   return Uint8Array.from(courseDistance(size, stream, BED_REACH), (away) => (away <= BED_REACH ? 1 : 0));
+}
+
+// The banks of the stream's run down the spring's hill: 1 for each cell across or down from its bed there. They are held
+// firm, never lowered, so its water never spills down the hill.
+export function springBanks(size: number, stream: WaterBody | undefined): Uint8Array {
+  const banks = new Uint8Array(size * size);
+  const level = new Float32Array(size * size);
+  const away = courseDistance(size, stream, BED_REACH, level);
+  for (let cell = 0; cell < away.length; cell += 1) {
+    if (away[cell]! > BED_REACH || level[cell]! <= STREAM_SURFACE + 1e-4) continue;
+    for (const next of nextTo(cell, size)) if (away[next]! > BED_REACH) banks[next] = 1;
+  }
+  return banks;
+}
+
+// The cells across and down from one.
+export function nextTo(cell: number, size: number): number[] {
+  const [x, y] = [cell % size, Math.floor(cell / size)];
+  return [x > 0 ? cell - 1 : -1, x < size - 1 ? cell + 1 : -1, y > 0 ? cell - size : -1, y < size - 1 ? cell + size : -1].filter((next) => next >= 0);
 }
 
 // The natural land of a forest from this seed, a meadow this many cells a side, with the stream's valley carved if it has
@@ -129,19 +158,26 @@ export function naturalHeights(seed: number, size: number, stream?: WaterBody): 
       [low, high] = [Math.min(low, value), Math.max(high, value)];
     }
   }
-  const course = courseDistance(size, stream, BED_REACH + VALLEY);
+  const level = new Float32Array(size * size);
+  const course = courseDistance(size, stream, BED_REACH + VALLEY, level);
   const turn = Math.PI * (1.05 + 0.4 * mulberry32(seed ^ RISE_SEED)());
   const [riseU, riseV] = [Math.cos(turn) * RISE_AWAY, Math.sin(turn) * RISE_AWAY];
-  const floor = STREAM_SURFACE + VALLEY_FLOOR;
+  const [springU, springV] = [(stream?.points[0] ?? Infinity) - size / 2, (stream?.points[1] ?? Infinity) - size / 2];
   return (cell) => {
     const [u, v] = [(cell % size) + 0.5 - size / 2, Math.floor(cell / size) + 0.5 - size / 2];
     let h = RELIEF * Math.min(1, Math.max(0, (smoothed(cell) - low) / (high - low || 1)));
     const held = GLADE_HOLD * (1 - smooth((Math.max(Math.abs(u), Math.abs(v)) - GLADE_FLAT) / GLADE_BLEND));
     h += (MIDDLING - h) * held;
     h += (RISE_TOP - h) * (1 - smooth(Math.hypot(u - riseU, v - riseV) / RISE_REACH));
+    h += (Math.max(h, HILL_TOP) - h) * (1 - smooth(Math.hypot(u - springU, v - springV) / HILL_REACH));
     const away = course[cell]!;
-    if (away <= BED_REACH) return STREAM_SURFACE - STREAM_DEPTH;
-    return away === Infinity ? h : Math.max(floor, floor + (h - floor) * smooth((away - BED_REACH) / VALLEY));
+    if (away <= BED_REACH) return level[cell]! - STREAM_DEPTH;
+    if (away === Infinity) return h;
+    // Its valley's floor stands over the water in every cell of the bed beside it.
+    let water = level[cell]!;
+    if (water > STREAM_SURFACE) for (const next of nextTo(cell, size)) if (course[next]! <= BED_REACH) water = Math.max(water, level[next]!);
+    const floor = water + VALLEY_FLOOR;
+    return floor + (h - floor) * smooth((away - BED_REACH) / VALLEY);
   };
 }
 
@@ -157,17 +193,18 @@ export function landAt(height: ArrayLike<number>, size: number, x: number, y: nu
 }
 
 // Her lower at (x, y): her cell a step lower and the cells round it less, then the land round it settles; or a share of
-// that, for one beat of her dance. Never in the stream's bed; whether it moved.
-export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1): boolean {
-  return sculpt(height, natural, size, x, y, -share, bed);
+// that, for one beat of her dance. Never in the stream's bed, nor any of the firm cells below its natural height; whether
+// it moved.
+export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1, firm?: ArrayLike<number>): boolean {
+  return sculpt(height, natural, size, x, y, -share, bed, firm);
 }
 
 // Her raise at (x, y): the same, higher.
-export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1): boolean {
-  return sculpt(height, natural, size, x, y, share, bed);
+export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1, firm?: ArrayLike<number>): boolean {
+  return sculpt(height, natural, size, x, y, share, bed, firm);
 }
 
-function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, way: number, bed?: ArrayLike<number>): boolean {
+function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, way: number, bed?: ArrayLike<number>, firm?: ArrayLike<number>): boolean {
   const [i, j] = [Math.floor(x), Math.floor(y)];
   if (i < 0 || j < 0 || i >= size || j >= size || bed?.[j * size + i] === 1) return false;
   const [cx, cy] = [i + 0.5, j + 0.5];
@@ -182,7 +219,11 @@ function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, 
   }
   settle(height, size, i, j, bed);
   for (let b = Math.max(0, j - SETTLE_REACH - 1); b <= Math.min(size - 1, j + SETTLE_REACH + 1); b += 1) {
-    for (let a = Math.max(0, i - SETTLE_REACH - 1); a <= Math.min(size - 1, i + SETTLE_REACH + 1); a += 1) height[b * size + a] = keep(height[b * size + a]!, natural[b * size + a]!);
+    for (let a = Math.max(0, i - SETTLE_REACH - 1); a <= Math.min(size - 1, i + SETTLE_REACH + 1); a += 1) {
+      const cell = b * size + a;
+      height[cell] = keep(height[cell]!, natural[cell]!);
+      if (firm?.[cell] === 1) height[cell] = Math.max(height[cell]!, natural[cell]!);
+    }
   }
   return true;
 }

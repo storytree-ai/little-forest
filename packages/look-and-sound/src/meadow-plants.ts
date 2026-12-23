@@ -202,7 +202,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       watered = state.waterChanges;
       const stream = state.stream === undefined ? [] : state.allWater.filter((body) => !state.pools.includes(body));
       for (let tuft = 0; tuft < cells; tuft += 1) {
-        drowned[tuft] = state.open[tuftCell[tuft]!] === 1 || waterDistance(stream, tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2) < 0.05 ? 1 : 0;
+        drowned[tuft] = state.open[tuftCell[tuft]!] === 1 || (state.fed[tuftCell[tuft]!]! > 0 && waterDistance(stream, tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2) < 0.05) ? 1 : 0;
       }
     }
     if (state.landChanges !== shaped) {

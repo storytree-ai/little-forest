@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DIRT_HALF } from "./dirt.ts";
 import {
   BRUSH_REACH,
+  courseDistance,
   DEEPEST,
   GLADE_EVEN,
   HIGHEST,
@@ -51,7 +52,9 @@ test("the natural land is gentle: hills and hollows within its relief, no slope 
   for (const seed of [1, 2, 3, 7, 11]) {
     const height = naturalLand(seed, SIZE, streamIn(SIZE));
     const bed = streamBed(SIZE, streamIn(SIZE));
-    const land = [...height].filter((_, cell) => onLand(cell) && bed[cell] === 0);
+    // But for the hill its spring rises on, which stands over all of it (ADR-0040 D6).
+    const [springX, springY] = streamIn(SIZE).points as [number, number];
+    const land = [...height].filter((_, cell) => onLand(cell) && bed[cell] === 0 && Math.hypot((cell % SIZE) + 0.5 - springX, Math.floor(cell / SIZE) + 0.5 - springY) > 6);
     const [low, high] = [Math.min(...land), Math.max(...land)];
     assert.ok(high - low > RELIEF * 0.5, `seed ${seed}: it has hills and hollows (${low.toFixed(2)} to ${high.toFixed(2)})`);
     assert.ok(high <= RELIEF + 1e-6 && low >= STREAM_SURFACE, `seed ${seed}: within its relief, above the stream`);
@@ -92,10 +95,15 @@ test("the stream runs in a carved valley: its bed is the lowest ground, and ever
   const height = naturalLand(4, SIZE, stream);
   const bed = streamBed(SIZE, stream);
   const beds = [...bed.keys()].filter((cell) => bed[cell] === 1);
+  // How high its water stands at each cell: level all along but where it runs down its spring's hill.
+  const level = new Float32Array(SIZE * SIZE).fill(STREAM_SURFACE);
+  courseDistance(SIZE, stream, 1, level);
   assert.ok(beds.length > 20, `a bed along its course (${beds.length} cells)`);
   for (let cell = 0; cell < height.length; cell += 1) {
-    if (bed[cell] === 1) assert.ok(height[cell]! < STREAM_SURFACE, "its bed lies under its water");
-    else assert.ok(height[cell]! > STREAM_SURFACE, "nothing else lies under the stream's water, so it never spills");
+    if (bed[cell] === 1) {
+      assert.ok(height[cell]! < level[cell]!, "its bed lies under its water");
+      for (const step of [1, -1, SIZE, -SIZE]) if (height[cell + step] !== undefined && bed[cell + step] === 0) assert.ok(height[cell + step]! > level[cell]!, "its banks stand over it, so it never spills");
+    } else assert.ok(height[cell]! > STREAM_SURFACE, "nothing else lies under the stream's water in its valley");
   }
   // The bed's cells run on from one to the next, across or down, so water runs along it.
   for (const cell of beds) {

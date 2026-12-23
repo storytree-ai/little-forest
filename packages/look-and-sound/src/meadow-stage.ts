@@ -96,12 +96,13 @@ export interface GroundPictures {
   readonly normal: Texture;
 }
 
-// The land as the stage draws it (the meadow holds all of it): which of its cells to draw, its heights as she has shaped them, the stream's bed, the water's depth over each cell and which cells stand under open water.
+// The land as the stage draws it (the meadow holds all of it): which of its cells to draw, its heights as she has shaped them, the bed of the stream's first course and how high its water stands there, the water's depth over each cell and which cells stand under open water.
 export interface Land {
   readonly size: number;
   readonly live: Area;
   readonly height: ArrayLike<number>;
   readonly bed: ArrayLike<number>;
+  readonly streamLevel: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
   readonly open: ArrayLike<number>;
 }
@@ -131,12 +132,14 @@ export interface MeadowStage {
   // has browned (all green, given no ground).
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
   // Shapes the ground to the land's heights: its hollows and hills, her holes with their earthy sides and floor.
-  shapeLand(land: Land): void;
+  // Given a part of it, only the cells there.
+  shapeLand(land: Land, part?: Area): void;
   // Lays the standing water over the land, from how deep it stands on each cell.
   paintWater(land: Land): void;
   // Draws the stream, a thin ribbon along its course with a thin muddy bank either side (none, given none), over a
-  // meadow this many cells a side (GROUND_CELLS, unless told).
-  showStream(stream: WaterBody | undefined, size?: number): void;
+  // meadow this many cells a side (GROUND_CELLS, unless told). The cells whose ground that changes, to shape again: none,
+  // or all those from the least to the most.
+  showStream(stream: WaterBody | undefined, size?: number): Area | undefined;
   // Moves the stream's ripples on to this moment, in seconds, so she sees which way it runs.
   flow(seconds: number): void;
 }
@@ -198,6 +201,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const paths = bareGround();
   const holds = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
   let unfilled = false;
+  // Its bare ground is there already, and only the stream's part to draw again, where a slot holds a cell's key less than
+  // nothing (-key - 1).
   fillPaths();
   const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
@@ -287,8 +292,9 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       for (let x = area.minX; x < area.maxX; x += 1) {
         const [left, top] = [x - size / 2, y - size / 2];
         const at = slot(y) * GROUND_CELLS + slot(x);
-        const cell = (top + 4096) * 8192 + left + 4096;
+        const cell = cellKey(left, top);
         if (holds[at] === cell) continue;
+        const known = holds[at] === -cell - 1;
         const inSight = Math.max(Math.abs(x + 0.5 - area.minX - GROUND_CELLS / 2), Math.abs(y + 0.5 - area.minY - GROUND_CELLS / 2)) < IN_SIGHT;
         if (!inSight && spare <= 0) {
           unfilled = true;
@@ -302,8 +308,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
           for (let column = 0; column < PATH_TEXELS; column += 1) {
             const [u, v] = [left + (column + 0.5) / PATH_TEXELS, top + (row + 0.5) / PATH_TEXELS];
             const texel = ((slot(y) * PATH_TEXELS + row) * side + slot(x) * PATH_TEXELS + column) * 4;
-            data[texel + 1] = Math.round(dirtAt(u, v) * 255);
-            data[texel + 2] = Math.round(groundDrift(u, v) * 255);
+            if (!known) {
+              data[texel + 1] = Math.round(dirtAt(u, v) * 255);
+              data[texel + 2] = Math.round(groundDrift(u, v) * 255);
+            }
             data[texel + 3] = nearStream === undefined ? 0 : Math.round(waterShade(nearStream(u, v)) * 255);
           }
         }
@@ -346,17 +354,23 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     };
   });
   const rows = new Float64Array(GROUND_CELLS * vertices);
-  function shapeLand(land: Land): void {
+  function shapeLand(land: Land, part: Area = land.live): void {
     over(land);
+    // The cells to shape, and the vertices over them.
+    const [minX, minY, maxX, maxY] = [Math.max(area.minX, part.minX), Math.max(area.minY, part.minY), Math.min(area.maxX, part.maxX), Math.min(area.maxY, part.maxY)];
+    if (minX >= maxX || minY >= maxY) return;
+    const whole = maxX - minX === GROUND_CELLS && maxY - minY === GROUND_CELLS;
+    const vertexAt = (cells: number): number => Math.min(vertices, Math.max(0, Math.round((cells - GROUND_CELLS / 2 + LAND_REACH) * LAND_VERTICES)));
+    const [fromI, fromJ, toI, toJ] = whole ? [0, 0, vertices, vertices] : [vertexAt(minX - area.minX), vertexAt(minY - area.minY), Math.min(vertices, vertexAt(maxX - area.minX) + 1), Math.min(vertices, vertexAt(maxY - area.minY) + 1)];
     for (let y = 0; y < GROUND_CELLS; y += 1) {
       for (let x = 0; x < GROUND_CELLS; x += 1) {
         const cell = (area.minY + y) * size + area.minX + x;
         const height = land.height[cell] ?? 0;
-        drawn[y * GROUND_CELLS + x] = land.bed[cell] === 1 ? Math.max(height, STREAM_SURFACE + BANK_LIFT) : height;
+        drawn[y * GROUND_CELLS + x] = land.bed[cell] === 1 ? Math.max(height, land.streamLevel[cell]! + BANK_LIFT) : height;
       }
     }
-    for (let y = 0; y < GROUND_CELLS; y += 1) {
-      for (let i = 0; i < vertices; i += 1) {
+    for (let y = Math.max(0, minY - area.minY - 3); y < Math.min(GROUND_CELLS, maxY - area.minY + 3); y += 1) {
+      for (let i = fromI; i < toI; i += 1) {
         const { cells, by } = shares[i]!;
         const row = y * GROUND_CELLS;
         rows[y * vertices + i] = drawn[row + cells[0]]! * by[0] + drawn[row + cells[1]]! * by[1] + drawn[row + cells[2]]! * by[2] + drawn[row + cells[3]]! * by[3];
@@ -366,33 +380,34 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     const position = geometry.getAttribute("position") as Float32BufferAttribute;
     const facing = geometry.getAttribute("normal") as Float32BufferAttribute;
     const [at, faces] = [position.array, facing.array];
-    for (let j = 0; j < vertices; j += 1) {
+    for (let j = fromJ; j < toJ; j += 1) {
       const { cells, by } = shares[j]!;
-      for (let i = 0; i < vertices; i += 1) {
+      for (let i = fromI; i < toI; i += 1) {
         at[(j * vertices + i) * 3 + 1] = rows[cells[0] * vertices + i]! * by[0] + rows[cells[1] * vertices + i]! * by[1] + rows[cells[2] * vertices + i]! * by[2] + rows[cells[3] * vertices + i]! * by[3];
       }
     }
     // The groove, along whatever of the stream is here.
-    for (let y = area.minY; course !== undefined && y < area.maxY; y += 1) {
-      for (let x = area.minX; x < area.maxX; x += 1) {
+    for (let y = Math.max(area.minY, minY - 1); course !== undefined && y < Math.min(area.maxY, maxY + 1); y += 1) {
+      for (let x = Math.max(area.minX, minX - 1); x < Math.min(area.maxX, maxX + 1); x += 1) {
         const [left, top] = [x - size / 2, y - size / 2];
         const nearStream = course.near(left, top);
         if (nearStream === undefined) continue;
         const [i, j] = [(x - area.minX - GROUND_CELLS / 2 + LAND_REACH) * LAND_VERTICES, (y - area.minY - GROUND_CELLS / 2 + LAND_REACH) * LAND_VERTICES];
         for (let b = Math.max(0, j); b < Math.min(vertices, j + LAND_VERTICES); b += 1) {
           for (let a = Math.max(0, i); a < Math.min(vertices, i + LAND_VERTICES); a += 1) {
-            const off = nearStream(left + (a - i) / LAND_VERTICES, top + (b - j) / LAND_VERTICES);
+            const [u, v] = [left + (a - i) / LAND_VERTICES, top + (b - j) / LAND_VERTICES];
+            const off = nearStream(u, v);
             const height = (b * vertices + a) * 3 + 1;
-            if (off < GROOVE_REACH) at[height] = Math.min(at[height]!, STREAM_SURFACE - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
+            if (off < GROOVE_REACH) at[height] = Math.min(at[height]!, course.surface(left, top, u, v) - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
           }
         }
       }
     }
     // Each vertex faces up the slope's way.
     const step = 1 / LAND_VERTICES;
-    for (let j = 0; j < vertices; j += 1) {
+    for (let j = Math.max(0, fromJ - 1); j < Math.min(vertices, toJ + 1); j += 1) {
       const [above, below] = [Math.max(0, j - 1) * vertices, Math.min(vertices - 1, j + 1) * vertices];
-      for (let i = 0; i < vertices; i += 1) {
+      for (let i = Math.max(0, fromI - 1); i < Math.min(vertices, toI + 1); i += 1) {
         const vertex = j * vertices + i;
         const dx = (at[(j * vertices + Math.min(vertices - 1, i + 1)) * 3 + 1]! - at[(j * vertices + Math.max(0, i - 1)) * 3 + 1]!) / (2 * step);
         const dz = (at[(below + i) * 3 + 1]! - at[(above + i) * 3 + 1]!) / (2 * step);
@@ -403,7 +418,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       }
     }
     for (const attribute of [position, facing]) attribute.needsUpdate = true;
-    geometry.computeBoundingSphere();
+    if (whole) geometry.computeBoundingSphere();
   }
 
   // The sheet: each cell's middle at the water's surface where it stands open (and where the stream overfills its bed),
@@ -417,7 +432,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
       const deep = land.depth[cell]!;
       const surface = land.height[cell]! + deep;
-      const shown = land.bed[cell] === 1 ? surface > STREAM_SURFACE + OPEN_ABOVE : land.open[cell] === 1;
+      const shown = land.bed[cell] === 1 ? surface > land.streamLevel[cell]! + OPEN_ABOVE : land.open[cell] === 1;
       position.setY(vertex, shown ? surface : Math.min(land.height[cell]!, drawn[vertex]!) - SHEET_SUNK);
       const colour = deep < WATER_BANDS[0] ? SHALLOW_WATER : deep < WATER_BANDS[1] ? GROUND_PALETTE.water : DEEP_WATER;
       colours.setXYZ(vertex, colour.r, colour.g, colour.b);
@@ -426,12 +441,22 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     geometry.computeBoundingSphere();
   }
 
-  function showStream(body: WaterBody | undefined, cells = GROUND_CELLS): void {
+  function showStream(body: WaterBody | undefined, cells = GROUND_CELLS): Area | undefined {
     stream.geometry.dispose();
     stream.geometry = body === undefined ? new BufferGeometry() : ribbonGeometry(body, cells);
+    const before = course;
     course = body === undefined ? undefined : courseIndex(body, cells);
-    holds.fill(NaN);
+    // Only the ground where its course has changed is drawn again: its end moves a little at a time (stream.ts).
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let at = 0; at < holds.length; at += 1) {
+      const key = holds[at]! < 0 ? -holds[at]! - 1 : holds[at]!;
+      if (sameRun(before?.pieces(key), course?.pieces(key))) continue;
+      holds[at] = -key - 1;
+      const [x, y] = [(key % 8192) - 4096 + size / 2, Math.floor(key / 8192) - 4096 + size / 2];
+      [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x + 1), Math.max(maxY, y + 1)];
+    }
     fillPaths();
+    return maxX > minX ? { minX, minY, maxX, maxY } : undefined;
   }
 
   return {
@@ -544,6 +569,8 @@ const GROOVE_DEPTH = 0.05;
 const GROOVE_SLOPE = 0.25;
 const GROOVE_REACH = 0.8;
 const BANK_LIFT = 0.02;
+// The ribbon is drawn this far over its water, so it shows running on over the open water of land she lowered.
+const RIBBON_LIFT = 0.01;
 // How much lighter or darker a slope is drawn for each step its facing turns to or from the sun (the cosine's change
 // from flat ground's).
 const HILLSHADE = 1.6;
@@ -577,28 +604,63 @@ function wrapped(at: number): number {
 // lies from the water's edge; undefined for a cell further from it than is ever drawn.
 interface Course {
   near(left: number, top: number): ((x: number, z: number) => number) | undefined;
+  // How high its water stands at the nearest point of it to one in that cell.
+  surface(left: number, top: number, x: number, z: number): number;
+  // The pieces of it near the cell with this key.
+  pieces(key: number): readonly CoursePiece[] | undefined;
 }
-function courseIndex({ points, radius }: WaterBody, size: number): Course {
+interface CoursePiece extends WaterBody {
+  readonly surfaces: readonly [number, number];
+}
+function cellKey(left: number, top: number): number {
+  return (top + 4096) * 8192 + left + 4096;
+}
+function sameRun(a: readonly CoursePiece[] = [], b: readonly CoursePiece[] = []): boolean {
+  return a.length === b.length && a.every((piece, k) => piece.points.every((at, n) => at === b[k]!.points[n]));
+}
+function courseIndex({ points, radius, surfaces }: WaterBody, size: number): Course {
   const reach = WATER_DRAWN_REACH + radius;
-  const cells = new Map<number, WaterBody[]>();
-  const key = (left: number, top: number): number => (top + 4096) * 8192 + left + 4096;
+  const cells = new Map<number, CoursePiece[]>();
   for (let k = 0; k + 3 < points.length; k += 2) {
     const [ax, ay, bx, by] = [points[k]! - size / 2, points[k + 1]! - size / 2, points[k + 2]! - size / 2, points[k + 3]! - size / 2];
-    const piece = { points: [ax, ay, bx, by], radius };
+    const piece: CoursePiece = { points: [ax, ay, bx, by], radius, surfaces: [surfaces?.[k / 2] ?? STREAM_SURFACE, surfaces?.[k / 2 + 1] ?? STREAM_SURFACE] };
     for (let top = Math.floor(Math.min(ay, by) - reach); top <= Math.floor(Math.max(ay, by) + reach); top += 1) {
       for (let left = Math.floor(Math.min(ax, bx) - reach); left <= Math.floor(Math.max(ax, bx) + reach); left += 1) {
-        const there = cells.get(key(left, top));
-        if (there === undefined) cells.set(key(left, top), [piece]);
+        const there = cells.get(cellKey(left, top));
+        if (there === undefined) cells.set(cellKey(left, top), [piece]);
         else there.push(piece);
       }
     }
   }
   return {
     near(left, top) {
-      const pieces = cells.get(key(left, top));
+      const pieces = cells.get(cellKey(left, top));
       if (pieces === undefined) return undefined;
-      return (x, z) => pieces.reduce((nearest, piece) => Math.min(nearest, nearestOnCourse(piece, x, z).distance), Infinity) - radius;
+      return (x, z) => {
+        // nearestOnCourse's sum for each piece, kept to plain numbers: it runs for every texel near the stream.
+        let least = Infinity;
+        for (const { points } of pieces) {
+          const [ax, ay] = [points[0]!, points[1]!];
+          const [dx, dy] = [points[2]! - ax, points[3]! - ay];
+          const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy || 1)));
+          const [offX, offZ] = [x - ax - t * dx, z - ay - t * dy];
+          least = Math.min(least, offX * offX + offZ * offZ);
+        }
+        return Math.sqrt(least) - radius;
+      };
     },
+    surface(left, top, x, z) {
+      let [nearest, stands] = [Infinity, STREAM_SURFACE];
+      for (const piece of cells.get(cellKey(left, top)) ?? []) {
+        const on = nearestOnCourse(piece, x, z);
+        if (on.distance >= nearest) continue;
+        const [ax, ay, bx, by] = piece.points as [number, number, number, number];
+        const along = Math.hypot(on.x - ax, on.y - ay) / (Math.hypot(bx - ax, by - ay) || 1);
+        [nearest, stands] = [on.distance, piece.surfaces[0] + (piece.surfaces[1] - piece.surfaces[0]) * along];
+      }
+      return stands;
+    },
+    pieces: (key) => cells.get(key),
   };
 }
 
@@ -628,7 +690,7 @@ function waterSheet(): BufferGeometry {
 // carrying how far along the course it is and which side (uv).
 function ribbonGeometry(course: WaterBody, size: number): BufferGeometry {
   const half = size / 2;
-  const { points, radius } = course;
+  const { points, radius, surfaces } = course;
   const count = points.length / 2;
   const positions: number[] = [];
   const uv: number[] = [];
@@ -640,7 +702,8 @@ function ribbonGeometry(course: WaterBody, size: number): BufferGeometry {
     const length = Math.hypot(tx, ty) || 1;
     const [nx, ny] = [-ty / length, tx / length];
     if (k > 0) along += Math.hypot(x - points[2 * k - 2]!, y - points[2 * k - 1]!);
-    positions.push(x + nx * radius - half, STREAM_SURFACE, y + ny * radius - half, x - nx * radius - half, STREAM_SURFACE, y - ny * radius - half);
+    const stands = (surfaces?.[k] ?? STREAM_SURFACE) + RIBBON_LIFT;
+    positions.push(x + nx * radius - half, stands, y + ny * radius - half, x - nx * radius - half, stands, y - ny * radius - half);
     uv.push(along, 0, along, 1);
   }
   const index: number[] = [];

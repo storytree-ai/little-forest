@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { TICK_HZ } from "./clock.ts";
 import { DIRT_HALF } from "./dirt.ts";
 import { createMeadow, GREEN_GROUND, GROUND_WET, SPELL_SECONDS, type Meadow } from "./meadow.ts";
-import { naturalLand, STREAM_SURFACE } from "./terrain.ts";
+import { naturalLand } from "./terrain.ts";
 import { FLOODED, STREAM_RADIUS, streamIn, waterDistance } from "./water.ts";
 
 // The land and its water (ADR-0038 D5, ADR-0039; Mick, voice.note_84d6f4bddff4: "when we get rain ... you could flood
 // the map and the water will naturally go down into the lower bits of the map"): each forest opens on its own natural
-// heights, rain runs down them and pools in the low ground, rain kept up floods the land, and a thin stream flows in from
-// one edge with green round it.
+// heights, rain runs down them and pools in the low ground, rain kept up floods the land, and a thin stream runs down
+// from its spring near one edge with green round it.
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -50,7 +50,7 @@ test("each new forest opens on its own natural heights, and starting over opens 
   assert.equal(createMeadow({ seed: 4 }).height.join(), meadow.height.join(), "the same as a fresh forest from that seed");
 });
 
-test("a thin stream flows in from one edge of the land in its valley, with green round it", () => {
+test("a thin stream runs from its spring near one edge of the land down its valley, with green round it", () => {
   const meadow = createMeadow({ seed: 5 });
   const half = meadow.size / 2;
   const stream = meadow.stream!;
@@ -64,7 +64,7 @@ test("a thin stream flows in from one edge of the land in its valley, with green
   let [green, near] = [0, 0];
   for (let cell = 0; cell < meadow.size ** 2; cell += 1) {
     const away = waterDistance([stream], (cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5);
-    if (meadow.bed[cell] === 1) assert.ok(meadow.depth[cell]! === 0 || Math.abs(meadow.height[cell]! + meadow.depth[cell]! - STREAM_SURFACE) < 1e-6);
+    if (meadow.bed[cell] === 1) assert.ok(meadow.depth[cell]! === 0 || Math.abs(meadow.height[cell]! + meadow.depth[cell]! - meadow.streamLevel[cell]!) < 1e-6);
     if (away > 0 && away < 1.5) {
       near += 1;
       if (meadow.ground[cell]! >= GREEN_GROUND) green += 1;
@@ -80,7 +80,7 @@ test("the stream never dries, and keeps the ground beside it wet and green", () 
   meadow.restWater.fill(0.3);
   run(meadow, 8 * MINUTE);
   const stream = meadow.stream!;
-  for (let cell = 0; cell < meadow.size ** 2; cell += 1) if (meadow.bed[cell] === 1) assert.ok(Math.abs(meadow.height[cell]! + meadow.depth[cell]! - STREAM_SURFACE) < 1e-6, "still full after long sunshine");
+  for (let cell = 0; cell < meadow.size ** 2; cell += 1) if (meadow.bed[cell] === 1) assert.ok(Math.abs(meadow.height[cell]! + meadow.depth[cell]! - meadow.streamLevel[cell]!) < 1e-6, "still full after long sunshine");
   // A cell beside the stream on the land, past its middle.
   const [x, y] = [stream.points.at(-20)!, stream.points.at(-19)!];
   const beside = Math.floor(y + 1) * meadow.size + Math.floor(x);
@@ -128,9 +128,10 @@ test("a flood, rain kept up all over the land, draws back visibly in the sun, th
   for (const seed of [2, 7]) {
     const meadow = createMeadow({ seed, growing: false, flowering: false });
     const cells = land(meadow).length;
-    for (const cell of land(meadow)) meadow.depth[cell] = meadow.depth[cell]! + 0.2;
+    for (const cell of land(meadow)) meadow.depth[cell] = meadow.depth[cell]! + 0.25;
     run(meadow, 20 * TICK_HZ);
     const flood = wet(meadow);
+    // The spring's hill stands out of it, and its run down carries off what comes to its foot (ADR-0040 D6).
     assert.ok(flood > cells * 0.4 && deep(meadow) > cells * 0.05, `seed ${seed}: flooded (${flood} of ${cells} wet, ${deep(meadow)} deep)`);
     run(meadow, MINUTE);
     const shrunk = wet(meadow);
