@@ -41,7 +41,9 @@ export interface TapReader {
   sceneChanged(time: number): void;
 }
 
-export function createTapReader(onTap: (x: number, y: number, time: number) => void, height: number): TapReader {
+// `pressed` is told as a press that may be a tap lands: what she sees then is what she means (ADR-0040 D5: the view may
+// move on while she holds).
+export function createTapReader(onTap: (x: number, y: number, time: number) => void, height: number, pressed: () => void = () => {}): TapReader {
   let screenHeight = height;
   // The one pointer that may tap, while it is down.
   let press: { id: number; x: number; y: number; time: number; dragged: boolean } | undefined;
@@ -58,6 +60,7 @@ export function createTapReader(onTap: (x: number, y: number, time: number) => v
       if (contact.y >= screenHeight * (1 - BOTTOM_STRIP)) return;
       if (contact.time - changedAt < HOLDOVER_MS) return;
       press = { id: contact.id, x: contact.x, y: contact.y, time: contact.time, dragged: false };
+      pressed();
     },
     move(contact) {
       if (press?.id !== contact.id) return;

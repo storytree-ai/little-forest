@@ -55,7 +55,7 @@ const hill = { x: middle + 2.5, y: middle + 1.5 };
 
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
-  await page.goto(`${url}?seed=${SEED}&ticks=0`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   const seen = await page.evaluate(
@@ -91,7 +91,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
 for (const fresh of [7, 8]) {
   for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
-    await page.goto(`${url}?seed=${fresh}&ticks=0`);
+    await page.goto(`${url}?map=48&seed=${fresh}&ticks=0`);
     await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
     await page.waitForTimeout(800);
     const seen = await page.evaluate(

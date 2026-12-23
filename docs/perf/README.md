@@ -5,7 +5,7 @@ The research pass set the count and the frame rate (arc end state 11). The count
 95th-percentile frame at or under 33.4 ms, and 60 fps on a desktop. The meadow ticks at 10 Hz whatever the frame rate.
 
 ```
-node packages/tablet/perf.ts docs/perf                       # the whole run on the box's GPU, about 2 minutes
+node packages/tablet/perf.ts docs/perf                       # the whole run on the box's GPU, about 4 minutes
 node packages/tablet/perf.ts out --gpu swiftshader           # the same in software
 ```
 
@@ -15,6 +15,37 @@ CSS px at a 1.5 device pixel ratio (the Galaxy Tab A9+'s panel); the game draws 
 and half rabbits. It is never her play. Each run warms up for 2 s, then measures for 8 s through the game's own `?perf`
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
+
+## Walking the bigger map (2026-12-24, the same box, loaded by other work: load average 15 to 23)
+
+Measured with the map 240 cells a side and the camera following her (ADR-0040 D5, increment_e4b813d66e31): water, plants
+and animals live on the 48 by 48 cells round her. The walking runs start from the 50:300 crowd and tap toward the
+screen's right again and again for 8 s, so new land is made, shaped and drawn all the while.
+
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 2.8 / 5.7 | 10.0 | 50:300 |
+| 100:600 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 2.6 / 5.3 | 9.9 | 100:600 |
+| 50:300 | 4x | 59.4 | 16.7 / 16.7 / 33.3 | 0 of 474 | 10.5 / 18.5 | 9.9 | 50:300 |
+| 100:600 | 4x | 59.6 | 16.7 / 16.7 / 16.8 | 0 of 477 | 10.5 / 20.5 | 10.0 | 100:600 |
+| 50:300 | 6x | 59.3 | 16.7 / 16.8 / 33.3 | 0 of 474 | 11.5 / 20.7 | 10.0 | 50:300 |
+| 100:600 | 6x | 58.8 | 16.7 / 16.8 / 33.3 | 1 of 470 | 11.5 / 22.2 | 10.0 | 100:600 |
+
+| walking, CPU throttle | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 1x | 31.3 | 59.9 | 16.7 / 16.7 / 16.8 | 0 of 481 | 2.2 / 5.2 | 10.0 |
+| 4x | 31.3 | 57.3 | 16.7 / 16.8 / 50.0 | 8 of 461 | 8.6 / 19.4 | 10.1 |
+| 6x | 31.2 | 45.7 | 16.7 / 50.0 / 100.1 | 25 of 369 | 14.9 / 44.6 | 10.0 |
+
+- Every contract holds: p95 at or under 33.4 ms at 4x, standing and walking; 60 fps unthrottled; 10 ticks a second.
+- Standing still costs what it did before the bigger map: back to back at 4x with 50:300, a work mean of 6.7 ms here and
+  7.1 ms on main.
+- Walking at 4x still has a few long frames (8 of 461), mostly where new land is set out, every four cells. That work is
+  spread over three frames.
+- Walking at 6x (a Tab A8 class CPU) has a p95 of 50 ms, over the budget on this loaded box. No contract covers 6x, but
+  watch it on an older tablet.
+
+`perf-results.json` and the pictures below are from this run.
 
 ## On the box (2026-12-18, Ryzen 5 5600X, RTX 2060 through ANGLE/EGL, Chrome headless)
 

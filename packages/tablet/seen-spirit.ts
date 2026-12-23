@@ -65,7 +65,7 @@ const check = (ok: boolean, said: string) => {
 // The glade greened where a dozen blooms are sown through the game's own state (a fresh forest opens mostly dirt, and a
 // rabbit comes only once she has greened), moved on until a rabbit is at work; the spirit sent to stand among them.
 async function lush(page: Page): Promise<{ rabbits: number }> {
-  await page.goto(`${url}?seed=7&ticks=300`);
+  await page.goto(`${url}?map=48&seed=7&ticks=300`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
   const seen = await page.evaluate(() => {

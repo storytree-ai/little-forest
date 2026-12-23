@@ -1,4 +1,4 @@
-import { glade, type Footprint } from "@little-forest/meadow/meadow";
+import { type Area, glade, type Footprint, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 import { PLANT_CLEAR, streamIn, waterDistance } from "@little-forest/meadow/water";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
@@ -11,8 +11,9 @@ import { islandEdge } from "./island.ts";
 // her screen, so her patch reads as a section of a wider forest.
 // Each is one of the bought kit's pieces flattened to pictures by the art factory (ADR-0031), drawn on its card with
 // its own shape for the shadow (flattened.ts); the art factory's earlier rebuilds of them are no longer drawn here.
-// Set out once, seeded by the meadow's size and never by its seed, so a capture is repeatable and a start-over keeps
-// it. All of it stands outside the glade, where she plants and the animals graze; the tall
+// Round where she starts it is set out once, never by the meadow's seed, so a capture is repeatable and a start-over keeps
+// it. On the bigger map (ADR-0040 D5) the forest runs on past that, from its own seed, WOOD cells square at a time as she
+// comes near: thick with groves in one, open in the next. By where she starts, all of it stands outside the glade, where she plants and the animals graze; the tall
 // pines on the near sides stand off the glade's near corner, so under the fixed camera they hide nothing in it.
 export const SCENERY_KINDS = ["pine", "boulder", "stone-heap", "log", "fern", "bush"] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
@@ -103,8 +104,13 @@ const SCATTER: [SceneryKind, number][] = [
   ["fern", 22],
 ];
 
-// The scenery of a meadow this many cells a side: its pine groves, its rocks and its scattered low things.
+// The scenery round where she starts, in a meadow this many cells a side: its pine groves, its rocks and its scattered low
+// things.
 export function sceneryPieces(size: number): SceneryPiece[] {
+  if (size > MEADOW_SIZE) {
+    const off = (size - MEADOW_SIZE) / 2;
+    return sceneryPieces(MEADOW_SIZE).map((piece) => ({ ...piece, x: piece.x + off, y: piece.y + off }));
+  }
   const { min } = glade(size);
   const random = mulberry32(size + 101);
   const across = Math.SQRT1_2;
@@ -155,13 +161,117 @@ function fits(size: number, x: number, y: number, clear: number, pieces: readonl
   return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + radius);
 }
 
+// The bigger map's woods are set out this many cells square at a time, each piece's middle at least WOOD_EDGE inside, so
+// none ever stands in one of the next wood's. How many groves a wood has, thick, and open; and the share of them open.
+const WOOD = 12;
+const WOOD_EDGE = 0.7;
+const THICK = [3, 5] as const;
+const OPEN = [0, 1] as const;
+const OPEN_SHARE = 0.35;
+// How many of each other thing a wood has, at most, about as many as stand round where she starts.
+const WOOD_SCATTER: [SceneryKind, number][] = [
+  ["stone-heap", 1],
+  ["boulder", 1],
+  ["log", 1],
+  ["bush", 4],
+  ["fern", 6],
+];
+// The land round where she starts, whose scenery is its own, reaches this far across her screen and down it from the
+// map's middle, in cells either way.
+const START_ACROSS = 14;
+const START_DOWN = 11.7;
+
+// The forest's scenery over any cells of a map this big, from this seed: whatever stands on them, the same each time.
+export function sceneryRound(size: number, seed: number): (area: Area) => SceneryPiece[] {
+  const start = sceneryPieces(size);
+  if (size <= MEADOW_SIZE) return () => start;
+  const { points, radius } = streamIn(size);
+  const woods = new Map<number, SceneryPiece[]>();
+  const side = Math.ceil(size / WOOD);
+
+  function wood(column: number, row: number): SceneryPiece[] {
+    const random = mulberry32(seed ^ Math.imul(column + 1, 0x27d4eb2f) ^ Math.imul(row + 1, 0x165667b1));
+    const [left, top] = [column * WOOD, row * WOOD];
+    // What of the stream runs near here.
+    const course: number[] = [];
+    for (let k = 0; k < points.length; k += 2) if (points[k]! > left - 3 && points[k]! < left + WOOD + 3 && points[k + 1]! > top - 3 && points[k + 1]! < top + WOOD + 3) course.push(points[k]!, points[k + 1]!);
+    const pieces: SceneryPiece[] = [];
+    const pick = (kind: SceneryKind): string => PIECES[kind][Math.floor(random() * PIECES[kind].length)]!;
+    const free = (x: number, y: number, kind: SceneryKind): boolean => {
+      if (x < left + WOOD_EDGE || y < top + WOOD_EDGE || x > left + WOOD - WOOD_EDGE || y > top + WOOD - WOOD_EDGE) return false;
+      const [u, v] = [x - size / 2, y - size / 2];
+      if (Math.abs(u - v) * Math.SQRT1_2 < START_ACROSS && Math.abs(u + v) * Math.SQRT1_2 < START_DOWN) return false;
+      const wide = FOOTPRINT[kind] * MOST_SCALE;
+      if (course.length > 0 && waterDistance([{ points: course, radius }], x, y) < wide + PLANT_CLEAR) return false;
+      return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + wide);
+    };
+    const [fewest, most] = random() < OPEN_SHARE ? OPEN : THICK;
+    const groves = fewest + Math.floor(random() * (most - fewest + 1));
+    for (let grove = 0; grove < groves; grove += 1) {
+      const [x, y, pines] = [left + 1.8 + random() * (WOOD - 3.6), top + 1.8 + random() * (WOOD - 3.6), 3 + Math.floor(random() * 2)];
+      for (let k = 0; k < pines; k += 1) {
+        const angle = (k / pines) * Math.PI * 2 + random() * 0.8;
+        const reach = pines > 3 ? (k === 0 ? 0 : 0.95 + random() * 0.1) : 0.7 + random() * 0.3;
+        const [px, py] = [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach];
+        if (free(px, py, "pine")) pieces.push({ kind: "pine", id: pick("pine"), x: px, y: py, scale: 0.85 + random() * 0.3 });
+      }
+    }
+    for (const [kind, count] of WOOD_SCATTER) {
+      for (let k = 0; k < count; k += 1) {
+        const [x, y] = [left + random() * WOOD, top + random() * WOOD];
+        if (random() < 0.75 && free(x, y, kind)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
+      }
+    }
+    return pieces;
+  }
+
+  return ({ minX, minY, maxX, maxY }) => {
+    const found = [...start];
+    for (let row = Math.max(0, Math.floor(minY / WOOD)); row < Math.min(side, Math.ceil(maxY / WOOD)); row += 1) {
+      for (let column = Math.max(0, Math.floor(minX / WOOD)); column < Math.min(side, Math.ceil(maxX / WOOD)); column += 1) {
+        const key = row * side + column;
+        if (!woods.has(key)) woods.set(key, wood(column, row));
+        found.push(...woods.get(key)!);
+      }
+    }
+    return found.filter((piece) => piece.x >= minX && piece.y >= minY && piece.x < maxX && piece.y < maxY);
+  };
+}
+
 // The scenery, drawn from the flattened pieces: one instanced card (and shape) a piece.
-export function buildScenery(sources: FlatSources, meadowSize: number): FlatPieces {
+export interface Scenery extends FlatPieces {
+  // Sets out what stands on these cells of the map, drawing what of it can be in her sight (stand it on the land after);
+  // and all that stands there.
+  over(area: Area): SceneryPiece[];
+  // Another forest, from this seed.
+  reseed(seed: number): void;
+}
+
+// Room for this many of each piece at once on a bigger map; and how far from the middle of the cells set out a piece is
+// drawn, in cells across her screen or down it: past its edges on any screen, for its shadow and for how far the camera
+// strays from that middle.
+const ROOM = 160;
+const DRAWN_ROUND = 18;
+
+export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0): Scenery {
   const half = meadowSize / 2;
-  return buildFlatPieces(
-    sceneryPieces(meadowSize).map(({ id, x, y, scale }) => ({ id, x: x - half, z: y - half, scale })),
-    sources,
-  );
+  const placed = ({ id, x, y, scale }: SceneryPiece) => ({ id, x: x - half, z: y - half, scale });
+  const big = meadowSize > MEADOW_SIZE;
+  let round = sceneryRound(meadowSize, seed);
+  const flat = buildFlatPieces(big ? [] : sceneryPieces(meadowSize).map(placed), sources, big ? ROOM : 0);
+  return {
+    ...flat,
+    over(area) {
+      const pieces = round(area);
+      const [x, y] = [(area.minX + area.maxX) / 2, (area.minY + area.maxY) / 2];
+      const near = ({ x: px, y: py }: SceneryPiece): boolean => Math.abs(px - x - py + y) * Math.SQRT1_2 < DRAWN_ROUND && Math.abs(px - x + py - y) * Math.SQRT1_2 < DRAWN_ROUND;
+      if (big) flat.place(pieces.filter(near).map(placed));
+      return pieces;
+    },
+    reseed(fresh) {
+      round = sceneryRound(meadowSize, fresh);
+    },
+  };
 }
 
 export function mulberry32(seed: number): () => number {

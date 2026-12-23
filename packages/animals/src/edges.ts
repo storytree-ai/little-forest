@@ -2,7 +2,7 @@
 // comes in out of it from a random spot anywhere along the edge of what she sees, and goes back out by the nearest
 // edge. Under the fixed camera, which looks along the meadow's diagonal, that edge is a rectangle across her screen
 // (u, from x - y) and down it (v, from x + y), drawn just past the screen's edges so an animal walks in from out of
-// sight. Nothing marks it: it is only forest.
+// sight. Nothing marks it: it is only forest. As she walks it goes with her (ADR-0040 D5): centred on where she is.
 export const EDGE_ACROSS = 12;
 export const EDGE_DOWN = 10;
 
@@ -11,17 +11,22 @@ export interface ForestEdge {
   along(t: number): { x: number; y: number };
   // The point of the edge nearest (x, y).
   nearest(x: number, y: number): { x: number; y: number };
-  // Whether (x, y) is on the edge or past it.
-  beyond(x: number, y: number): boolean;
+  // Whether (x, y) is on the edge or past it, by `by` cells or more.
+  beyond(x: number, y: number, by?: number): boolean;
+  // She is at (x, y) now (she starts in the middle): the edge is round there.
+  centreOn(x: number, y: number): void;
+  // Counts each move of the edge, so what makes for it knows to look again.
+  readonly moves: number;
   // The square of the meadow the edge stands in: cells from min to max on both axes.
   readonly reach: { min: number; max: number };
 }
 
 export function forestEdge(size: number): ForestEdge {
-  const half = size / 2;
-  const toCells = (u: number, v: number) => ({ x: half + (v + u) * Math.SQRT1_2, y: half + (v - u) * Math.SQRT1_2 });
-  const across = (x: number, y: number) => (x - y) * Math.SQRT1_2;
-  const down = (x: number, y: number) => (x + y - size) * Math.SQRT1_2;
+  let [cx, cy] = [size / 2, size / 2];
+  let moves = 0;
+  const toCells = (u: number, v: number) => ({ x: cx + (v + u) * Math.SQRT1_2, y: cy + (v - u) * Math.SQRT1_2 });
+  const across = (x: number, y: number) => (x - cx - (y - cy)) * Math.SQRT1_2;
+  const down = (x: number, y: number) => (x - cx + (y - cy)) * Math.SQRT1_2;
   const [a, d] = [EDGE_ACROSS, EDGE_DOWN];
   const round = 4 * (a + d);
   const corner = (a + d) * Math.SQRT1_2;
@@ -43,9 +48,19 @@ export function forestEdge(size: number): ForestEdge {
       if (Math.abs(u) < a && Math.abs(v) < d) return a - Math.abs(u) <= d - Math.abs(v) ? toCells(Math.sign(u || 1) * a, v) : toCells(u, Math.sign(v || 1) * d);
       return toCells(u, v);
     },
-    beyond(x, y) {
-      return Math.abs(across(x, y)) >= a - 1e-6 || Math.abs(down(x, y)) >= d - 1e-6;
+    beyond(x, y, by = 0) {
+      return Math.abs(across(x, y)) >= a + by - 1e-6 || Math.abs(down(x, y)) >= d + by - 1e-6;
     },
-    reach: { min: Math.floor(half - corner) - 1, max: Math.ceil(half + corner) + 1 },
+    centreOn(x, y) {
+      if (x === cx && y === cy) return;
+      [cx, cy] = [x, y];
+      moves += 1;
+    },
+    get moves() {
+      return moves;
+    },
+    get reach() {
+      return { min: Math.floor(Math.min(cx, cy) - corner) - 1, max: Math.ceil(Math.max(cx, cy) + corner) + 1 };
+    },
   };
 }

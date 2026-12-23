@@ -1,5 +1,5 @@
 import { TICK_HZ, TICK_SECONDS } from "./clock.ts";
-import { BLOOM, HEALTHY, type Meadow } from "./meadow.ts";
+import { BLOOM, HEALTHY, type Meadow, type Place } from "./meadow.ts";
 
 // Forest health: how balanced the meadow is, read from the simulation and never shown as a number. A reading is a pure
 // function of the meadow and its animals (the glade's grass, its plants and how many are wilting or drowning, the
@@ -34,6 +34,8 @@ export const DUSK_SECONDS = 4;
 export interface Visitors {
   readonly count: number;
   readonly hungry: number;
+  // How many more live on elsewhere in the forest, far from her (ADR-0040 D5): they are no trouble, but no collapse.
+  readonly away?: number;
 }
 
 export interface ForestReading {
@@ -47,6 +49,8 @@ export interface ForestReading {
   readonly rabbits: number;
   // The hungry animals, bees and rabbits together.
   readonly hungry: number;
+  // The healthy plants and the animals living elsewhere in the forest, far from her.
+  readonly away?: number;
 }
 
 export interface HealthState {
@@ -62,27 +66,37 @@ export interface HealthState {
   readonly dusk: number;
 }
 
-// The glade's grass, added up.
+// The grass of the glade, wherever that is now (the place she is in, ADR-0040 D5), added up.
 export function gladeGrass(meadow: Meadow): number {
-  const { min, max } = meadow.glade;
+  const { minX, minY, maxX, maxY } = meadow.place;
   let sum = 0;
-  for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) sum += meadow.grass[y * meadow.size + x]!;
+  for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) sum += meadow.grass[y * meadow.size + x]!;
   return sum;
 }
 
 // The glade's lushness: the mean grass over its cells.
 export function lushness(meadow: Meadow): number {
-  return gladeGrass(meadow) / (meadow.glade.max - meadow.glade.min) ** 2;
+  return gladeGrass(meadow) / ((meadow.place.maxX - meadow.place.minX) * (meadow.place.maxY - meadow.place.minY));
 }
 
 export function readForest(meadow: Meadow, bees: Visitors, rabbits: Visitors): ForestReading {
+  let flowers = 0;
   let harmed = 0;
   let blooms = 0;
+  let away = (bees.away ?? 0) + (rabbits.away ?? 0);
+  const { minX, minY, maxX, maxY } = meadow.live;
   for (let flower = 0; flower < meadow.flowerCount; flower += 1) {
-    if (meadow.harm(flower) !== HEALTHY) harmed += 1;
+    const [x, y] = [meadow.flowerX[flower]!, meadow.flowerY[flower]!];
+    const healthy = meadow.harm(flower) === HEALTHY;
+    if (x < minX || y < minY || x >= maxX || y >= maxY) {
+      if (healthy) away += 1;
+      continue;
+    }
+    flowers += 1;
+    if (!healthy) harmed += 1;
     else if (meadow.stage(flower) === BLOOM) blooms += 1;
   }
-  return { lushness: lushness(meadow), flowers: meadow.flowerCount, harmed, blooms, bees: bees.count, rabbits: rabbits.count, hungry: bees.hungry + rabbits.hungry };
+  return { lushness: lushness(meadow), flowers, harmed, blooms, bees: bees.count, rabbits: rabbits.count, hungry: bees.hungry + rabbits.hungry, away };
 }
 
 // How balanced a reading is, 0 to 1: the grass is the ground of it (a bare glade is no forest, whatever else is so), and
@@ -100,7 +114,7 @@ export function balance(reading: ForestReading): number {
 
 // Whether a reading is of a bare meadow, empty of animals.
 export function bare(reading: ForestReading): boolean {
-  return reading.lushness < COLLAPSE_LUSHNESS && reading.flowers === reading.harmed && reading.bees + reading.rabbits === 0;
+  return reading.lushness < COLLAPSE_LUSHNESS && reading.flowers === reading.harmed && reading.bees + reading.rabbits + (reading.away ?? 0) === 0;
 }
 
 // The health a forest starts from: its first reading, already settled.
@@ -142,7 +156,8 @@ export interface ForestHealth {
 export function createForestHealth(): ForestHealth {
   let state: HealthState | undefined;
   let last: ForestReading | undefined;
-  let lushest = 0;
+  // The lushest each place she has been has read (ADR-0040 D5): walking out onto barer land is no loss.
+  let seen = new WeakMap<Place, number>();
   const settled = (): HealthState => state ?? freshHealth({ lushness: LUSH_LUSHNESS, flowers: 0, harmed: 0, blooms: 0, bees: 0, rabbits: 0, hungry: 0 });
   return {
     get health() {
@@ -165,7 +180,9 @@ export function createForestHealth(): ForestHealth {
     },
     read(meadow, bees, rabbits) {
       const reading = readForest(meadow, bees, rabbits);
-      lushest = state === undefined ? reading.lushness : Math.max(lushest, reading.lushness);
+      if (state === undefined) seen = new WeakMap();
+      const lushest = Math.max(seen.get(meadow.place) ?? 0, reading.lushness);
+      seen.set(meadow.place, lushest);
       last = { ...reading, lushness: reading.lushness + Math.max(0, LUSH_LUSHNESS - lushest) };
       state = state === undefined ? freshHealth(last) : nextHealth(state, last);
     },

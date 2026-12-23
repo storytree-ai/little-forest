@@ -2,8 +2,9 @@ import { BufferGeometry, Float32BufferAttribute } from "three";
 
 // The meadow's land: a rounded, slightly uneven slab of ground whose grass gives way to pale sand at its rim. Her
 // patch is a section of a wider forest (ADR-0032 D1), so the land runs on well past every edge of the screen under the
-// fixed camera and its rim is never seen; it stays inside the meadow's 48 cells, whose field tints its grass. In world
-// cells, the meadow's middle at 0.
+// fixed camera and its rim is never seen; it stays inside the meadow's 48 cells, whose field tints its grass. On a bigger
+// map (ADR-0040 D5) this is the piece of the land drawn, and it goes with her over it, its rim as far out of her sight as
+// ever. In cells from its own middle: the meadow's, where she starts.
 export const ISLAND_HALF = 21;
 export const ISLAND_CORNER = 6;
 // How wide the sandy rim is, inside the edge.

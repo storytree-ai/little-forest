@@ -5,7 +5,7 @@ import { waterDistance } from "@little-forest/meadow/water";
 // forest's trees, rocks, logs and bushes, the shrubs and saplings the green grows (by the tree each grows into) and her
 // ponds and rivers, never through one. Flowers, long grass and ferns are low and soft, and an animal passes among them.
 //
-// The ground the animals walk (a square of the meadow, all of it unless less is asked for) is read onto a fine grid,
+// The ground the animals walk (the meadow's living cells, round where she is: ADR-0040 D5) is read onto a fine grid,
 // STEPS points to a cell's side, each blocked if it is within CLEARANCE of a solid
 // thing's footprint; worked out again only when the meadow says where things stand has changed. A way is the straight
 // line when that is clear, else the shortest way over the grid's open points (A*), pulled straight wherever a straight
@@ -39,16 +39,11 @@ export interface Ways {
   looked(): number;
 }
 
-// The square of the meadow the ways run over: cells from min to max on both axes.
-export interface WaysArea {
-  readonly min: number;
-  readonly max: number;
-}
-
-export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meadow.size }): Ways {
-  const origin = Math.max(0, area.min);
-  const end = Math.min(meadow.size, area.max);
-  const side = Math.round((end - origin) * STEPS);
+export function createWays(meadow: Meadow): Ways {
+  // The low corner of the ground read; the living cells are always as many a side.
+  let [originX, originY] = [meadow.live.minX, meadow.live.minY];
+  const across = meadow.live.maxX - originX;
+  const side = Math.round(across * STEPS);
   const blocked = new Uint8Array(side * side);
   // Each open point's region (0 for a blocked one), and the flood's frontier.
   const region = new Int32Array(side * side);
@@ -65,35 +60,46 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
   const heapCost: number[] = [];
   let read = -1;
 
-  const toPoint = (value: number): number => Math.min(side - 1, Math.max(0, Math.round((value - origin) * STEPS - 0.5)));
-  const at = (point: number): number => origin + (point + 0.5) / STEPS;
+  const toPoint = (from: number): number => Math.min(side - 1, Math.max(0, Math.round(from * STEPS - 0.5)));
+  const pointX = (x: number): number => toPoint(x - originX);
+  const pointY = (y: number): number => toPoint(y - originY);
+  const atX = (point: number): number => originX + ((point % side) + 0.5) / STEPS;
+  const atY = (point: number): number => originY + (Math.floor(point / side) + 0.5) / STEPS;
+  const pointAt = (x: number, y: number): number => pointY(y) * side + pointX(x);
+  // Blocks every point of the grid between these that `inside` says is in the way.
+  const block = (minX: number, minY: number, maxX: number, maxY: number, inside: (x: number, y: number) => boolean): void => {
+    if (maxX < originX || maxY < originY || minX > originX + across || minY > originY + across) return;
+    for (let j = pointY(minY); j <= pointY(maxY); j += 1) {
+      for (let i = pointX(minX); i <= pointX(maxX); i += 1) {
+        const point = j * side + i;
+        if (blocked[point] === 0 && inside(atX(point), atY(point))) blocked[point] = 1;
+      }
+    }
+  };
 
   function stamp(x: number, y: number, radius: number): void {
     const reach = radius + CLEARANCE;
-    if (x + reach < origin || y + reach < origin || x - reach > end || y - reach > end) return;
-    for (let j = toPoint(y - reach); j <= toPoint(y + reach); j += 1) {
-      for (let i = toPoint(x - reach); i <= toPoint(x + reach); i += 1) if (Math.hypot(at(i) - x, at(j) - y) < reach) blocked[j * side + i] = 1;
-    }
+    block(x - reach, y - reach, x + reach, y + reach, (px, py) => Math.hypot(px - x, py - y) < reach);
   }
 
   function refresh(): void {
     if (read === meadow.changes) return;
     read = meadow.changes;
+    [originX, originY] = [meadow.live.minX, meadow.live.minY];
     blocked.fill(0);
     for (const thing of meadow.still) if (thing.solid !== false) stamp(thing.x, thing.y, thing.radius);
     for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
       const kind = meadow.flowerKind[plant] as PlantKind;
       if (kind === SHRUB || kind === TREE) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
     }
-    for (const body of meadow.allWater) {
-      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (let k = 0; k + 1 < body.points.length; k += 2) {
-        [minX, maxX] = [Math.min(minX, body.points[k]!), Math.max(maxX, body.points[k]!)];
-        [minY, maxY] = [Math.min(minY, body.points[k + 1]!), Math.max(maxY, body.points[k + 1]!)];
-      }
-      const reach = body.radius + CLEARANCE;
-      for (let j = toPoint(minY - reach); j <= toPoint(maxY + reach); j += 1) {
-        for (let i = toPoint(minX - reach); i <= toPoint(maxX + reach); i += 1) if (waterDistance([body], at(i), at(j)) < CLEARANCE) blocked[j * side + i] = 1;
+    // The water, a piece of its course at a time.
+    for (const { points, radius } of meadow.allWater) {
+      const reach = radius + CLEARANCE;
+      for (let k = 0; k === 0 || k + 3 < points.length; k += 2) {
+        const [ax, ay] = [points[k]!, points[k + 1]!];
+        const [bx, by] = [points[k + 2] ?? ax, points[k + 3] ?? ay];
+        const piece = [{ points: [ax, ay, bx, by], radius }];
+        block(Math.min(ax, bx) - reach, Math.min(ay, by) - reach, Math.max(ax, bx) + reach, Math.max(ay, by) + reach, (x, y) => waterDistance(piece, x, y) < CLEARANCE);
       }
     }
     // The regions: each open point not yet in one floods a new one, over its open neighbours, diagonals too.
@@ -121,8 +127,8 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
   }
 
   function openPoint(x: number, y: number): boolean {
-    if (x < origin || y < origin || x >= end || y >= end) return false;
-    return blocked[toPoint(y) * side + toPoint(x)] === 0;
+    if (x < originX || y < originY || x >= originX + across || y >= originY + across) return false;
+    return blocked[pointAt(x, y)] === 0;
   }
 
   // Whether the straight line between two points is open all along.
@@ -137,16 +143,17 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
 
   // The nearest open grid point to (x, y), ring by ring outward.
   function nearest(x: number, y: number): number {
-    const [ci, cj] = [toPoint(x), toPoint(y)];
+    const [ci, cj] = [pointX(x), pointY(y)];
     for (let ring = 0; ring < side; ring += 1) {
       let best = -1;
       let bestOff = Infinity;
       for (let j = cj - ring; j <= cj + ring; j += 1) {
         for (let i = ci - ring; i <= ci + ring; i += 1) {
           if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring || i < 0 || j < 0 || i >= side || j >= side) continue;
-          if (blocked[j * side + i] === 1) continue;
-          const off = Math.hypot(at(i) - x, at(j) - y);
-          if (off < bestOff) [best, bestOff] = [j * side + i, off];
+          const point = j * side + i;
+          if (blocked[point] === 1) continue;
+          const off = Math.hypot(atX(point) - x, atY(point) - y);
+          if (off < bestOff) [best, bestOff] = [point, off];
         }
       }
       if (best >= 0) return best;
@@ -240,7 +247,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
       refresh();
       if (openPoint(x, y)) return { x, y };
       const point = nearest(x, y);
-      return point < 0 ? undefined : { x: at(point % side), y: at(Math.floor(point / side)) };
+      return point < 0 ? undefined : { x: atX(point), y: atY(point) };
     },
     clear(x, y, tx, ty) {
       refresh();
@@ -248,7 +255,7 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
     },
     regionOf(x, y) {
       refresh();
-      const point = openPoint(x, y) ? toPoint(y) * side + toPoint(x) : nearest(x, y);
+      const point = openPoint(x, y) ? pointAt(x, y) : nearest(x, y);
       return point < 0 ? 0 : region[point]!;
     },
     way(x, y, tx, ty) {
@@ -258,22 +265,22 @@ export function createWays(meadow: Meadow, area: WaysArea = { min: 0, max: meado
       if (!openPoint(x, y)) {
         const out = nearest(x, y);
         if (out < 0) return undefined;
-        [x, y] = [at(out % side), at(Math.floor(out / side))];
+        [x, y] = [atX(out), atY(out)];
         way.push(x, y);
       }
       if (!openPoint(tx, ty)) {
         const there = nearest(tx, ty);
         if (there < 0) return undefined;
-        [tx, ty] = [at(there % side), at(Math.floor(there / side))];
+        [tx, ty] = [atX(there), atY(there)];
       }
       if (clear(x, y, tx, ty)) return [...way, tx, ty];
-      if (region[toPoint(y) * side + toPoint(x)] !== region[toPoint(ty) * side + toPoint(tx)]) return undefined;
-      const points = astar(toPoint(y) * side + toPoint(x), toPoint(ty) * side + toPoint(tx));
+      if (region[pointAt(x, y)] !== region[pointAt(tx, ty)]) return undefined;
+      const points = astar(pointAt(x, y), pointAt(tx, ty));
       if (points === undefined) return undefined;
       // Pulled straight: from each point, on along the grid's way as far as it can see clear. Neighbouring grid points
       // are always clear of each other.
-      const xs = [x, ...points.map((point) => at(point % side)), tx];
-      const ys = [y, ...points.map((point) => at(Math.floor(point / side))), ty];
+      const xs = [x, ...points.map(atX), tx];
+      const ys = [y, ...points.map(atY), ty];
       let k = 0;
       while (k < xs.length - 1) {
         let far = k + 1;

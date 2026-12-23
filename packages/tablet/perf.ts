@@ -9,7 +9,10 @@
 // it (each a change in the picture against the same frame with its kind hidden) and against the drawing's own instance
 // counts; and the live crowd with the ?perf overlay in its corner.
 //
-// The contracts: p95 at or under 33.4 ms at both counts under 4x throttling; 60 fps unthrottled; about 10 ticks a
+// And the walk (ADR-0040 D5): the target crowd, and she taps on and on toward one side, so new land is made, shaped and
+// drawn all the while, at each throttling.
+//
+// The contracts: p95 at or under 33.4 ms at both counts, and as she walks, under 4x throttling; 60 fps unthrottled; about 10 ticks a
 // second in every run, whatever the frame rate.
 //
 //   node packages/tablet/perf.ts [out dir] [chrome path] [--counts 50:300,100:600] [--throttle 1,4,6] [--measure 8] [--gpu egl|swiftshader]
@@ -28,7 +31,7 @@ import { BUTTERFLY, HUNGRY, LEAVING } from "@little-forest/animals/bees";
 import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { FOREST_SIZE } from "@little-forest/meadow/meadow";
 
 import { FRAME_BUDGET_MS, type FrameReading } from "./src/frame-stats.ts";
 
@@ -119,6 +122,34 @@ for (const throttle of throttles) {
   }
 }
 
+// The walk: a tap toward the screen's right every so often, each before the last is done, so she never stands still.
+interface Walk {
+  throttle: number;
+  cells: number;
+  reading: FrameReading;
+}
+const walks: Walk[] = [];
+const TAP_EVERY_MS = 1600;
+for (const throttle of throttles) {
+  const [animals, plants] = counts[0]!;
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1.5 });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+  await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&perf&fps=0`);
+  await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
+  await page.waitForTimeout(WARMUP * 1000);
+  type Perf = { littleForestPerf: { reset(): void; reading(): FrameReading; at(): { x: number; y: number } } };
+  const from = await page.evaluate(() => ((window as unknown as Perf).littleForestPerf.reset(), (window as unknown as Perf).littleForestPerf.at()));
+  for (let tap = 0; tap < (measure * 1000) / TAP_EVERY_MS; tap += 1) {
+    await page.mouse.click(WIDTH * 0.8, HEIGHT * (tap % 2 === 0 ? 0.4 : 0.6));
+    await page.waitForTimeout(TAP_EVERY_MS);
+  }
+  const { reading, at } = await page.evaluate(() => ({ reading: (window as unknown as Perf).littleForestPerf.reading(), at: (window as unknown as Perf).littleForestPerf.at() }));
+  walks.push({ throttle, cells: Math.hypot(at.x - from.x, at.y - from.y), reading });
+  await context.close();
+}
+
 const fixed = (value: number): string => value.toFixed(1);
 console.log("\n| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |");
 console.log("|---|---|---|---|---|---|---|---|");
@@ -127,6 +158,11 @@ for (const { animals, plants, throttle, reading: r, after } of runs) {
     `| ${animals}:${plants} | ${throttle}x | ${fixed(r.fps)} | ${fixed(r.p50)} / ${fixed(r.p95)} / ${fixed(r.p99)} | ${r.over} of ${r.frames} | ${fixed(r.workMean)} / ${fixed(r.workP95)} | ${fixed(r.ticksPerSecond)} | ${after.bees + after.rabbits}:${after.plants} |`,
   );
 }
+console.log("\n| walking, CPU throttle | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |");
+console.log("|---|---|---|---|---|---|---|");
+for (const { throttle, cells, reading: r } of walks) {
+  console.log(`| ${throttle}x | ${fixed(cells)} | ${fixed(r.fps)} | ${fixed(r.p50)} / ${fixed(r.p95)} / ${fixed(r.p99)} | ${r.over} of ${r.frames} | ${fixed(r.workMean)} / ${fixed(r.workP95)} | ${fixed(r.ticksPerSecond)} |`);
+}
 console.log(`\nDrawn by ${runs[0]?.renderer} into a ${runs[0]?.pixels.join("x")} buffer.\n`);
 
 for (const { animals, plants, throttle, before, after, reading } of runs) {
@@ -134,6 +170,14 @@ for (const { animals, plants, throttle, before, after, reading } of runs) {
   check(before.bees + before.rabbits === animals && before.plants === plants, `${name}: the meadow held ${before.bees + before.rabbits} animals and ${before.plants} plants as the measuring began`);
   check(after.bees + after.rabbits === animals && after.plants === plants, `${name}: and ${after.bees + after.rabbits} and ${after.plants} as it ended`);
   check(Math.abs(reading.ticksPerSecond - TICK_HZ) <= 0.5, `${name}: the meadow ticked ${fixed(reading.ticksPerSecond)} times a second at ${fixed(reading.fps)} fps`);
+  if (throttle === 4) check(reading.p95 <= FRAME_BUDGET_MS, `${name}: p95 frame ${fixed(reading.p95)} ms, at or under ${FRAME_BUDGET_MS}`);
+  if (throttle === 1) check(reading.fps >= 59, `${name}: ${fixed(reading.fps)} fps unthrottled, 60 on the box`);
+}
+
+for (const { throttle, cells, reading } of walks) {
+  const name = `walking at ${throttle}x`;
+  check(cells > 22, `${name}: she walked ${fixed(cells)} cells, past a whole screen of new land`);
+  check(Math.abs(reading.ticksPerSecond - TICK_HZ) <= 0.5, `${name}: the meadow ticked ${fixed(reading.ticksPerSecond)} times a second`);
   if (throttle === 4) check(reading.p95 <= FRAME_BUDGET_MS, `${name}: p95 frame ${fixed(reading.p95)} ms, at or under ${FRAME_BUDGET_MS}`);
   if (throttle === 1) check(reading.fps >= 59, `${name}: ${fixed(reading.fps)} fps unthrottled, 60 on the box`);
 }
@@ -157,7 +201,7 @@ await overlaid.waitForTimeout(5000);
 await overlaid.screenshot({ path: path.join(out, "perf-overlay.png") });
 await live.close();
 
-writeFileSync(path.join(out, "perf-results.json"), `${JSON.stringify(runs, null, 2)}\n`);
+writeFileSync(path.join(out, "perf-results.json"), `${JSON.stringify({ crowds: runs, walks }, null, 2)}\n`);
 await browser.close();
 await server.close();
 rmSync(dist, { recursive: true, force: true });
@@ -208,7 +252,7 @@ async function seenAtCount(page: Page): Promise<void> {
   stage.resize(WIDTH, HEIGHT);
   stage.camera.updateMatrixWorld();
   const screen = (x: number, y: number, lift: number): { x: number; y: number } => {
-    const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+    const p = new Vector3(x - FOREST_SIZE / 2, lift, y - FOREST_SIZE / 2).project(stage.camera);
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };
   // Whether the picture changes near where the meadow puts a thing, against the same frame with its kind hidden.

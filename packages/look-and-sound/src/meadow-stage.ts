@@ -25,14 +25,14 @@ import {
 
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
-import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { landAt, STREAM_SURFACE } from "@little-forest/meadow/terrain";
-import { nearestOnCourse, OPEN_ABOVE, waterDistance, type WaterBody } from "@little-forest/meadow/water";
+import { type Area, BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { STREAM_SURFACE } from "@little-forest/meadow/terrain";
+import { nearestOnCourse, OPEN_ABOVE, type WaterBody } from "@little-forest/meadow/water";
 
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
-// pans or zooms it.
+// pans or zooms it; it goes with her as she walks (follow.ts, ADR-0040 D5), its angle and size its own.
 export const ELEVATION_DEGREES = 50;
 export const AZIMUTH_DEGREES = 45;
 
@@ -44,7 +44,9 @@ export const AZIMUTH_DEGREES = 45;
 export const CELLS_ACROSS = 22;
 export const RABBIT_CELLS = 0.75;
 
-// The meadow's cells: the grass the simulation grows, under the land (island.ts), which stands inside them.
+// The cells drawn: the meadow's living ones, round where she is, under the land (island.ts), which stands inside them. On a
+// bigger map (ADR-0040 D5) they move with her, and each cell keeps its own texels in the ground's two textures, which
+// repeat every GROUND_CELLS over the world: only the cells newly come into sight are drawn into them afresh.
 export const GROUND_CELLS = 48;
 
 // How far either way of the sun's view its shadows are drawn, in cells: past the land the camera shows.
@@ -94,9 +96,10 @@ export interface GroundPictures {
   readonly normal: Texture;
 }
 
-// The land as the stage draws it (the meadow holds all of it): its heights as she has shaped them, the stream's bed, the water's depth over each cell and which cells stand under open water.
+// The land as the stage draws it (the meadow holds all of it): which of its cells to draw, its heights as she has shaped them, the stream's bed, the water's depth over each cell and which cells stand under open water.
 export interface Land {
   readonly size: number;
+  readonly live: Area;
   readonly height: ArrayLike<number>;
   readonly bed: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
@@ -119,7 +122,11 @@ export interface MeadowStage {
   // The light ramp the game's toon-shaded live things wear.
   readonly ramp: Texture;
   resize(width: number, height: number): void;
-  // Paints each ground cell by its grass biomass, row by row (cell = j * GROUND_CELLS + i), as the meadow holds it,
+  // Looks at (x, z) on the ground, in world cells (the map's middle at 0), and shines the sun over what is seen there.
+  look(x: number, z: number): void;
+  // Draws these cells of the land from now on (the middle ones, until told): shape, paint and water them after.
+  over(land: Pick<Land, "size" | "live">): void;
+  // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground).
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
@@ -127,8 +134,9 @@ export interface MeadowStage {
   shapeLand(land: Land): void;
   // Lays the standing water over the land, from how deep it stands on each cell.
   paintWater(land: Land): void;
-  // Draws the stream, a thin ribbon along its course with a thin muddy bank either side (none, given none).
-  showStream(stream: WaterBody | undefined): void;
+  // Draws the stream, a thin ribbon along its course with a thin muddy bank either side (none, given none), over a
+  // meadow this many cells a side (GROUND_CELLS, unless told).
+  showStream(stream: WaterBody | undefined, size?: number): void;
   // Moves the stream's ripples on to this moment, in seconds, so she sees which way it runs.
   flow(seconds: number): void;
 }
@@ -171,6 +179,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const field = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS * 4), GROUND_CELLS, GROUND_CELLS, RGBAFormat);
   field.magFilter = LinearFilter;
   field.minFilter = LinearFilter;
+  field.wrapS = field.wrapT = RepeatWrapping;
   field.needsUpdate = true;
   const colour = pictures?.colour ?? plain(118, 156, 102);
   const normal = pictures?.normal ?? plain(128, 255, 128);
@@ -181,7 +190,15 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   colour.colorSpace = SRGBColorSpace;
 
+  // The cells drawn, and how many a side the meadow has; the stream as told; and which cell each of the bare ground's
+  // slots holds now.
+  let size = GROUND_CELLS;
+  let area: Area = { minX: 0, minY: 0, maxX: GROUND_CELLS, maxY: GROUND_CELLS };
+  let course: Course | undefined;
   const paths = bareGround();
+  const holds = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
+  let unfilled = false;
+  fillPaths();
   const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
@@ -193,12 +210,9 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const stream = new Mesh(new BufferGeometry(), ribbon);
   stream.receiveShadow = true;
   scene.add(stream);
-  // How far each of the ground's vertices lies from the stream's course, for the groove its ribbon lies in.
-  let fromCourse: Float32Array | undefined;
 
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
   const sun = new DirectionalLight("#fffbe8", 1.8);
-  sun.position.copy(towardSun()).multiplyScalar(30);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 3;
@@ -209,11 +223,30 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   sun.shadow.camera.updateProjectionMatrix();
   // The flattened pieces' own shapes cast their shadows from layer 1, which the camera never draws (flattened.ts).
   sun.shadow.camera.layers.enable(1);
-  scene.add(sun);
+  scene.add(sun, sun.target);
 
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   camera.position.copy(towardCamera().multiplyScalar(60));
   camera.lookAt(0, 0, 0);
+  // The sun's own view, across and up its shadow map, and the size of a texel of it: it moves over the land by whole
+  // texels, so no shadow's edge crawls as she walks.
+  const shining = towardSun();
+  const sunRight = new Vector3(0, 1, 0).cross(shining).normalize();
+  const sunUp = shining.clone().cross(sunRight);
+  const texel = (2 * SHADOW_REACH) / sun.shadow.mapSize.x;
+
+  function look(x: number, z: number): void {
+    camera.position.copy(towardCamera().multiplyScalar(60));
+    camera.position.x += x;
+    camera.position.z += z;
+    camera.updateMatrixWorld();
+    const at = new Vector3(x, 0, z);
+    const [across, up, along] = [Math.round(at.dot(sunRight) / texel) * texel, Math.round(at.dot(sunUp) / texel) * texel, at.dot(shining)];
+    sun.target.position.copy(sunRight).multiplyScalar(across).addScaledVector(sunUp, up).addScaledVector(shining, along);
+    sun.position.copy(sun.target.position).addScaledVector(shining, 30);
+    sun.target.updateMatrixWorld();
+  }
+  look(0, 0);
 
   function resize(width: number, height: number): void {
     const aspect = width / height;
@@ -227,14 +260,70 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   resize(1280, 800);
 
+  function over(land: Pick<Land, "size" | "live">): void {
+    if (unfilled) fillPaths(FILL_A_FRAME);
+    if (land.size === size && land.live.minX === area.minX && land.live.minY === area.minY) return;
+    size = land.size;
+    area = land.live;
+    unfilled = true;
+    for (const mesh of [ground, water]) mesh.position.set(area.minX + GROUND_CELLS / 2 - size / 2, 0, area.minY + GROUND_CELLS / 2 - size / 2);
+    fillPaths(FILL_A_FRAME);
+  }
+
+  // Which slot of the ground's textures the cell in column x (or row y) of the meadow has.
+  function slot(at: number): number {
+    return wrapped(at - size / 2 + GROUND_CELLS / 2);
+  }
+
+  // Draws into the bare ground's texture whichever of the cells drawn now it does not hold yet: the dirt patches, the
+  // drift and the stream there. All those that may be in her sight at once; of the rest, further off, `most`, so
+  // walking on never holds a frame up.
+  function fillPaths(most = Infinity): void {
+    const data = paths.image.data as Uint8Array;
+    const side = paths.image.width;
+    let [spare, shown] = [most, false];
+    unfilled = false;
+    for (let y = area.minY; y < area.maxY; y += 1) {
+      for (let x = area.minX; x < area.maxX; x += 1) {
+        const [left, top] = [x - size / 2, y - size / 2];
+        const at = slot(y) * GROUND_CELLS + slot(x);
+        const cell = (top + 4096) * 8192 + left + 4096;
+        if (holds[at] === cell) continue;
+        const inSight = Math.max(Math.abs(x + 0.5 - area.minX - GROUND_CELLS / 2), Math.abs(y + 0.5 - area.minY - GROUND_CELLS / 2)) < IN_SIGHT;
+        if (!inSight && spare <= 0) {
+          unfilled = true;
+          continue;
+        }
+        if (inSight) shown = true;
+        else spare -= 1;
+        holds[at] = cell;
+        const nearStream = course?.near(left, top);
+        for (let row = 0; row < PATH_TEXELS; row += 1) {
+          for (let column = 0; column < PATH_TEXELS; column += 1) {
+            const [u, v] = [left + (column + 0.5) / PATH_TEXELS, top + (row + 0.5) / PATH_TEXELS];
+            const texel = ((slot(y) * PATH_TEXELS + row) * side + slot(x) * PATH_TEXELS + column) * 4;
+            data[texel + 1] = Math.round(dirtAt(u, v) * 255);
+            data[texel + 2] = Math.round(groundDrift(u, v) * 255);
+            data[texel + 3] = nearStream === undefined ? 0 : Math.round(waterShade(nearStream(u, v)) * 255);
+          }
+        }
+      }
+    }
+    // Sent to the GPU once, when they are all there, or at once if any may be in her sight.
+    if (shown || !unfilled) paths.needsUpdate = true;
+  }
+
   function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void {
-    if (grass.length !== GROUND_CELLS * GROUND_CELLS) throw new RangeError(`the meadow has ${grass.length} cells, the ground ${GROUND_CELLS ** 2}`);
+    if (grass.length !== size * size) throw new RangeError(`the meadow has ${grass.length} cells, the ground is over one of ${size ** 2}`);
     const data = field.image.data as Uint8Array;
-    for (let cell = 0; cell < grass.length; cell += 1) {
-      data[cell * 4] = Math.round(greening(grass[cell]!) * 255);
-      data[cell * 4 + 1] = puddle?.[cell] === 1 ? 255 : 0;
-      data[cell * 4 + 2] = cracked?.[cell] === 1 ? 255 : 0;
-      data[cell * 4 + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
+    for (let y = area.minY; y < area.maxY; y += 1) {
+      for (let x = area.minX; x < area.maxX; x += 1) {
+        const [cell, texel] = [y * size + x, (slot(y) * GROUND_CELLS + slot(x)) * 4];
+        data[texel] = Math.round(greening(grass[cell]!) * 255);
+        data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;
+        data[texel + 2] = cracked?.[cell] === 1 ? 255 : 0;
+        data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
+      }
     }
     field.needsUpdate = true;
   }
@@ -242,30 +331,75 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   // The land's heights as drawn: the meadow's, but the stream's bed raised to just over its water, so the valley's floor
   // never shows through the ribbon; the ribbon lies in a groove of its own instead.
   const drawn = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  // Between the cells' middles the ground is the same smooth surface everything stands on (terrain.ts's landAt), worked out
+  // for all its vertices at once: first along each row of cells, then down each column of vertices, each from the four
+  // cells round it by these shares.
+  const vertices = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
+  const shares = Array.from({ length: vertices }, (_, k) => {
+    const from = GROUND_CELLS / 2 - LAND_REACH + k / LAND_VERTICES - 0.5;
+    const first = Math.floor(from + 1e-9);
+    const t = Math.max(0, from - first);
+    const kept = (cell: number): number => Math.min(GROUND_CELLS - 1, Math.max(0, cell));
+    return {
+      cells: [kept(first - 1), kept(first), kept(first + 1), kept(first + 2)] as const,
+      by: [(-t + 2 * t ** 2 - t ** 3) / 2, 1 + (-5 * t ** 2 + 3 * t ** 3) / 2, (t + 4 * t ** 2 - 3 * t ** 3) / 2, (-(t ** 2) + t ** 3) / 2] as const,
+    };
+  });
+  const rows = new Float64Array(GROUND_CELLS * vertices);
   function shapeLand(land: Land): void {
-    drawn.set(land.height);
-    for (let cell = 0; cell < drawn.length; cell += 1) if (land.bed[cell] === 1) drawn[cell] = Math.max(drawn[cell]!, STREAM_SURFACE + BANK_LIFT);
+    over(land);
+    for (let y = 0; y < GROUND_CELLS; y += 1) {
+      for (let x = 0; x < GROUND_CELLS; x += 1) {
+        const cell = (area.minY + y) * size + area.minX + x;
+        const height = land.height[cell] ?? 0;
+        drawn[y * GROUND_CELLS + x] = land.bed[cell] === 1 ? Math.max(height, STREAM_SURFACE + BANK_LIFT) : height;
+      }
+    }
+    for (let y = 0; y < GROUND_CELLS; y += 1) {
+      for (let i = 0; i < vertices; i += 1) {
+        const { cells, by } = shares[i]!;
+        const row = y * GROUND_CELLS;
+        rows[y * vertices + i] = drawn[row + cells[0]]! * by[0] + drawn[row + cells[1]]! * by[1] + drawn[row + cells[2]]! * by[2] + drawn[row + cells[3]]! * by[3];
+      }
+    }
     const geometry = ground.geometry;
     const position = geometry.getAttribute("position") as Float32BufferAttribute;
     const facing = geometry.getAttribute("normal") as Float32BufferAttribute;
-    const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
-    const half = GROUND_CELLS / 2;
-    for (let vertex = 0; vertex < position.count; vertex += 1) {
-      const [x, z] = [position.getX(vertex) + half, position.getZ(vertex) + half];
-      let y = landAt(drawn, GROUND_CELLS, x, z);
-      const off = fromCourse?.[vertex] ?? Infinity;
-      if (off < GROOVE_REACH) y = Math.min(y, STREAM_SURFACE - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
-      position.setY(vertex, y);
+    const [at, faces] = [position.array, facing.array];
+    for (let j = 0; j < vertices; j += 1) {
+      const { cells, by } = shares[j]!;
+      for (let i = 0; i < vertices; i += 1) {
+        at[(j * vertices + i) * 3 + 1] = rows[cells[0] * vertices + i]! * by[0] + rows[cells[1] * vertices + i]! * by[1] + rows[cells[2] * vertices + i]! * by[2] + rows[cells[3] * vertices + i]! * by[3];
+      }
+    }
+    // The groove, along whatever of the stream is here.
+    for (let y = area.minY; course !== undefined && y < area.maxY; y += 1) {
+      for (let x = area.minX; x < area.maxX; x += 1) {
+        const [left, top] = [x - size / 2, y - size / 2];
+        const nearStream = course.near(left, top);
+        if (nearStream === undefined) continue;
+        const [i, j] = [(x - area.minX - GROUND_CELLS / 2 + LAND_REACH) * LAND_VERTICES, (y - area.minY - GROUND_CELLS / 2 + LAND_REACH) * LAND_VERTICES];
+        for (let b = Math.max(0, j); b < Math.min(vertices, j + LAND_VERTICES); b += 1) {
+          for (let a = Math.max(0, i); a < Math.min(vertices, i + LAND_VERTICES); a += 1) {
+            const off = nearStream(left + (a - i) / LAND_VERTICES, top + (b - j) / LAND_VERTICES);
+            const height = (b * vertices + a) * 3 + 1;
+            if (off < GROOVE_REACH) at[height] = Math.min(at[height]!, STREAM_SURFACE - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
+          }
+        }
+      }
     }
     // Each vertex faces up the slope's way.
     const step = 1 / LAND_VERTICES;
-    for (let j = 0; j < side; j += 1) {
-      for (let i = 0; i < side; i += 1) {
-        const vertex = j * side + i;
-        const at = (a: number, b: number): number => position.getY(Math.min(side - 1, Math.max(0, b)) * side + Math.min(side - 1, Math.max(0, a)));
-        const [dx, dz] = [(at(i + 1, j) - at(i - 1, j)) / (2 * step), (at(i, j + 1) - at(i, j - 1)) / (2 * step)];
-        const length = Math.hypot(dx, 1, dz);
-        facing.setXYZ(vertex, -dx / length, 1 / length, -dz / length);
+    for (let j = 0; j < vertices; j += 1) {
+      const [above, below] = [Math.max(0, j - 1) * vertices, Math.min(vertices - 1, j + 1) * vertices];
+      for (let i = 0; i < vertices; i += 1) {
+        const vertex = j * vertices + i;
+        const dx = (at[(j * vertices + Math.min(vertices - 1, i + 1)) * 3 + 1]! - at[(j * vertices + Math.max(0, i - 1)) * 3 + 1]!) / (2 * step);
+        const dz = (at[(below + i) * 3 + 1]! - at[(above + i) * 3 + 1]!) / (2 * step);
+        const length = Math.sqrt(dx * dx + 1 + dz * dz);
+        faces[vertex * 3] = -dx / length;
+        faces[vertex * 3 + 1] = 1 / length;
+        faces[vertex * 3 + 2] = -dz / length;
       }
     }
     for (const attribute of [position, facing]) attribute.needsUpdate = true;
@@ -275,37 +409,29 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   // The sheet: each cell's middle at the water's surface where it stands open (and where the stream overfills its bed),
   // else sunk under the ground, so the shore is where the sheet meets the ground, rounded between the cells' middles.
   function paintWater(land: Land): void {
+    over(land);
     const geometry = water.geometry;
     const position = geometry.getAttribute("position") as Float32BufferAttribute;
     const colours = geometry.getAttribute("color") as Float32BufferAttribute;
-    for (let cell = 0; cell < GROUND_CELLS * GROUND_CELLS; cell += 1) {
+    for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
+      const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
       const deep = land.depth[cell]!;
       const surface = land.height[cell]! + deep;
       const shown = land.bed[cell] === 1 ? surface > STREAM_SURFACE + OPEN_ABOVE : land.open[cell] === 1;
-      position.setY(cell, shown ? surface : Math.min(land.height[cell]!, drawn[cell]!) - SHEET_SUNK);
+      position.setY(vertex, shown ? surface : Math.min(land.height[cell]!, drawn[vertex]!) - SHEET_SUNK);
       const colour = deep < WATER_BANDS[0] ? SHALLOW_WATER : deep < WATER_BANDS[1] ? GROUND_PALETTE.water : DEEP_WATER;
-      colours.setXYZ(cell, colour.r, colour.g, colour.b);
+      colours.setXYZ(vertex, colour.r, colour.g, colour.b);
     }
     position.needsUpdate = colours.needsUpdate = true;
     geometry.computeBoundingSphere();
   }
 
-  function showStream(course: WaterBody | undefined): void {
+  function showStream(body: WaterBody | undefined, cells = GROUND_CELLS): void {
     stream.geometry.dispose();
-    stream.geometry = course === undefined ? new BufferGeometry() : ribbonGeometry(course);
-    const half = GROUND_CELLS / 2;
-    const position = ground.geometry.getAttribute("position") as Float32BufferAttribute;
-    fromCourse = course === undefined ? undefined : Float32Array.from({ length: position.count }, (_, vertex) => {
-      const [x, z] = [position.getX(vertex) + half, position.getZ(vertex) + half];
-      return waterDistance([course], x, z);
-    });
-    const data = paths.image.data as Uint8Array;
-    const side = paths.image.width;
-    for (let texel = 0; texel < side * side; texel += 1) {
-      const [x, y] = [((texel % side) + 0.5) / PATH_TEXELS, (Math.floor(texel / side) + 0.5) / PATH_TEXELS];
-      data[texel * 4 + 3] = course === undefined ? 0 : Math.round(waterShade(nearestOnCourse(course, x, y).distance - course.radius) * 255);
-    }
-    paths.needsUpdate = true;
+    stream.geometry = body === undefined ? new BufferGeometry() : ribbonGeometry(body, cells);
+    course = body === undefined ? undefined : courseIndex(body, cells);
+    holds.fill(NaN);
+    fillPaths();
   }
 
   return {
@@ -318,6 +444,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     paths,
     ramp: bands(),
     resize,
+    look,
+    over,
     paintGrass,
     shapeLand,
     paintWater,
@@ -425,26 +553,53 @@ const SHEET_SUNK = 0.15;
 const RIPPLES = 1.4;
 const RIPPLE_SPEED = 0.5;
 
-// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the meadow: green the dirt
+// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the cells drawn: green the dirt
 // patches, blue the drift browning ground goes dirt by, alpha the stream (showStream).
 const PATH_TEXELS = 8;
+// How far from the middle of the cells drawn she may see, in cells either way; and how many of the cells newly living
+// past that are drawn into it a frame: all of them long before she comes to see them.
+const IN_SIGHT = 19;
+const FILL_A_FRAME = 16;
 function bareGround(): DataTexture {
   const side = GROUND_CELLS * PATH_TEXELS;
-  const half = GROUND_CELLS / 2;
-  const data = new Uint8Array(side * side * 4);
-  for (let row = 0; row < side; row += 1) {
-    for (let column = 0; column < side; column += 1) {
-      const [x, z] = [(column + 0.5) / PATH_TEXELS - half, (row + 0.5) / PATH_TEXELS - half];
-      const texel = (row * side + column) * 4;
-      data[texel + 1] = Math.round(dirtAt(x, z) * 255);
-      data[texel + 2] = Math.round(groundDrift(x, z) * 255);
-    }
-  }
-  const texture = new DataTexture(data, side, side, RGBAFormat);
+  const texture = new DataTexture(new Uint8Array(side * side * 4), side, side, RGBAFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
-  texture.needsUpdate = true;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
   return texture;
+}
+
+function wrapped(at: number): number {
+  return ((at % GROUND_CELLS) + GROUND_CELLS) % GROUND_CELLS;
+}
+
+// The stream's course, told cell by cell: how far a point in the cell whose low corner is at (left, top), in world cells,
+// lies from the water's edge; undefined for a cell further from it than is ever drawn.
+interface Course {
+  near(left: number, top: number): ((x: number, z: number) => number) | undefined;
+}
+function courseIndex({ points, radius }: WaterBody, size: number): Course {
+  const reach = WATER_DRAWN_REACH + radius;
+  const cells = new Map<number, WaterBody[]>();
+  const key = (left: number, top: number): number => (top + 4096) * 8192 + left + 4096;
+  for (let k = 0; k + 3 < points.length; k += 2) {
+    const [ax, ay, bx, by] = [points[k]! - size / 2, points[k + 1]! - size / 2, points[k + 2]! - size / 2, points[k + 3]! - size / 2];
+    const piece = { points: [ax, ay, bx, by], radius };
+    for (let top = Math.floor(Math.min(ay, by) - reach); top <= Math.floor(Math.max(ay, by) + reach); top += 1) {
+      for (let left = Math.floor(Math.min(ax, bx) - reach); left <= Math.floor(Math.max(ax, bx) + reach); left += 1) {
+        const there = cells.get(key(left, top));
+        if (there === undefined) cells.set(key(left, top), [piece]);
+        else there.push(piece);
+      }
+    }
+  }
+  return {
+    near(left, top) {
+      const pieces = cells.get(key(left, top));
+      if (pieces === undefined) return undefined;
+      return (x, z) => pieces.reduce((nearest, piece) => Math.min(nearest, nearestOnCourse(piece, x, z).distance), Infinity) - radius;
+    },
+  };
 }
 
 // The water's sheet: a vertex at each cell's middle, two triangles to each square between four, each vertex coloured
@@ -471,8 +626,8 @@ function waterSheet(): BufferGeometry {
 // The stream's ribbon (research (d): a spline ribbon in a carved channel, as Unreal's water and Godot's Waterways draw
 // rivers): two vertices across its course at each of its points, its radius either side, at its water's surface; each
 // carrying how far along the course it is and which side (uv).
-function ribbonGeometry(course: WaterBody): BufferGeometry {
-  const half = GROUND_CELLS / 2;
+function ribbonGeometry(course: WaterBody, size: number): BufferGeometry {
+  const half = size / 2;
   const { points, radius } = course;
   const count = points.length / 2;
   const positions: number[] = [];

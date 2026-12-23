@@ -6,7 +6,8 @@
 // out of a cell are scaled down where they would take more than it holds; each cell's depth changes by what flows in
 // less what flows out; and drying takes a little off the top, and more off deep water where it sinks away. So water is kept, runs downhill, settles level in the
 // hollows and spills over when one fills: rain pools in the low ground, and enough rain floods the land. The land's
-// edge is closed. Held cells (the stream's bed) never fall below a set surface, and carry away what runs into them up
+// edge is closed, and so is the edge of the part of it told to run (ADR-0040 D5: water moves only near her): the rest
+// stays as it stands, to the drop, till it is told to run again. Held cells (the stream's bed) never fall below a set surface, and carry away what runs into them up
 // to a set rate a second each: a source and a sink, which rain heavier than it carries away overfills, so the stream
 // floods its banks.
 
@@ -24,6 +25,14 @@ export interface Sinking {
   readonly sinks: number;
 }
 
+// The part of the land the water runs in: cells from minX and minY up to maxX and maxY.
+export interface FlowArea {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
 export interface Flow {
   // How deep the water stands on each cell, in cells.
   readonly depth: Float32Array;
@@ -31,6 +40,8 @@ export interface Flow {
   // taking `drying` cells of depth a second off each, and deep water sinking away besides if told how. Told how much of
   // the rain falls on each cell, 0 to 1, each cell has that share of the rain and the rest of the drying and sinking.
   step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void;
+  // Runs the water in this part of the land alone from now on (all of it, until told).
+  within(area: FlowArea): void;
   // Holds these cells' water at this surface or over it from now on, carrying away up to `carries` cells of depth a
   // second from each (all of it, by default).
   hold(held: Uint8Array, surface: number, carries?: number): void;
@@ -45,11 +56,13 @@ export function createFlow(size: number): Flow {
   let held: Uint8Array | undefined;
   let surface = 0;
   let carries = Infinity;
+  let area: FlowArea = { minX: 0, minY: 0, maxX: size, maxY: size };
 
   function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void {
     const pull = GRAVITY * FLOW_STEP;
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
+    const { minX, minY, maxX, maxY } = area;
+    for (let y = minY; y < maxY; y += 1) {
+      for (let x = minX; x < maxX; x += 1) {
         const cell = y * size + x;
         const water = depth[cell]! + (falling === undefined ? rain : rain * falling[cell]!) * FLOW_STEP;
         depth[cell] = water;
@@ -59,10 +72,10 @@ export function createFlow(size: number): Flow {
           continue;
         }
         const here = height[cell]! + water;
-        let l = x > 0 ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
-        let r = x < size - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;
-        let u = y > 0 ? Math.max(0, FRICTION * up[cell]! + pull * (here - height[cell - size]! - depth[cell - size]!)) : 0;
-        let d = y < size - 1 ? Math.max(0, FRICTION * down[cell]! + pull * (here - height[cell + size]! - depth[cell + size]!)) : 0;
+        let l = x > minX ? Math.max(0, FRICTION * left[cell]! + pull * (here - height[cell - 1]! - depth[cell - 1]!)) : 0;
+        let r = x < maxX - 1 ? Math.max(0, FRICTION * right[cell]! + pull * (here - height[cell + 1]! - depth[cell + 1]!)) : 0;
+        let u = y > minY ? Math.max(0, FRICTION * up[cell]! + pull * (here - height[cell - size]! - depth[cell - size]!)) : 0;
+        let d = y < maxY - 1 ? Math.max(0, FRICTION * down[cell]! + pull * (here - height[cell + size]! - depth[cell + size]!)) : 0;
         const out = (l + r + u + d) * FLOW_STEP;
         if (out > water) {
           const share = water / out;
@@ -80,10 +93,10 @@ export function createFlow(size: number): Flow {
     const dried = drying * FLOW_STEP;
     const over = sinking?.over ?? Infinity;
     const sunk = (sinking?.sinks ?? 0) * FLOW_STEP;
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
+    for (let y = minY; y < maxY; y += 1) {
+      for (let x = minX; x < maxX; x += 1) {
         const cell = y * size + x;
-        const inflow = (x > 0 ? right[cell - 1]! : 0) + (x < size - 1 ? left[cell + 1]! : 0) + (y > 0 ? down[cell - size]! : 0) + (y < size - 1 ? up[cell + size]! : 0);
+        const inflow = (x > minX ? right[cell - 1]! : 0) + (x < maxX - 1 ? left[cell + 1]! : 0) + (y > minY ? down[cell - size]! : 0) + (y < maxY - 1 ? up[cell + size]! : 0);
         const sunny = falling === undefined ? 1 : 1 - falling[cell]!;
         const next = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!) - dried * sunny;
         if (held?.[cell] === 1) {
@@ -99,6 +112,9 @@ export function createFlow(size: number): Flow {
   return {
     depth,
     step,
+    within(part) {
+      area = part;
+    },
     hold(cells, at, most = Infinity) {
       [held, surface, carries] = [cells, at, most];
     },

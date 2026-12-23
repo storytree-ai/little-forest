@@ -92,3 +92,29 @@ test("2.2 a tap during a dance drops the rest of it: the spirit runs to the new 
   fly(spirit, 4);
   assert.deepEqual(acts, ["first 0", "second"]);
 });
+
+test("ADR-0040 D5 the longest walk she can tap is no dash: its pace stays near its average, for the land that goes by", () => {
+  const spirit = createSpirit(10, 10);
+  spirit.goTo(26, 10, () => {});
+  let [last, fastest, frames] = [spirit.x, 0, 0];
+  while (spirit.travelling) {
+    spirit.step(1 / 60);
+    fastest = Math.max(fastest, (spirit.x - last) * 60);
+    last = spirit.x;
+    frames += 1;
+  }
+  const average = 16 / (frames / 60);
+  assert.ok(fastest < 1.6 * average && fastest < 11, `${fastest.toFixed(1)} cells a second at most, ${average.toFixed(1)} on average`);
+  assert.ok(frames / 60 < 3, "nor a long wait");
+});
+
+test("ADR-0040 D5 a forest started over has the spirit back where she starts, with nothing left to do", () => {
+  const spirit = createSpirit(10, 10);
+  let acted = 0;
+  spirit.goTo(20, 10, () => (acted += 1), { dance: "green" });
+  fly(spirit, 0.5);
+  spirit.stand(10, 10);
+  assert.deepEqual([spirit.x, spirit.y, spirit.travelling, spirit.dancing], [10, 10, false, -1]);
+  fly(spirit, 5);
+  assert.equal(acted, 0);
+});

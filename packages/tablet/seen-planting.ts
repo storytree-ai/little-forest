@@ -45,7 +45,7 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
-await page.goto(`${url}?seed=${SEED}&ticks=${HELD}`);
+await page.goto(`${url}?map=48&seed=${SEED}&ticks=${HELD}`);
 await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
 await page.waitForTimeout(800);
 

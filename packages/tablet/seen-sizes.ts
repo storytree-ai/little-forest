@@ -74,7 +74,7 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale });
-  await page.goto(`${url}?seed=${SEED}&ticks=60`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=60`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   const grown = await page.evaluate(

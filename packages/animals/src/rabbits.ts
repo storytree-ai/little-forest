@@ -1,5 +1,6 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
+import { lushness } from "@little-forest/meadow/health";
+import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, MEADOW_SIZE, type Meadow, type Place } from "@little-forest/meadow/meadow";
 import { OPEN_BELOW } from "@little-forest/meadow/water";
 
 import { forestEdge } from "./edges.ts";
@@ -26,7 +27,13 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // out of the forest by the nearest edge, gently and unharmed (ADR-0039; Mick, voice.note_84d6f4bddff4: "a flooding
 // mechanic that floods the map and then the rabbits will run away"). Nothing shows how fed,
 // watered or sleepy a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
-// Wherever they hop they go round the solid things in the way (ways.ts), never through one. Structure of arrays, packed
+// Wherever they hop they go round the solid things in the way (ways.ts), never through one.
+//
+// The glade is wherever she is (ADR-0040 D5): the place she is in (meadow.ts), whose green brings a rabbit there, and which
+// that rabbit then lives in, grazing and digging its burrow there wherever she goes. One that is far from her, off the
+// living cells, keeps still with the forest there till she comes back. How hard the next is to earn goes by the rabbits
+// near her, so stepping to one side never brings a horde, and far off on new land a first comes as easily as it did.
+// Structure of arrays, packed
 // (the last rabbit takes a leaver's place), ticked with the meadow at its fixed rate, seeded.
 
 // What they come and go by is the glade's green (gladeGreen): its grass over the floor where they graze, in lush cells'
@@ -47,6 +54,10 @@ export const ARRIVE_AFTER = 4;
 export const SECOND_AFTER = 40;
 export const LATER_AFTER = 60;
 export const RABBITS_MOST = 10;
+// And all over a bigger forest. Places whose middles are this near, in cells either way, count as one for how many rabbits
+// live there and how often she has greened.
+export const FOREST_RABBITS_MOST = 40;
+export const NEAR_PLACES = 20;
 // Rabbits go hungry when the glade's green falls below HUNGRY_GRASS for each staying, held for HUNGRY_AFTER seconds:
 // then one rabbit shows its hunger for HUNGRY_SECONDS and leaves, and the count starts again. A rabbit is well fed at
 // FED_GRASS for each, well over the hungry line, so rabbits never flicker in and out: a hungry rabbit whose green comes
@@ -169,9 +180,11 @@ export interface Rabbits {
   readonly under: Float32Array;
   // 1 while it runs from a flood, or leaves the forest because of one.
   readonly flooded: Uint8Array;
+  // How many of them live, and stay, where the forest lives now, round her.
+  readonly near: number;
   // The glade's lushness, as last measured.
   readonly lushness: number;
-  // How many are hungry, thirsty or on their way out (not run out by a flood), for the forest's health.
+  // How many near her are hungry, thirsty or on their way out (not run out by a flood), for the forest's health.
   readonly hungry: number;
   // The most rabbits the pool holds.
   readonly most: number;
@@ -183,27 +196,17 @@ export interface Rabbits {
   crowdIn(x: number, y: number): number;
 }
 
-// The glade's lushness: the mean grass over its cells.
-export function lushness(meadow: Meadow): number {
-  return gladeGrass(meadow) / (meadow.glade.max - meadow.glade.min) ** 2;
-}
+export { lushness };
 
-// The glade's green: the grass over the floor where rabbits graze in it (clear of its near sides), in lush cells' worth.
-export function gladeGreen(meadow: Meadow): number {
-  const { min, max } = meadow.glade;
+// A place's green (the glade's, where she is): the grass over the floor where rabbits graze in it (clear of its near
+// sides), in lush cells' worth.
+export function gladeGreen(meadow: Meadow, { minX, minY, maxX, maxY }: Place = meadow.place): number {
   let sum = 0;
-  for (let y = min; y < max - NEAR_SIDE; y += 1) for (let x = min; x < max - NEAR_SIDE; x += 1) sum += Math.max(0, meadow.grass[y * meadow.size + x]! - GRASS_FLOOR);
+  for (let y = minY; y < maxY - NEAR_SIDE; y += 1) for (let x = minX; x < maxX - NEAR_SIDE; x += 1) sum += Math.max(0, meadow.grass[y * meadow.size + x]! - GRASS_FLOOR);
   return sum / (GRASS_MOST - GRASS_FLOOR);
 }
 
-function gladeGrass(meadow: Meadow): number {
-  const { min, max } = meadow.glade;
-  let sum = 0;
-  for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) sum += meadow.grass[y * meadow.size + x]!;
-  return sum;
-}
-
-export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }: RabbitsOptions = {}): Rabbits {
+export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > MEADOW_SIZE ? FOREST_RABBITS_MOST : RABBITS_MOST }: RabbitsOptions = {}): Rabbits {
   const id = new Int32Array(most);
   const x = new Float32Array(most);
   const y = new Float32Array(most);
@@ -243,18 +246,21 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   const along = new Int32Array(most);
   const avoid = new Int32Array(most).fill(-1);
   const route: number[][] = Array.from({ length: most }, () => []);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, flooded, sleepyAfter, restingAt, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid];
+  // The place each lives in; and, one leaving, the edge's move it set off by.
+  const living: Place[] = Array.from({ length: most }, () => meadow.place);
+  const wentBy = new Int32Array(most);
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, flooded, sleepyAfter, restingAt, content, drank, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, wentBy];
   const edge = forestEdge(meadow.size);
-  const ways = createWays(meadow, edge.reach);
+  const ways = createWays(meadow);
   const { size } = meadow;
-  const { min, max } = meadow.glade;
   let random = mulberry32(seed);
   let count = 0;
   let nextId = 1;
   let lush = 0;
-  // Ticks the glade has held green enough for another rabbit, and under the hungry line.
-  let fedTicks = 0;
-  let hungryTicks = 0;
+  let near = 0;
+  // By place, the ticks it has held green enough for another rabbit, and under the hungry line.
+  let fedTicks = new WeakMap<Place, number>();
+  let hungryTicks = new WeakMap<Place, number>();
   // Whether a rabbit has gone thirsty here since there was last water: then no more come till there is.
   let parched = false;
   // The water's depth over each cell when it was last looked at, and ticks till the next look.
@@ -336,13 +342,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   function bestGrass(rabbit: number, worth: (cell: number) => number, reach = GRAZE_REACH): number {
     const cx = Math.floor(x[rabbit]!);
     const cy = Math.floor(y[rabbit]!);
-    const last = max - 1 - NEAR_SIDE;
+    const { minX, minY, maxX, maxY } = living[rabbit]!;
     // Only grass it can get to, round whatever is in the way.
     const reached = ways.regionOf(x[rabbit]!, y[rabbit]!);
     let best = -1;
     let bestScore = -Infinity;
-    for (let j = Math.max(min, cy - reach); j <= Math.min(last, cy + reach); j += 1) {
-      for (let i = Math.max(min, cx - reach); i <= Math.min(last, cx + reach); i += 1) {
+    for (let j = Math.max(minY, cy - reach); j <= Math.min(maxY - 1 - NEAR_SIDE, cy + reach); j += 1) {
+      for (let i = Math.max(minX, cx - reach); i <= Math.min(maxX - 1 - NEAR_SIDE, cx + reach); i += 1) {
         const cell = j * size + i;
         if (cell === avoid[rabbit] || taken(rabbit, cell) || !ways.open(i + 0.5, j + 0.5) || ways.regionOf(i + 0.5, j + 0.5) !== reached) continue;
         const score = worth(cell) - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!) + random() * 0.01;
@@ -353,7 +359,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       }
     }
     // Out of reach of the glade's grass (back from a drink at water beyond it): the best anywhere in the glade.
-    if (best < 0 && reach < max - min) return bestGrass(rabbit, worth, max - min);
+    if (best < 0 && reach < MEADOW_SIZE) return bestGrass(rabbit, worth, MEADOW_SIZE);
     return best;
   }
 
@@ -374,14 +380,18 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   // A rabbit comes out of the wider forest: from a random spot along the edge it can get from to somewhere in the
   // glade, making for that.
   function arrive(): void {
+    const { place } = meadow;
+    const { minX, minY, maxX } = place;
+    const across = maxX - minX - NEAR_SIDE;
     for (let tries = 0; tries < 30; tries += 1) {
-      const [gx, gy] = [min + random() * (max - min - NEAR_SIDE), min + random() * (max - min - NEAR_SIDE)];
+      const [gx, gy] = [minX + random() * across, minY + random() * across];
       if (!ways.open(gx, gy)) continue;
       const from = ways.nearestOpen(...pointOf(edge.along(random())));
       if (from === undefined || ways.regionOf(from.x, from.y) !== ways.regionOf(gx, gy)) continue;
       const rabbit = enter(from.x, from.y, ARRIVING);
       [spotX[rabbit], spotY[rabbit]] = [gx, gy];
       thirst[rabbit] = random() * 10;
+      place.kept = true;
       return;
     }
   }
@@ -390,6 +400,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     const rabbit = count;
     count += 1;
     id[rabbit] = nextId;
+    living[rabbit] = meadow.place;
     nextId += 1;
     x[rabbit] = lastX[rabbit] = at;
     y[rabbit] = lastY[rabbit] = on;
@@ -423,6 +434,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     target[rabbit] = -1;
     munching[rabbit] = drinking[rabbit] = digging[rabbit] = 0;
     under[rabbit] = 0;
+    wentBy[rabbit] = edge.moves;
     const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
     const near = edge.nearest(x[rabbit]!, y[rabbit]!);
     let best = Infinity;
@@ -471,10 +483,11 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     let nearest = -1;
     let nearestAway = Infinity;
     meadow.burrows.forEach((burrow, k) => {
-      let living = 0;
-      for (let other = 0; other < count; other += 1) if (home[other] === k) living += 1;
+      if (!lives(burrow.x, burrow.y)) return;
+      let homed = 0;
+      for (let other = 0; other < count; other += 1) if (home[other] === k) homed += 1;
       const away = Math.hypot(burrow.x - x[rabbit]!, burrow.y - y[rabbit]!);
-      if (living < BURROW_HOLDS && away < nearestAway && ways.regionOf(burrow.x, burrow.y) === ways.regionOf(x[rabbit]!, y[rabbit]!)) [nearest, nearestAway] = [k, away];
+      if (homed < BURROW_HOLDS && away < nearestAway && ways.regionOf(burrow.x, burrow.y) === ways.regionOf(x[rabbit]!, y[rabbit]!)) [nearest, nearestAway] = [k, away];
     });
     return nearest;
   }
@@ -487,16 +500,18 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       goHome(rabbit);
       return true;
     }
-    let dug = meadow.burrows.length;
-    for (let other = 0; other < count; other += 1) if (state[other] === DIGGING) dug += 1;
+    const { minX, minY, maxX, maxY } = living[rabbit]!;
+    let dug = 0;
+    for (const { x: bx, y: by } of meadow.burrows) if (bx >= minX && by >= minY && bx <= maxX && by <= maxY) dug += 1;
+    for (let other = 0; other < count; other += 1) if (state[other] === DIGGING && living[other] === living[rabbit]) dug += 1;
     if (dug >= BURROWS_MOST) return false;
     // The highest free ground near it in the glade (ADR-0039 D5: "they naturally pick higher topology places to put
     // their burrow"), clear of its near sides, that it can get to.
-    const last = max - NEAR_SIDE - 0.6;
-    const [cx, cy] = [Math.min(last, Math.max(min + 0.6, x[rabbit]!)), Math.min(last, Math.max(min + 0.6, y[rabbit]!))];
+    const [lastX, lastY] = [maxX - NEAR_SIDE - 0.6, maxY - NEAR_SIDE - 0.6];
+    const [cx, cy] = [Math.min(lastX, Math.max(minX + 0.6, x[rabbit]!)), Math.min(lastY, Math.max(minY + 0.6, y[rabbit]!))];
     const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
     const spot = meadow.higherGround(cx, cy, BURROW_RADIUS + 0.1, BURROW_REACH, (px, py) =>
-      px >= min + 0.5 && py >= min + 0.5 && px <= last && py <= last && ways.open(px, py) && ways.regionOf(px, py) === region,
+      px >= minX + 0.5 && py >= minY + 0.5 && px <= lastX && py <= lastY && ways.open(px, py) && ways.regionOf(px, py) === region,
     );
     if (spot === undefined) return false;
     state[rabbit] = DIGGING;
@@ -604,34 +619,56 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     count -= 1;
     for (const column of columns) column[rabbit] = column[count]!;
     route[rabbit] = route[count]!;
+    living[rabbit] = living[count]!;
+  }
+
+  // Whether (x, y) is where the forest lives now, round her.
+  function lives(px: number, py: number): boolean {
+    const { minX, minY, maxX, maxY } = meadow.live;
+    return px >= minX && py >= minY && px <= maxX && py <= maxY;
   }
 
   function tick(): void {
+    edge.centreOn(meadow.focus.x, meadow.focus.y);
+    const { place } = meadow;
     lush = lushness(meadow);
-    const green = gladeGreen(meadow);
+    // The rabbits staying, near her and by the place they live in; and each of those places' green.
     let staying = 0;
-    for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING) staying += 1;
-    const watered = meadow.allWater.length > (meadow.stream === undefined ? 0 : 1);
+    const stayingIn = new Map<Place, number>();
+    near = 0;
+    for (let rabbit = 0; rabbit < count; rabbit += 1) {
+      const at = living[rabbit]!;
+      if (state[rabbit] === LEAVING) continue;
+      if (Math.max(Math.abs(at.x - place.x), Math.abs(at.y - place.y)) <= NEAR_PLACES) staying += 1;
+      if (!lives(x[rabbit]!, y[rabbit]!)) continue;
+      near += 1;
+      stayingIn.set(at, (stayingIn.get(at) ?? 0) + 1);
+    }
+    const greenIn = new Map<Place, number>();
+    for (const at of stayingIn.keys()) greenIn.set(at, gladeGreen(meadow, at));
+    const watered = meadow.pools.length > 0;
     if (meadow.allWater.length > 0) parched = false;
 
-    const inviting = meadow.greened >= (RABBIT_GREENINGS[staying] ?? Infinity) && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
-    fedTicks = inviting && count < most ? fedTicks + 1 : 0;
-    if (fedTicks >= (staying === 0 ? ARRIVE_AFTER : staying === 1 ? SECOND_AFTER : LATER_AFTER * staying) * TICK_HZ) {
-      fedTicks = 0;
+    const inviting = !parched && (staying === 0 || watered) && meadow.greenedNear(NEAR_PLACES) >= (RABBIT_GREENINGS[staying] ?? Infinity) && (greenIn.get(place) ?? gladeGreen(meadow)) >= (RABBIT_GRASS[staying] ?? Infinity);
+    const fed = inviting && count < most ? (fedTicks.get(place) ?? 0) + 1 : 0;
+    fedTicks.set(place, fed);
+    if (fed >= (staying === 0 ? ARRIVE_AFTER : staying === 1 ? SECOND_AFTER : LATER_AFTER * staying) * TICK_HZ) {
+      fedTicks.set(place, 0);
       arrive();
     }
-    hungryTicks = staying > 0 && green < HUNGRY_GRASS * staying ? hungryTicks + 1 : 0;
-    if (hungryTicks >= HUNGRY_AFTER * TICK_HZ) {
-      hungryTicks = 0;
+    for (const [at, many] of stayingIn) {
+      const hungry = greenIn.get(at)! < HUNGRY_GRASS * many ? (hungryTicks.get(at) ?? 0) + 1 : 0;
+      hungryTicks.set(at, hungry);
+      if (hungry < HUNGRY_AFTER * TICK_HZ) continue;
+      hungryTicks.set(at, 0);
       for (let rabbit = 0; rabbit < count; rabbit += 1) {
-        if (state[rabbit] !== GRAZING) continue;
+        if (state[rabbit] !== GRAZING || living[rabbit] !== at || !lives(x[rabbit]!, y[rabbit]!)) continue;
         goHungry(rabbit);
         break;
       }
     }
     const waterMoved = meadow.waterChanges !== waterSeen;
     waterSeen = meadow.waterChanges;
-    const wellFed = green >= FED_GRASS * Math.max(1, staying);
     // Every FLOOD_LOOK seconds each rabbit looks whether the water near it is rising.
     floodLook -= 1;
     const looking = floodLook <= 0;
@@ -641,6 +678,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       lastX[rabbit] = x[rabbit]!;
       lastY[rabbit] = y[rabbit]!;
       picked[rabbit] = 0;
+      if (!lives(x[rabbit]!, y[rabbit]!)) {
+        // Far from her, it keeps still with the forest there; one on its way out is gone.
+        if (state[rabbit] === LEAVING) remove(rabbit);
+        continue;
+      }
+      const at = living[rabbit]!;
+      const wellFed = (greenIn.get(at) ?? gladeGreen(meadow, at)) >= FED_GRASS * Math.max(1, stayingIn.get(at) ?? 0);
       const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING || state[rabbit] === SLEEPING;
       if (state[rabbit] !== SLEEPING) awake[rabbit] = awake[rabbit]! + TICK_SECONDS;
       if (settled) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
@@ -665,7 +709,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
             // Nothing in reach left to eat, it eaten down round it: it looks over the whole glade for green.
             const best = bestGrass(rabbit, (cell) => meadow.grass[cell]!);
             const bare = best >= 0 && meadow.grass[best]! <= Math.max(EATEN_DOWN, GRASS_FLOOR);
-            aimAt(rabbit, bare ? bestGrass(rabbit, (cell) => meadow.grass[cell]!, max - min) : best);
+            aimAt(rabbit, bare ? bestGrass(rabbit, (cell) => meadow.grass[cell]!, MEADOW_SIZE) : best);
             picked[rabbit] = 1;
             munching[rabbit] = 0;
             timer[rabbit] = 0;
@@ -802,9 +846,18 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
         }
         case LEAVING: {
           // On out of the forest by the nearest edge, where it is gone; run out by a flood with no way round the
-          // water, it wades straight there.
+          // water, it wades straight there. If she has walked on meanwhile, it is gone once out of her sight, and makes
+          // for the edge as it is now if it is not.
+          if (edge.beyond(x[rabbit]!, y[rabbit]!, 1)) {
+            remove(rabbit);
+            break;
+          }
           const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED);
           if (went === MOVING || (went === STUCK && flooded[rabbit] === 1 && !hopTo(rabbit, spotX[rabbit]!, spotY[rabbit]!, LEAVE_SPEED))) break;
+          if (wentBy[rabbit] !== edge.moves && !edge.beyond(x[rabbit]!, y[rabbit]!)) {
+            leave(rabbit);
+            break;
+          }
           remove(rabbit);
           break;
         }
@@ -836,12 +889,15 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
     awake,
     under,
     flooded,
+    get near() {
+      return near;
+    },
     get lushness() {
       return lush;
     },
     get hungry() {
       let hungry = 0;
-      for (let rabbit = 0; rabbit < count; rabbit += 1) if (flooded[rabbit] === 0 && (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING)) hungry += 1;
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (flooded[rabbit] === 0 && lives(x[rabbit]!, y[rabbit]!) && (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING)) hungry += 1;
       return hungry;
     },
     most,
@@ -851,8 +907,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
       random = mulberry32(fresh);
       count = 0;
       lush = 0;
-      fedTicks = 0;
-      hungryTicks = 0;
+      near = 0;
+      fedTicks = new WeakMap();
+      hungryTicks = new WeakMap();
       parched = false;
       lastDepth.set(meadow.depth);
       floodLook = 0;

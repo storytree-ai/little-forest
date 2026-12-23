@@ -61,7 +61,7 @@ type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(tic
 async function play(name: string, tablet: boolean): Promise<void> {
   const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
   const page: Page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: tablet ? 1.5 : 1, hasTouch: tablet, isMobile: tablet });
-  await page.goto(`${url}?seed=${SEED}&ticks=60`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=60`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
