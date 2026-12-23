@@ -48,6 +48,20 @@ test("water is kept: none made or lost as it runs, but for rain, drying and the 
   assert.ok(wet - total(flow.depth) > 0 && wet - total(flow.depth) <= 0.001 * SIZE * SIZE + 1e-3, "drying takes a little off each wet cell, no more");
 });
 
+test("deep water sinks away faster than shallow, down to a pool's depth, and none dries where nothing is taken", () => {
+  const height = new Float32Array(SIZE * SIZE).fill(0.5);
+  const flow = createFlow(SIZE);
+  const after = (from: number, sinks: number): number => {
+    flow.clear();
+    flow.depth.fill(from);
+    for (let step = 0; step < seconds(60); step += 1) flow.step(height, 0, 0.0001, { over: 0.1, sinks });
+    return from - flow.depth[0]!;
+  };
+  assert.ok(Math.abs(after(0.08, 0.02) - 0.006) < 1e-3, "a pool only dries slowly");
+  assert.ok(after(0.5, 0.02) > 0.2, "a flood sinks plainly in a minute");
+  assert.ok(0.5 - after(0.5, 0.02) > 0.1, "and never past a pool's depth");
+});
+
 test("water on flat ground stays still, and a filled hollow spills over its lowest side", () => {
   const height = new Float32Array(SIZE * SIZE).fill(0.5);
   const flow = createFlow(SIZE);

@@ -4,16 +4,17 @@ import { createSpatialGrid } from "./spatial-grid.ts";
 import { createFlow, FLOW_STEP } from "./flow.ts";
 import { landAt, lower, naturalLand, raise, STREAM_SURFACE, streamBed } from "./terrain.ts";
 import {
+  FLOOD_SINKS,
   nearestShore,
   OPEN_ABOVE,
   OPEN_BELOW,
   POOL_CELL,
   POOL_DRYING,
+  POOL_KEEPS,
   RAIN_POUR,
   RAIN_RATE,
   STREAM_CARRIES,
   streamIn,
-  SUN_DRYING,
   waterDistance,
   type WaterBody,
 } from "./water.ts";
@@ -23,16 +24,16 @@ import {
 // flowers they seed, and the long grass, shrubs and saplings that grow into trees which lush green grows by itself
 // (ADR-0038 D3), each with its kind, its health and whether it was sown (only a test or the harness sows). Green spreads from green where there is water. A flower's bloom sets seed,
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
-// enough water, greening the ground round it. Her weather, rain or sun over the whole forest, moves the water; too much
-// or too little of it, held for a while, makes a puddle or cracks the ground, and the plants there droop or wilt, then
-// die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
+// enough water, greening the ground round it. It is sunny unless she makes it rain over the whole
+// forest, which wets it; too much or too little water, held for a while, makes a puddle or cracks the ground, and the
+// plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
 // How many cells a side of the meadow has: one per ground cell of the stage.
 export const MEADOW_SIZE = 48;
 
-// Grazed or dried, grass never falls below its floor (roots survive), so bare ground regrows: only too much sun kept up
-// kills it (PARCH_SECONDS). Rounded to what a Float32Array holds, so a cell at the floor is exactly the floor.
+// Grazed or dried, grass never falls below its floor (roots survive), so bare ground regrows. Rounded to
+// what a Float32Array holds, so a cell at the floor is exactly the floor.
 export const GRASS_FLOOR = Math.fround(0.08);
 // The most grass the best-watered, sunniest cell holds.
 export const GRASS_MOST = 0.95;
@@ -155,19 +156,13 @@ const BUD_AT = 0.5;
 // Rain wets a disc of cells this wide (radius, in cells): this much at its middle, half that at its edge.
 export const RAIN_RADIUS = 2;
 export const RAIN_WATER = 0.15;
-// Sun dries a disc the same way, and warms it for a while: growth runs faster there while the water lasts.
-export const SHINE_RADIUS = 2;
-export const SHINE_DRY = 0.15;
-export const WARM_SECONDS = 8;
-// Her weather, chosen from the weather controls, is for the whole forest: a spell of rain or sun this long, wetting or
-// drying every cell evenly by this much over the spell, and keeping all of it warm under the sun. Choosing it again
-// keeps it going; one spell is a gentle shower, and only rain (or sun) kept up spell after spell floods (or parches)
-// the forest, slowly enough to see coming and undo.
-export type Weather = "clear" | "rain" | "sun";
+// Her rain, chosen from the weather control, is for the whole forest: a spell this long, wetting every cell evenly by this
+// much over the spell. Choosing it again keeps it going; one spell is a gentle shower, and only rain kept up spell after
+// spell soaks the ground everywhere, slowly enough to see coming and undo. Otherwise it is clear, and sunny: the sun is
+// the default weather, not a power of hers (ADR-0041 D4).
+export type Weather = "clear" | "rain";
 export const SPELL_SECONDS = 8;
-export const SPELL_WATER = 0.1;
-const WARM_FLOWER_GROWTH = 2;
-const WARM_GRASS_GROWTH = 1.5;
+export const SPELL_WATER = 0.06;
 // Left alone, each cell's water soaks back toward its own resting level, slowly (a share of the gap per second): a
 // puddle soaks away and dry ground draws water back in a few minutes.
 export const WATER_SETTLE = 1 / 120;
@@ -180,13 +175,6 @@ export const PUDDLE_AFTER = 4;
 export const CRACK_BELOW = 0.15;
 export const CRACK_GONE = 0.25;
 export const CRACK_AFTER = 6;
-// Too much sun kills grass back to dirt (ADR-0039 D4; Mick, voice.note_ea0e72842e82: "too much sun dries out the grass";
-// voice.note_c197148ba266: "She can always grow it back"). Where the sun is on cracked ground, its grass parches: the
-// warning, while it dries to straw. Parched for PARCH_SECONDS of sun it dies, to none, below its floor, and its ground
-// goes back to dirt; until then, water back up mends it three times as fast (ADR-0008: slow, with a warning rain can
-// undo). Dead grass stays dead until its ground is green again, as she greens it or green spreads into it.
-export const PARCH_SECONDS = 60;
-const PARCH_MEND = 3;
 // A seedling in a puddle droops, and any plant on cracked ground wilts: it loses health at HEALTH_LOSS a second, dying
 // at none (about half a minute after the warning shows). Out of harm it regains health three times as fast.
 export const HEALTH_LOSS = 1 / 30;
@@ -239,6 +227,7 @@ export const DIG_CLEAR = 0.45;
 // How often the meadow looks again at which of its cells stand under water, in ticks; and the water's steps a tick.
 const WATER_LOOK = 5;
 const FLOW_STEPS = Math.round(TICK_SECONDS / FLOW_STEP);
+const FLOOD_SINKING = { over: POOL_KEEPS, sinks: FLOOD_SINKS };
 
 // What is harming a plant, or last harmed it while it is still recovering.
 export const HEALTHY = 0;
@@ -279,13 +268,9 @@ export interface Meadow {
   readonly sun: Float32Array;
   // The level each cell's water soaks back toward when left alone.
   readonly restWater: Float32Array;
-  // Seconds of sun's warmth left on each cell.
-  readonly warmth: Float32Array;
   // 1 where the cell holds a puddle, or its ground is cracked dry.
   readonly puddle: Uint8Array;
   readonly cracked: Uint8Array;
-  // How far each cell's grass has parched under too much sun, 0 to 1, when it dies (PARCH_SECONDS).
-  readonly parched: Float32Array;
   // 1 where the cell is open water, standing over its ground; and the water each cell is fed toward by the water (0 out
   // of its reach).
   readonly open: Uint8Array;
@@ -380,12 +365,11 @@ export interface Meadow {
   harm(flower: number): Harm;
   // A bee visits the flower.
   pollinate(flower: number): void;
-  // The forest's weather now, and her choice of it: a spell of rain or sun over the whole forest.
+  // The forest's weather now, sunny when clear, and her choice of it: a spell of rain over the whole forest.
   readonly weather: Weather;
   startWeather(weather: Exclude<Weather, "clear">): void;
-  // Rain falls on a disc around (x, y), wetting it and pouring water there; sun shines on one, drying and warming it.
+  // Rain falls on a disc around (x, y), wetting it and pouring water there.
   rain(x: number, y: number): void;
-  shine(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
@@ -396,10 +380,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   const water = new Float32Array(cells);
   const sun = new Float32Array(cells);
   const restWater = new Float32Array(cells);
-  const warmth = new Float32Array(cells);
   const puddle = new Uint8Array(cells);
   const cracked = new Uint8Array(cells);
-  const parched = new Float32Array(cells);
   // How long each cell's water has been held past the puddle or crack line, in seconds.
   const wetFor = new Float32Array(cells);
   const dryFor = new Float32Array(cells);
@@ -462,12 +444,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
   // A fresh meadow is patchy: soft waves of wetter and drier, sunnier and shadier ground, the grass part-grown in
   // each, all drawn from the seed, its ground mostly dirt, green in a few of its wetter hollows but brown in the dirt
-  // patches. Nothing grows in it yet: no plant, no warmth, no puddle or cracked ground.
+  // patches. Nothing grows in it yet: no plant, no puddle or cracked ground.
   function reset(fresh: number): void {
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [warmth, puddle, cracked, parched, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
+    for (const column of [puddle, cracked, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
     const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     const wave = (x: number, y: number, a: number, b: number, c: number): number =>
       (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
@@ -590,24 +572,20 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
   function tick(): void {
     const raining = weather === "rain" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
-    const drying = weather === "sun" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
     before.set(ground);
-    // The water runs: her weather's rain falls on all of it, and it dries really slowly, faster under her sun.
+    // The water runs: her rain falls on all of it, and whenever it is not raining the sun dries it (water.ts).
     const pouring = landWater && weather === "rain" ? RAIN_RATE : 0;
-    const evaporating = POOL_DRYING * (weather === "sun" ? SUN_DRYING : 1);
-    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, evaporating);
+    const drying = weather === "rain" ? 0 : POOL_DRYING;
+    const sinking = weather === "rain" ? undefined : FLOOD_SINKING;
+    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, drying, sinking);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let cell = 0; cell < cells; cell += 1) {
       if (weather === "rain") water[cell] = Math.min(1, water[cell]! + raining);
-      else if (weather === "sun") {
-        water[cell] = Math.max(0, water[cell]! - drying);
-        warmth[cell] = WARM_SECONDS;
-      }
       if (open[cell] === 1) {
         water[cell] = FED_WATER;
         ground[cell] = 1;
         grass[cell] = GRASS_FLOOR;
-        puddle[cell] = cracked[cell] = parched[cell] = 0;
+        puddle[cell] = cracked[cell] = 0;
         wetFor[cell] = dryFor[cell] = lushFor[cell] = 0;
         continue;
       }
@@ -631,31 +609,16 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
       else if (wet > CRACK_GONE) cracked[cell] = 0;
 
-      const warm = warmth[cell]! > 0;
-      if (warm) warmth[cell] = Math.max(0, warmth[cell]! - TICK_SECONDS);
       const now = grass[cell]!;
-      if (now === 0 && ground[cell]! < GREEN_GROUND) {
-        lushFor[cell] = 0;
-        continue;
-      }
-      if (now > 0 && cracked[cell] === 1 && warm) parched[cell] = parched[cell]! + TICK_SECONDS / PARCH_SECONDS;
-      else if (cracked[cell] === 0) parched[cell] = Math.max(0, parched[cell]! - (PARCH_MEND * TICK_SECONDS) / PARCH_SECONDS);
-      if (parched[cell]! >= 1 - 1e-6) {
-        grass[cell] = ground[cell] = parched[cell] = 0;
-        lushFor[cell] = 0;
-        continue;
-      }
       const held = capacity(cell);
-      const rate = GRASS_GROWTH * (warm ? WARM_GRASS_GROWTH : 1);
-      const next = now < held ? now + rate * TICK_SECONDS * now * (1 - now / held) : now - GRASS_DIEBACK * TICK_SECONDS * (now - held);
+      const next = now < held ? now + GRASS_GROWTH * TICK_SECONDS * now * (1 - now / held) : now - GRASS_DIEBACK * TICK_SECONDS * (now - held);
       grass[cell] = Math.max(GRASS_FLOOR, next);
       lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + TICK_SECONDS : 0;
     }
     for (let flower = 0; flower < flowerCount; flower += 1) {
       const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
       if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
-        const boost = warmth[cell]! > 0 ? WARM_FLOWER_GROWTH : 1;
-        flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + (boost * TICK_SECONDS) / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
+        flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + TICK_SECONDS / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
       }
       const harmed = cracked[cell] === 1 ? WILTING : puddle[cell] === 1 && stage(flower) === SEEDLING ? DROWNING : HEALTHY;
       if (harmed !== HEALTHY) {
@@ -886,10 +849,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     water,
     sun,
     restWater,
-    warmth,
     puddle,
     cracked,
-    parched,
     open,
     fed,
     height,
@@ -991,12 +952,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       disc(x, y, RAIN_RADIUS, (cell, share) => {
         water[cell] = Math.min(1, water[cell]! + RAIN_WATER * share);
         if (bed[cell] === 0) flow.depth[cell] = flow.depth[cell]! + RAIN_POUR * share;
-      });
-    },
-    shine(x, y) {
-      disc(x, y, SHINE_RADIUS, (cell, share) => {
-        water[cell] = Math.max(0, water[cell]! - SHINE_DRY * share);
-        warmth[cell] = WARM_SECONDS;
       });
     },
     flowersNear(x, y, radius, found) {

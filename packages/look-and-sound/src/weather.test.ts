@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { Box3, Matrix4, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, Matrix4, type MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildWeather, GATHER_SECONDS } from "./weather.ts";
+import { buildWeather, GATHER_SECONDS, SUN_OUT_SECONDS } from "./weather.ts";
 
 const SIZE = 48;
 // How far either way of the forest's middle the camera shows the ground, on her tablet and on other screens: the
@@ -27,7 +27,7 @@ const SEEN = (() => {
 })();
 
 // Runs the weather's drawing from `from` to `to` seconds, a frame at a time, under this sky.
-function play(weather: ReturnType<typeof buildWeather>, sky: "clear" | "rain" | "sun", from: number, to: number): void {
+function play(weather: ReturnType<typeof buildWeather>, sky: "clear" | "rain", from: number, to: number): void {
   for (let t = from; t <= to + 1e-9; t += 1 / 30) weather.update(t, sky);
 }
 
@@ -55,18 +55,28 @@ test("rain falls over the whole forest, clouds across its sky, while it rains, t
   assert.equal(weather.sun.visible, false);
   play(weather, "clear", 1, 1 + GATHER_SECONDS + 0.2);
   assert.equal(weather.clouds.visible, false, "then it clears");
-  assert.equal(weather.busy(), false);
 });
 
-test("sun shines over the whole forest, its warm light lying on all the ground in sight, while it shines", () => {
+// The sun is the default weather, not a power (ADR-0041 D4): it is seen to come back out as the rain stops, and then
+// keeps out of the way of the forest.
+test("when the rain stops the sun comes out over the whole forest for a while, then the sky is quiet; rain hides it", () => {
   const weather = buildWeather(SIZE);
-  play(weather, "sun", 0, 1);
-  assert.ok(weather.sun.visible && weather.glow.visible);
+  play(weather, "clear", 0, 1);
+  assert.equal(weather.sun.visible, false, "a forest that has had no rain has a quiet sky");
+  play(weather, "rain", 1, 3);
+  assert.equal(weather.sun.visible, false, "no sun in the rain");
+  play(weather, "clear", 3, 5);
+  assert.ok(weather.sun.visible && weather.glow.visible, "the rain over, out it comes");
+  assert.ok(weather.busy());
+  assert.equal(weather.clouds.visible, false);
   const glow = new Box3().setFromObject(weather.glow);
   assert.ok(glow.min.x <= -SEEN && glow.max.x >= SEEN && glow.min.z <= -SEEN && glow.max.z >= SEEN, "its warmth lies on all the forest in sight");
+  for (const light of [weather.glow, weather.grey]) assert.equal((light.material as MeshBasicMaterial).depthTest, false, "a light lies over hills and hollows alike, never only the low ground");
   assert.ok(weather.sun.getWorldPosition(new Vector3()).y > 2, "the sun is up in the sky");
-  assert.equal(weather.clouds.visible, false);
-  play(weather, "rain", 1, 1 + GATHER_SECONDS + 0.2);
-  assert.equal(weather.sun.visible, false, "rain takes over from the sun");
+  play(weather, "rain", 5, 5 + GATHER_SECONDS + 0.2);
+  assert.equal(weather.sun.visible, false, "rain hides it");
   assert.ok(weather.clouds.visible);
+  play(weather, "clear", 6, 6 + SUN_OUT_SECONDS + 2 * GATHER_SECONDS + 0.5);
+  assert.equal(weather.sun.visible, false, "and after a while it is out of the way again");
+  assert.equal(weather.busy(), false);
 });

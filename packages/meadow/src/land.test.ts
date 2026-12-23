@@ -5,7 +5,7 @@ import { TICK_HZ } from "./clock.ts";
 import { DIRT_HALF } from "./dirt.ts";
 import { createMeadow, GREEN_GROUND, GROUND_WET, SPELL_SECONDS, type Meadow } from "./meadow.ts";
 import { naturalLand, STREAM_SURFACE } from "./terrain.ts";
-import { FLOODED, POOL_DRYING, STREAM_RADIUS, streamIn, waterDistance } from "./water.ts";
+import { FLOODED, STREAM_RADIUS, streamIn, waterDistance } from "./water.ts";
 
 // The land and its water (ADR-0038 D5, ADR-0039; Mick, voice.note_84d6f4bddff4: "when we get rain ... you could flood
 // the map and the water will naturally go down into the lower bits of the map"): each forest opens on its own natural
@@ -76,12 +76,9 @@ test("the stream never dries, and keeps the ground beside it wet and green", () 
   const meadow = createMeadow({ seed: 5 });
   meadow.water.fill(0.3);
   meadow.restWater.fill(0.3);
-  for (let t = 0; t < 4; t += 1) {
-    meadow.startWeather("sun");
-    run(meadow, 2 * MINUTE);
-  }
+  run(meadow, 8 * MINUTE);
   const stream = meadow.stream!;
-  for (let cell = 0; cell < meadow.size ** 2; cell += 1) if (meadow.bed[cell] === 1) assert.ok(Math.abs(meadow.height[cell]! + meadow.depth[cell]! - STREAM_SURFACE) < 1e-6, "still full after long sun");
+  for (let cell = 0; cell < meadow.size ** 2; cell += 1) if (meadow.bed[cell] === 1) assert.ok(Math.abs(meadow.height[cell]! + meadow.depth[cell]! - STREAM_SURFACE) < 1e-6, "still full after long sunshine");
   // A cell beside the stream on the land, past its middle.
   const [x, y] = [stream.points.at(-20)!, stream.points.at(-19)!];
   const beside = Math.floor(y + 1) * meadow.size + Math.floor(x);
@@ -111,16 +108,27 @@ test("rain runs downhill and pools in the low ground: one spell leaves most of t
   }
 });
 
-test("rain kept up floods the land: the water rises over most of it, deep in its low ground", () => {
-  const meadow = createMeadow({ seed: 2 });
-  rain(meadow, 15);
-  const cells = land(meadow);
-  assert.ok(wet(meadow) > cells.length * 0.6, `most of the land under water (${wet(meadow)} of ${cells.length} cells)`);
-  const flooded = cells.filter((cell) => meadow.depth[cell]! > FLOODED).length;
-  assert.ok(flooded > cells.length * 0.2, `deep in the low ground (${flooded} cells flooded)`);
-  // And it draws back again, slowly, into the low ground.
-  run(meadow, 30 * MINUTE);
-  assert.ok(wet(meadow) < cells.length * 0.4, `the flood draws back (${wet(meadow)} cells still wet)`);
+// Mick (voice.note_2944851c59b1): "it flooded the area really, really quickly ... the sun didn't dry up the water".
+test("one rain never floods, nor a few: a flood takes many spells, and once the rain stops it visibly shrinks, then clears", () => {
+  const deep = (meadow: Meadow) => land(meadow).filter((cell) => meadow.depth[cell]! > FLOODED).length;
+  for (const seed of [2, 7]) {
+    const meadow = createMeadow({ seed, growing: false, flowering: false });
+    const cells = land(meadow).length;
+    rain(meadow, 1);
+    assert.equal(deep(meadow), 0, `seed ${seed}: one spell floods nothing`);
+    assert.ok(wet(meadow) > 0 && wet(meadow) < cells * 0.1, `seed ${seed}: it makes small pools (${wet(meadow)} of ${cells} cells)`);
+    rain(meadow, 3);
+    assert.ok(wet(meadow) < cells * 0.25, `seed ${seed}: four spells still leave the land mostly dry (${wet(meadow)} of ${cells})`);
+    rain(meadow, 21);
+    const flood = wet(meadow);
+    assert.ok(flood > cells * 0.4 && deep(meadow) > cells * 0.05, `seed ${seed}: many spells flood it (${flood} of ${cells} wet, ${deep(meadow)} deep)`);
+    run(meadow, MINUTE);
+    const shrunk = wet(meadow);
+    assert.ok(shrunk < flood * 0.75, `seed ${seed}: a minute after the rain it has drawn back plainly (${flood} then ${shrunk})`);
+    run(meadow, 4 * MINUTE);
+    assert.equal(deep(meadow), 0, `seed ${seed}: in five minutes nothing is flooded`);
+    assert.ok(wet(meadow) < cells * 0.2, `seed ${seed}: only pools are left (${wet(meadow)})`);
+  }
 });
 
 // Mick (voice.note_07a3646ccda7): "make the drying up really really slow ... you just want to make it rain every once
@@ -134,7 +142,6 @@ test("a pool dries really, really slowly, visibly shrinking: one spell's pools s
   run(meadow, 15 * MINUTE);
   const later = wet(meadow);
   assert.ok(later > 0 && later < full, `fifteen minutes on, smaller but still there (${full} then ${later})`);
-  assert.ok(POOL_DRYING * 15 * 60 <= 0.1, "no more than a tenth of a cell deep in a quarter hour");
   run(meadow, 45 * MINUTE);
   assert.equal(wet(meadow), 0, "dried up in the end");
   assert.ok(meadow.allWater.length === 1, "only the stream is left");

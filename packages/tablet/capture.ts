@@ -10,7 +10,7 @@
 // forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
 // (9); the sun weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
 // edge (6); the stable reading before and the wobbling one after are shot side by side (10).
-// Then, each on its own page: rain and sun over the whole forest from the weather controls, a flood and a drought (2); the live game hidden and
+// Then, each on its own page: rain over the whole forest from the weather control, and kept up until its ground is soaked (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
 //
 //   node packages/tablet/capture.ts [out dir] [chrome path] [--profiles desktop,tablet-4x,tablet-6x]
@@ -88,7 +88,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const edge = forestEdge(MEADOW_SIZE);
-const [rainButton, sunButton, walkButton] = createTray()
+const [rainButton, walkButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -373,7 +373,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(9, heard.levels.bees.gain > 0 && heard.levels.munching.gain > 0, `the animals are heard: bees ${heard.levels.bees.gain.toFixed(2)}, munching ${heard.levels.munching.gain.toFixed(2)}`);
     result.readings.sound = heard;
 
-    // 6. The sun weakens (as her too much sun would): the rabbits are too many, one goes hungry and wanders off.
+    // 6. The sun weakens (as deep shade would): the rabbits are too many, one goes hungry and wanders off.
     await game(page, (g) => g.meadow.sun.fill(0.15));
     await step(4000, "hungry");
     await step(30, "");
@@ -434,7 +434,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   }
 
-  // ---- 2. Rain and sun over the whole forest from the weather controls; a flood, then a drought.
+  // ---- 2. Rain over the whole forest from the weather control, kept up until the ground is soaked, then left to dry.
   {
     const { page, cdp } = await open("seed=7&ticks=60");
     const tap = tapper(page, cdp);
@@ -467,14 +467,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await spell();
     const wetAfter = [await water(NEAR), await water(FAR)];
     check(2, rainChosen === "rain" && wetAfter.every((w, k) => w > wetBefore[k]! + SPELL_WATER / 2), `she chose rain and it rained over the whole forest: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
-    await tap(sunButton!, 1200);
-    const sunChosen = await chosen();
-    await shoot(page, "02-sun");
-    await spell();
-    const dryAfter = [await water(NEAR), await water(FAR)];
-    check(2, sunChosen === "sun" && dryAfter.every((w, k) => w < wetAfter[k]! - SPELL_WATER / 2), `she chose sun and it shone over the whole forest: water ${dryAfter.map((w) => w.toFixed(2))} (the controls showed ${sunChosen})`);
-    // Rain kept up, spell after spell, floods it; sun kept up parches it.
-    for (let k = 0; k < 5; k += 1) {
+    // Rain kept up, spell after spell, soaks it; left alone in the sun, it dries.
+    for (let k = 0; k < 12; k += 1) {
       await tap(rainButton!, 700);
       await spell();
     }
@@ -482,20 +476,12 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, "02-flood");
     const flood = await harmed();
     check(2, flood.puddles > 0, `too much rain: ${flood.puddles} puddle cells`);
-    for (let k = 0; k < 12; k += 1) {
-      await tap(sunButton!, 700);
-      await spell();
-    }
-    await page.waitForTimeout(600);
-    await shoot(page, "02-drought");
-    const drought = await harmed();
-    check(2, drought.cracked > 0 && drought.harms.includes(WILTING), `too much sun: ${drought.cracked} cracked cells, and a plant wilting`);
-    await game(page, (g) => g.advance(400));
+    await game(page, (g) => g.advance(3000));
     await page.waitForTimeout(600);
     await shoot(page, "02-after");
-    const after = await game(page, (g) => g.meadow.flowerCount);
-    check(2, after < drought.flowers, `the dried are gone (${drought.flowers} to ${after})`);
-    result.readings.weather = { rainChosen, wetBefore, wetAfter, sunChosen, dryAfter, flood, drought, after };
+    const after = await harmed();
+    check(2, after.puddles < flood.puddles / 4 && after.cracked === 0, `left alone in the sun it dries, and nothing cracks (${flood.puddles} puddle cells to ${after.puddles})`);
+    result.readings.weather = { rainChosen, wetBefore, wetAfter, flood, after };
     await page.close();
   }
 

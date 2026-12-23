@@ -1,11 +1,11 @@
 // Whole-forest weather as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and
-// plays it through Chrome's touch input. It shoots the forest under a clear sky with the weather controls in the
-// top-left corner; taps rain there and shoots the rain falling, then moves the meadow on a spell
-// (window.littleForest.advance) and reads the water risen in every corner of the forest in sight, not one spot; taps
-// sun and does the same for the sun's warmth and drying; with green chosen, taps the forest under rain and sees the
-// ground greened, the weather controls never greening (no tap plants anything: ADR-0039); and keeps the rain up spell
-// after spell until the forest floods, then leaves it to soak away. It checks the pictures against the clear sky's,
-// quarter by quarter of the screen: rain and sun change every quarter.
+// plays it through Chrome's touch input. It shoots the forest under a clear sky with the rain control alone in the
+// top-left corner; taps rain and shoots it falling, then moves the meadow on a spell (window.littleForest.advance),
+// reads the water risen in every corner of the forest in sight, and sees small pools and the sun come out by itself;
+// with green chosen, taps the forest under rain and sees the ground greened, the rain control never greening (no tap
+// plants anything: ADR-0039); keeps the rain up spell after spell, as a child would, until the land floods, which takes
+// many; then does nothing, and sees the flood draw back in a minute and clear to pools in five. It checks the pictures
+// against the clear sky's, quarter by quarter of the screen: the rain and the sun after it change every quarter.
 //
 //   node packages/tablet/seen-weather.ts [out dir] [chrome path]
 //
@@ -23,10 +23,12 @@ import { createAim } from "@little-forest/hands/aim";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, SPELL_SECONDS, SPELL_WATER } from "@little-forest/meadow/meadow";
 import { TICK_HZ } from "@little-forest/meadow/clock";
+import { FLOODED } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 const SPELL = SPELL_SECONDS * TICK_HZ;
+const CELLS = 48 * 48;
 const out = process.argv[2] ?? ".";
 const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
 
@@ -102,71 +104,72 @@ const cells = SIGHTS.map((at) => {
   return Math.floor(cell.y) * 48 + Math.floor(cell.x);
 });
 
-// The controls: two pictures in the top-left corner, nothing lit under a clear sky.
-const [rainButton, sunButton] = createTray().layout(WIDTH, HEIGHT).map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
+// The control: one picture, rain, in the top-left corner, nothing lit under a clear sky.
+const [rainButton] = createTray().layout(WIDTH, HEIGHT).map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 const boxes = await page.evaluate(() =>
   Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"), (el) => ({ weather: el.dataset.weather, ...el.getBoundingClientRect().toJSON() })),
 );
-check(boxes.length === 2 && boxes.every((b) => b.top === 0 && b.left < WIDTH / 4), `two weather controls, in the top-left corner (${JSON.stringify(boxes.map((b) => [b.weather, b.left, b.top]))})`);
+check(boxes.length === 1 && boxes[0]!.weather === "rain" && boxes[0]!.top === 0 && boxes[0]!.left < 20, `one weather control, rain, in the top-left corner (${JSON.stringify(boxes.map((b) => [b.weather, b.left, b.top]))})`);
 check((await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-tool]").length)) === 0, "and nothing else on the page to steer by");
-check((await lit()) === "none", "under a clear sky, neither is lit");
+check((await lit()) === "none", "under a clear sky, it is not lit");
 const clear = await shot("clear");
 
 // Rain, over the whole forest.
-let before = await water();
+const before = await water();
 await tap(rainButton!, 1500);
 check((await lit()) === "rain", "a tap on rain lights it");
 check((await game<string>("g.meadow.weather")) === "rain", "and it rains over the forest");
 const raining = await shot("raining");
 await advance(SPELL);
-let after = await water();
+const after = await water();
 check(cells.every((cell) => after[cell]! > before[cell]! + SPELL_WATER * 0.5), `a spell of rain wets the forest everywhere in sight (${cells.map((c) => `${before[c]!.toFixed(2)}→${after[c]!.toFixed(2)}`).join(", ")})`);
 check((await game<string>("g.meadow.weather")) === "clear", "then the sky clears");
 await page.waitForTimeout(1200);
 check((await lit()) === "none", "and the rain control goes back to rest");
-
-// Sun, over the whole forest.
-before = await water();
-await tap(sunButton!, 1500);
-check((await lit()) === "sun", "a tap on sun lights it");
-const shining = await shot("shining");
-await advance(SPELL);
-after = await water();
-check(cells.every((cell) => after[cell]! < before[cell]! - SPELL_WATER * 0.5), `a spell of sun dries the forest everywhere in sight (${cells.map((c) => `${before[c]!.toFixed(2)}→${after[c]!.toFixed(2)}`).join(", ")})`);
-await page.waitForTimeout(1200);
+const shining = await shot("sun-after-rain");
+const wet = () => game<number>("Array.from(g.meadow.open).filter((o) => o === 1).length");
+const deep = () => game<number>(`Array.from(g.meadow.depth).filter((d, cell) => g.meadow.bed[cell] === 0 && d > ${FLOODED}).length`);
+const pooled = await wet();
+check(pooled > 0 && pooled < 0.1 * CELLS && (await deep()) === 0, `one spell of rain makes small pools and floods nothing (${pooled} of ${CELLS} cells wet)`);
 
 // A tap on the forest still greens, rain or no rain, and plants nothing; the weather controls never green.
 const greened = () => game<number>("g.meadow.greened");
 const flowers = () => game<number>("g.meadow.flowerCount");
 const [greenedBefore, flowersBefore] = [await greened(), await flowers()];
 await tap(rainButton!, 400);
-await tap(sunButton!, 400);
 await tap(rainButton!, 400);
-check((await greened()) === greenedBefore, "taps on the weather controls green nothing");
+check((await greened()) === greenedBefore, "taps on the rain control green nothing");
 await tapForest({ x: 600, y: 520 });
 await tapForest({ x: 760, y: 470 });
 check((await greened()) === greenedBefore + 2, `a tap on the forest, in the rain, still greens (${greenedBefore} to ${await greened()})`);
 check((await flowers()) === flowersBefore, `and plants nothing (${flowersBefore} plants, ${await flowers()} after)`);
 await shot("greening-in-rain");
 
-// Rain kept up spell after spell floods the forest; left alone, it soaks away again, slowly.
-const puddles = () => game<number>("Array.from(g.meadow.puddle).filter((p) => p === 1).length");
+// Rain kept up spell after spell floods the land, only after many; then, with nothing done, it draws back and clears.
+const risen: number[] = [];
 let spells = 0;
-while ((await puddles()) < 400 && spells < 12) {
+while (((await deep()) < 0.05 * CELLS || (await wet()) < 0.4 * CELLS) && spells < 40) {
   await tap(rainButton!, 200);
   await advance(SPELL);
   spells += 1;
+  risen.push(await wet());
+  if (spells === 5) await shot("five-spells");
 }
+console.log(`cells under water after each spell: ${risen.join(", ")}`);
+const flooded = await wet();
+check(spells >= 10 && spells < 40, `rain floods the land only after many spells (${spells}: ${flooded} of ${CELLS} cells wet, ${await deep()} deep)`);
 await page.waitForTimeout(1500);
-const flooded = await puddles();
-check(flooded >= 400 && spells >= 3, `kept up for ${spells} spells, rain floods the forest (${flooded} puddle cells)`);
 await shot("flooded");
-await advance(600);
-const soaking = await puddles();
-await advance(2400);
-const left = await puddles();
-check(soaking > flooded / 4 && left < flooded / 4, `left alone under a clear sky it soaks away, slowly: ${flooded} puddle cells, ${soaking} a minute on, ${left} after five`);
-await shot("soaked-away");
+await advance(60 * TICK_HZ);
+const drawn = await wet();
+check(drawn < 0.8 * flooded, `with nothing done, a minute on the flood has plainly drawn back (${flooded} to ${drawn} cells wet)`);
+await page.waitForTimeout(400);
+await shot("a-minute-on");
+await advance(4 * 60 * TICK_HZ);
+const left = await wet();
+check((await deep()) === 0 && left < 0.5 * flooded, `and five minutes on it has cleared to pools (${left} cells wet, none deep)`);
+await page.waitForTimeout(400);
+await shot("five-minutes-on");
 
 const decode = (png: Buffer) =>
   page.evaluate(async (data) => {
@@ -196,5 +199,5 @@ function changed(pixels: number[]): number[] {
 const rainy = changed(rain);
 const sunny = changed(sun);
 check(rainy.every((n) => n > 300), `the rain shows in every quarter of the screen (${rainy.join(", ")} changed points)`);
-check(sunny.every((n) => n > 2000), `the sun's warmth shows in every quarter of the screen (${sunny.join(", ")} changed points)`);
+check(sunny.every((n) => n > 2000), `the sun coming out after the rain shows in every quarter of the screen (${sunny.join(", ")} changed points)`);
 if (failures.length > 0) process.exit(1);

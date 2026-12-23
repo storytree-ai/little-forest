@@ -4,7 +4,7 @@
 // a flow out to each of its four neighbours. Each step rain adds to every cell; each flow grows by gravity times the
 // difference in water surface (ground and water) to that neighbour, damped a little and never below nothing; the flows
 // out of a cell are scaled down where they would take more than it holds; each cell's depth changes by what flows in
-// less what flows out; and drying takes a little off the top. So water is kept, runs downhill, settles level in the
+// less what flows out; and drying takes a little off the top, and more off deep water where it sinks away. So water is kept, runs downhill, settles level in the
 // hollows and spills over when one fills: rain pools in the low ground, and enough rain floods the land. The land's
 // edge is closed. Held cells (the stream's bed) never fall below a set surface, and carry away what runs into them up
 // to a set rate a second each: a source and a sink, which rain heavier than it carries away overfills, so the stream
@@ -18,12 +18,18 @@ const FRICTION = 0.98;
 // Water thinner than this is gone: well under one step's rain, or rain would be wiped as it fell (the research's trap).
 const GONE = 1e-5;
 
+// Deep water sinking away: `sinks` of what stands deeper than `over`, a second.
+export interface Sinking {
+  readonly over: number;
+  readonly sinks: number;
+}
+
 export interface Flow {
   // How deep the water stands on each cell, in cells.
   readonly depth: Float32Array;
   // One step over land of these heights: rain falling at `rain` cells of depth a second on every cell, and drying
-  // taking `drying` cells of depth a second off each.
-  step(height: ArrayLike<number>, rain: number, drying: number): void;
+  // taking `drying` cells of depth a second off each, and deep water sinking away besides if told how.
+  step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void;
   // Holds these cells' water at this surface or over it from now on, carrying away up to `carries` cells of depth a
   // second from each (all of it, by default).
   hold(held: Uint8Array, surface: number, carries?: number): void;
@@ -39,7 +45,7 @@ export function createFlow(size: number): Flow {
   let surface = 0;
   let carries = Infinity;
 
-  function step(height: ArrayLike<number>, rain: number, drying: number): void {
+  function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void {
     const pull = GRAVITY * FLOW_STEP;
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
@@ -71,6 +77,8 @@ export function createFlow(size: number): Flow {
       }
     }
     const dried = drying * FLOW_STEP;
+    const over = sinking?.over ?? Infinity;
+    const sunk = (sinking?.sinks ?? 0) * FLOW_STEP;
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
@@ -81,7 +89,7 @@ export function createFlow(size: number): Flow {
           depth[cell] = Math.max(least, next - carries * FLOW_STEP);
           continue;
         }
-        depth[cell] = next < GONE ? 0 : next;
+        depth[cell] = next < GONE ? 0 : next > over ? next - (next - over) * sunk : next;
       }
     }
   }

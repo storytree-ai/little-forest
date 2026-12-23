@@ -3,7 +3,7 @@
 // plays it through Chrome's input. It shoots the right-hand panel with dig and raise among its actions; chooses dig and
 // taps open ground near the middle of the screen three times, and the spirit lowers a wide, soft hollow there, its floor well down;
 // chooses raise and taps three times further off, and a round hill rises; taps rain in the top-left corner and moves the
-// meadow on a spell (window.littleForest.advance), and the rain runs into the hole and the low ground and pools there;
+// meadow on three spells (window.littleForest.advance), and the rain runs into the hole and the low ground and pools there;
 // keeps the rain up, spell after spell, and the land floods; and opens a second game on another seed, on other natural
 // heights. It checks the meadow (the hole's floor lower and the land round it higher, the hill higher; the hole wet
 // after rain; most of the land under water after the rain kept up; the two lands different) and the pictures (the
@@ -186,11 +186,12 @@ async function session(profile: Profile): Promise<void> {
   await shot("03-hill", clipAt(screen(hill.x, hill.y)));
   await shot("04-dug-and-raised");
 
-  // 4. Rain over the forest, a spell: it runs downhill into the hole and the low ground, and pools there.
-  await tap(middleOf("rain"), 400, false);
-  await advance(SPELL);
-  await advance(SPELL);
-  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a spell of rain the hole holds water");
+  // 4. Rain over the forest, a few spells: it runs downhill into the hole and the low ground, and pools there.
+  for (let spell = 0; spell < 3; spell += 1) {
+    await tap(middleOf("rain"), 600, false);
+    await advance(SPELL);
+  }
+  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a few spells of rain the hole holds water");
   const pooled = await game<number>("return g.meadow.open.reduce((s, o) => s + o, 0)");
   check(pooled > 10 && pooled < 0.4 * MEADOW_SIZE * MEADOW_SIZE, `and the rain pooled in the low ground (${pooled} cells), not everywhere`);
   const holeAt = screen(hole.x, hole.y);
@@ -200,7 +201,7 @@ async function session(profile: Profile): Promise<void> {
 
   // 5. Rain kept up, spell after spell: the land floods.
   // (Each tap a good while after the last: two quick taps read as one.)
-  for (let spell = 0; spell < 14; spell += 1) {
+  for (let spell = 0; spell < 30; spell += 1) {
     await tap(middleOf("rain"), 600, false);
     await game("g.advance(a)", SPELL);
   }

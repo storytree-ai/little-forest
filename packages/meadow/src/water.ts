@@ -79,20 +79,25 @@ export function streamIn(size: number): WaterBody {
 }
 
 // Rain's water on the land (ADR-0039; flow.ts): her rain falls at RAIN_RATE cells of depth a second over every cell, so
-// one spell's worth (about 0.025) runs down and pools in the hollows and rain kept up floods the land. A cell is open
-// water once it stands deeper than OPEN_ABOVE, and dry again below OPEN_BELOW, so its edge never flickers; past FLOODED
-// it is flooded. Standing water dries really, really slowly, POOL_DRYING cells of depth a second (SUN_DRYING times as
-// fast under her sun), so one spell's pools outlast a quarter of an hour (Mick, voice.note_07a3646ccda7: "make the
-// drying up really really slow ... you just want to make it rain every once in a while"). The stream carries away what
-// runs into it, up to STREAM_CARRIES cells of depth a second from each cell of its bed: rain kept up overfills it, and
-// it floods its banks. Each open cell is a disc of water POOL_CELL wide (radius) for what keeps clear of the water, so
-// the cells of a pool run together. A tap of rain on one spot pours RAIN_POUR deep at its middle.
-export const RAIN_RATE = 0.003;
+// one spell's worth (0.008) runs down and makes small pools in the hollows, and only many spells kept up flood the land
+// (Mick, voice.note_2944851c59b1: "it flooded the area really, really quickly"). A cell is open water once it stands
+// deeper than OPEN_ABOVE, and dry again below OPEN_BELOW, so its edge never flickers; past FLOODED it is flooded.
+//
+// The sun is the default weather, not a power (ADR-0041 D4): whenever it is not raining, standing water dries. Every
+// cell loses POOL_DRYING cells of depth a second, slowly enough that one spell's pools last about a quarter of an hour
+// (voice.note_07a3646ccda7: "make the drying up really really slow"); and water standing deeper than POOL_KEEPS, which
+// only a flood does widely, sinks away as well, FLOOD_SINKS of what is over it a second, so a flood is seen to draw back
+// within a minute of the rain stopping, and clears to pools in a few. The stream keeps its own water, and carries away
+// what runs into it, up to STREAM_CARRIES cells of depth a second from each cell of its bed: rain kept up overfills it,
+// and it floods its banks. Each open cell is a disc of water POOL_CELL wide (radius) for what keeps clear of the water,
+// so the cells of a pool run together. A tap of rain on one spot pours RAIN_POUR deep at its middle.
+export const RAIN_RATE = 0.001;
 export const OPEN_ABOVE = 0.06;
 export const OPEN_BELOW = 0.04;
 export const FLOODED = 0.3;
-export const POOL_DRYING = 1 / 10000;
+export const POOL_DRYING = 0.00006;
+export const POOL_KEEPS = 0.1;
+export const FLOOD_SINKS = 0.02;
 export const STREAM_CARRIES = 0.02;
-export const SUN_DRYING = 3;
 export const POOL_CELL = 0.55;
 export const RAIN_POUR = 0.05;

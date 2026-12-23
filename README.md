@@ -1,7 +1,7 @@
 # little-forest
 
-A cozy browser game in which a little forest spirit, floating to wherever a small child taps, plants, rains and shines
-sun on a meadow, and bees and rabbits come when the meadow is right for them. A side project of Mick's, built
+A cozy browser game in which a little forest spirit, floating to wherever a small child taps, greens and rains
+on a meadow, and bees and rabbits come when the meadow is right for them. A side project of Mick's, built
 by his storytree factory. Its plan lives in the storytree project `little-forest`.
 
 It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one package per story of the plan:
@@ -16,10 +16,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the meadow
   holds the nearest shore for the rabbits to drink at. Water never covers what she planted or the forest's trees, rocks
   and logs: a pond shrinks clear of them, a river stops short.
-  Her rain wets a disc of cells and her sun dries and warms one; each cell's water soaks slowly back to its own level.
+  It is sunny unless she makes it rain (ADR-0041): one spell of rain makes small pools in the hollows, only many spells
+  kept up flood the land, and whenever it is not raining standing water dries, a flood drawing back within a minute and
+  one spell's pools lasting about a quarter of an hour. Each cell's soil water soaks slowly back to its own level.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
-  only once the water is well back, so nothing flickers) if she rains or shines in time. A bloom sets seed and new
+  only once the water is well back, so nothing flickers) if it rains, or the rain stops, in time. A bloom sets seed and new
   flowers sprout on free, comfortable ground nearby in the glade (the middle of the meadow, ringed by the forest
   edge): slowly on their own, up to four times faster for the bees' visits, the benefit levelling off with more visits,
   and the glade's room finally holding the spread. Its health (`health.ts`) is read from all of it each tick (the
@@ -41,7 +43,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
-  mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain cloud and the sun, and the
+  mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain clouds and the sun that comes out after them, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
   over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
   emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,
@@ -57,8 +59,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that runs to the tap and does there what she has chosen, or makes what she
-  planted wiggle. Picture-only weather controls, rain and sun, sit flush into the top-left corner (buttons about
-  2.5 cm); a tap on one brings a spell of that weather to the whole forest. Her actions, walk, plant and water, are a
+  planted wiggle. A picture-only rain control sits flush into the top-left corner (a button about
+  2.5 cm); a tap on it brings a spell of rain to the whole forest, and it is sunny whenever it is not raining. Her actions, walk, plant and water, are a
   column of pictures flush against the right-hand edge (ADR-0038 D2): a tap on one chooses what her taps on the forest
   do, and it stays chosen until she picks another. Walk is chosen at the start, so a tap with nothing chosen only moves
   the spirit there. With plant chosen, the spirit kneels, digs a little with her hands, pats the seed in and greens the
@@ -103,10 +105,11 @@ on her green and the sprout, and another tap planting again; and with dig chosen
 ground checks below read each cell's green between the same frame painted all lush and all bare (`ground-seen.ts`,
 through the game's `paintAll`), since the painted ground wears no one exact colour.
 
-`node packages/tablet/seen-weather.ts docs/seen/weather` taps the weather controls in the top-left corner on the same
-fixed meadow: rain, then sun, each shown over every quarter of the screen against the clear sky's picture and read in
-the water of every corner of the forest in sight; a tap on the forest under rain still plants and the controls never
-do; and rain kept up spell after spell floods the forest, which soaks away again, slowly, under a clear sky.
+`node packages/tablet/seen-weather.ts docs/seen/weather` taps the rain control in the top-left corner on the same
+fixed meadow: the rain, and the sun coming out after it, each shown over every quarter of the screen against the clear
+sky's picture, the rain read in the water of every corner of the forest in sight; one spell leaves only small pools; a
+tap on the forest under rain still greens and the control never does; and rain kept up floods the land only after many
+spells, the flood drawing back in a minute and clearing to pools in five with nothing done.
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
@@ -150,8 +153,8 @@ end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated 
 CPU throttled 4x and 6x), recorded. She taps eight times and the spirit floats to each and plants; stray taps rain on
 what she planted; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
 headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun weakens and
-a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then rain, sun, a flood
-and a drought over the whole forest from the weather controls, the live game hidden and shown against its tick counter, and the target and headroom
+a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then rain over
+the whole forest from the weather control, kept up until it is soaked and left to dry, the live game hidden and shown against its tick counter, and the target and headroom
 crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
 
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the

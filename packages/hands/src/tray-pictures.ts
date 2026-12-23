@@ -1,6 +1,6 @@
 import type { Control } from "./tray.ts";
 
-// The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops, a sun with rays; and her actions,
+// The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops; and her actions,
 // two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a little
 // spade dug into brown soil beside a small dark hole, and a round green hill rising under a little arrow pointing up.
 // Pictures only: nothing on them is ever read.
@@ -14,14 +14,6 @@ const PICTURES: Record<Control, string> = {
       [41, 80],
       [59, 82],
     ].map(([x, y]) => `<path d="M${x} ${y! - 7} C${x! - 5} ${y! + 1} ${x! - 5} ${y! + 6} ${x} ${y! + 6} C${x! + 5} ${y! + 6} ${x! + 5} ${y! + 1} ${x} ${y! - 7} Z" fill="#5fa3d9"/>`),
-  ].join(""),
-  sun: [
-    ...Array.from({ length: 10 }, (_, k) => {
-      const turn = (k * Math.PI * 2) / 10;
-      const point = (r: number, off: number) => `${(50 + Math.sin(turn + off) * r).toFixed(1)} ${(50 - Math.cos(turn + off) * r).toFixed(1)}`;
-      return `<path d="M${point(26, -0.2)} L${point(42, 0)} L${point(26, 0.2)} Z" fill="#ffb02e"/>`;
-    }),
-    `<circle cx="50" cy="50" r="22" fill="#ffd23f"/>`,
   ].join(""),
   walk: [
     footprint(36, 66, -12),

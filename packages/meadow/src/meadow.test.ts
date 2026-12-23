@@ -71,7 +71,7 @@ test("2.1 grass grows logistically toward its capacity and settles", () => {
   assert.ok(down >= 2 * up, `drying out takes ${down} ticks, greening again ${up}: losses run at least twice as slow`);
 });
 
-test("2.3 grass never falls below its floor to grazing or dry ground, so bare ground regrows (only too much sun kills it)", () => {
+test("2.3 grass never falls below its floor to grazing or dry ground, so bare ground regrows", () => {
   assert.ok(GRASS_FLOOR >= 0.05 && GRASS_FLOOR <= 0.1);
   const meadow = createMeadow({ seed: 4, size: 8 });
   meadow.graze(3, 3, 5);
@@ -191,7 +191,6 @@ test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it 
   const { min } = meadow.glade;
   meadow.plant(min + 2, min + 2);
   meadow.rain(min + 3, min + 3);
-  meadow.shine(min + 6, min + 6);
   meadow.water.fill(0, 0, 400);
   run(meadow, MINUTE);
   assert.ok(meadow.flowerCount > 0);
@@ -199,7 +198,7 @@ test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it 
   const fresh = createMeadow({ seed: 11 });
   assert.equal(meadow.flowerCount, 0);
   assert.equal(meadow.ticks, 0);
-  for (const column of ["grass", "water", "sun", "restWater", "warmth", "puddle", "cracked"] as const) assert.deepEqual(meadow[column], fresh[column], column);
+  for (const column of ["grass", "water", "sun", "restWater", "puddle", "cracked"] as const) assert.deepEqual(meadow[column], fresh[column], column);
   // And it lives on just as the fresh one does, down to where its seeds land (on ground wet enough for them to take).
   for (const m of [meadow, fresh]) {
     m.water.fill(0.65);

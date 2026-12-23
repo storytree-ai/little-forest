@@ -7,13 +7,12 @@
 // and a patch greened near the glade's middle; one spell of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then rain kept up
-// spell after spell, the land flooding and the rabbits running from the rising water. The sun session, on a fresh
-// forest: a greened patch grown green, then sun kept up spell after spell, the grass parching to straw (the warning)
-// and dying back to dirt, and green chosen again and the dirt greened.
+// spell after spell, the land flooding and the rabbits running from the rising water. (Its session of her sun drying the
+// grass to dirt went with her sun power: ADR-0041 D4.)
 //
 //   node packages/tablet/capture-round-four.ts [out dir] [chrome path] [--profiles desktop,tablet]
 //
-// Writes <profile>-NN-*.png and <profile>-sun-NN-*.png, prints every check, and exits non-zero if one fails.
+// Writes <profile>-NN-*.png, prints every check, and exits non-zero if one fails.
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -282,7 +281,7 @@ async function lived(profile: Profile): Promise<void> {
   const before = await game<{ count: number; ids: number[] }>("return { count: g.rabbits.count, ids: Array.from(g.rabbits.id.slice(0, g.rabbits.count)) }");
   const flight = `const f = g.__flight ??= { fled: {}, at: -1 }; for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1 || g.rabbits.state[k] === ${FLEEING}) { f.fled[g.rabbits.id[k]] = 1; if (f.at < 0) f.at = g.meadow.ticks; }`;
   let fleeingShot = false;
-  for (let spell = 0; spell < 16; spell += 1) {
+  for (let spell = 0; spell < 40; spell += 1) {
     await tap(middleOf("rain"), 600, false);
     await advance(SPELL, `${flight} return false;`);
     if (!fleeingShot && (await game<number>("return g.__flight.at")) >= 0) {
@@ -291,7 +290,7 @@ async function lived(profile: Profile): Promise<void> {
       const runner = await game<Point | null>(`for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1) return { x: g.rabbits.x[k], y: g.rabbits.y[k] }; return null;`);
       if (runner !== null) await shot("rabbit-fleeing-close", screen(runner.x, runner.y), 420, 280);
     }
-    if (spell === 5) await shot("rain-kept-up");
+    if (spell === 15) await shot("rain-kept-up");
   }
   const flooded = await wet();
   check(flooded > 0.6 * MEADOW_SIZE * MEADOW_SIZE, `rain kept up floods the land (${flooded} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water)`);
@@ -304,64 +303,10 @@ async function lived(profile: Profile): Promise<void> {
   await close();
 }
 
-async function sunny(profile: Profile): Promise<void> {
-  const { page, cdp, errors, close } = await open_(profile, SEED);
-  const { check, game, shot, tap, advance } = player(profile, page, cdp, "sun-");
-
-  // 6. A greened patch, grown green.
-  await tap(middleOf("green"), 400, false);
-  for (const p of greenSpots) await tap(screen(p.x, p.y), 300);
-  await advance(MINUTE);
-  const cells = greenSpots.map(cellOf);
-  const read = () => game<{ ground: number[]; grass: number[]; parched: number[] }>("return { ground: a.map((c) => g.meadow.ground[c]), grass: a.map((c) => g.meadow.grass[c]), parched: a.map((c) => g.meadow.parched[c]) }", cells);
-  const grown = await read();
-  check(grown.ground.every((v) => v >= GREEN_GROUND), `her patch is green (${grown.grass.map((v) => v.toFixed(2)).join(", ")} grass)`);
-  const centre = greenSpots[0]!;
-  await shot("green-patch");
-  await shot("green-patch-close", screen(centre.x, centre.y), 420, 280);
-
-  // Too much sun, kept up spell after spell: the grass parches to straw (the warning), and then dies back to dirt.
-  const spells: string[] = [];
-  let warned = false;
-  let killedAt = -1;
-  for (let spell = 0; spell < 40 && killedAt < 0; spell += 1) {
-    await tap(middleOf("sun"), 600, false);
-    await advance(SPELL);
-    const now = await read();
-    spells.push(`${spell + 1}: parched ${Math.max(...now.parched).toFixed(2)}, ground ${Math.min(...now.ground).toFixed(2)}`);
-    if (!warned && now.parched.some((v) => v >= 0.5) && now.ground.every((v) => v > DIRT_GROUND + 0.02)) {
-      warned = true;
-      check(true, `the warning: the grass parches while it still stands (parched ${now.parched.map((v) => v.toFixed(2)).join(", ")} after ${spell + 1} spells of sun)`);
-      await shot("parching");
-      await shot("parching-close", screen(centre.x, centre.y), 420, 280);
-    }
-    if (now.ground.filter((v) => v <= DIRT_GROUND + 0.02).length >= Math.ceil(cells.length / 2)) killedAt = spell + 1;
-  }
-  console.log(`  [${profile.name}] spells of sun: ${spells.join("; ")}`);
-  if (!warned) check(false, "the grass parches before it dies: a warning stage");
-  const dead = await read();
-  check(killedAt > 0 && dead.grass.some((v) => v < GRASS_FLOOR), `kept up, the sun kills it back to dirt (after ${killedAt} spells: ground ${dead.ground.map((v) => v.toFixed(2)).join(", ")}, grass ${dead.grass.map((v) => v.toFixed(2)).join(", ")})`);
-  await shot("dried-to-dirt");
-  await shot("dried-to-dirt-close", screen(centre.x, centre.y), 420, 280);
-
-  // She can green it again.
-  await advance(MINUTE);
-  await tap(middleOf("green"), 400, false);
-  for (const p of greenSpots) await tap(screen(p.x, p.y), 300);
-  const again = await read();
-  check(again.ground.every((v) => v >= GREEN_GROUND), `green chosen again, she greens the dirt (${again.ground.map((v) => v.toFixed(2)).join(", ")})`);
-  await advance(MINUTE);
-  await shot("greened-again");
-  await shot("greened-again-close", screen(centre.x, centre.y), 420, 280);
-  check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
-  await close();
-}
-
 console.log(`her patch: ${JSON.stringify(greenSpots)}`);
 for (const profile of PROFILES) {
   if (!wanted.includes(profile.name)) continue;
   await lived(profile);
-  await sunny(profile);
 }
 await browser.close();
 server.httpServer.close();
