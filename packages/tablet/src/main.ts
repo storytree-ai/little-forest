@@ -416,7 +416,7 @@ function draw(alpha = 1): void {
   const wiggling = plants.wiggling(now);
   const again = wiggling || wiggled;
   if (behind < 2 && (drawn !== meadow.ticks || again)) {
-    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
+    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert);
     else stage.paintGrass(everywhere);
     stage.paintWater(meadow);
     drawn = meadow.ticks;

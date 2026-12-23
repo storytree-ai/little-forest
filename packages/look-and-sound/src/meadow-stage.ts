@@ -69,7 +69,7 @@ const PAINT_LUMA = 0.2872;
 const LUSH_CURVE = 2.5;
 
 // The ground's colours, from Mick's two pictures: grass grazed or dried to straw, bare dirt, the pale sand at the
-// island's rim, water standing in a puddle and ground baked and cracked by drought. The art factory's palette holds the
+// island's rim, water standing in a puddle, ground baked and cracked by drought, and the warm sand of a desert. The art factory's palette holds the
 // same (palette.json's "meadow"), kept equal by a test.
 export const GROUND_PALETTE = {
   straw: new Color("#cfc48c"),
@@ -77,12 +77,14 @@ export const GROUND_PALETTE = {
   sand: new Color("#d3cbb0"),
   water: new Color("#5fa3d9"),
   baked: new Color("#efe3b8"),
+  desert: new Color("#e2b878"),
 } as const;
 // Bare ground, in the dirt patches: the worn dirt warmed a little toward the kit's bark (palette.json's
 // kit-bark), so it reads as brown earth beside the grass.
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const CRACKED_COLOUR = GROUND_PALETTE.baked;
+export const DESERT_COLOUR = GROUND_PALETTE.desert;
 // The water deepens from the palette's water in the shallows to this where it stands deep, the blue of the water
 // control's picture, in flat bands: pale at its shallow edge, the palette's water, then deep.
 const DEEP_WATER = new Color("#3f86c4");
@@ -117,6 +119,8 @@ export interface MeadowStage {
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
   // green a puddle, blue cracked ground, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
   readonly field: DataTexture;
+  // And how far each cell has turned to desert, a texel a cell.
+  readonly desert: DataTexture;
   // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround), its alpha how far each texel lies
   // from the stream's edge (waterDistanceDrawn).
   readonly paths: DataTexture;
@@ -129,8 +133,8 @@ export interface MeadowStage {
   over(land: Pick<Land, "size" | "live">): void;
   // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
-  // has browned (all green, given no ground).
-  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void;
+  // has browned (all green, given no ground), and as sand as far as it has turned to desert.
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>): void;
   // Shapes the ground to the land's heights: its hollows and hills, her holes with their earthy sides and floor.
   // Given a part of it, only the cells there.
   shapeLand(land: Land, part?: Area): void;
@@ -184,6 +188,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   field.minFilter = LinearFilter;
   field.wrapS = field.wrapT = RepeatWrapping;
   field.needsUpdate = true;
+  const desert = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS), GROUND_CELLS, GROUND_CELLS, RedFormat);
+  desert.magFilter = desert.minFilter = LinearFilter;
+  desert.wrapS = desert.wrapT = RepeatWrapping;
+  desert.needsUpdate = true;
   const colour = pictures?.colour ?? plain(118, 156, 102);
   const normal = pictures?.normal ?? plain(128, 255, 128);
   for (const texture of [colour, normal]) {
@@ -204,7 +212,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   // Its bare ground is there already, and only the stream's part to draw again, where a slot holds a cell's key less than
   // nothing (-key - 1).
   fillPaths();
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
@@ -321,9 +329,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     if (shown || !unfilled) paths.needsUpdate = true;
   }
 
-  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>): void {
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>): void {
     if (grass.length !== size * size) throw new RangeError(`the meadow has ${grass.length} cells, the ground is over one of ${size ** 2}`);
     const data = field.image.data as Uint8Array;
+    const sand = desert.image.data as Uint8Array;
     for (let y = area.minY; y < area.maxY; y += 1) {
       for (let x = area.minX; x < area.maxX; x += 1) {
         const [cell, texel] = [y * size + x, (slot(y) * GROUND_CELLS + slot(x)) * 4];
@@ -331,9 +340,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;
         data[texel + 2] = cracked?.[cell] === 1 ? 255 : 0;
         data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
+        sand[texel / 4] = Math.round((sands?.[cell] ?? 0) * 255);
       }
     }
-    field.needsUpdate = true;
+    field.needsUpdate = desert.needsUpdate = true;
   }
 
   // The land's heights as drawn: the meadow's, but the stream's bed raised to just over its water, so the valley's floor
@@ -466,6 +476,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     water,
     stream,
     field,
+    desert,
     paths,
     ramp: bands(),
     resize,
@@ -541,6 +552,15 @@ export function brownness(ground: number, dirt: number, drift: number): number {
 }
 export function groundBrown(ground: number, x: number, z: number): number {
   return brownness(ground, dirtAt(x, z), groundDrift(x, z));
+}
+// How sandy a point is drawn, 0 to 1, where its ground has turned this far to desert (ADR-0040 D3): sand comes in over the
+// same drift the brown does, in ragged blobs, none on ground that is no desert and all of it once it is. The shader's own
+// sum, in JS.
+const SAND_EDGE = 0.12;
+// How close the wind's ripples lie on it, in radians a cell.
+const SAND_RIPPLES = 7;
+export function sandiness(desert: number, drift: number): number {
+  return smooth((desert * (1 + SAND_EDGE) - drift / BROWNING) / SAND_EDGE);
 }
 function smooth(t: number): number {
   const u = Math.min(1, Math.max(0, t));
@@ -755,7 +775,7 @@ function streamMaterial(): MeshLambertMaterial {
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
 // by the meadow's field (smoothly, as the field is sampled between cells), bare dirt wherever its ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
-function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture): MeshLambertMaterial {
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
   material.onBeforeCompile = (shader) => {
@@ -768,6 +788,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundDirt: { value: tint(BARE_COLOUR) },
       groundSand: { value: GROUND_PALETTE.sand },
       groundBaked: { value: GROUND_PALETTE.baked },
+      groundDesert: { value: desert },
+      desertSand: { value: GROUND_PALETTE.desert },
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -794,6 +816,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundDirt;",
           "uniform vec3 groundSand;",
           "uniform vec3 groundBaked;",
+          "uniform sampler2D groundDesert;",
+          "uniform vec3 desertSand;",
         ].join("\n"),
       )
       .replace(
@@ -819,6 +843,13 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
         grass = mix(grass, groundBaked * 1.12, field.b);
+        // Desert: warm sand over the baked earth, blown into long, wavering ripples, each a pale crest and a shaded side.
+        float sandy = texture2D(groundDesert, meadowUv).r * ${(1 + SAND_EDGE).toFixed(2)} - (bareGround.b + jitter * 0.3) / ${BROWNING.toFixed(2)};
+        sandy = smoothstep(0.0, ${SAND_EDGE.toFixed(2)}, sandy);
+        float blown = vGround.x * 0.55 + vGround.y + 0.45 * sin(vGround.x * 0.9 - vGround.y * 0.35) + 0.2 * sin(vGround.x * 2.3 + vGround.y * 0.8);
+        float dune = sin(blown * ${SAND_RIPPLES.toFixed(1)});
+        vec3 desertGround = desertSand * (0.88 + 0.25 * paintLuma + 0.12 * smoothstep(0.55, 0.75, dune) - 0.13 * (1.0 - smoothstep(-0.8, -0.55, dune)));
+        grass = mix(grass, desertGround, sandy);
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
         // The land's shape (research_d7bf9e6fe83a (a)), in flat bands: earthier on its steeper sides and bare earth on

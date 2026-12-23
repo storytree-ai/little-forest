@@ -162,8 +162,8 @@ test("3.3 a wilting flower recovers if rain comes before it dies, faster than it
   assert.equal(meadow.harm(flower), HEALTHY);
 });
 
-// The sun is the default weather, not a power (ADR-0041 D4), and until dry land turns to desert its sunshine kills no
-// grass.
+// The sun is the default weather, not a power (ADR-0041 D4). What it does to land left long without water, desert.test.ts
+// holds (ADR-0041 D5).
 test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass never falls below its floor", () => {
   const dry = evenMeadow(0.05);
   run(dry, 200 * SECOND);
@@ -176,14 +176,16 @@ test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass n
   assert.ok(dry.grass[cell(dry, 8, 8)]! > 0.6, "and watered and greened, it grows lush again");
 });
 
-test("ADR-0041 D4 a new forest left alone in the default sun does not wither: no ground cracks and its green stands", () => {
+test("ADR-0041 D4 a new forest left alone in the default sun does not wither for minutes, and its green by the stream never does", () => {
   for (const seed of [1, 7]) {
     const meadow = createMeadow({ seed });
     const green = () => meadow.ground.reduce((sum, ground) => sum + ground, 0);
     const before = green();
-    run(meadow, 10 * 60 * SECOND);
+    run(meadow, 4 * 60 * SECOND);
     assert.ok(meadow.cracked.every((cracked) => cracked === 0), "nothing cracks");
     assert.ok(green() >= before, `seed ${seed}: as green as it opened, or greener (${before.toFixed(0)} then ${green().toFixed(0)})`);
+    run(meadow, 6 * 60 * SECOND);
+    assert.ok(meadow.cracked.every((cracked, at) => cracked === 0 || meadow.fed[at] === 0), "and by the stream nothing cracks however long it is left (ADR-0041 D5)");
     assert.equal(meadow.weather, "clear", "and it stays sunny until she makes it rain");
   }
 });
