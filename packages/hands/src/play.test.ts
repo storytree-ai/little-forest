@@ -248,7 +248,7 @@ test("4.1 a tap on a plant, even a finger's width off, makes it react and never 
 
 test("rain from the top-left control falls on the whole forest at once; the spirit stays put and nothing is planted", () => {
   const h = hands();
-  const [rain, sun] = h.tray.layout(WIDTH, HEIGHT);
+  const [rain] = h.tray.layout(WIDTH, HEIGHT);
   const near = Math.floor(h.spirit.y) * MEADOW_SIZE + Math.floor(h.spirit.x);
   const far = 2 * MEADOW_SIZE + 2;
   const before = [h.meadow.water[near]!, h.meadow.water[far]!];
@@ -259,19 +259,15 @@ test("rain from the top-left control falls on the whole forest at once; the spir
   assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
   for (let t = 0; t < 30; t += 1) h.meadow.tick();
   assert.ok(h.meadow.water[near]! > before[0]! && h.meadow.water[far]! > before[1]!, "near the spirit and far from it, the ground is wetter");
-
-  h.tap(sun!.x + sun!.width / 2, sun!.y + sun!.height / 2);
-  assert.equal(h.meadow.weather, "sun", "sun takes over");
-  assert.equal(h.meadow.flowerCount, 0);
 });
 
 test("with green chosen, a tap greens, whatever the weather", () => {
   const h = hands("green");
-  const [rain, sun] = h.tray.layout(WIDTH, HEIGHT);
+  const [rain] = h.tray.layout(WIDTH, HEIGHT);
   h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
   h.tap(640, 400);
   assert.equal(h.meadow.greened, 1, "greened in the rain");
-  h.tap(sun!.x + sun!.width / 2, sun!.y + sun!.height / 2);
+  while (h.meadow.weather === "rain") h.meadow.tick();
   h.tap(900, 300);
   assert.equal(h.meadow.greened, 2, "and in the sun");
   assert.equal(h.meadow.flowerCount, 0, "and nothing planted");

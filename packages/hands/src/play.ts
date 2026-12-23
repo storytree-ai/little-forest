@@ -17,8 +17,8 @@ import type { Action } from "./tray.ts";
 //   ground on the side it came from, clear of the water that runs into its middle.
 // - Raise: the same, but it raises the land there, as wide and as soft: a round hill, higher tap after tap.
 // No tap plants anything (ADR-0039): flowers open by themselves where her green grows lush, and long grass, shrubs and
-// trees come up there by themselves too (meadow.ts). Rain and sun are not the spirit's: they are the whole forest's
-// weather, from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The
+// trees come up there by themselves too (meadow.ts). Rain is not the spirit's: it is the whole forest's
+// weather, from the weather control. No tap of hers removes or replaces anything: there is nothing here that can. The
 // system (grazing, drowning, drought) may still harm the plants.
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.

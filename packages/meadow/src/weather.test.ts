@@ -12,7 +12,6 @@ import {
   HEALTHY,
   PUDDLE_ABOVE,
   RAIN_RADIUS,
-  SHINE_RADIUS,
   SPELL_SECONDS,
   SPELL_WATER,
   WILTING,
@@ -68,31 +67,6 @@ test("3.1 rain raises the water on a disc of cells where it falls, most in the m
   assert.ok(meadow.water[middle]! <= 1, "water never passes full");
 });
 
-test("3.1 sun lowers the water on a disc where it shines, and growth rises there while the water lasts", () => {
-  const meadow = evenMeadow(0.55);
-  const middle = cell(meadow, 8, 8);
-  meadow.shine(8.5, 8.5);
-  assert.ok(meadow.water[middle]! < 0.45, `the ground it shines on dries (${meadow.water[middle]})`);
-  assert.equal(meadow.water[cell(meadow, 8 + Math.ceil(SHINE_RADIUS) + 1, 8)], Math.fround(0.55), "beyond the disc it does not");
-
-  const warm = evenMeadow(0.55);
-  const cool = evenMeadow(0.55);
-  const a = warm.plant(8.5, 8.5);
-  const b = cool.plant(8.5, 8.5);
-  warm.water[middle] = 0.7;
-  warm.shine(8.5, 8.5);
-  assert.ok(warm.water[middle]! > 0.3, "still in the comfortable band");
-  run(warm, 3 * SECOND);
-  run(cool, 3 * SECOND);
-  assert.ok(warm.flowerGrowth[a]! > cool.flowerGrowth[b]! * 1.5, `a flower in the sun grows faster (${warm.flowerGrowth[a]} vs ${cool.flowerGrowth[b]})`);
-
-  const parched = evenMeadow(0.2);
-  const c = parched.plant(8.5, 8.5);
-  parched.shine(8.5, 8.5);
-  run(parched, 3 * SECOND);
-  assert.equal(parched.flowerGrowth[c], 0, "but not once the water has run out");
-});
-
 test("3.2 water held high for a while makes a puddle that drowns a seedling in it, slowly, after a warning", () => {
   const meadow = evenMeadow(0.6);
   const seedling = meadow.plant(8.5, 8.5);
@@ -114,7 +88,7 @@ test("3.2 water held high for a while makes a puddle that drowns a seedling in i
   assert.ok(total >= 20 && total <= 60, `then drowns, tens of seconds after the water rose (${total.toFixed(1)} s)`);
 });
 
-test("3.2 a bloom stands above the puddle, and a drooping seedling recovers if sun dries the puddle first", () => {
+test("3.2 a bloom stands above the puddle, and a drooping seedling recovers if the puddle dries first", () => {
   const meadow = evenMeadow(0.6);
   const bloom = meadow.plant(8.5, 8.5);
   meadow.flowerGrowth[bloom] = 1;
@@ -135,10 +109,8 @@ test("3.2 a bloom stands above the puddle, and a drooping seedling recovers if s
   wet.water[middle] = (PUDDLE_ABOVE + 0.75) / 2;
   run(wet, 2 * SECOND);
   assert.equal(wet.puddle[middle], 1, "a puddle that has formed stays until the water is well down (no flicker)");
-  wet.shine(8.5, 8.5);
-  wet.shine(8.5, 8.5);
-  run(wet, 1);
-  assert.equal(wet.puddle[middle], 0, "sun dries it");
+  const dried = ticksUntil(wet, () => wet.puddle[middle] === 0);
+  assert.ok(dried < 120 * SECOND, `with no rain it soaks away by itself (${dried / SECOND} s)`);
   const healed = ticksUntil(wet, () => wet.flowerHealth[seedling] === 1, 60 * SECOND);
   assert.ok(healed < 60 * SECOND, "and the seedling comes back to full health");
   assert.equal(wet.harm(seedling), HEALTHY);
@@ -186,77 +158,30 @@ test("3.3 a wilting flower recovers if rain comes before it dies, faster than it
   assert.equal(meadow.harm(flower), HEALTHY);
 });
 
-// Keeps her sun up over the whole forest, a spell after a spell, until done() holds, at most `most` ticks; how many it
-// took, or Infinity.
-function sunUntil(meadow: Meadow, done: () => boolean, most = 600 * SECOND): number {
-  return ticksUntil(meadow, () => {
-    if (meadow.weather === "clear") meadow.startWeather("sun");
-    return done();
-  }, most);
-}
-
-test("3.3 too much sun kept up dries the grass brown (the warning), then kills it back to dirt, below its floor", () => {
-  const meadow = evenMeadow(0.55);
-  for (let at = 0; at < meadow.grass.length; at += 1) meadow.grass[at] = meadow.capacity(at);
-  const middle = cell(meadow, 8, 8);
-  const lush = meadow.grass[middle]!;
-  const warned = sunUntil(meadow, () => meadow.parched[middle]! > 0);
-  assert.ok(warned > 2 * SPELL_SECONDS * SECOND && warned < Infinity, `not from one spell: kept up, the grass starts to dry out (${(warned / SECOND).toFixed(0)} s)`);
-  assert.equal(meadow.cracked[middle], 1, "where the ground has cracked under the sun");
-  assert.ok(meadow.grass[middle]! < lush - 0.2 && meadow.grass[middle]! > GRASS_FLOOR, `the grass browns as it dries, still alive (${meadow.grass[middle]})`);
-  const died = sunUntil(meadow, () => meadow.grass[middle] === 0);
-  assert.ok(died >= 30 * SECOND && died < Infinity, `kept up, it dies tens of seconds after the warning shows (${(died / SECOND).toFixed(0)} s)`);
-  assert.ok(meadow.grass[middle]! < GRASS_FLOOR, "sun-killed grass is gone, below the floor grazing leaves");
-  assert.equal(meadow.ground[middle], 0, "back to dirt");
-  assert.equal(meadow.parched[middle], 0);
-  for (let spell = 0; spell < 10; spell += 1) {
-    meadow.startWeather("rain");
-    run(meadow, SPELL_SECONDS * SECOND);
-  }
-  assert.equal(meadow.grass[middle], 0, "rain on dead dirt brings no grass back by itself");
-});
-
-test("3.3 rain during the warning saves the drying grass, and it greens again", () => {
-  const meadow = evenMeadow(0.55);
-  for (let at = 0; at < meadow.grass.length; at += 1) meadow.grass[at] = meadow.capacity(at);
-  const middle = cell(meadow, 8, 8);
-  sunUntil(meadow, () => meadow.parched[middle]! >= 0.5);
-  const lowest = { grass: meadow.grass[middle]! };
-  const saved = ticksUntil(meadow, () => {
-    if (meadow.weather === "clear") meadow.startWeather("rain");
-    lowest.grass = Math.min(lowest.grass, meadow.grass[middle]!);
-    return meadow.parched[middle] === 0 && meadow.grass[middle]! > 0.6 && meadow.ground[middle]! > 0.8;
-  }, 600 * SECOND);
-  assert.ok(saved < Infinity, "kept raining, the warning passes, its ground greens and the grass grows lush again");
-  assert.ok(lowest.grass >= GRASS_FLOOR, `it never died (${lowest.grass})`);
-});
-
-test("3.3 sun on its own, with the ground not cracked, and cracked ground with no sun, never kill grass", () => {
-  const sunny = evenMeadow(0.55);
-  sunny.restWater.fill(0.55);
-  for (let at = 0; at < 200 * SECOND; at += 1) {
-    sunny.warmth.fill(5);
-    sunny.water.fill(0.55);
-    sunny.tick();
-  }
-  assert.ok(sunny.parched.every((dry) => dry === 0), "warm, well-watered ground never parches");
+// The sun is the default weather, not a power (ADR-0041 D4), and until dry land turns to desert its sunshine kills no
+// grass.
+test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass never falls below its floor", () => {
   const dry = evenMeadow(0.05);
   run(dry, 200 * SECOND);
   assert.ok(dry.cracked.every((c) => c === 1), "the ground cracks");
-  assert.ok(dry.grass.every((grass) => grass >= GRASS_FLOOR), "but with no sun on it, its grass keeps its floor");
+  assert.ok(dry.grass.every((grass) => grass >= GRASS_FLOOR), "its grass keeps its floor");
+  dry.water.fill(0.55);
+  dry.restWater.fill(0.55);
+  dry.green(8.5, 8.5);
+  run(dry, 60 * SECOND);
+  assert.ok(dry.grass[cell(dry, 8, 8)]! > 0.6, "and watered and greened, it grows lush again");
 });
 
-test("2.3 grass killed back to dirt by the sun grows again where she greens it", () => {
-  const meadow = evenMeadow(0.55);
-  for (let at = 0; at < meadow.grass.length; at += 1) meadow.grass[at] = meadow.capacity(at);
-  const middle = cell(meadow, 8, 8);
-  sunUntil(meadow, () => meadow.grass[middle] === 0);
-  sunUntil(meadow, () => meadow.grass.every((grass) => grass === 0));
-  meadow.water.fill(0.55);
-  meadow.green(8.5, 8.5);
-  run(meadow, 60 * SECOND);
-  assert.ok(meadow.grass[middle]! > 0.6, `greened, the dirt grows lush grass again (${meadow.grass[middle]})`);
-  assert.equal(meadow.grass[cell(meadow, 1, 1)], 0, "only where she greened");
+test("ADR-0041 D4 a new forest left alone in the default sun does not wither: no ground cracks and its green stands", () => {
+  for (const seed of [1, 7]) {
+    const meadow = createMeadow({ seed });
+    const green = () => meadow.ground.reduce((sum, ground) => sum + ground, 0);
+    const before = green();
+    run(meadow, 10 * 60 * SECOND);
+    assert.ok(meadow.cracked.every((cracked) => cracked === 0), "nothing cracks");
+    assert.ok(green() >= before, `seed ${seed}: as green as it opened, or greener (${before.toFixed(0)} then ${green().toFixed(0)})`);
+    assert.equal(meadow.weather, "clear", "and it stays sunny until she makes it rain");
+  }
 });
 
 test("2.2 flowers in the comfortable band reach bloom and stay healthy", () => {
@@ -313,28 +238,13 @@ test("rain from the weather controls falls on the whole forest for a spell, then
   assert.ok(meadow.water[corner]! < after, "and the forest slowly soaks back to its own level");
 });
 
-test("sun from the weather controls dries and warms the whole forest for a spell", () => {
-  const meadow = evenMeadow(0.55);
-  meadow.startWeather("sun");
-  run(meadow, SECOND);
-  for (const [x, y] of [[0, 0], [8, 8], [15, 3]] as const) assert.ok(meadow.warmth[cell(meadow, x, y)]! > 0, `warm at (${x}, ${y})`);
-  run(meadow, SPELL_SECONDS * SECOND - SECOND);
-  for (const [x, y] of [[0, 0], [8, 8], [15, 3]] as const) assert.ok(meadow.water[cell(meadow, x, y)]! < 0.55 - SPELL_WATER * 0.8, `dry at (${x}, ${y})`);
-  assert.equal(meadow.weather, "clear");
-});
-
-test("choosing the weather again keeps it going; the other one takes over; starting over clears the sky", () => {
+test("choosing rain again keeps it going; starting over clears the sky", () => {
   const meadow = evenMeadow(0.4);
   meadow.startWeather("rain");
   run(meadow, (SPELL_SECONDS - 1) * SECOND);
   meadow.startWeather("rain");
   run(meadow, 2 * SECOND);
   assert.equal(meadow.weather, "rain", "a second tap keeps it raining");
-  meadow.startWeather("sun");
-  assert.equal(meadow.weather, "sun", "sun takes over from rain");
-  const wet = meadow.water[0]!;
-  run(meadow, SECOND);
-  assert.ok(meadow.water[0]! < wet, "and dries the forest");
   meadow.reset(1);
   assert.equal(meadow.weather, "clear");
 });
@@ -345,7 +255,7 @@ test("too much rain floods the forest slowly and visibly, and it soaks away agai
     if (meadow.weather === "clear") meadow.startWeather("rain");
     return meadow.puddle.every((wet) => wet === 1);
   });
-  assert.ok(spells > 3 * SPELL_SECONDS * SECOND, `not from one shower: kept raining, the whole forest puddles (${(spells / SECOND).toFixed(0)} s)`);
+  assert.ok(spells > 5 * SPELL_SECONDS * SECOND, `not from a few showers: kept raining, the whole forest puddles (${(spells / SECOND).toFixed(0)} s)`);
   const dried = ticksUntil(meadow, () => meadow.weather === "clear" && meadow.puddle.every((wet) => wet === 0));
   assert.ok(dried > 10 * SECOND && dried < Infinity, `left alone, the puddles soak away, slowly (${(dried / SECOND).toFixed(0)} s)`);
 });

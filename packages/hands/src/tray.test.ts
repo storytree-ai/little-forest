@@ -14,20 +14,16 @@ const SCREENS: ReadonlyArray<readonly [number, number]> = [
 // TAP_SLOP_PX is about 10 mm on her tablet.
 const MM = TAP_SLOP_PX / 10;
 
-test("the weather is two picture buttons, rain and sun, at least 2 cm, flush into the top-left corner", () => {
-  assert.deepEqual(WEATHERS, ["rain", "sun"]);
+test("the weather is one picture button, rain (the sun is the default, no power of hers), at least 2 cm, flush into the top-left corner", () => {
+  assert.deepEqual(WEATHERS, ["rain"]);
   assert.deepEqual(CONTROLS, [...WEATHERS, ...ACTIONS]);
   for (const [width, height] of SCREENS) {
     const tray = createTray();
     const buttons = tray.layout(width, height).filter((b) => !isAction(b.control));
     assert.deepEqual(buttons.map((b) => b.control), WEATHERS);
-    for (const button of buttons) {
-      assert.ok(button.width >= 20 * MM && button.height >= 20 * MM, `${button.control} is at least 2 cm (${button.width} x ${button.height} px)`);
-      assert.equal(button.y, 0, `${button.control} runs flush to the top edge of ${width}x${height}`);
-      assert.ok(button.x + button.width < width / 2, "in the left half");
-    }
-    assert.equal(buttons[0]!.x, 0, "the first runs flush into the corner");
-    for (let k = 1; k < buttons.length; k += 1) assert.equal(buttons[k]!.x, buttons[k - 1]!.x + buttons[k - 1]!.width, "no gaps between buttons");
+    const [rain] = buttons;
+    assert.ok(rain!.width >= 20 * MM && rain!.height >= 20 * MM, `at least 2 cm (${rain!.width} x ${rain!.height} px)`);
+    assert.deepEqual([rain!.x, rain!.y], [0, 0], `flush into the corner of ${width}x${height}`);
   }
 });
 
@@ -65,23 +61,23 @@ test("a tap on an action's button chooses it; a near miss into the right-hand gu
   assert.equal(tray.hit(middle(raise).x, raise!.y + raise!.height + 20 * MM), undefined);
 });
 
-test("a tap on a control chooses its weather; a near miss into the corner's gutters or just beside it still hits", () => {
+test("a tap on the rain control chooses rain; a near miss into the corner's gutters or just beside it still hits", () => {
   const tray = createTray();
-  const [rain, sun] = tray.layout(1280, 800);
-  const middle = (b: typeof rain) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 });
-  assert.equal(tray.hit(middle(rain).x, middle(rain).y), "rain");
-  assert.equal(tray.hit(middle(sun).x, middle(sun).y), "sun");
+  const rain = tray.layout(1280, 800)[0]!;
+  const middle = { x: rain.x + rain.width / 2, y: rain.y + rain.height / 2 };
+  assert.equal(tray.hit(middle.x, middle.y), "rain");
   assert.equal(tray.hit(0, 0), "rain", "the very corner");
-  assert.equal(tray.hit(middle(sun).x, 0), "sun", "the gutter at the top edge");
-  assert.equal(tray.hit(sun!.x + sun!.width + 3 * MM, middle(sun).y), "sun", "a few millimetres beside it");
-  assert.equal(tray.hit(middle(rain).x, rain!.height + 3 * MM), "rain", "a few millimetres below it");
-  assert.equal(tray.hit(middle(rain).x, rain!.height + 20 * MM), undefined, "well off the controls is the forest");
+  assert.equal(tray.hit(middle.x, 0), "rain", "the gutter at the top edge");
+  assert.equal(tray.hit(rain.x + rain.width + 3 * MM, middle.y), "rain", "a few millimetres beside it");
+  assert.equal(tray.hit(middle.x, rain.height + 3 * MM), "rain", "a few millimetres below it");
+  assert.equal(tray.hit(rain.x + rain.width * 1.5, middle.y), undefined, "where the sun's button was is the forest");
+  assert.equal(tray.hit(middle.x, rain.height + 20 * MM), undefined, "well off the control is the forest");
   assert.equal(tray.hit(640, 400), undefined);
 });
 
 test("a tap on a control is the control's and does nothing else; a tap anywhere else is the forest's", () => {
   const tray = createTray();
-  const [rain, sun] = tray.layout(1280, 800);
+  const rain = tray.layout(1280, 800)[0]!;
   const chosen: [Control, number][] = [];
   const planted: [number, number][] = [];
   const tap = trayFirst(
@@ -90,12 +86,10 @@ test("a tap on a control is the control's and does nothing else; a tap anywhere 
     (x, y) => planted.push([x, y]),
   );
   tap(400, 300, 0);
-  tap(rain!.x + 40, rain!.y + 40, 1000);
+  tap(rain.x + 40, rain.y + 40, 1000);
   assert.deepEqual(planted, [[400, 300]], "the control tap planted nothing");
   assert.deepEqual(chosen, [["rain", 1000]]);
   tap(500, 300, 2000);
-  tap(sun!.x + 40, sun!.y + 40, 3000);
   tap(600, 300, 60_000);
-  assert.deepEqual(planted, [[400, 300], [500, 300], [600, 300]], "with rain or sun chosen, or long after, a tap is still the forest's");
-  assert.deepEqual(chosen.map(([weather]) => weather), ["rain", "sun"]);
+  assert.deepEqual(planted, [[400, 300], [500, 300], [600, 300]], "with rain chosen, or long after, a tap is still the forest's");
 });

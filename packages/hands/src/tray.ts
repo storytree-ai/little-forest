@@ -1,16 +1,16 @@
 import { TAP_SLOP_PX } from "./taps.ts";
 
-// The controls, picture buttons along the screen's edges (never the bottom, where her wrists rest). The weather, rain
-// and sun, sits side by side flush into the top-left corner: a tap on either brings that weather to the whole forest
-// (ADR-0032 D2). Her actions, walk, green, dig and raise, stand one above the next flush against the right-hand edge,
+// The controls, picture buttons along the screen's edges (never the bottom, where her wrists rest). The weather is
+// one button, rain, flush into the top-left corner: a tap on it brings rain to the whole forest (ADR-0032 D2); it is
+// sunny whenever it is not raining, with no button for that (ADR-0041 D4). Her actions, walk, green, dig and raise, stand one above the next flush against the right-hand edge,
 // about halfway down it (ADR-0038 D2): a tap on one chooses what her taps on the forest have the spirit do, and it
 // stays chosen until she picks another, so she can tap again and again. Walk is chosen at the start. There is no
 // flowers action: flowers open by themselves where her green grows lush (ADR-0039). Buttons run to the very edges, so a
 // near miss into the gutter still hits (children miss targets set in from the edge twice as often, nearly all into the
 // gutter: Anthony et al.). Nothing on them is ever read: they are all pictures, drawn by look-and-sound.
 
-export type Choice = "rain" | "sun";
-export const WEATHERS: readonly Choice[] = ["rain", "sun"];
+export type Choice = "rain";
+export const WEATHERS: readonly Choice[] = ["rain"];
 export type Action = "walk" | "green" | "dig" | "raise";
 export const ACTIONS: readonly Action[] = ["walk", "green", "dig", "raise"];
 export type Control = Choice | Action;

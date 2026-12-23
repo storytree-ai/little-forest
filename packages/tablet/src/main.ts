@@ -131,7 +131,7 @@ const thumps = createCues(HUNGRY_RABBIT);
 const rustles = createRustles();
 let heardTick = -1;
 
-// Her hands: a tap, read forgivingly, on the weather controls in the top-left corner brings rain or sun to the whole
+// Her hands: a tap, read forgivingly, on the weather control in the top-left corner brings rain to the whole
 // forest; a tap on an action down the right-hand edge (walk, green, dig, raise) chooses what her taps on the forest
 // do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
 // nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
@@ -179,7 +179,7 @@ const reader = createTapReader(
       (chosen) => {
         // An action chooses what her taps on the forest do; it brings no weather.
         if (isAction(chosen)) return play.choose(chosen);
-        // Rain is heard for as long as it falls (the sound follows the meadow's weather); the sun makes no sound.
+        // Rain is heard for as long as it falls (the sound follows the meadow's weather).
         meadow.startWeather(chosen);
       },
       (x, y) => {
