@@ -102,8 +102,8 @@ cell shows the ground changed, and the spirit stands at the last tap.
 `node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
 tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit
 there and planting, greening and digging nothing; with green chosen, a tap on dirt held at frames of her greening
-dance, then the ground green and nothing planted; with flowers chosen, a tap
-on her green and the sprout, and another tap planting again; and with dig chosen, a tap on dirt digging a small hole.
+dance, then the ground green and nothing planted, a flower opening there by itself later, and another tap greening
+again; and with dig chosen, a tap on dirt lowering the land there.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
 1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
