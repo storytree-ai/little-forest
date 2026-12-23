@@ -30,8 +30,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   noise never reads as wobble. A meadow bare and empty of animals for 20 s has collapsed, and starts over fresh.
 - `packages/look-and-sound`: how it looks and sounds, in the look of Mick's two pictures of storytree 0.2's pine-kit
   forest (ADR-0030, ADR-0031, ADR-0033), her patch a section of a wider forest (ADR-0032 D1): the meadow stage under
-  its fixed camera, 22 cells across, on land of the art factory's painted ground that runs on past every edge of the
-  screen (`island.ts`), lit by one low sun that casts long, soft shadows;
+  its camera, 22 cells across, its angle and size fixed, which follows her over a map many screens wide (`follow.ts`,
+  ADR-0040 D5; the forest is made from its seed as she comes to it, and lives only round where she is), on land of
+  the art factory's painted ground that runs on past every edge of the screen (`island.ts`), lit by one low sun that
+  casts long, soft shadows;
   the bought kit's pines, boulders, stone heaps, logs, ferns and bushes flattened to pictures and drawn on cards that
   take the game's light, sort against live things by their depth maps and cast their shadows from their own proxy
   shapes (`flattened.ts`), in pine groves on every side of the glade running on past the screen's edges and scattered
@@ -110,6 +112,11 @@ spirit sent to one side of the screen dances for rain, and the rain is seen fall
 the clear sky's picture and in the cells it wets; one dance floods nothing, and fills a dip she lowered; and each of the
 four dances is held and stepped through, a strip of pictures each, the land moving and the ground greening as it dances.
 Run it with `/usr/bin/google-chrome rain` and `... dances` after the folder to run its halves side by side.
+
+`node packages/tablet/seen-walk.ts docs/seen/walk` walks her several screens off one way by tapping, back, and off the
+other way, and checks the land reaches every edge of each picture, on the way and at rest; that a tap held while the view
+moves lands on what was under her finger as she touched; and that what she dug and greened is there when she comes back.
+The other checks here open the one-screen meadow (`?map=48`), whose view never moves.
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
