@@ -121,18 +121,18 @@ export function landAt(height: ArrayLike<number>, size: number, x: number, y: nu
   return spline(row(j - 1), row(j), row(j + 1), row(j + 2), ty);
 }
 
-// Her lower at (x, y): her cell a step lower and the cells round it less, then the land round it settles. Never in the
-// stream's bed; whether it moved.
-export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>): boolean {
-  return sculpt(height, natural, size, x, y, -1, bed);
+// Her lower at (x, y): her cell a step lower and the cells round it less, then the land round it settles; or a share of
+// that, for one beat of her dance. Never in the stream's bed; whether it moved.
+export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1): boolean {
+  return sculpt(height, natural, size, x, y, -share, bed);
 }
 
-// Her raise at (x, y): her cell a step higher and the cells round it less, then the land round it settles.
-export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>): boolean {
-  return sculpt(height, natural, size, x, y, 1, bed);
+// Her raise at (x, y): the same, higher.
+export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1): boolean {
+  return sculpt(height, natural, size, x, y, share, bed);
 }
 
-function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, way: 1 | -1, bed?: ArrayLike<number>): boolean {
+function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, way: number, bed?: ArrayLike<number>): boolean {
   const [i, j] = [Math.floor(x), Math.floor(y)];
   if (i < 0 || j < 0 || i >= size || j >= size || bed?.[j * size + i] === 1) return false;
   const [cx, cy] = [i + 0.5, j + 0.5];

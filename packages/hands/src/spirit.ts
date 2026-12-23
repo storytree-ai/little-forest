@@ -1,33 +1,43 @@
 // The forest spirit, a little shadow-girl: she never steers it. It runs along the ground, easing in and out, to where
-// she tapped and acts there on arrival (its run cycle is drawn by look-and-sound's forest-spirit); sent to plant, it
-// first plays its planting gesture there (ADR-0032 D3), and the seed goes in as it ends. A tap while it travels or
-// plants turns it from where it is toward the new spot, and only the newest tap acts, so mashing never queues a crowd
-// of actions. In meadow cells, in seconds of real time (it moves
-// every frame, between the meadow's ticks).
+// she tapped and acts there on arrival (its run cycle is drawn by look-and-sound's forest-spirit); sent to use a power,
+// it dances that power's dance there (ADR-0040 D2), and the power works as it dances, on its beats. A tap while it
+// travels or dances turns it from where it is toward the new spot, and only the newest tap acts, so mashing never queues
+// a crowd of actions. In meadow cells, in seconds of real time (it moves every frame, between the meadow's ticks).
 
 // A trip takes a moment plus a little more the further it goes, never long.
 const TRIP_BASE = 0.5;
 const TRIP_PER_CELL = 0.12;
 const TRIP_LONGEST = 1.8;
-// How long its planting gesture takes, in seconds: a moment she sees, never a wait.
-export const PLANT_SECONDS = 1.2;
+// Each of her powers, and the dance it is: greening, lowering, raising and rain.
+export type Dance = "green" | "dig" | "raise" | "rain";
+// How long a dance takes, in seconds, and how many beats it has: long enough to read as a dance, never a wait. Beat k
+// falls halfway through its share of the dance, as its stamp, leap, turn or sway comes to its height.
+export const DANCE_SECONDS = 2;
+export const BEATS = 4;
+
+// A dance to do on arrival, and what it does on each beat (0 to BEATS - 1).
+export interface Dancing {
+  readonly dance: Dance;
+  beat?(k: number): void;
+}
 
 export interface Spirit {
   readonly x: number;
   readonly y: number;
   readonly travelling: boolean;
-  // How far through its planting gesture it is, 0 to 1, or -1 when it is not planting.
-  readonly planting: number;
-  // Runs to (x, y), plays a gesture there this many seconds long (none by default), and calls arrive as it ends,
-  // dropping whatever it was on its way to do.
-  goTo(x: number, y: number, arrive: () => void, gesture?: number): void;
+  // The dance it is dancing, undefined when it is not; and how far through it is, 0 to 1, or -1.
+  readonly dance: Dance | undefined;
+  readonly dancing: number;
+  // Runs to (x, y), dances there if told a dance, and calls arrive as it has done, dropping whatever it was on its way
+  // to do or dancing. Where it stands already, it dances at once.
+  goTo(x: number, y: number, arrive: () => void, dancing?: Dancing): void;
   step(seconds: number): void;
 }
 
 export function createSpirit(x: number, y: number): Spirit {
   const at = { x, y };
-  let trip: { fromX: number; fromY: number; toX: number; toY: number; seconds: number; done: number; arrive: () => void; gesture: number } | undefined;
-  let gesture: { seconds: number; done: number; arrive: () => void } | undefined;
+  let trip: { fromX: number; fromY: number; toX: number; toY: number; seconds: number; done: number; arrive: () => void; dancing: Dancing | undefined } | undefined;
+  let dance: { dancing: Dancing; done: number; beats: number; arrive: () => void } | undefined;
 
   return {
     get x() {
@@ -39,12 +49,20 @@ export function createSpirit(x: number, y: number): Spirit {
     get travelling() {
       return trip !== undefined;
     },
-    get planting() {
-      return gesture === undefined ? -1 : gesture.done;
+    get dance() {
+      return dance?.dancing.dance;
     },
-    goTo(toX, toY, arrive, seconds = 0) {
-      gesture = undefined;
+    get dancing() {
+      return dance === undefined ? -1 : dance.done;
+    },
+    goTo(toX, toY, arrive, dancing) {
+      dance = undefined;
       const distance = Math.hypot(toX - at.x, toY - at.y);
+      if (distance === 0 && dancing !== undefined) {
+        trip = undefined;
+        dance = { dancing, done: 0, beats: 0, arrive };
+        return;
+      }
       trip = {
         fromX: at.x,
         fromY: at.y,
@@ -53,16 +71,20 @@ export function createSpirit(x: number, y: number): Spirit {
         seconds: Math.min(TRIP_LONGEST, TRIP_BASE + TRIP_PER_CELL * distance),
         done: 0,
         arrive,
-        gesture: seconds,
+        dancing,
       };
     },
     step(seconds) {
-      if (gesture !== undefined) {
-        gesture.done = Math.min(1, gesture.done + seconds / gesture.seconds);
-        if (gesture.done < 1) return;
-        const { arrive } = gesture;
-        gesture = undefined;
-        return arrive();
+      if (dance !== undefined) {
+        const now = dance;
+        now.done = Math.min(1, now.done + seconds / DANCE_SECONDS);
+        while (now.beats < BEATS && now.done >= (now.beats + 0.5) / BEATS) {
+          now.beats += 1;
+          now.dancing.beat?.(now.beats - 1);
+        }
+        if (now.done < 1) return;
+        dance = undefined;
+        return now.arrive();
       }
       if (trip === undefined) return;
       trip.done = Math.min(1, trip.done + seconds / trip.seconds);
@@ -70,12 +92,12 @@ export function createSpirit(x: number, y: number): Spirit {
       at.x = trip.fromX + (trip.toX - trip.fromX) * eased;
       at.y = trip.fromY + (trip.toY - trip.fromY) * eased;
       if (trip.done < 1) return;
-      const { toX, toY, arrive } = trip;
+      const { toX, toY, arrive, dancing } = trip;
       at.x = toX;
       at.y = toY;
-      if (trip.gesture > 0) gesture = { seconds: trip.gesture, done: 0, arrive };
       trip = undefined;
-      if (gesture === undefined) arrive();
+      if (dancing !== undefined) dance = { dancing, done: 0, beats: 0, arrive };
+      else arrive();
     },
   };
 }

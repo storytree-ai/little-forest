@@ -60,13 +60,13 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that runs to the tap and does there what she has chosen, or makes what she
   planted wiggle. A picture-only rain control sits flush into the top-left corner (a button about
-  2.5 cm); a tap on it brings a spell of rain to the whole forest, and it is sunny whenever it is not raining. Her actions, walk, plant and water, are a
-  column of pictures flush against the right-hand edge (ADR-0038 D2): a tap on one chooses what her taps on the forest
-  do, and it stays chosen until she picks another. Walk is chosen at the start, so a tap with nothing chosen only moves
-  the spirit there. With plant chosen, the spirit kneels, digs a little with her hands, pats the seed in and greens the
-  ground there. With water chosen (no drag): away from any water, the tap makes a pond; within seven cells of water she
-  made, a river runs from that water to her tap, so a pond is one tap, a river a pond and a tap beside it, and each
-  tap further on runs the river on. No tap ever removes or
+  2.5 cm). Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the rain control has it
+  sway for rain where it stands, and a spell of rain falls near there, on a bit of the map; it is sunny wherever it is
+  not raining. Her actions, walk, green, dig and raise, are a column of pictures flush against the right-hand edge
+  (ADR-0038 D2): a tap on one chooses what her taps on the forest do, and it stays chosen until she picks another. Walk
+  is chosen at the start, so a tap with nothing chosen only moves the spirit there. With green chosen it twirls and the
+  ground there greens; with dig it stamps and the land round it goes down as it dances, a wide, soft patch that water
+  runs into; with raise it leaps and the land rises. No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
@@ -96,8 +96,8 @@ cell shows the ground changed, and the spirit stands at the last tap.
 
 `node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
 tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit
-there and planting, greening and digging nothing; with green chosen, a tap on dirt held at each frame of her planting
-gesture (kneeling, digging, scooping, patting), then the ground green and nothing planted; with flowers chosen, a tap
+there and planting, greening and digging nothing; with green chosen, a tap on dirt held at frames of her greening
+dance, then the ground green and nothing planted; with flowers chosen, a tap
 on her green and the sprout, and another tap planting again; and with dig chosen, a tap on dirt digging a small hole.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
@@ -105,11 +105,11 @@ on her green and the sprout, and another tap planting again; and with dig chosen
 ground checks below read each cell's green between the same frame painted all lush and all bare (`ground-seen.ts`,
 through the game's `paintAll`), since the painted ground wears no one exact colour.
 
-`node packages/tablet/seen-weather.ts docs/seen/weather` taps the rain control in the top-left corner on the same
-fixed meadow: the rain, and the sun coming out after it, each shown over every quarter of the screen against the clear
-sky's picture, the rain read in the water of every corner of the forest in sight; one spell leaves only small pools; a
-tap on the forest under rain still greens and the control never does; and rain kept up floods the land only after many
-spells, the flood drawing back in a minute and clearing to pools in five with nothing done.
+`node packages/tablet/seen-dances.ts docs/seen/dances` shows her dances and her rain on the same fixed meadow: the
+spirit sent to one side of the screen dances for rain, and the rain is seen falling round it and nowhere else, against
+the clear sky's picture and in the cells it wets; one dance floods nothing, and fills a dip she lowered; and each of the
+four dances is held and stepped through, a strip of pictures each, the land moving and the ground greening as it dances.
+Run it with `/usr/bin/google-chrome rain` and `... dances` after the folder to run its halves side by side.
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
@@ -153,8 +153,8 @@ end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated 
 CPU throttled 4x and 6x), recorded. She taps eight times and the spirit floats to each and plants; stray taps rain on
 what she planted; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
 headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun weakens and
-a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then rain over
-the whole forest from the weather control, kept up until it is soaked and left to dry, the live game hidden and shown against its tick counter, and the target and headroom
+a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then her
+rain dance, raining near her, kept up until it is soaked and left to dry, the live game hidden and shown against its tick counter, and the target and headroom
 crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
 
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the

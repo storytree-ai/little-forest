@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createCues, createRustles, createSoundscape, heardAnimals, heardStream, listenForUnlock, SOUNDS, STREAM_HEARD, type AudioLike } from "./sound.ts";
+import { SHOWER_REACH } from "@little-forest/meadow/meadow";
+
+import { createCues, createRustles, createSoundscape, heardAnimals, heardRain, heardStream, listenForUnlock, SOUNDS, STREAM_HEARD, type AudioLike } from "./sound.ts";
 
 // A Web Audio context the test can see into: every node it made, each param's last target, and its state.
 interface FakeParam {
@@ -85,7 +87,7 @@ test("3.1 no audio context is made or resumed before her first tap is released",
     made.push(context);
     return context;
   }, fetchNothing);
-  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, stream: { gain: 1, pan: 0 }, raining: true });
+  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, stream: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } });
   sound.rustle(0);
   sound.water(0);
   sound.hidden(true);
@@ -134,7 +136,7 @@ test("2.2 a tap released while hidden does not start the sound; it waits for the
   assert.equal(context.state, "running");
 });
 
-const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, stream: { gain: 0, pan: 0 }, raining: false };
+const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, stream: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
 
 test("a quiet forest: a fresh game is silent, with no bed of wind, birds or insects, nor any music", async () => {
   for (const part of ["wind", "birds", "insects", "sun", "chime"]) assert.ok(!(part in SOUNDS), `no ${part}`);
@@ -156,7 +158,7 @@ test("a quiet forest: each looped voice is heard only while what makes it is the
   sound.hear({ ...quiet, bees: { gain: 0.6, pan: 0.2 } });
   assert.ok(layers.get("bees")!.gain.value > 0, "bees in view hum");
   assert.ok(layers.get("bees")!.gain.value <= 0.3, "softly");
-  sound.hear({ ...quiet, raining: true });
+  sound.hear({ ...quiet, rain: { gain: 1, pan: 0 } });
   assert.equal(layers.get("bees")!.gain.value, 0, "the bees gone, their hum goes");
   assert.ok(layers.get("rain")!.gain.value > 0, "rain is heard while it rains");
   sound.hear(quiet);
@@ -287,4 +289,17 @@ test("the stream's trickle is a quiet looped voice: silent until the stream is h
   assert.ok(trickle.gain.value <= 0.2, `quietly (${trickle.gain.value})`);
   sound.hear(quiet);
   assert.equal(trickle.gain.value, 0, "and falls silent when it goes from view");
+});
+
+test("ADR-0040 D2 rain is heard from where it falls: fullest under it, softer from further off, silent when it stops", () => {
+  const view = (x: number) => ({ x: (x - 24) / 11, y: 0 });
+  const shower = { x: 30, y: 24 };
+  const under = heardRain(shower, view, 30, 24);
+  assert.equal(under.gain, 1);
+  assert.ok(under.pan > 0, "from its side of the screen");
+  assert.equal(heardRain(shower, view, 30 + SHOWER_REACH - 0.1, 24).gain, 1, "anywhere under it");
+  const beyond = heardRain(shower, view, 20, 24).gain;
+  const far = heardRain(shower, view, 5, 24).gain;
+  assert.ok(beyond < 1 && far < beyond && far > 0, `softer further off (${beyond.toFixed(2)}, ${far.toFixed(2)})`);
+  assert.deepEqual(heardRain(undefined, view, 30, 24), { gain: 0, pan: 0 });
 });

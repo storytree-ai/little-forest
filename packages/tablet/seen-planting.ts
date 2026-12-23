@@ -1,7 +1,7 @@
 // Plants growing as seen (ADR-0032 D3): builds the game, opens it at 1280x800 on a fixed seed with the meadow held
 // still, and plays it through Chrome's touch input. No tap plants anything any more (ADR-0038, ADR-0039): flowers open
 // by themselves where her green grows lush, and shrubs and trees come up there too. So with green chosen it taps free,
-// comfortable ground near the middle of the screen and shoots the spirit running there, kneeling at its gesture, and
+// comfortable ground near the middle of the screen and shoots the spirit running there, dancing its gesture, and
 // the ground greened; then sows a flower, a shrub and a sapling beside it through the game's own state
 // (g.meadow.plant(x, y, kind)). Then it moves the meadow on, a few seconds at a time (window.littleForest.advance), and
 // shoots each of the three close up from its first sprout to full size, set in a strip, and the three together, full
@@ -109,7 +109,7 @@ check(free.length > 0, `free, comfortable ground near the middle of the screen (
 const chosen: [number, number][] = [];
 for (const spot of free) if (chosen.every(([x, y]) => Math.hypot(x - spot[0], y - spot[1]) >= 3)) chosen.push(spot);
 
-// Her tap, a few cells from where the spirit stands at the meadow's middle: shoot it on its way, then kneeling at its
+// Her tap, a few cells from where the spirit stands at the meadow's middle: shoot it on its way, then dancing its
 // gesture, then the ground greened.
 const first = chosen.findIndex(([x, y]) => Math.hypot(x - MEADOW_SIZE / 2, y - MEADOW_SIZE / 2) > 4);
 chosen.unshift(...chosen.splice(first, 1));
@@ -126,7 +126,7 @@ await page.screenshot({ path: path.join(out, "planting-1-running.png") });
 await page.waitForFunction(
   () => {
     const g = (window as unknown as { littleForest: Game }).littleForest;
-    if (g.spirit.planting < 0.4) return false;
+    if (g.spirit.dancing < 0.2) return false;
     g.freeze(true);
     return true;
   },
@@ -134,12 +134,12 @@ await page.waitForFunction(
   { timeout: 5000 },
 );
 await page.waitForTimeout(300);
-check((await game<number>("g.meadow.greened")) === 0, `the spirit kneels at its gesture (${(await game<number>("g.spirit.planting")).toFixed(2)} through), and the ground is not greened yet`);
-await page.screenshot({ path: path.join(out, "planting-2-kneeling.png") });
-await page.screenshot({ path: path.join(out, "planting-2-kneeling-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
+check((await game<number>("g.meadow.greened")) === 0, `the spirit dances its greening dance (${(await game<number>("g.spirit.dancing")).toFixed(2)} through), and the ground is not greened yet`);
+await page.screenshot({ path: path.join(out, "planting-2-dancing.png") });
+await page.screenshot({ path: path.join(out, "planting-2-dancing-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
 await game("g.freeze(false)");
 await page.waitForFunction(() => (window as unknown as { littleForest: Game }).littleForest.meadow.greened === 1, null, { timeout: 5000 });
-check((await game<number>("g.spirit.planting")) === -1 && (await game<number>("g.meadow.flowerCount")) === 0, "the gesture over, the ground is greened, and nothing is planted");
+check((await game<number>("g.spirit.dancing")) === -1 && (await game<number>("g.meadow.flowerCount")) === 0, "the gesture over, the ground is greened, and nothing is planted");
 await page.waitForTimeout(300);
 await page.screenshot({ path: path.join(out, "planting-3-sprout.png") });
 await page.screenshot({ path: path.join(out, "planting-3-sprout-close.png"), clip: box(fx, fy, 360, 240, 0.4) });

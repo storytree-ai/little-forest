@@ -144,8 +144,8 @@ function player(profile: Profile, page: Page, cdp: CDPSession, prefix: string) {
     await page.waitForTimeout(settle);
     if (!wait) return;
     await page.waitForFunction(() => {
-      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
-      return !spirit.travelling && spirit.planting < 0;
+      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; dancing: number } } }).littleForest;
+      return !spirit.travelling && spirit.dancing < 0;
     }, null, { timeout: 30_000 });
   }
   // Moves the forest on, tick by tick, until a condition holds (or the ticks run out); the ticks it ran.

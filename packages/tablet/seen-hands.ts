@@ -52,8 +52,8 @@ async function touches(type: "touchStart" | "touchMove" | "touchEnd", points: (P
 // The spirit has done what she sent it to: it is neither running nor in its gesture.
 const idle = () =>
   page.waitForFunction(() => {
-    const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
-    return !spirit.travelling && spirit.planting < 0;
+    const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; dancing: number } } }).littleForest;
+    return !spirit.travelling && spirit.dancing < 0;
   }, null, { timeout: 30_000 });
 // A finger down at a point, held, wandering to another, lifted; then a moment, and, unless another touch follows at
 // once, time for the spirit to run there and green. Its run and gesture take up to three seconds (spirit.ts), and it

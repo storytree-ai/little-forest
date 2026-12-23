@@ -69,7 +69,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
 };
 const onScreen = (p: Point) => p.x > 30 && p.y > 30 && p.x < WIDTH - 30 && p.y < HEIGHT - 30;
 // Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks. Rain,
-// top left, rains over the whole forest.
+// top left, has her dance for rain near where she is.
 const tray = createTray().layout(WIDTH, HEIGHT);
 const middleOf = (control: string): Point => {
   const button = tray.find((each) => each.control === control)!;

@@ -158,7 +158,7 @@ test("open water grows no grass, never puddles or cracks, and starting over leve
   const cell = cellOf(meadow, 10.5, 10.5);
   const height = meadow.height[cell];
   waterHole(meadow, 10.5, 10.5);
-  for (let t = 0; t < 4; t += 1) meadow.startWeather("rain"), run(meadow, 8 * TICK_HZ);
+  for (let t = 0; t < 4; t += 1) meadow.rainNear(10.5, 10.5), run(meadow, 8 * TICK_HZ);
   assert.equal(meadow.grass[cell], GRASS_FLOOR, "no grass grows in the water, so the rabbits graze round it");
   assert.equal(meadow.puddle[cell], 0);
   assert.equal(meadow.cracked[cell], 0);

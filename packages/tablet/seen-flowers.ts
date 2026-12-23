@@ -110,7 +110,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const tap = (at: Point) => press(page, touch, at);
   const settled = () => page.waitForFunction(() => {
     const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
-    return !spirit.travelling && spirit.planting < 0;
+    return !spirit.travelling && spirit.dancing < 0;
   }, null, { timeout: 20_000 });
   const advance = async (ticks: number) => {
     await page.evaluate((n) => (window as unknown as { littleForest: Game }).littleForest.advance(n), ticks);

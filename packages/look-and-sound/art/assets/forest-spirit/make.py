@@ -3,12 +3,13 @@
 # big round head with pigtails (a ponytail side on), a little A-line dress, thin arms and legs. Big white cartoon eyes, each with a dark
 # pupil and a shine, keep it a friendly child she finds at a glance. Nothing rises from the crown (ADR-0038 D1): her
 # pigtails and ponytail hang low beside and behind her round head, so its top reads as a girl's, never a horn.
-# Eight states: "stand", facing the camera (thin along X, its eyes on its +X face), a three-frame run seen side on
-# (thin along Y, its eyes on both flat sides at the front of its head): "run-a" striding, "run-b" passing, "run-c" in
-# flight; and four side-on planting frames (ADR-0038 D2), kneeling with her shins on the ground: "kneel" sitting up,
-# hands on her knees, "dig" bent over, her hands down in the soil in front of her, "scoop" drawing a handful back,
-# and "pat" with her hands lifted flat over the hole. The game shows one state at a time, turns the cut-out to face
-# the camera and plays the run as it goes, and the planting frames as she plants.
+# Nine states. Facing the camera (thin along X, its eyes on its +X face): "stand", and her dances' frames (ADR-0040 D2):
+# "twirl" with her arms out wide and one foot kicked out, for greening; "stamp" with one knee lifted and her fists down,
+# for lowering the land; "crouch" low, and "leap" with her arms flung up and her feet apart, for raising it; "sway" with
+# both arms curved up over to one side, for rain. And a three-frame run seen side on (thin along Y, its eyes on both flat
+# sides at the front of its head): "run-a" striding, "run-b" passing, "run-c" in flight. The game shows one state at a
+# time, turns the cut-out to face the camera, and plays the run as she goes and a dance's frames, turned about to mirror
+# them, as she dances.
 #   pnpm art make forest-spirit
 import math
 import os
@@ -83,25 +84,36 @@ class Figure:
         return (rw, ru, rv) if not self.side_on else (ru, rw, rv)
 
 
-def stand():
-    f = Figure("stand", side_on=False)
-    f.blob("head", (0, 0.565), (0.13, 0.122))
+def front(name, legs, arms, drop=0.0, hem=0.15):
+    """A pose facing the camera: her legs and arms through their joints, her body this much lower, her hem this wide."""
+    f = Figure(name, side_on=False)
+    f.blob("head", (0, 0.565 - drop), (0.13, 0.122))
     # A pigtail hanging each side of her head, below its widest, falling outward a little.
     for k in (1, -1):
-        f.blob(f"bunch{'lr'[k < 0]}", (k * 0.145, 0.475), (0.04, 0.08), -k * 15)
-    f.blob("neck", (0, 0.435), (0.03, 0.03))
-    f.blob("chest", (0, 0.375), (0.068, 0.07))
-    f.blob("skirt", (0, 0.295), (0.095, 0.07))
-    f.blob("hem", (0, 0.24), (0.15, 0.035))
-    for k in (1, -1):
-        s = "lr"[k < 0]
-        f.limb(f"leg{s}", [(k * 0.045, 0.24), (k * 0.05, 0.035)], LEG)
-        f.blob(f"foot{s}", (k * 0.062, 0.022), (0.038, 0.022))
-        f.limb(f"arm{s}", [(k * 0.07, 0.405), (k * 0.125, 0.33), (k * 0.135, 0.26)], ARM)
-        f.blob(f"hand{s}", (k * 0.137, 0.25), (0.026, 0.026))
-    f.eyes = [(k * 0.048, 0.575, 1.0) for k in (1, -1)]
-    f.cheeks = [(k * 0.085, 0.525) for k in (1, -1)]
+        f.blob(f"bunch{'lr'[k < 0]}", (k * 0.145, 0.475 - drop), (0.04, 0.08), -k * 15)
+    f.blob("neck", (0, 0.435 - drop), (0.03, 0.03))
+    f.blob("chest", (0, 0.375 - drop), (0.068, 0.07))
+    f.blob("skirt", (0, 0.295 - drop), (0.095, 0.07))
+    f.blob("hem", (0, 0.24 - drop), (hem, 0.035))
+    for k, joints in enumerate(legs):
+        f.limb(f"leg{k}", joints, LEG)
+        ankle = joints[-1]
+        f.blob(f"foot{k}", (ankle[0] + (0.012 if ankle[0] > 0 else -0.012), ankle[1] - 0.013), (0.038, 0.022))
+    for k, joints in enumerate(arms):
+        f.limb(f"arm{k}", joints, ARM)
+        f.blob(f"hand{k}", joints[-1], (0.026, 0.026))
+    f.eyes = [(k * 0.048, 0.575 - drop, 1.0) for k in (1, -1)]
+    f.cheeks = [(k * 0.085, 0.525 - drop) for k in (1, -1)]
     return f
+
+
+def both(*joints):
+    """A limb and its mirror image on her other side."""
+    return [[(k * u, v) for u, v in joints] for k in (1, -1)]
+
+
+def stand():
+    return front("stand", legs=both((0.045, 0.24), (0.05, 0.035)), arms=both((0.07, 0.405), (0.125, 0.33), (0.137, 0.25)))
 
 
 def runner(name, legs, arms, tail):
@@ -126,46 +138,7 @@ def runner(name, legs, arms, tail):
     return f
 
 
-def kneeler(name, bend, hands):
-    """A side-on kneeling pose: shins on the ground behind her, sitting back toward her heels, her upper body (the
-    run's, about its hip) bent forward this many degrees, her hands through their elbows to where they reach."""
-    f = Figure(name, side_on=True)
-    a = math.radians(bend)
-
-    def turn(u, v):
-        du, dv = u - HIP[0], v - HIP[1]
-        return (KNEEL_HIP[0] + du * math.cos(a) + dv * math.sin(a), KNEEL_HIP[1] - du * math.sin(a) + dv * math.cos(a))
-
-    head = turn(0.06, 0.56)
-    f.blob("head", head, (0.122, 0.122))
-    # Her ponytail hangs down from the back of her bowed head onto her shoulders, never up from it (ADR-0038 D1).
-    f.blob("tail", (head[0] - 0.1, head[1] - 0.05), (0.04, 0.08), 35)
-    f.blob("neck", turn(0.035, 0.43), (0.03, 0.03))
-    f.blob("chest", turn(0.025, 0.37), (0.06, 0.072), 12 + bend)
-    f.blob("skirt", turn(0.0, 0.295), (0.085, 0.07), 8 + bend)
-    # The dress's hem lies over her thighs.
-    f.blob("hem", (KNEEL_HIP[0] + 0.035, KNEEL_HIP[1] - 0.01), (0.12, 0.04), -60)
-    for k, dx in enumerate((0.0, -0.018)):
-        knee, ankle = (KNEE[0] + dx, KNEE[1]), (ANKLE[0] + dx, ANKLE[1])
-        f.limb(f"leg{k}", [KNEEL_HIP, knee, ankle], LEG)
-        # Her foot lies flat behind her, its toes pointing back.
-        f.blob(f"foot{k}", (ankle[0] - 0.025, ankle[1] - 0.008), (0.038, 0.02))
-    shoulder = turn(*SHOULDER)
-    for k, (dx, hand) in enumerate(zip((0.0, -0.02), hands)):
-        start = (shoulder[0] + dx, shoulder[1])
-        elbow = ((start[0] + hand[0]) / 2 - 0.015, (start[1] + hand[1]) / 2 - 0.015)
-        f.limb(f"arm{k}", [start, elbow, hand], ARM)
-        f.blob(f"hand{k}", hand, (0.026, 0.026))
-    f.eyes = [(*turn(0.125, 0.575), 1.0)]
-    f.cheeks = [turn(0.13, 0.52)]
-    return f
-
-
 HIP = (0.0, 0.25)
-# Kneeling: her hip sits back over her heels, her knees forward on the ground, her shins lying back from them.
-KNEEL_HIP = (-0.02, 0.13)
-KNEE = (0.07, 0.035)
-ANKLE = (-0.04, 0.03)
 SHOULDER = (0.035, 0.405)
 STATES = {
     # Striding: legs wide, the front heel down, the back foot leaving the ground; arms swung the other way.
@@ -189,16 +162,41 @@ STATES = {
         arms=[[SHOULDER, (0.095, 0.36), (0.16, 0.43)], [SHOULDER, (-0.04, 0.34), (-0.115, 0.285)]],
         tail=((-0.1, 0.525), -65),
     ),
-    # Planting: kneeling up, her hands on her knees; then bent over to dig with her hands in the soil in front of her,
-    # drawing a handful back; then patting the seed in, her hands lifted flat over the hole.
-    "kneel": kneeler("kneel", 8, [(0.09, 0.085), (0.075, 0.08)]),
-    "dig": kneeler("dig", 42, [(0.2, 0.03), (0.18, 0.03)]),
-    "scoop": kneeler("scoop", 30, [(0.12, 0.1), (0.1, 0.09)]),
-    "pat": kneeler("pat", 36, [(0.2, 0.11), (0.18, 0.1)]),
+    # Greening, her twirl: arms stretched out, her hem flying, one foot kicked out.
+    "twirl": front(
+        "twirl",
+        legs=[[(-0.03, 0.24), (-0.012, 0.035)], [(0.045, 0.24), (0.115, 0.165), (0.185, 0.11)]],
+        arms=both((0.07, 0.405), (0.165, 0.405), (0.255, 0.45)),
+        hem=0.18,
+    ),
+    # Lowering the land: one knee lifted high to stamp, her elbows out and her fists down.
+    "stamp": front(
+        "stamp",
+        legs=[[(-0.045, 0.24), (-0.055, 0.035)], [(0.045, 0.24), (0.165, 0.225), (0.16, 0.115)]],
+        arms=both((0.07, 0.405), (0.2, 0.37), (0.215, 0.28)),
+    ),
+    # Raising it: crouched low, her knees out and her hands by the ground, then leaping, her arms flung up.
+    "crouch": front(
+        "crouch",
+        legs=both((0.045, 0.13), (0.15, 0.125), (0.115, 0.035)),
+        arms=both((0.07, 0.285), (0.2, 0.22), (0.225, 0.115)),
+        drop=0.12,
+    ),
+    "leap": front(
+        "leap",
+        legs=both((0.045, 0.24), (0.1, 0.14), (0.15, 0.035)),
+        arms=both((0.07, 0.405), (0.215, 0.5), (0.255, 0.68)),
+    ),
+    # Rain: both arms curved up and over to one side, one round over her head, swaying like a tree in the wind.
+    "sway": front(
+        "sway",
+        legs=[[(0.045, 0.24), (0.03, 0.035)], [(-0.045, 0.24), (-0.1, 0.035)]],
+        arms=[[(0.07, 0.405), (0.185, 0.49), (0.215, 0.65)], [(-0.07, 0.405), (-0.215, 0.5), (-0.175, 0.69), (-0.01, 0.765)]],
+    ),
 }
 
 standing = stand()
-# Every state at the standing figure's rate, so the run frames read at true relative size.
+# Every state at the standing figure's rate, so every frame reads at true relative size.
 rate = SIZE["cells"] / standing.top()
 models = {"stand": standing.model(SIZE["cells"])}
 for name, figure in STATES.items():

@@ -1,7 +1,7 @@
 // The water over the land (ADR-0039; research_d7bf9e6fe83a (c)): "virtual pipes" shallow water (O'Brien and Hodgins
 // 1995; Mei, Decaudin and Hu 2007, "Fast Hydraulic Erosion Simulation and Visualization on GPU"), the model Timberborn's
 // water is built on, written from the paper, on the meadow's own cells, on the CPU. Each cell holds a depth of water and
-// a flow out to each of its four neighbours. Each step rain adds to every cell; each flow grows by gravity times the
+// a flow out to each of its four neighbours. Each step rain adds to every cell it falls on; each flow grows by gravity times the
 // difference in water surface (ground and water) to that neighbour, damped a little and never below nothing; the flows
 // out of a cell are scaled down where they would take more than it holds; each cell's depth changes by what flows in
 // less what flows out; and drying takes a little off the top, and more off deep water where it sinks away. So water is kept, runs downhill, settles level in the
@@ -28,8 +28,9 @@ export interface Flow {
   // How deep the water stands on each cell, in cells.
   readonly depth: Float32Array;
   // One step over land of these heights: rain falling at `rain` cells of depth a second on every cell, and drying
-  // taking `drying` cells of depth a second off each, and deep water sinking away besides if told how.
-  step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void;
+  // taking `drying` cells of depth a second off each, and deep water sinking away besides if told how. Told how much of
+  // the rain falls on each cell, 0 to 1, each cell has that share of the rain and the rest of the drying and sinking.
+  step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void;
   // Holds these cells' water at this surface or over it from now on, carrying away up to `carries` cells of depth a
   // second from each (all of it, by default).
   hold(held: Uint8Array, surface: number, carries?: number): void;
@@ -45,12 +46,12 @@ export function createFlow(size: number): Flow {
   let surface = 0;
   let carries = Infinity;
 
-  function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void {
+  function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking, falling?: Float32Array): void {
     const pull = GRAVITY * FLOW_STEP;
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
-        const water = depth[cell]! + rain * FLOW_STEP;
+        const water = depth[cell]! + (falling === undefined ? rain : rain * falling[cell]!) * FLOW_STEP;
         depth[cell] = water;
         // A dry cell sends nothing anywhere.
         if (water === 0) {
@@ -83,13 +84,14 @@ export function createFlow(size: number): Flow {
       for (let x = 0; x < size; x += 1) {
         const cell = y * size + x;
         const inflow = (x > 0 ? right[cell - 1]! : 0) + (x < size - 1 ? left[cell + 1]! : 0) + (y > 0 ? down[cell - size]! : 0) + (y < size - 1 ? up[cell + size]! : 0);
-        const next = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!) - dried;
+        const sunny = falling === undefined ? 1 : 1 - falling[cell]!;
+        const next = depth[cell]! + FLOW_STEP * (inflow - left[cell]! - right[cell]! - up[cell]! - down[cell]!) - dried * sunny;
         if (held?.[cell] === 1) {
           const least = Math.max(0, surface - height[cell]!);
           depth[cell] = Math.max(least, next - carries * FLOW_STEP);
           continue;
         }
-        depth[cell] = next < GONE ? 0 : next > over ? next - (next - over) * sunk : next;
+        depth[cell] = next < GONE ? 0 : next > over ? next - (next - over) * sunk * sunny : next;
       }
     }
   }

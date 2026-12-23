@@ -22,7 +22,7 @@ import { type CDPSession, chromium, type Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { PLANT_SECONDS } from "@little-forest/hands/spirit";
+import { DANCE_SECONDS } from "@little-forest/hands/spirit";
 import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { plantingPose } from "@little-forest/look-and-sound/forest-spirit";
@@ -136,8 +136,8 @@ async function session(profile: Profile): Promise<void> {
     if (!wait) return;
     // The spirit moves by the drawing's frames: wait until it has done what she sent it to.
     await page.waitForFunction(() => {
-      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
-      return !spirit.travelling && spirit.planting < 0;
+      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; dancing: number } } }).littleForest;
+      return !spirit.travelling && spirit.dancing < 0;
     }, null, { timeout: 30_000 });
   }
   // The rabbits, counted every tick the forest is moved on: the most at once, and the tick each new count first came.
@@ -196,15 +196,15 @@ async function session(profile: Profile): Promise<void> {
     if (k === 0) {
       // Held at the gesture's dig and pat, the drawing frozen and the spirit's clock stepped exactly.
       await page.waitForFunction(() => {
-        const g = (window as unknown as { littleForest: { spirit: { planting: number }; freeze(held: boolean): void } }).littleForest;
-        if (g.spirit.planting < 0) return false;
+        const g = (window as unknown as { littleForest: { spirit: { dancing: number }; freeze(held: boolean): void } }).littleForest;
+        if (g.spirit.dancing < 0) return false;
         g.freeze(true);
         return true;
       }, null, { timeout: 15_000 });
       for (const through of [0.19, 0.58]) {
-        await game("g.spirit.step(Math.max(0, a[0] - g.spirit.planting) * a[1]);", [through, PLANT_SECONDS]);
+        await game("g.spirit.step(Math.max(0, a[0] - g.spirit.dancing) * a[1]);", [through, DANCE_SECONDS]);
         await page.waitForTimeout(250);
-        const pose = plantingPose(await game<number>("return g.spirit.planting"));
+        const pose = plantingPose(await game<number>("return g.spirit.dancing"));
         check(pose !== undefined && (await game<number>("return g.meadow.flowerCount")) === 0, `greening plays her planting gesture (${pose}), not a squat`);
         if (through === 0.19) await shot("greening");
         await shot(`greening-${pose}-close`, await spiritOnScreen());
@@ -212,8 +212,8 @@ async function session(profile: Profile): Promise<void> {
       await game("g.freeze(false)");
     }
     await page.waitForFunction(() => {
-      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
-      return !spirit.travelling && spirit.planting < 0;
+      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; dancing: number } } }).littleForest;
+      return !spirit.travelling && spirit.dancing < 0;
     }, null, { timeout: 30_000 });
     await page.waitForTimeout(300);
   }

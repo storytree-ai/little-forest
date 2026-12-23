@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
+import { BEATS, createSpirit, DANCE_SECONDS } from "./spirit.ts";
 
 function fly(spirit: ReturnType<typeof createSpirit>, seconds: number, fps = 60): void {
   for (let frame = 0; frame < Math.round(seconds * fps); frame += 1) spirit.step(1 / fps);
@@ -40,42 +40,55 @@ test("2.2 a tap while the spirit travels retargets it from where it is, rather t
   assert.ok(Math.abs(spirit.x - 10) < 1e-9 && Math.abs(spirit.y - 18) < 1e-9);
 });
 
-test("ADR-0032 D3 sent to plant, the spirit plays its planting gesture where it lands, and only then the seed goes in", () => {
-  assert.ok(PLANT_SECONDS >= 0.5 && PLANT_SECONDS <= 1.2, `a moment she can see, never a wait (${PLANT_SECONDS} s)`);
+// Every power is a dance (ADR-0040 D2; Mick, voice.note_8e55628e823e: "we'll make everything like a dance").
+test("ADR-0040 D2 sent to use a power, the spirit dances its dance where it lands, a beat at a time, then has done", () => {
+  assert.ok(DANCE_SECONDS >= 1.5 && DANCE_SECONDS <= 2.4, `long enough to read as a dance, never a wait (${DANCE_SECONDS} s)`);
   const spirit = createSpirit(10, 10);
-  let planted = 0;
-  spirit.goTo(13, 12, () => (planted += 1), PLANT_SECONDS);
-  assert.equal(spirit.planting, -1, "it runs there first");
-  fly(spirit, 1.2);
-  assert.equal(spirit.travelling, false, "it has arrived");
+  const beats: number[] = [];
+  let done = 0;
+  spirit.goTo(13, 12, () => (done += 1), { dance: "raise", beat: (k) => beats.push(k) });
+  assert.equal(spirit.dance, undefined, "it runs there first");
+  assert.equal(spirit.dancing, -1);
+  while (spirit.travelling) spirit.step(1 / 60);
   assert.ok(Math.abs(spirit.x - 13) < 1e-9 && Math.abs(spirit.y - 12) < 1e-9);
+  assert.equal(spirit.dance, "raise");
+  assert.deepEqual(beats, [], "no beat before it has begun to dance");
   const progress: number[] = [];
-  while (spirit.planting >= 0) {
-    assert.equal(planted, 0, "no seed in while it is planting");
-    progress.push(spirit.planting);
+  while (spirit.dancing >= 0) {
+    assert.equal(done, 0);
+    progress.push(spirit.dancing);
     spirit.step(1 / 60);
+    if (beats.length === 2) assert.ok(spirit.dancing >= 1.5 / BEATS - 1e-9 && spirit.dancing <= 2.6 / BEATS, "each beat on its time");
   }
-  assert.ok(progress.length > 0 && progress.every((p, k) => p >= 0 && p <= 1 && (k === 0 || p > progress[k - 1]!)), "its gesture plays through, start to end");
-  assert.equal(planted, 1, "then the seed goes in, once");
-  fly(spirit, 1);
-  assert.equal(planted, 1);
+  assert.ok(progress.every((p, k) => p >= 0 && p <= 1 && (k === 0 || p > progress[k - 1]!)), "its dance plays through, start to end");
+  assert.deepEqual(beats, Array.from({ length: BEATS }, (_, k) => k), "every beat once, in turn");
+  assert.equal(done, 1, "and then it has done, once");
+  assert.equal(spirit.dance, undefined);
 
-  spirit.goTo(15, 12, () => (planted += 1));
+  spirit.goTo(15, 12, () => (done += 1));
   fly(spirit, 1.5);
-  assert.equal(spirit.planting, -1, "sent with no gesture, it acts as it lands");
-  assert.equal(planted, 2);
+  assert.equal(spirit.dancing, -1, "sent with no dance, it only runs there");
+  assert.equal(done, 2);
 });
 
-test("ADR-0032 D3 a tap during the planting gesture drops it: the spirit runs to the new spot, and only that tap acts", () => {
+test("ADR-0040 D2 a long frame skips no beat of the dance", () => {
+  const spirit = createSpirit(10, 10);
+  const beats: number[] = [];
+  spirit.goTo(10, 10, () => beats.push(-1), { dance: "dig", beat: (k) => beats.push(k) });
+  spirit.step(5);
+  spirit.step(5);
+  assert.deepEqual(beats, [...Array.from({ length: BEATS }, (_, k) => k), -1]);
+});
+
+test("2.2 a tap during a dance drops the rest of it: the spirit runs to the new spot, and only that tap acts from then on", () => {
   const spirit = createSpirit(10, 10);
   const acts: string[] = [];
-  spirit.goTo(11, 10, () => acts.push("first"), PLANT_SECONDS);
-  while (spirit.travelling) spirit.step(1 / 60);
-  spirit.step(1 / 60);
-  assert.ok(spirit.planting >= 0);
-  spirit.goTo(14, 10, () => acts.push("second"), PLANT_SECONDS);
-  assert.equal(spirit.planting, -1, "it leaves off planting");
+  spirit.goTo(11, 10, () => acts.push("first"), { dance: "green", beat: (k) => acts.push(`first ${k}`) });
+  while (spirit.dancing < 0.2) spirit.step(1 / 60);
+  assert.deepEqual(acts, ["first 0"]);
+  spirit.goTo(14, 10, () => acts.push("second"), { dance: "green" });
+  assert.equal(spirit.dancing, -1, "it leaves off dancing");
   assert.ok(spirit.travelling);
-  fly(spirit, 3);
-  assert.deepEqual(acts, ["second"]);
+  fly(spirit, 4);
+  assert.deepEqual(acts, ["first 0", "second"]);
 });

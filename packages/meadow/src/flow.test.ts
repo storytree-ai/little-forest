@@ -112,3 +112,20 @@ test("held cells carry away only so much a second: more than that rising in them
   for (let step = 0; step < seconds(600); step += 1) flow.step(height, 0, 0);
   assert.ok(Math.abs(flow.depth[8 * SIZE]! - 0.1) < 1e-3, "and with the rain over they fall back to their surface");
 });
+
+test("ADR-0040 D2 rain told where it falls adds water only there, and the sun dries only where it does not fall", () => {
+  const flow = createFlow(SIZE);
+  const height = new Float32Array(SIZE * SIZE);
+  // Falling on the left column fully, on the one beside it half.
+  const falling = new Float32Array(SIZE * SIZE);
+  for (let y = 0; y < SIZE; y += 1) [falling[y * SIZE], falling[y * SIZE + 1]] = [1, 0.5];
+  flow.step(height, 0.03, 0, undefined, falling);
+  const row = 8 * SIZE;
+  assert.ok(Math.abs(total(flow.depth) - SIZE * 1.5 * 0.03 * FLOW_STEP) < 2e-4, `only its own share of the rain (${total(flow.depth)})`);
+  assert.equal(flow.depth[row + 8], 0, "none far from it");
+  flow.clear();
+  flow.depth.fill(0.05);
+  flow.step(height, 0, 0.03, undefined, falling);
+  assert.ok(Math.abs(flow.depth[row]! - 0.05) < 1e-7, "no sun under the rain");
+  assert.ok(Math.abs(flow.depth[row + 8]! - (0.05 - 0.03 * FLOW_STEP)) < 1e-6, "sun beyond it");
+});

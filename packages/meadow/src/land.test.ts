@@ -18,9 +18,10 @@ function run(meadow: Meadow, ticks: number): void {
   for (let t = 0; t < ticks; t += 1) meadow.tick();
 }
 
-function rain(meadow: Meadow, spells: number): void {
+// She dances for rain this many times at (x, y), the middle of the land unless told.
+function rain(meadow: Meadow, spells: number, x = 24.5, y = 24.5): void {
   for (let spell = 0; spell < spells; spell += 1) {
-    meadow.startWeather("rain");
+    meadow.rainNear(x, y);
     run(meadow, SPELL_SECONDS * TICK_HZ);
   }
 }
@@ -32,6 +33,7 @@ function land(meadow: Meadow): number[] {
     (cell) => meadow.bed[cell] === 0 && Math.abs((cell % meadow.size) + 0.5 - half) <= DIRT_HALF && Math.abs(Math.floor(cell / meadow.size) + 0.5 - half) <= DIRT_HALF,
   );
 }
+const deep = (meadow: Meadow): number => land(meadow).filter((cell) => meadow.depth[cell]! > FLOODED).length;
 const wet = (meadow: Meadow): number => land(meadow).filter((cell) => meadow.open[cell] === 1).length;
 
 test("each new forest opens on its own natural heights, and starting over opens the next on others", () => {
@@ -87,14 +89,14 @@ test("the stream never dries, and keeps the ground beside it wet and green", () 
   assert.ok(meadow.ground[beside]! >= GREEN_GROUND, "and green");
 });
 
-test("rain runs downhill and pools in the low ground: one spell leaves most of the land dry and pools in its hollows", () => {
+test("rain runs downhill and pools in the low ground: two dances leave most of the land dry and make pools in the hollows near her", () => {
   for (const seed of [2, 6]) {
     const meadow = createMeadow({ seed });
     assert.equal(meadow.pools.length, 0, "a fresh forest has no pools");
-    rain(meadow, 1);
+    rain(meadow, 2);
     run(meadow, 20 * TICK_HZ);
     const cells = land(meadow);
-    assert.ok(wet(meadow) > 0, `seed ${seed}: one rain pools water`);
+    assert.ok(wet(meadow) > 0, `seed ${seed}: rain pools water`);
     assert.ok(wet(meadow) < cells.length * 0.2, `seed ${seed}: most of the land stays dry (${wet(meadow)} of ${cells.length} cells wet)`);
     for (const pool of meadow.pools) {
       const cell = Math.floor(pool.points[1]!) * meadow.size + Math.floor(pool.points[0]!);
@@ -109,22 +111,30 @@ test("rain runs downhill and pools in the low ground: one spell leaves most of t
 });
 
 // Mick (voice.note_2944851c59b1): "it flooded the area really, really quickly ... the sun didn't dry up the water".
-test("one rain never floods, nor a few: a flood takes many spells, and once the rain stops it visibly shrinks, then clears", () => {
-  const deep = (meadow: Meadow) => land(meadow).filter((cell) => meadow.depth[cell]! > FLOODED).length;
-  for (const seed of [2, 7]) {
+test("ADR-0040 one rain dance never floods, nor dancing on and on in one place: it only widens the pools by her", () => {
+  for (const seed of [1, 2, 3, 7]) {
     const meadow = createMeadow({ seed, growing: false, flowering: false });
     const cells = land(meadow).length;
     rain(meadow, 1);
-    assert.equal(deep(meadow), 0, `seed ${seed}: one spell floods nothing`);
-    assert.ok(wet(meadow) > 0 && wet(meadow) < cells * 0.1, `seed ${seed}: it makes small pools (${wet(meadow)} of ${cells} cells)`);
-    rain(meadow, 3);
-    assert.ok(wet(meadow) < cells * 0.25, `seed ${seed}: four spells still leave the land mostly dry (${wet(meadow)} of ${cells})`);
-    rain(meadow, 21);
+    assert.equal(deep(meadow), 0, `seed ${seed}: one dance floods nothing`);
+    assert.ok(wet(meadow) < cells * 0.02, `seed ${seed}: small pools at most (${wet(meadow)} of ${cells} cells)`);
+    rain(meadow, 11);
+    assert.equal(deep(meadow), 0, `seed ${seed}: nor do a dozen`);
+    assert.ok(wet(meadow) > 0 && wet(meadow) < cells * 0.15, `seed ${seed}: a dozen leave the land mostly dry (${wet(meadow)} of ${cells})`);
+  }
+});
+
+test("a flood, rain kept up all over the land, draws back visibly in the sun, then clears", () => {
+  for (const seed of [2, 7]) {
+    const meadow = createMeadow({ seed, growing: false, flowering: false });
+    const cells = land(meadow).length;
+    for (const cell of land(meadow)) meadow.depth[cell] = meadow.depth[cell]! + 0.2;
+    run(meadow, 20 * TICK_HZ);
     const flood = wet(meadow);
-    assert.ok(flood > cells * 0.4 && deep(meadow) > cells * 0.05, `seed ${seed}: many spells flood it (${flood} of ${cells} wet, ${deep(meadow)} deep)`);
+    assert.ok(flood > cells * 0.4 && deep(meadow) > cells * 0.05, `seed ${seed}: flooded (${flood} of ${cells} wet, ${deep(meadow)} deep)`);
     run(meadow, MINUTE);
     const shrunk = wet(meadow);
-    assert.ok(shrunk < flood * 0.75, `seed ${seed}: a minute after the rain it has drawn back plainly (${flood} then ${shrunk})`);
+    assert.ok(shrunk < flood * 0.75, `seed ${seed}: a minute on it has drawn back plainly (${flood} then ${shrunk})`);
     run(meadow, 4 * MINUTE);
     assert.equal(deep(meadow), 0, `seed ${seed}: in five minutes nothing is flooded`);
     assert.ok(wet(meadow) < cells * 0.2, `seed ${seed}: only pools are left (${wet(meadow)})`);
@@ -132,16 +142,16 @@ test("one rain never floods, nor a few: a flood takes many spells, and once the 
 });
 
 // Mick (voice.note_07a3646ccda7): "make the drying up really really slow ... you just want to make it rain every once
-// in a while": one spell of rain's pools outlast a play session, shrinking as they go.
-test("a pool dries really, really slowly, visibly shrinking: one spell's pools still there fifteen minutes on, and gone in the end", () => {
+// in a while": the pools of a few rain dances outlast a play session, shrinking as they go.
+test("a pool dries really, really slowly, visibly shrinking: a few dances' pools still there ten minutes on, and gone in the end", () => {
   const meadow = createMeadow({ seed: 2 });
-  rain(meadow, 1);
+  rain(meadow, 3);
   run(meadow, 20 * TICK_HZ);
   const full = wet(meadow);
   assert.ok(full > 0);
-  run(meadow, 15 * MINUTE);
+  run(meadow, 10 * MINUTE);
   const later = wet(meadow);
-  assert.ok(later > 0 && later < full, `fifteen minutes on, smaller but still there (${full} then ${later})`);
+  assert.ok(later > 0 && later < full, `ten minutes on, smaller but still there (${full} then ${later})`);
   run(meadow, 45 * MINUTE);
   assert.equal(wet(meadow), 0, "dried up in the end");
   assert.ok(meadow.allWater.length === 1, "only the stream is left");

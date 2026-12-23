@@ -41,7 +41,7 @@ for (const seed of [1, 2, 7]) {
     keep(forest);
     // She keeps it: a spell of rain every couple of minutes, so its ground stays green (ADR-0032).
     run(forest, 15 * MINUTE, (tick) => {
-      if (tick % (2 * MINUTE) === 0) forest.meadow.startWeather("rain");
+      if (tick % (2 * MINUTE) === 0) forest.meadow.rainNear(24, 24);
       assert.equal(forest.health.wobbling, false, `wobbling at ${tick / SECOND} s (${forest.health.health})`);
     });
     assert.ok(forest.bees.count > 0 && forest.rabbits.count > 0, "bees and rabbits came");

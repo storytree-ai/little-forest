@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { BoxGeometry, Color, DoubleSide, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, ShaderLib, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { SPIRIT_KIND, SPIRIT_POSES, buildForestSpirit, type ForestSpirit, type SpiritPose } from "./forest-spirit.ts";
+import { danceFrame, FACING_POSES, SPIRIT_KIND, SPIRIT_POSES, buildForestSpirit, type ForestSpirit, type SpiritPose } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 
 const folder = new URL("../art/assets/forest-spirit/", import.meta.url);
@@ -54,7 +54,7 @@ test("2.2 the forest spirit is drawn through the art seam in its poses, code-dra
   const kinds = await loadArtKinds([]);
   const ramp = buildMeadowStage().ramp;
   const spirit = buildForestSpirit(kinds, ramp, 48);
-  assert.deepEqual([...SPIRIT_POSES], ["stand", "run-a", "run-b", "run-c", "kneel", "dig", "scoop", "pat"]);
+  assert.deepEqual([...SPIRIT_POSES], ["stand", "run-a", "run-b", "run-c", "twirl", "stamp", "crouch", "leap", "sway"]);
   for (const pose of SPIRIT_POSES) {
     const mesh = spirit.poses[pose];
     assert.ok(mesh instanceof InstancedMesh);
@@ -150,7 +150,7 @@ test("the forest spirit is a thin, almost-2D shadow of a little girl in the spir
   assert.deepEqual(record.states, [...SPIRIT_POSES]);
   for (const tool of ["blender", "sculta"] as const) {
     const kinds = await assetKinds(tool);
-    for (const pose of record.states) {
+    for (const pose of record.states as SpiritPose[]) {
       const geometry = kinds.geometry(SPIRIT_KIND, pose, () => new BoxGeometry());
       const colour = geometry.getAttribute("color");
       const corners = new Map<string, number>();
@@ -164,14 +164,15 @@ test("the forest spirit is a thin, almost-2D shadow of a little girl in the spir
       assert.ok(corners.has("shine") && corners.has("eye-dark"), `${tool} ${pose}: white eyes with dark pupils`);
       geometry.computeBoundingBox();
       const size = geometry.boundingBox!.getSize(new Vector3());
-      // Standing it faces +X, so it is thin along X; side on, running or planting, it is thin along Z.
-      const thin = pose === "stand" ? size.x : size.z;
-      // Against her standing height: kneeling, she is shorter, as thin as ever.
+      // Standing or dancing it faces +X, so it is thin along X; side on, running, it is thin along Z.
+      const facing = FACING_POSES.has(pose);
+      const thin = facing ? size.x : size.z;
+      // Against her standing height: crouching, she is shorter, as thin as ever.
       const tall = kinds.geometry(SPIRIT_KIND, "stand", () => new BoxGeometry());
       tall.computeBoundingBox();
       const standing = tall.boundingBox!.getSize(new Vector3()).y;
       assert.ok(thin < standing * 0.15, `${tool} ${pose}: a thin cut-out (${thin.toFixed(3)} thick, ${standing.toFixed(3)} tall standing)`);
-      if (pose !== "stand") assert.ok(size.x > size.y * 0.4, `${tool} ${pose}: side on, mid-stride or kneeling (${size.x.toFixed(3)} long)`);
+      if (!facing) assert.ok(size.x > size.y * 0.4, `${tool} ${pose}: side on, mid-stride (${size.x.toFixed(3)} long)`);
     }
   }
 });
@@ -180,13 +181,15 @@ test("ADR-0038 D1 the spirit's outline is a small girl's, its crown round: no le
   const leaf = new Color(palette["spirit-leaf"]);
   for (const tool of ["blender", "sculta"] as const) {
     const kinds = await assetKinds(tool);
-    for (const pose of record.states) {
+    for (const pose of record.states as SpiritPose[]) {
       const geometry = kinds.geometry(SPIRIT_KIND, pose, () => new BoxGeometry());
       const colour = geometry.getAttribute("color");
       for (let i = 0; i < colour.count; i++) {
         const apart = Math.abs(colour.getX(i) - leaf.r) + Math.abs(colour.getY(i) - leaf.g) + Math.abs(colour.getZ(i) - leaf.b);
         assert.ok(apart > 0.02, `${tool} ${pose}: no leaf sprout at her crown`);
       }
+      // Her hands are the top of her where her arms are up.
+      if (pose === "leap" || pose === "sway") continue;
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
       const height = box.max.y - box.min.y;
@@ -194,7 +197,7 @@ test("ADR-0038 D1 the spirit's outline is a small girl's, its crown round: no le
       const position = geometry.getAttribute("position");
       const crown: number[] = [];
       for (let i = 0; i < position.count; i++) {
-        if (position.getY(i) > box.max.y - height * 0.05) crown.push(pose === "stand" ? position.getZ(i) : position.getX(i));
+        if (position.getY(i) > box.max.y - height * 0.05) crown.push(FACING_POSES.has(pose) ? position.getZ(i) : position.getX(i));
       }
       const wide = Math.max(...crown) - Math.min(...crown);
       assert.ok(wide > height * 0.15, `${tool} ${pose}: the top of her is a round head, not a point (${(wide / height).toFixed(2)} of her height across)`);
@@ -219,40 +222,68 @@ test("the spirit's shade reads as a shadow and still stands out: darker than the
   }
 });
 
-test("ADR-0038 D2 planting, the spirit kneels side on, digs a little with her hands and pats the seed in, then stands: no squat", async () => {
-  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
-  const at = { x: 10, y: 10, t: 5 };
-  spirit.place(at.x, at.y, at.t, false);
-  // She ran here toward the screen's right, and kneels facing the way she came.
-  run(spirit, at, right.x * 4, right.z * 4, 0.3);
-  const where = shown(spirit).at.clone().setY(0);
-  const poses: SpiritPose[] = [];
-  for (let k = 0; k <= 120; k += 1) {
-    spirit.place(at.x, at.y, at.t + k / 120, false, k / 120);
+// Every power is a dance (ADR-0040 D2), each its own and told apart without words.
+const DANCES = ["green", "dig", "raise", "rain"] as const;
+type Moment = ReturnType<typeof shown> & { lean: number };
+function danced(spirit: ForestSpirit, dance: (typeof DANCES)[number]): Moment[] {
+  return Array.from({ length: 120 }, (_, k) => {
+    spirit.place(20, 20, 5 + k / 60, false, dance, k / 120);
     const now = shown(spirit);
-    poses.push(now.pose);
-    assert.ok(["kneel", "dig", "scoop", "pat"].includes(now.pose), `a planting frame, never standing or running (${now.pose})`);
-    assert.ok(now.at.clone().setY(0).distanceTo(where) < 1e-9 && Math.abs(now.at.y) < 0.02, "where it stopped, on the ground");
-    assert.ok(now.z.dot(towardCamera()) > 0.999, "side on, its flat side square to the camera");
-    assert.ok(now.x.clone().setY(0).normalize().dot(right) > 0.99, "facing the way it came");
-    const matrix = new Matrix4();
-    spirit.poses[now.pose].getMatrixAt(0, matrix);
-    const scale = new Vector3().setFromMatrixScale(matrix);
-    assert.ok(Math.abs(scale.y - scale.x) < 1e-6 && Math.abs(scale.z - scale.x) < 1e-6, "drawn as it is, never squashed into a squat");
+    // How far she leans across the screen, in radians: right is positive.
+    return { ...now, lean: Math.asin(now.y.dot(right)) };
+  });
+}
+
+test("ADR-0040 D2 dancing, she is flat to the camera where she stopped, never squashed, and stands again when she has done", async () => {
+  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
+  for (const dance of DANCES) {
+    spirit.place(20, 20, 4, false);
+    const where = shown(spirit).at.clone().setY(0);
+    for (const now of danced(spirit, dance)) {
+      const flat = FACING_POSES.has(now.pose) ? now.x : now.z;
+      assert.ok(Math.abs(flat.dot(towardCamera())) > 0.999, `${dance}: her flat side square to the camera`);
+      assert.ok(now.at.clone().setY(0).distanceTo(where) < 1e-9 && now.at.y >= -1e-9, "where she stopped, never into the ground");
+      const matrix = new Matrix4();
+      spirit.poses[now.pose].getMatrixAt(0, matrix);
+      const scale = new Vector3().setFromMatrixScale(matrix);
+      assert.ok(Math.abs(scale.y - scale.x) < 1e-6 && Math.abs(scale.z - scale.x) < 1e-6, "drawn as she is");
+    }
+    spirit.place(20, 20, 8, false);
+    assert.equal(shown(spirit).pose, "stand");
   }
-  // The frames in the order they came, each run of one frame counted once.
-  const runs = poses.filter((pose, k) => k === 0 || pose !== poses[k - 1]);
-  assert.equal(runs[0], "kneel", "it kneels down first");
-  assert.equal(runs.at(-1), "kneel", "and kneels up at the end");
-  const firstPat = runs.indexOf("pat");
-  const before = runs.slice(0, firstPat);
-  assert.ok(before.filter((pose) => pose === "dig").length >= 2 && before.filter((pose) => pose === "scoop").length >= 2, `it digs, scooping again and again, before it pats (${runs.join(" ")})`);
-  assert.ok(runs.filter((pose) => pose === "pat").length >= 2, `then pats the seed in, again and again (${runs.join(" ")})`);
-  for (const pose of ["kneel", "dig", "scoop", "pat"] as const) {
-    const frames = poses.filter((each) => each === pose).length;
-    assert.ok(frames >= 8, `each frame held long enough to read (${pose}: ${frames} of 120)`);
+});
+
+test("ADR-0040 D2 each dance is its own: she twirls to green, stamps the land down, leaps it up and sways for rain", async () => {
+  const spirit = buildForestSpirit(await assetKinds(), buildMeadowStage().ramp, 48);
+  const [green, dig, raise, rain] = DANCES.map((dance) => danced(spirit, dance)) as [Moment[], Moment[], Moment[], Moment[]];
+  const poses = (moments: Moment[]) => [...new Set(moments.map((now) => now.pose))].sort();
+  const highest = (moments: Moment[]) => Math.max(...moments.map((now) => now.at.y));
+  const changes = (moments: Moment[]) => moments.filter((now, k) => k > 0 && (now.pose !== moments[k - 1]!.pose || now.x.dot(moments[k - 1]!.x) < 0)).length;
+
+  assert.deepEqual(poses(green), ["run-b", "twirl"], "round and round, her arms out");
+  const faced = green.filter((now, k) => k === 0 || now.pose !== green[k - 1]!.pose).map((now) => (now.pose === "twirl" ? now.x.dot(towardCamera()) > 0 ? "front" : "back" : now.x.dot(right) > 0 ? "right" : "left"));
+  assert.deepEqual(faced.slice(0, 5), ["front", "right", "back", "left", "front"], "a turn at a time");
+
+  assert.deepEqual(poses(dig), ["crouch", "stamp"]);
+  const stamps = dig.filter((now, k) => now.pose === "stamp" && dig[k - 1]?.pose !== "stamp").map((now) => Math.sign(now.x.dot(towardCamera())));
+  assert.deepEqual(stamps, [1, -1, 1, -1], "one foot, then the other");
+  assert.ok(highest(dig) < 0.12, "down to the ground");
+
+  assert.deepEqual(poses(raise), ["crouch", "leap"]);
+  assert.ok(highest(raise) > 0.35 && highest(raise) > 3 * Math.max(highest(green), highest(dig), highest(rain)), `she leaps far higher than in any other (${highest(raise).toFixed(2)})`);
+  const half = raise.length / 2;
+  assert.ok(highest(raise.slice(half)) > highest(raise.slice(0, half)) + 0.05, "higher and higher, as the land does");
+
+  assert.deepEqual(poses(rain), ["sway"], "her arms up all the while");
+  assert.ok(Math.max(...rain.map((now) => now.lean)) > 0.15 && Math.min(...rain.map((now) => now.lean)) < -0.15, "leaning to one side and the other");
+  for (const other of [green, dig, raise]) assert.ok(other.every((now) => Math.abs(now.lean) < 1e-6), "as no other dance does");
+  for (const [k, moments] of [green, dig, raise, rain].entries()) assert.ok(changes(moments) <= 20, `${DANCES[k]}: frames slow enough to read (${changes(moments)} in two seconds)`);
+});
+
+test("ADR-0040 D2 her dances keep the powers' beats: a stamp lands and a leap leaves the ground halfway through each", () => {
+  for (let beat = 0; beat < 4; beat += 1) {
+    const at = (beat + 0.5) / 4;
+    assert.deepEqual([danceFrame("dig", at - 0.01).pose, danceFrame("dig", at + 0.01).pose], ["stamp", "crouch"]);
+    assert.deepEqual([danceFrame("raise", at - 0.01).pose, danceFrame("raise", at + 0.01).pose], ["crouch", "leap"]);
   }
-  // Done planting, it stands facing her again.
-  spirit.place(at.x, at.y, at.t + 1.1, false);
-  assert.equal(shown(spirit).pose, "stand");
 });

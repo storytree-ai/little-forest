@@ -21,7 +21,7 @@ import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardStream, listenForUnlock } from "@little-forest/look-and-sound/sound";
+import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, heardStream, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -89,7 +89,7 @@ const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most, ground);
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
 const emblem = buildEmblemTree(MEADOW_SIZE);
 if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
-const weather = buildWeather(MEADOW_SIZE);
+const weather = buildWeather();
 stage.scene.add(weather.group);
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
 const renderer = new WebGLRenderer({ antialias: false });
@@ -131,8 +131,8 @@ const thumps = createCues(HUNGRY_RABBIT);
 const rustles = createRustles();
 let heardTick = -1;
 
-// Her hands: a tap, read forgivingly, on the weather control in the top-left corner brings rain to the whole
-// forest; a tap on an action down the right-hand edge (walk, green, dig, raise) chooses what her taps on the forest
+// Her hands: a tap, read forgivingly, on the rain control in the top-left corner has the spirit dance for rain where it
+// is, and it rains near there (ADR-0040 D2); a tap on an action down the right-hand edge (walk, green, dig, raise) chooses what her taps on the forest
 // do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
 // nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
@@ -177,10 +177,9 @@ const reader = createTapReader(
     trayFirst(
       tray,
       (chosen) => {
-        // An action chooses what her taps on the forest do; it brings no weather.
-        if (isAction(chosen)) return play.choose(chosen);
-        // Rain is heard for as long as it falls (the sound follows the meadow's weather).
-        meadow.startWeather(chosen);
+        // An action chooses what her taps on the forest do; rain is danced for at once.
+        if (isAction(chosen)) play.choose(chosen);
+        else play.rain();
       },
       (x, y) => {
         const target = aim(x, y, window.innerWidth, window.innerHeight);
@@ -306,12 +305,13 @@ function draw(alpha = 1): void {
   // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   spirit.step(last === undefined ? 0 : Math.min(0.1, now - last));
   last = now;
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.planting);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.dance, spirit.dancing);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now, meadow.burrows);
   kinds.tick(now);
-  weather.update(now, meadow.weather);
+  const { shower } = meadow;
+  weather.update(now, shower === undefined ? undefined : { x: shower.x - half, z: shower.y - half });
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const dusk = Math.max(health.dusk, 1 - dawn);
@@ -320,7 +320,7 @@ function draw(alpha = 1): void {
   // The sound comes only from what is in the forest: the animals in view, the stream in view and near her, and the rain
   // while it rains.
   sound.hear({
-    raining: meadow.weather === "rain",
+    rain: heardRain(shower, view, spirit.x, spirit.y),
     bees: heardAnimals(bees.count, bees.x, bees.y, view, buzz),
     munching: heardAnimals(rabbits.count, rabbits.x, rabbits.y, view, (rabbit) => rabbits.munching[rabbit]!),
     stream: meadow.stream === undefined ? { gain: 0, pan: 0 } : heardStream(meadow.stream.points, view, spirit.x, spirit.y),
@@ -339,7 +339,8 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting());
-  trayView.show(meadow.weather, play.action);
+  // The rain picture lights as she begins to dance for it, and stays lit while it falls.
+  trayView.show(spirit.dance === "rain" ? "rain" : meadow.weather, play.action);
   if (shaped !== meadow.landChanges) {
     shaped = meadow.landChanges;
     stage.shapeLand(meadow);
