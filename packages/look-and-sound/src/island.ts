@@ -48,10 +48,9 @@ export function islandOutline(points = 360, level = 0): [number, number][] {
 }
 
 // The island's top: a grid of LAND_VERTICES vertices a cell each way over the land (research_d7bf9e6fe83a (a): finer
-// than the cells, so a dug hole has sides and a floor), every square with a corner on the land kept, each vertex
+// than the cells, so a hollow or a hill she makes is smooth), every square with a corner on the land kept, each vertex
 // carrying how far across the rim it stands (0 inside it, 1 at the edge and past it), so the ground's shader lays the
-// sand by it without working out the edge itself. Flat until the land's heights shape it (meadow-stage.ts), with a
-// place for how far each vertex is dug below the natural land and how far it lies in a hollow.
+// sand by it without working out the edge itself. Flat until the land's heights shape it (meadow-stage.ts).
 export const LAND_VERTICES = 3;
 // How far either way of the middle the grid runs, in cells: just past the land's farthest edge.
 export const LAND_REACH = ISLAND_HALF + 1;
@@ -83,8 +82,6 @@ export function islandTopGeometry(perCell = LAND_VERTICES): BufferGeometry {
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   geometry.setAttribute("rim", new Float32BufferAttribute(rim, 1));
-  geometry.setAttribute("dug", new Float32BufferAttribute(new Float32Array(side * side), 1));
-  geometry.setAttribute("hollow", new Float32BufferAttribute(new Float32Array(side * side), 1));
   geometry.setIndex(index);
   return geometry;
 }

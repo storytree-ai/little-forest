@@ -11,11 +11,11 @@ import type { Action } from "./tray.ts";
 //   (a wiggle); on the water it stops on the nearest free bank rather than stand in it.
 // - Green: the spirit runs there, plays its planting gesture and greens the ground (ADR-0038 D3): grass, and no plant;
 //   on a plant it greens round it and makes it react.
-// - Dig: the spirit runs there, plays its planting gesture as a dig and lowers the land at that cell (ADR-0038 D5,
-//   ADR-0039; terrain.ts): a small hole, deeper tap after tap, that water runs into; never under a plant or a still
-//   thing; on a plant it makes it react and digs nothing. Then it steps back out of the hole onto free ground on the
-//   side it came from, so it never stands in the water that runs in.
-// - Raise: the same, but it raises the land there (ADR-0039): a round hill, higher tap after tap.
+// - Dig: the spirit runs there, plays its planting gesture as a dig and lowers the land round that cell
+//   (ADR-0040 D1; terrain.ts): a wide, soft patch, lower tap after tap, that water runs into; never at a plant or a
+//   still thing; on a plant it makes it react and lowers nothing. Then it steps back out of the low ground onto free
+//   ground on the side it came from, clear of the water that runs into its middle.
+// - Raise: the same, but it raises the land there, as wide and as soft: a round hill, higher tap after tap.
 // No tap plants anything (ADR-0039): flowers open by themselves where her green grows lush, and long grass, shrubs and
 // trees come up there by themselves too (meadow.ts). Rain and sun are not the spirit's: they are the whole forest's
 // weather, from the weather controls. No tap of hers removes or replaces anything: there is nothing here that can. The
@@ -23,8 +23,8 @@ import type { Action } from "./tray.ts";
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
 export const BANK_RADIUS = 0.3;
-// How far from the middle of the cell it dug the spirit steps back to, in cells.
-export const STEP_OUT = 1;
+// How far from the middle of the cell it lowered the spirit steps back to, in cells: near the edge of the low ground.
+export const STEP_OUT = 2;
 
 export interface Play {
   tap(target: Aim): void;

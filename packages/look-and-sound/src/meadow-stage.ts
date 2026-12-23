@@ -26,7 +26,7 @@ import {
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
-import { landAt, LAND_STEP, STREAM_SURFACE } from "@little-forest/meadow/terrain";
+import { landAt, STREAM_SURFACE } from "@little-forest/meadow/terrain";
 import { nearestOnCourse, OPEN_ABOVE, waterDistance, type WaterBody } from "@little-forest/meadow/water";
 
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
@@ -94,12 +94,10 @@ export interface GroundPictures {
   readonly normal: Texture;
 }
 
-// The land as the stage draws it (the meadow holds all of it): its heights as she has shaped them and as the forest
-// opened, the stream's bed, the water's depth over each cell and which cells stand under open water.
+// The land as the stage draws it (the meadow holds all of it): its heights as she has shaped them, the stream's bed, the water's depth over each cell and which cells stand under open water.
 export interface Land {
   readonly size: number;
   readonly height: ArrayLike<number>;
-  readonly natural: ArrayLike<number>;
   readonly bed: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
   readonly open: ArrayLike<number>;
@@ -250,8 +248,6 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     const geometry = ground.geometry;
     const position = geometry.getAttribute("position") as Float32BufferAttribute;
     const facing = geometry.getAttribute("normal") as Float32BufferAttribute;
-    const dug = geometry.getAttribute("dug") as Float32BufferAttribute;
-    const hollow = geometry.getAttribute("hollow") as Float32BufferAttribute;
     const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
     const half = GROUND_CELLS / 2;
     for (let vertex = 0; vertex < position.count; vertex += 1) {
@@ -260,9 +256,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       const off = fromCourse?.[vertex] ?? Infinity;
       if (off < GROOVE_REACH) y = Math.min(y, STREAM_SURFACE - GROOVE_DEPTH + GROOVE_SLOPE * Math.max(0, off));
       position.setY(vertex, y);
-      dug.setX(vertex, Math.min(1, Math.max(0, (landAt(land.natural, GROUND_CELLS, x, z) - landAt(land.height, GROUND_CELLS, x, z)) / LAND_STEP)));
     }
-    // Each vertex faces up the slope's way, and lies in a hollow by how far below the four round it it stands.
+    // Each vertex faces up the slope's way.
     const step = 1 / LAND_VERTICES;
     for (let j = 0; j < side; j += 1) {
       for (let i = 0; i < side; i += 1) {
@@ -271,11 +266,9 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         const [dx, dz] = [(at(i + 1, j) - at(i - 1, j)) / (2 * step), (at(i, j + 1) - at(i, j - 1)) / (2 * step)];
         const length = Math.hypot(dx, 1, dz);
         facing.setXYZ(vertex, -dx / length, 1 / length, -dz / length);
-        const below = (at(i + 1, j) + at(i - 1, j) + at(i, j + 1) + at(i, j - 1)) / 4 - at(i, j);
-        hollow.setX(vertex, Math.min(1, Math.max(0, below * HOLLOW_DARK)));
       }
     }
-    for (const attribute of [position, facing, dug, hollow]) attribute.needsUpdate = true;
+    for (const attribute of [position, facing]) attribute.needsUpdate = true;
     geometry.computeBoundingSphere();
   }
 
@@ -423,8 +416,6 @@ const GROOVE_DEPTH = 0.05;
 const GROOVE_SLOPE = 0.25;
 const GROOVE_REACH = 0.8;
 const BANK_LIFT = 0.02;
-// How dark a hollow goes (research (a)): by this much for each cell its ground lies below the four round it.
-const HOLLOW_DARK = 6;
 // How much lighter or darker a slope is drawn for each step its facing turns to or from the sun (the cosine's change
 // from flat ground's).
 const HILLSHADE = 1.6;
@@ -563,11 +554,11 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute float rim;\nattribute float dug;\nattribute float hollow;\nvarying vec2 vGround;\nvarying float vRim;\nvarying float vDug;\nvarying float vHollow;\nvarying vec3 vLand;",
+        "#include <common>\nattribute float rim;\nvarying vec2 vGround;\nvarying float vRim;\nvarying vec3 vLand;",
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;\nvRim = rim;\nvDug = dug;\nvHollow = hollow;\nvLand = objectNormal;",
+        "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;\nvRim = rim;\nvLand = objectNormal;",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -576,8 +567,6 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "#include <common>",
           "varying vec2 vGround;",
           "varying float vRim;",
-          "varying float vDug;",
-          "varying float vHollow;",
           "varying vec3 vLand;",
           "uniform sampler2D groundPaint;",
           "uniform sampler2D groundNormal;",
@@ -615,12 +604,10 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
         // The land's shape (research_d7bf9e6fe83a (a)), in flat bands: earthier on its steeper sides and bare earth on
-        // the steepest, bare earth where she dug, and darker the deeper a hollow lies, so a dug hole reads as a hole.
+        // the steepest. Ground she lowered keeps its grass, with nothing marking it as dug (ADR-0040 D1).
         float up = normalize(vLand).y;
         float earth = max(0.5 * (1.0 - smoothstep(0.88, 0.9, up)), 1.0 - smoothstep(0.75, 0.77, up));
-        earth = max(earth, smoothstep(0.25, 0.35, vDug));
-        grass = mix(grass, groundDirt * paintLuma * (1.0 - 0.15 * smoothstep(0.7, 0.8, vDug)), earth * 0.9);
-        grass *= 1.0 - 0.15 * step(0.15, vHollow) - 0.15 * step(0.5, vHollow);
+        grass = mix(grass, groundDirt * paintLuma, earth * 0.9);
         // And a hill's or a hollow's sides softly lighter where they turn to the low sun and darker where they turn from
         // it (hillshading), so a raise reads as a hill.
         float toSun = dot(normalize(vLand), vec3(${towardSun().toArray().map((v) => v.toFixed(4)).join(", ")})) - ${towardSun().y.toFixed(4)};

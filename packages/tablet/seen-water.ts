@@ -1,7 +1,7 @@
 // The land and its water, as seen (ADR-0039): builds the game and opens it on a fixed seed with the meadow held still,
 // on a desktop (1280x800, a mouse) and at her tablet's size (1280x800 CSS at a 1.5 device pixel ratio, touch), and
 // plays it through Chrome's input. It shoots the right-hand panel with dig and raise among its actions; chooses dig and
-// taps open ground near the middle of the screen three times, and the spirit digs a hole there, its floor well down;
+// taps open ground near the middle of the screen three times, and the spirit lowers a wide, soft hollow there, its floor well down;
 // chooses raise and taps three times further off, and a round hill rises; taps rain in the top-left corner and moves the
 // meadow on a spell (window.littleForest.advance), and the rain runs into the hole and the low ground and pools there;
 // keeps the rain up, spell after spell, and the land floods; and opens a second game on another seed, on other natural
@@ -165,13 +165,14 @@ async function session(profile: Profile): Promise<void> {
   const ring = (p: Point, away: number) => [[away, 0], [-away, 0], [0, away], [0, -away]].map(([dx, dy]) => cellOf({ x: p.x + dx!, y: p.y + dy! }));
   const heights = (cells: number[]) => game<number[]>("return a.map((c) => g.meadow.height[c])", cells);
 
-  // 2. Dig chosen, three taps on open ground: a hole, its floor well down and the ground round it above it.
+  // 2. Dig chosen, three taps on open ground: a wide, soft hollow, its floor well down, and no rim round it.
   await tap(middleOf("dig"), 400, false);
-  const [floorBefore] = await heights([cellOf(hole)]);
+  const [floorBefore, ...edgeBefore] = await heights([cellOf(hole), ...ring(hole, 2)]);
   for (let k = 0; k < 3; k += 1) await tap(screen(hole.x, hole.y), 800);
   const [floor, ...round] = await heights([cellOf(hole), ...ring(hole, 2)]);
   check(floor! < floorBefore! - 0.4, `the hole's floor is down ${(floorBefore! - floor!).toFixed(2)} cells`);
   check(round.every((h) => h > floor! + 0.3), `the ground round it stands above its floor (${round.map((h) => (h - floor!).toFixed(2)).join(", ")})`);
+  check(round.every((h, k) => h < edgeBefore[k]! - 0.1), `and is lower too, two cells out, with no rim (${round.map((h, k) => (edgeBefore[k]! - h).toFixed(2)).join(", ")} down)`);
   check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, "and it is dry");
   await shot("02-hole", clipAt(screen(hole.x, hole.y)));
 

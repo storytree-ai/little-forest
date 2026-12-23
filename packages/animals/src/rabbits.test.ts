@@ -737,8 +737,11 @@ test("sleep: each rabbit grows sleepy awake, goes down into its burrow out of si
         }
         if (under === 1 && rabbits.state[rabbit] === SLEEPING) hidden.set(id, (hidden.get(id) ?? 0) + 1);
         else if ((hidden.get(id) ?? 0) > 0) {
-          assert.ok(hidden.get(id)! * TICK_SECONDS >= SLEEP_SECONDS - 2 * DOWN_SECONDS - 0.1, `it slept a good while out of sight (${hidden.get(id)! * TICK_SECONDS} s)`);
-          sleeps.set(id, (sleeps.get(id) ?? 0) + 1);
+          // A sleep the water hole's shower cut short, its water rising near the burrow, is no sleep: it ran from it.
+          if (rabbits.flooded[rabbit] === 0) {
+            assert.ok(hidden.get(id)! * TICK_SECONDS >= SLEEP_SECONDS - 2 * DOWN_SECONDS - 0.1, `it slept a good while out of sight (${hidden.get(id)! * TICK_SECONDS} s)`);
+            sleeps.set(id, (sleeps.get(id) ?? 0) + 1);
+          }
           hidden.set(id, 0);
         }
         if (rabbits.state[rabbit] === GRAZING && (sleeps.get(id) ?? 0) > 0 && rabbits.under[rabbit] === 0) cameUp += 1;

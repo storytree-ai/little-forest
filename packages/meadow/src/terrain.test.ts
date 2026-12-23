@@ -20,9 +20,8 @@ import {
 import { streamIn } from "./water.ts";
 
 // The land with real height (ADR-0039; research_d7bf9e6fe83a (a) and (b)): each new forest opens on gently randomised
-// natural heights from seeded simplex noise, its glade held even and the stream's valley carved; she lowers it with a
-// small soft brush (a dug hole, with a little rim round it) and raises it (a hill), and the land settles to a natural
-// slope after each tap.
+// natural heights from seeded simplex noise, its glade held even and the stream's valley carved; she lowers and
+// raises it with one wide, soft brush (ADR-0040 D1), and the land settles to a natural slope after each tap.
 
 const SIZE = 48;
 const half = SIZE / 2;
@@ -115,26 +114,36 @@ test("between cells the land runs smoothly through each cell's own height", () =
   assert.ok(most < 0.05, `no step between nearby points (${most.toFixed(3)})`);
 });
 
-test("a dig lowers the tapped cell most, a small soft hole with a little rim of the dug soil round it", () => {
+// Mick (voice.note_731993c932ec; ADR-0040 D1): "Maybe it's just terrain change up and down ... maybe just a slightly wider
+// brush": one wide, soft brush, the same shape up and down, with no rim round a lowered spot.
+test("a lower and a raise move the same wide, soft patch, one down and one up, and nothing the other way", () => {
+  const flat = new Float32Array(SIZE * SIZE).fill(0.5);
+  const [down, up] = [flat.slice(), flat.slice()];
+  assert.equal(lower(down, flat, SIZE, 30.4, 20.6), true);
+  assert.equal(raise(up, flat, SIZE, 30.4, 20.6), true);
+  assert.ok(BRUSH_REACH > 2, "wider than the fourth round's raise, 2 cells");
+  for (let cell = 0; cell < flat.length; cell += 1) {
+    const [fell, rose] = [flat[cell]! - down[cell]!, up[cell]! - flat[cell]!];
+    const away = Math.hypot((cell % SIZE) - 30, Math.floor(cell / SIZE) - 20);
+    assert.ok(Math.abs(fell - rose) < 1e-6, "the same shape up and down");
+    assert.ok(fell >= 0, `no rim: nothing round a lowered spot rises (${fell.toFixed(3)} at ${away.toFixed(1)})`);
+    if (away === 0) assert.ok(Math.abs(fell - LAND_STEP) < 1e-6, "a whole step at her cell");
+    else if (away <= 2) assert.ok(fell > 0.2 * LAND_STEP && fell < LAND_STEP, `a wide patch moves with it (${fell.toFixed(3)} at ${away.toFixed(1)})`);
+    else if (away >= BRUSH_REACH) assert.ok(fell < 1e-6, "the land further off is as it was");
+  }
+  assert.ok(steepest(down) < LAND_STEP / 2, `softly: no cell much above the next (${steepest(down).toFixed(3)})`);
+});
+
+test("lowering again and again makes a wide, smooth hollow, deepest where she tapped, and only so deep", () => {
   const natural = naturalLand(6, SIZE);
   const height = natural.slice();
   const cell = 20 * SIZE + 30;
-  assert.equal(lower(height, natural, SIZE, 30.4, 20.6), true);
-  const dug = natural[cell]! - height[cell]!;
-  assert.ok(dug > 0.75 * LAND_STEP && dug <= LAND_STEP + 1e-6, `about a step down at her cell (${dug.toFixed(3)})`);
-  let [deepest, rim] = [cell, 0];
-  for (let other = 0; other < height.length; other += 1) {
-    if (natural[other]! - height[other]! > natural[deepest]! - height[deepest]!) deepest = other;
-    const away = Math.hypot((other % SIZE) - 30, Math.floor(other / SIZE) - 20);
-    if (away > BRUSH_REACH + 1) assert.ok(Math.abs(height[other]! - natural[other]!) < 1e-6, "the land further off is as it was");
-    if (away > 1.1 && away < 2) rim = Math.max(rim, height[other]! - natural[other]!);
-  }
-  assert.equal(deepest, cell, "her cell is the deepest");
-  assert.ok(rim > 0, "a little rim of soil round the hole");
-  for (let tap = 0; tap < 8; tap += 1) lower(height, natural, SIZE, 30.4, 20.6);
-  assert.ok(natural[cell]! - height[cell]! <= DEEPEST + 1e-6, "dug only so deep");
-  assert.ok(natural[cell]! - height[cell]! > 2 * LAND_STEP, "deep enough to read as a hole");
-  assert.ok(steepest(height) <= TALUS + 1e-6, `the hole's sides settle to a bowl, not a well (${steepest(height).toFixed(3)})`);
+  for (let tap = 0; tap < 9; tap += 1) lower(height, natural, SIZE, 30.4, 20.6);
+  const fallen = natural[cell]! - height[cell]!;
+  assert.ok(fallen <= DEEPEST + 1e-6, "lowered only so deep");
+  assert.ok(fallen > 2 * LAND_STEP, `well down (${fallen.toFixed(2)})`);
+  for (let other = 0; other < height.length; other += 1) assert.ok(natural[other]! - height[other]! <= fallen + 1e-6, "deepest at her cell");
+  assert.ok(steepest(height) <= TALUS + 1e-6, `its sides settle to a natural slope (${steepest(height).toFixed(3)})`);
 });
 
 test("a raise makes a round hill, highest where she tapped, and only so high", () => {
@@ -153,14 +162,14 @@ test("a raise makes a round hill, highest where she tapped, and only so high", (
   assert.ok(steepest(height) <= TALUS + 1e-6, `its sides settle to a natural slope (${steepest(height).toFixed(3)})`);
 });
 
-test("the stream's bed is never dug or raised, nor settled into", () => {
+test("the stream's bed is never lowered or raised, nor settled into", () => {
   const stream = streamIn(SIZE);
   const natural = naturalLand(8, SIZE, stream);
   const bed = streamBed(SIZE, stream);
   const height = natural.slice();
   const first = [...bed.keys()].find((cell) => bed[cell] === 1 && onLand(cell))!;
   const [x, y] = [(first % SIZE) + 0.5, Math.floor(first / SIZE) + 0.5];
-  assert.equal(lower(height, natural, SIZE, x, y, bed), false, "no dig in the stream");
+  assert.equal(lower(height, natural, SIZE, x, y, bed), false, "no lowering the stream");
   assert.equal(raise(height, natural, SIZE, x, y, bed), false, "no hill in it either");
   lower(height, natural, SIZE, x + 1, y, bed);
   lower(height, natural, SIZE, x + 1, y, bed);

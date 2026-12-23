@@ -9,28 +9,24 @@ import { nearestOnCourse, type WaterBody } from "./water.ts";
 // from the meadow's seed), a few octaves pushed down into wider lowland and smoothed once (Red Blob Games, "Making maps
 // with noise"), its glade held nearly even where she starts and the stream's valley carved along its course.
 //
-// She lowers and raises it with a small soft brush (Unreal's and Unity's raise and lower, with a smoothstep falloff):
-// a tap moves her cell a step and the cells round it less, to nothing by BRUSH_REACH; a dig puts a little of the dug
-// soil back as a rim round the hole. After each tap the land round it settles (thermal erosion with a talus limit): no
-// cell stands more than TALUS above the next, half the excess moving down each pass, so a hole is a bowl, not a well.
+// She lowers and raises it with one wide, soft brush, the same shape up and down (ADR-0040 D1; Unreal's and Unity's raise
+// and lower, with a smoothstep falloff): a tap moves her cell a step and the cells round it less, to nothing by
+// BRUSH_REACH. After each tap the land round it settles (thermal erosion with a talus limit): no cell stands more than
+// TALUS above the next, half the excess moving down each pass, so its sides are natural slopes.
 
 // How high the natural land runs, lowest hollow to highest hill, in cells.
 export const RELIEF = 0.9;
-// One dig or raise at her cell; dug no deeper than DEEPEST below the natural land, raised no higher than HIGHEST.
+// One lower or raise at her cell; lowered no deeper than DEEPEST below the natural land, raised no higher than HIGHEST.
 export const LAND_STEP = 0.25;
 export const DEEPEST = 3 * LAND_STEP;
 export const HIGHEST = 4 * LAND_STEP;
-// How far round her cell a dig reaches, small as Mick asked for holes (voice.note_bdc3cb7e8dc9: "make it a small
-// radius"), and a raise, wider so taps build a round hill; and where a dig's rim stands, taking RIM_SHARE of the soil.
-export const BRUSH_REACH = 1.2;
-export const RAISE_REACH = 2;
-const RIM_FROM = 1.2;
-const RIM_TO = 1.8;
-const RIM_SHARE = 0.25;
+// How far round her cell a lower or a raise reaches, in cells (Mick, voice.note_731993c932ec: "a relatively wide brush
+// ... maybe just a slightly wider brush").
+export const BRUSH_REACH = 3;
 // The steepest the land settles to, a cell to the next; the most passes it settles in, and how far round her tap.
 export const TALUS = 1.6 * LAND_STEP;
 const SETTLE_MOST = 40;
-const SETTLE_REACH = 4;
+const SETTLE_REACH = 5;
 
 // The noise: its longest wave in cells (about two across the land in sight), its octaves' strengths, and the power the
 // heights are raised to, widening the lowland.
@@ -125,8 +121,8 @@ export function landAt(height: ArrayLike<number>, size: number, x: number, y: nu
   return spline(row(j - 1), row(j), row(j + 1), row(j + 2), ty);
 }
 
-// Her dig at (x, y): her cell a step lower and the cells round it less, a quarter of the dug soil put back as a rim, then
-// the land round it settles. Never in the stream's bed; whether it dug.
+// Her lower at (x, y): her cell a step lower and the cells round it less, then the land round it settles. Never in the
+// stream's bed; whether it moved.
 export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>): boolean {
   return sculpt(height, natural, size, x, y, -1, bed);
 }
@@ -140,28 +136,14 @@ function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, 
   const [i, j] = [Math.floor(x), Math.floor(y)];
   if (i < 0 || j < 0 || i >= size || j >= size || bed?.[j * size + i] === 1) return false;
   const [cx, cy] = [i + 0.5, j + 0.5];
-  let dug = 0;
-  const brush = way < 0 ? BRUSH_REACH : RAISE_REACH;
-  const reach = Math.ceil(Math.max(RIM_TO, brush));
+  const reach = Math.ceil(BRUSH_REACH);
   for (let b = Math.max(0, j - reach); b <= Math.min(size - 1, j + reach); b += 1) {
     for (let a = Math.max(0, i - reach); a <= Math.min(size - 1, i + reach); a += 1) {
       const cell = b * size + a;
       const away = Math.hypot(a + 0.5 - cx, b + 0.5 - cy);
-      if (away >= brush || bed?.[cell] === 1) continue;
-      const moved = keep(height[cell]! + way * LAND_STEP * (1 - smooth(away / brush)), natural[cell]!) - height[cell]!;
-      height[cell] = height[cell]! + moved;
-      dug -= moved;
+      if (away >= BRUSH_REACH || bed?.[cell] === 1) continue;
+      height[cell] = keep(height[cell]! + way * LAND_STEP * (1 - smooth(away / BRUSH_REACH)), natural[cell]!);
     }
-  }
-  if (way < 0 && dug > 0) {
-    const ring: number[] = [];
-    for (let b = Math.max(0, j - reach); b <= Math.min(size - 1, j + reach); b += 1) {
-      for (let a = Math.max(0, i - reach); a <= Math.min(size - 1, i + reach); a += 1) {
-        const away = Math.hypot(a + 0.5 - cx, b + 0.5 - cy);
-        if (away >= RIM_FROM && away <= RIM_TO && bed?.[b * size + a] !== 1) ring.push(b * size + a);
-      }
-    }
-    for (const cell of ring) height[cell] = keep(height[cell]! + (RIM_SHARE * dug) / ring.length, natural[cell]!);
   }
   settle(height, size, i, j, bed);
   for (let b = Math.max(0, j - SETTLE_REACH - 1); b <= Math.min(size - 1, j + SETTLE_REACH + 1); b += 1) {
@@ -194,7 +176,7 @@ function settle(height: Float32Array, size: number, i: number, j: number, bed?: 
   }
 }
 
-// A height kept between the deepest she can dig and the highest she can raise, from the natural land's.
+// A height kept between the deepest she can lower and the highest she can raise, from the natural land's.
 function keep(height: number, natural: number): number {
   return Math.min(natural + HIGHEST, Math.max(natural - DEEPEST, height));
 }

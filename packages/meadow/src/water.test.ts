@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
 import { createMeadow, GRASS_FLOOR, GROUND_DRY, GROUND_WET, type Meadow } from "./meadow.ts";
-import { LAND_STEP, STREAM_SURFACE } from "./terrain.ts";
+import { BRUSH_REACH, LAND_STEP, STREAM_SURFACE } from "./terrain.ts";
 import { POOL_CELL } from "./water.ts";
 
 // Dig (ADR-0038 D5, ADR-0039; Mick, voice.note_bdc3cb7e8dc9: "make it a small radius ... watering holes are thin";
@@ -38,7 +38,7 @@ function waterHole(meadow: Meadow, x: number, y: number): void {
 const cellOf = (meadow: Meadow, x: number, y: number) => Math.floor(y) * meadow.size + Math.floor(x);
 const openCells = (meadow: Meadow) => meadow.open.reduce((sum, open) => sum + open, 0);
 
-test("a dig tap lowers the land at her cell: a small hole, deeper with each tap, dry until water runs in", () => {
+test("a dig tap lowers the land round her cell, further with each tap, dry until water runs in", () => {
   const meadow = dryForest();
   const cell = cellOf(meadow, 10.3, 10.8);
   const [before, changes] = [meadow.height[cell]!, meadow.landChanges];
@@ -46,7 +46,7 @@ test("a dig tap lowers the land at her cell: a small hole, deeper with each tap,
   assert.ok(meadow.height[cell]! < before - 0.75 * LAND_STEP, "its ground is a step lower");
   assert.ok(meadow.landChanges > changes, "and the land is drawn again");
   assert.ok(Math.abs(meadow.heightAt(10.5, 10.5) - meadow.height[cell]!) < 1e-6, "things stand at its height");
-  assert.equal(meadow.lower(10.6, 10.4), true, "a tap on her hole digs it deeper");
+  assert.equal(meadow.lower(10.6, 10.4), true, "another tap there lowers it further");
   assert.ok(meadow.height[cell]! < before - 1.5 * LAND_STEP);
   assert.equal(openCells(meadow), 0, "no water in it yet");
 });
@@ -68,13 +68,13 @@ test("rain over her hole runs into it and stands there, and dries really, really
   assert.equal(meadow.open[cell], 1, "and rain fills it again");
 });
 
-test("a hole dug beside the stream fills from it, and holes dug on out from it make a thin channel that stays full", () => {
+test("ground lowered beside the stream fills from it, and lowered on out from it makes a channel that stays full", () => {
   const meadow = createMeadow({ seed: 1, growing: false });
   const stream = meadow.stream!;
   const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
   const [px, py] = [stream.points.at(-4)!, stream.points.at(-3)!];
   const [dx, dy] = [(ex - px) / Math.hypot(ex - px, ey - py), (ey - py) / Math.hypot(ex - px, ey - py)];
-  const before = openCells(meadow);
+  const before = meadow.open.slice();
   const dug: number[] = [];
   for (let k = 1; k <= 4; k += 1) {
     const [x, y] = [ex + dx * k, ey + dy * k];
@@ -89,7 +89,11 @@ test("a hole dug beside the stream fills from it, and holes dug on out from it m
   assert.ok(dug.length >= 3);
   run(meadow, 10 * MINUTE);
   for (const cell of dug) assert.equal(meadow.open[cell], 1, "with no rain for ten minutes, the channel off the stream stays full");
-  assert.ok(openCells(meadow) - before <= dug.length + 4, `the water stays in the channel (${openCells(meadow) - before} more open cells)`);
+  for (let cell = 0; cell < before.length; cell += 1) {
+    if (meadow.open[cell] === 0 || before[cell] === 1) continue;
+    const away = Math.min(...dug.map((at) => Math.hypot((cell % meadow.size) - (at % meadow.size), Math.floor(cell / meadow.size) - Math.floor(at / meadow.size))));
+    assert.ok(away < BRUSH_REACH, `the water stays in the ground she lowered (open ${away.toFixed(1)} cells off it)`);
+  }
 });
 
 test("she never digs under anything she planted, a still thing or a burrow, nor in the stream", () => {
