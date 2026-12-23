@@ -92,16 +92,25 @@ const emblemStands = emblemAt(meadow.size);
 // drawn over it instead, and what she plants and makes keeps clear of the footprints there and the emblem tree's, and the
 // rabbits go round them.
 let over: Area | undefined;
-// The tick the ground and plants were last drawn at; and the land as the ground was last shaped to it: shaped again, and
+const standScenery = (): void => scenery.stand((x, z) => ground(x + half, z + half));
+// The ticks the ground and the plants were last drawn at; and the land as the ground was last shaped to it: shaped again, and
 // all that stands on it set on it again, when it changes.
 let drawn = -1;
+let grown = -1;
 let shaped = -1;
+// It takes three frames, so none is held up and the camera goes smoothly on: the scenery, then the ground, then the plants;
+// each reaches far enough past what she sees that none is missed meanwhile. A forest just opened has them all at once.
+let behind = 0;
 function setOut(): void {
-  stage.over(meadow);
-  if (over === meadow.live) return;
+  if (over === meadow.live) {
+    behind = Math.max(0, behind - 1);
+    return;
+  }
+  behind = over === undefined ? 0 : 2;
   over = meadow.live;
   meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }]);
-  shaped = drawn = -1;
+  standScenery();
+  shaped = drawn = grown = -1;
 }
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
 const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
@@ -164,10 +173,10 @@ const play = createPlay(
   spirit,
   (flower) => plants.wiggle(flower, seconds()),
   () => {
-    drawn = -1;
+    drawn = grown = -1;
   },
   (x, y) => {
-    drawn = -1;
+    drawn = grown = -1;
     // A hole dug beside the water fills from it, and is heard washing in.
     if (play.action === "dig" && (meadow.nearestWater(x, y)?.distance ?? Infinity) < 1) sound.water(view(x, y).x);
   },
@@ -190,7 +199,7 @@ function restart(): void {
   follow.jump(half, half);
   over = undefined;
   dawnAt = seconds();
-  drawn = -1;
+  drawn = grown = -1;
   reader.sceneChanged(performance.now());
 }
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
@@ -378,20 +387,25 @@ function draw(alpha = 1): void {
   startOver.show(resting());
   // The rain picture lights as she begins to dance for it, and stays lit while it falls.
   trayView.show(spirit.dance === "rain" ? "rain" : meadow.weather, play.action);
-  if (shaped !== meadow.landChanges) {
+  if (behind < 2) stage.over(meadow);
+  if (behind < 2 && shaped !== meadow.landChanges) {
     shaped = meadow.landChanges;
     stage.shapeLand(meadow);
-    scenery.stand((x, z) => ground(x + half, z + half));
+    standScenery();
     emblem.group.position.y = ground(emblemStands.x, emblemStands.y);
   }
   stage.flow(now);
   const wiggling = plants.wiggling(now);
-  if (drawn !== meadow.ticks || wiggling || wiggled) {
+  const again = wiggling || wiggled;
+  if (behind < 2 && (drawn !== meadow.ticks || again)) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground);
     else stage.paintGrass(everywhere);
     stage.paintWater(meadow);
-    plants.update(meadow, now);
     drawn = meadow.ticks;
+  }
+  if (behind === 0 && (grown !== meadow.ticks || again)) {
+    plants.update(meadow, now);
+    grown = meadow.ticks;
   }
   wiggled = wiggling;
   renderer.render(stage.scene, stage.camera);
