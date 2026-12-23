@@ -30,7 +30,7 @@ import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
 import { forestEdge } from "@little-forest/animals/edges";
-import { ARRIVE_AFTER, DRINKING, LATER_AFTER, LEAVING, RESTING, SLEEPING } from "@little-forest/animals/rabbits";
+import { ARRIVE_AFTER, DRINKING, LEAVING, RABBIT_GREENINGS, RESTING, SECOND_AFTER, SLEEPING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { glade, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
@@ -285,15 +285,15 @@ async function watch(name: string, scale: number): Promise<void> {
   await shoot("one-alone");
   if (grazedAt !== undefined) await patch("patch-dirt", grazedAt);
 
-  // 6. She greens much more of the glade, and a minute after that, a second comes.
+  // 6. She greens more of the glade, as often as the second wants, and a while after that, a second comes.
   const more: Point[] = [];
-  for (let k = 0; k < 10; k += 1) more.push({ x: min + 1.2 + ((k * 3.7) % 7.5), y: min + 1.2 + ((k * 2.3) % 7.5) });
+  for (let k = 0; k < RABBIT_GREENINGS[1] - 1; k += 1) more.push({ x: min + 1.2 + ((k * 3.7) % 7.5), y: min + 1.2 + ((k * 2.3) % 7.5) });
   for (const at of more) await tap(screen(at.x, at.y), 4500);
   const greened = await game<number>("return g.meadow.greened");
-  check(greened >= 8, `she greened much more of the glade (${greened} times in all)`);
+  check(greened === RABBIT_GREENINGS[1], `she greened more of the glade (${greened} times in all)`);
   await shoot("greened-much-more");
   const toSecond = await advance(3000, "second");
-  check((await now()).rabbits.length === 2 && toSecond >= LATER_AFTER * TICK_HZ, `then, and only a while after, a second comes (${(toSecond / TICK_HZ).toFixed(0)} s on)`);
+  check((await now()).rabbits.length === 2 && toSecond >= (SECOND_AFTER - 5) * TICK_HZ, `then, and only a while after, a second comes (${(toSecond / TICK_HZ).toFixed(0)} s on)`);
   if ((await now()).rabbits.length === 2) await shoot("second-arriving", await inSight());
   await advance(300);
   await shoot("two");

@@ -33,3 +33,10 @@ How it works (`packages/meadow/src/meadow.ts`):
 Mended for the panel as it is now (increment_8b2c732063b6): since increment_5922b2a331de it holds walk, green, dig and
 raise, so the panel check expects those four, still with no flowers picture. All 16 checks passed, 8 at each size. The
 panel pictures above are from before raise came.
+
+## Sooner, 2026-12-23
+
+For increment_1094f2c2f5cf (ADR-0040 D4; Mick, voice.note_6fbe70dc89b8: "they can come out relatively quickly"). A cell
+now flowers once lush for 15 s (`FLOWER_AFTER`, its own wait; long grass and bushes still wait `LUSH_AFTER`, 45 s), at
+1/60 a second a cell (`FLOWER_RATE`), and a flower is full grown in 21 s (it was 25 s). In a simulated ordinary game the
+first flower opens at 15 s (it was 46 s) and blooms at 36 s (it was 71 s). The pictures above are from before.
