@@ -103,7 +103,7 @@ async function session(profile: Profile): Promise<void> {
   const cdp: CDPSession = await context.newCDPSession(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${url}?seed=${SEED}&ticks=1`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=1`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(1000);
   if (profile.throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.throttle });

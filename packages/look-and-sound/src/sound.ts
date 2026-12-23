@@ -98,6 +98,7 @@ export function heardStream(course: ArrayLike<number>, view: (x: number, y: numb
   let best = 0;
   let pan = 0;
   for (let k = 0; k + 1 < course.length; k += 2) {
+    if (Math.hypot(course[k]! - x, course[k + 1]! - y) >= STREAM_HEARD) continue;
     const at = view(course[k]!, course[k + 1]!);
     const inView = clamp((1.25 - Math.max(Math.abs(at.x), Math.abs(at.y))) / 0.35);
     const near = inView * clamp(1 - Math.hypot(course[k]! - x, course[k + 1]! - y) / STREAM_HEARD);

@@ -2,7 +2,7 @@ import { TICK_SECONDS } from "./clock.ts";
 import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 import { createFlow, FLOW_STEP } from "./flow.ts";
-import { landAt, lower, naturalLand, raise, STREAM_SURFACE, streamBed } from "./terrain.ts";
+import { courseDistance, landAt, lower, naturalHeights, raise, STREAM_SURFACE, streamBed } from "./terrain.ts";
 import {
   FLOOD_SINKS,
   nearestShore,
@@ -29,8 +29,24 @@ import {
 // plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
-// How many cells a side of the meadow has: one per ground cell of the stage.
+// How many cells a side of the meadow lives at once, round where she is: one per ground cell of the stage. A meadow is
+// this big unless told otherwise, and then all of it lives.
 export const MEADOW_SIZE = 48;
+// The game's forest (ADR-0040 D5; Mick, voice.note_8dcf10197daa: "the map is much bigger so as you walk around, you actually
+// explore more of the map"): this many cells a side, four of her screens and more each way from where she starts. It opens
+// there on the same land a meadow of MEADOW_SIZE does. The rest is made from the seed CHUNK cells square at a time as she
+// comes near, each chunk from a stream of its own, so it is the same whichever way she comes to it. Only the MEADOW_SIZE
+// cells round her live (their water, ground, grass and plants), moving with her LIVE_STEP cells at a time; the rest stays
+// exactly as it is till she comes back (voice.note_8e55628e823e: "Makes sense"), so a bigger map costs no more to run. She
+// walks no nearer its edge than half of what lives, so the edge is never seen.
+export const FOREST_SIZE = 240;
+const CHUNK = 8;
+const LIVE_STEP = 4;
+// The most plants the pool holds, in a meadow and in the whole forest. Every other limit on them is on those near her.
+const PLANTS_MOST = 256;
+const FOREST_PLANTS_MOST = 2048;
+// Nothing grows this near the map's edge, in cells.
+const RIM = MEADOW_SIZE / 2 - DIRT_HALF;
 
 // Grazed or dried, grass never falls below its floor (roots survive), so bare ground regrows. Rounded to
 // what a Float32Array holds, so a cell at the floor is exactly the floor.
@@ -148,6 +164,8 @@ const ROOM_STEP = 0.2;
 const HIGHER_STEP = 0.3;
 const HIGHER_FOR = 0.03;
 const BROW = 0.1;
+// How far off the stream's course the meadow holds how far each cell lies from it, in cells: past all it does to the land.
+const STREAM_TOLD = 8;
 
 export const SEEDLING = 0;
 export const BUD = 1;
@@ -236,6 +254,25 @@ const WATER_LOOK = 5;
 const FLOW_STEPS = Math.round(TICK_SECONDS / FLOW_STEP);
 const FLOOD_SINKING = { over: POOL_KEEPS, sinks: FLOOD_SINKS };
 
+// The cells living now, round her: from minX and minY up to maxX and maxY. A new one each time it moves on.
+export interface Area {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+// A place in the forest, a glade's square of cells round its middle (x, y): what her work is read over (the rabbits it
+// brings, the forest's health). Where she starts is the first, and wherever she goes there is one round her: the same one
+// while she keeps to it, and one she has greened in is known again when she comes back to it.
+export interface Place extends Area {
+  readonly x: number;
+  readonly y: number;
+  // How many times she has greened there; and whether it is remembered though she never has (a rabbit lives there).
+  readonly greened: number;
+  kept: boolean;
+}
+
 // What is harming a plant, or last harmed it while it is still recovering.
 export const HEALTHY = 0;
 export const DROWNING = 1;
@@ -268,6 +305,14 @@ export interface MeadowOptions {
 
 export interface Meadow {
   readonly size: number;
+  // Where she is, which the forest lives round; how far across it she can walk (both axes); and the cells living now.
+  readonly focus: { readonly x: number; readonly y: number };
+  readonly reach: { readonly min: number; readonly max: number };
+  readonly live: Area;
+  // The place she is in.
+  readonly place: Place;
+  // She is at (x, y) now, or as near as she can walk: the land near there is made, and lives.
+  follow(x: number, y: number): void;
   // Per cell, row by row (cell = y * size + x), each 0..1.
   readonly ground: Float32Array;
   readonly grass: Float32Array;
@@ -294,10 +339,10 @@ export interface Meadow {
   // 1 for each cell of the stream's bed, whose water is held level (terrain.ts).
   readonly bed: Uint8Array;
   // The stream flowing in from the land's edge, which never dries (undefined without the land's own water); and the
-  // standing water, a disc of it each open cell.
+  // standing water among the living cells, a disc of it each open cell.
   readonly stream: WaterBody | undefined;
   readonly pools: readonly WaterBody[];
-  // All the water the forest holds: the stream and the standing water.
+  // All the water among the living cells: what of the stream runs through them, and the standing water.
   readonly allWater: readonly WaterBody[];
   // Counts each change to which cells stand under water, so what keeps clear of it knows when to look again.
   readonly waterChanges: number;
@@ -315,7 +360,7 @@ export interface Meadow {
   // What each plant is: FLOWER, SHRUB, TREE or LONG_GRASS.
   readonly flowerKind: Uint8Array;
   readonly flowerCount: number;
-  // Where flowers spread: cells from min to max on both axes.
+  // Where she starts: cells from min to max on both axes.
   readonly glade: { min: number; max: number };
   readonly ticks: number;
   tick(): void;
@@ -329,6 +374,8 @@ export interface Meadow {
   green(x: number, y: number): void;
   // How many times she has greened since the meadow started (the green it starts with not among them).
   readonly greened: number;
+  // And how many of those in the places whose middles stand within `reach` cells, either way, of the one she is in.
+  greenedNear(reach: number): number;
   // Seconds each cell has been lush, toward what it grows by itself.
   readonly lushFor: Float32Array;
   // Lowers the land at the cell she tapped (terrain.ts): a wide, soft patch, lower with each tap, that water runs into;
@@ -359,7 +406,7 @@ export interface Meadow {
   // ground higher by HIGHER_FOR a cell, where `allowed` lets it go: of that, the nearest within BROW of the best, on
   // the rise's brow; undefined with none. Rabbits dig their burrows on higher ground (ADR-0039 D5, Mick: "they naturally pick higher topology places to put their burrow").
   higherGround(x: number, y: number, radius: number, reach: number, allowed?: (x: number, y: number) => boolean): { x: number; y: number } | undefined;
-  // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water.
+  // The nearest point of the water's edge to (x, y), and how far it is; undefined with no water near her.
   nearestWater(x: number, y: number): { x: number; y: number; distance: number } | undefined;
   // For tests and the harnesses only, never her play (no tap plants anything, ADR-0039): sows a seedling at (x, y) in
   // cell units, a flower unless another kind is given: there if its footprint is free, else on the nearest free ground;
@@ -383,7 +430,7 @@ export interface Meadow {
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
-export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, growing = true, flowering = true, landWater = true }: MeadowOptions = {}): Meadow {
+export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size > MEADOW_SIZE ? FOREST_PLANTS_MOST : PLANTS_MOST, growing = true, flowering = true, landWater = true }: MeadowOptions = {}): Meadow {
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
@@ -406,9 +453,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   const flow = createFlow(size);
   flow.hold(bed, STREAM_SURFACE, STREAM_CARRIES);
   // How far each cell's middle lies from the stream's edge (Infinity without it), and from the nearest standing water.
-  const fromStream = new Float32Array(cells).fill(Infinity);
-  for (let cell = 0; stream !== undefined && cell < cells; cell += 1) fromStream[cell] = waterDistance([stream], (cell % size) + 0.5, Math.floor(cell / size) + 0.5);
+  const fromStream = Float32Array.from(courseDistance(size, stream, STREAM_TOLD), (away) => away - (stream?.radius ?? 0));
   const fromPools = new Float32Array(cells);
+  let streamNear: WaterBody[] = [];
   let pools: WaterBody[] = [];
   let allWater: readonly WaterBody[] = [];
   let waterChanges = 0;
@@ -430,7 +477,17 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   const flowerSown = new Uint8Array(maxFlowers);
   const flowerKind = new Uint8Array(maxFlowers);
   const bounds = glade(size);
-  const dirt = dirtCells(size);
+  const reach = size > MEADOW_SIZE ? { min: MEADOW_SIZE / 2, max: size - MEADOW_SIZE / 2 } : { min: 0, max: size };
+  let focus = { x: size / 2, y: size / 2 };
+  let live: Area = { minX: 0, minY: 0, maxX: size, maxY: size };
+  // Which chunks of the map are made, and this forest's own heights and waves, which they are made from.
+  const chunks = Math.ceil(size / CHUNK);
+  const made = new Uint8Array(chunks * chunks);
+  let seeded = seed;
+  let heights: (cell: number) => number;
+  let waves: number[] = [];
+  let places: (Place & { greened: number })[] = [];
+  let place = placeRound(size / 2, size / 2);
   const flowers = createSpatialGrid(size, maxFlowers);
   let flowerCount = 0;
   // The wild flowers (sprouted, not sown by her) and the plants the green grew itself, as last counted; and the tries
@@ -458,41 +515,28 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   // each, all drawn from the seed, its ground mostly dirt, green in a few of its wetter hollows but brown in the dirt
   // patches. Nothing grows in it yet: no plant, no puddle or cracked ground.
   function reset(fresh: number): void {
+    seeded = fresh;
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [puddle, cracked, wetFor, dryFor, open, fed, lushFor]) column.fill(0);
-    const waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
-    const wave = (x: number, y: number, a: number, b: number, c: number): number =>
-      (Math.sin(x * 0.31 + waves[a]!) + Math.sin(y * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
-        const cell = y * size + x;
-        const wet = wave(x, y, 0, 1, 2);
-        const green = Math.min(1 - (1 - DIRT_GROUND) * dirt[cell]!, smooth((wet - GREEN_START) / 0.15));
-        ground[cell] = DIRT_GROUND + (1 - DIRT_GROUND) * green;
-        water[cell] = 0.5 + 0.25 * wet + (random() - 0.5) * 0.04;
-        restWater[cell] = water[cell]!;
-        sun[cell] = 0.6 + 0.2 * wave(x, y, 3, 4, 5) + (random() - 0.5) * 0.04;
-        const grown = 0.65 + 0.35 * wave(x, y, 6, 7, 8) + (random() - 0.5) * 0.1;
-        grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
-      }
-    }
-    // And green where she starts, in the middle: one greening's worth, to begin from; and round the stream.
+    for (const column of [puddle, cracked, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
+    heights = naturalHeights(fresh, size, stream);
+    // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
+    const from = Math.max(0, (size - MEADOW_SIZE) / 2);
+    for (let y = from; y < size - from; y += 1) for (let x = from; x < size - from; x += 1) make(x, y, random);
+    for (let j = 0; j < chunks; j += 1) for (let i = 0; i < chunks; i += 1) if (Math.min(i, j) * CHUNK >= from && Math.max(i, j) * CHUNK < size - from) made[j * chunks + i] = 1;
+    // And green where she starts, in the middle: one greening's worth, to begin from.
     green(size / 2, size / 2);
-    for (let cell = 0; stream !== undefined && cell < cells; cell += 1) {
-      const away = waterDistance([stream], (cell % size) + 0.5, Math.floor(cell / size) + 0.5);
-      if (away >= STREAM_GREEN) continue;
-      ground[cell] = Math.max(ground[cell]!, Math.min(1, (STREAM_GREEN - away) / (STREAM_GREEN - STREAM_GREEN_FULL)));
-      grass[cell] = Math.max(grass[cell]!, capacity(cell));
-    }
     tries = 0;
     blossoms = 0;
-    natural.set(naturalLand(fresh, size, stream));
-    height.set(natural);
-    landChanges += 1;
     flow.clear();
-    rewater();
+    focus = { x: size / 2, y: size / 2 };
+    place = placeRound(focus.x, focus.y);
+    place.kept = true;
+    places = [place];
+    moveTo(liveRound(focus.x, focus.y));
+    landChanges += 1;
     burrows.length = 0;
     flowerCount = 0;
     ticks = 0;
@@ -501,6 +545,96 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
     changes += 1;
+  }
+
+  // Makes the cell at (x, y) as this forest's seed has it, its own small unevenness drawn from `draw`; green round the
+  // stream.
+  function make(x: number, y: number, draw: () => number): void {
+    const cell = y * size + x;
+    const from = Math.max(0, (size - MEADOW_SIZE) / 2);
+    const wave = (a: number, b: number, c: number): number =>
+      (Math.sin((x - from) * 0.31 + waves[a]!) + Math.sin((y - from) * 0.27 + waves[b]!) + Math.sin((x - y) * 0.19 + waves[c]!)) / 3;
+    const wet = wave(0, 1, 2);
+    const green = Math.min(1 - (1 - DIRT_GROUND) * dirtCell(x - size / 2, y - size / 2), smooth((wet - GREEN_START) / 0.15));
+    ground[cell] = DIRT_GROUND + (1 - DIRT_GROUND) * green;
+    water[cell] = 0.5 + 0.25 * wet + (draw() - 0.5) * 0.04;
+    restWater[cell] = water[cell]!;
+    sun[cell] = 0.6 + 0.2 * wave(3, 4, 5) + (draw() - 0.5) * 0.04;
+    const grown = 0.65 + 0.35 * wave(6, 7, 8) + (draw() - 0.5) * 0.1;
+    grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
+    natural[cell] = height[cell] = heights(cell);
+    const away = fromStream[cell]!;
+    if (away >= STREAM_GREEN) return;
+    ground[cell] = Math.max(ground[cell]!, Math.min(1, (STREAM_GREEN - away) / (STREAM_GREEN - STREAM_GREEN_FULL)));
+    grass[cell] = Math.max(grass[cell]!, capacity(cell));
+  }
+
+  // Makes whatever is not made yet of the chunks reaching into these cells, `most` of them at once.
+  function makeNear({ minX, minY, maxX, maxY }: Area, most = Infinity): void {
+    for (let j = Math.max(0, Math.floor(minY / CHUNK)); j * CHUNK < Math.min(size, maxY); j += 1) {
+      for (let i = Math.max(0, Math.floor(minX / CHUNK)); i * CHUNK < Math.min(size, maxX); i += 1) {
+        if (made[j * chunks + i] === 1) continue;
+        if (most <= 0) return;
+        most -= 1;
+        made[j * chunks + i] = 1;
+        const draw = mulberry32(seeded ^ Math.imul(i + 1, 0x1f123bb5) ^ Math.imul(j + 1, 0x05491333));
+        for (let y = j * CHUNK; y < Math.min(size, (j + 1) * CHUNK); y += 1) for (let x = i * CHUNK; x < Math.min(size, (i + 1) * CHUNK); x += 1) make(x, y, draw);
+      }
+    }
+  }
+
+  // The cells that live while she is at (x, y).
+  function liveRound(x: number, y: number): Area {
+    if (size <= MEADOW_SIZE) return { minX: 0, minY: 0, maxX: size, maxY: size };
+    const from = (at: number): number => Math.min(size - MEADOW_SIZE, Math.max(0, Math.round((at - MEADOW_SIZE / 2) / LIVE_STEP) * LIVE_STEP));
+    const [minX, minY] = [from(x), from(y)];
+    return { minX, minY, maxX: minX + MEADOW_SIZE, maxY: minY + MEADOW_SIZE };
+  }
+
+  function moveTo(area: Area): void {
+    live = area;
+    makeNear(area);
+    flow.within(area);
+    // What of the stream runs through the living cells: each unbroken run of its points there.
+    streamNear = stream !== undefined && size <= MEADOW_SIZE ? [stream] : [];
+    let run: number[] = [];
+    const points = streamNear.length > 0 ? [] : (stream?.points ?? []);
+    for (let k = 0; k <= points.length; k += 2) {
+      const [x, y] = [points[k] ?? NaN, points[k + 1] ?? NaN];
+      if (lives(x, y)) run.push(x, y);
+      else if (run.length > 0) {
+        streamNear.push({ points: run, radius: stream!.radius });
+        run = [];
+      }
+    }
+    rewater();
+  }
+
+  function placeRound(x: number, y: number): Place & { greened: number } {
+    const half = Math.min(GLADE_HALF, size / 2);
+    return { x, y, minX: x - half, minY: y - half, maxX: x + half, maxY: y + half, greened: 0, kept: false };
+  }
+
+  function follow(x: number, y: number): void {
+    const keep = (at: number): number => Math.min(reach.max, Math.max(reach.min, at));
+    focus = { x: keep(x), y: keep(y) };
+    if (size <= MEADOW_SIZE) return;
+    const area = liveRound(focus.x, focus.y);
+    if (area.minX !== live.minX || area.minY !== live.minY) moveTo(area);
+    // A little of what she may come to next, so that it is ready.
+    else makeNear({ minX: live.minX - CHUNK, minY: live.minY - CHUNK, maxX: live.maxX + CHUNK, maxY: live.maxY + CHUNK }, 1);
+    const off = (at: Place): number => Math.max(Math.abs(at.x - focus.x), Math.abs(at.y - focus.y));
+    if (off(place) <= GLADE_HALF) return;
+    places = places.filter((at) => at.kept || at.greened > 0);
+    let nearest: (Place & { greened: number }) | undefined;
+    for (const at of places) if (off(at) <= GLADE_HALF && (nearest === undefined || off(at) < off(nearest))) nearest = at;
+    place = nearest ?? placeRound(Math.round(focus.x), Math.round(focus.y));
+    if (nearest === undefined) places.push(place);
+  }
+
+  // Whether (x, y) is among the living cells.
+  function lives(x: number, y: number): boolean {
+    return x >= live.minX && y >= live.minY && x < live.maxX && y < live.maxY;
   }
 
   function green(x: number, y: number): void {
@@ -514,7 +648,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   function fits(x: number, y: number, radius: number): boolean {
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
     if (fromStreamAt(x, y) < radius || wetWithin(x, y, radius)) return false;
-    for (const thing of still) if (Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
+    for (const thing of still) if (Math.abs(thing.x - x) < thing.radius + radius && Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
     for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
     let free = true;
     flowers.query(x, y, radius + PLANT_SPREAD[TREE], (flower) => {
@@ -556,9 +690,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     return best === undefined ? undefined : { x: best.x, y: best.y };
   }
 
-  // How far (x, y) lies from the stream's edge: negative inside it, Infinity without it.
+  // How far (x, y) lies from the stream's edge: negative inside it, Infinity without it; well off it, only roughly.
   function fromStreamAt(x: number, y: number): number {
-    return stream === undefined ? Infinity : waterDistance([stream], x, y);
+    if (stream === undefined) return Infinity;
+    const roughly = onMeadow(x, y) ? fromStream[cellAt(x, y)]! : 0;
+    return roughly > 2 ? roughly : waterDistance(lives(x, y) && streamNear.length > 0 ? streamNear : [stream], x, y);
   }
 
   // Whether a footprint this wide at (x, y) would reach into a cell of standing water.
@@ -590,7 +726,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const under = shower === undefined ? undefined : falling;
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, POOL_DRYING, FLOOD_SINKING, under);
     if (ticks % WATER_LOOK === 0) lookAtWater();
-    for (let cell = 0; cell < cells; cell += 1) {
+    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
+      const cell = y * size + x;
       if (raining > 0 && falling[cell]! > 0) water[cell] = Math.min(1, water[cell]! + raining * falling[cell]!);
       if (open[cell] === 1) {
         water[cell] = FED_WATER;
@@ -627,6 +764,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + TICK_SECONDS : 0;
     }
     for (let flower = 0; flower < flowerCount; flower += 1) {
+      if (!lives(flowerX[flower]!, flowerY[flower]!)) continue;
       const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
       if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
         flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + TICK_SECONDS / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
@@ -645,13 +783,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const blooms = flowerCount;
     [wild, grown, trees] = [0, 0, 0];
     for (let flower = 0; flower < blooms; flower += 1) {
-      if (flowerSown[flower] === 1) continue;
+      if (flowerSown[flower] === 1 || !lives(flowerX[flower]!, flowerY[flower]!)) continue;
       if (flowerKind[flower] === FLOWER) wild += 1;
       else if (flowerKind[flower] === TREE) trees += 1;
       else grown += 1;
     }
     for (let flower = 0; flower < blooms; flower += 1) {
-      if (flowerKind[flower] !== FLOWER || stage(flower) !== BLOOM || harmed(flower)) continue;
+      if (flowerKind[flower] !== FLOWER || stage(flower) !== BLOOM || harmed(flower) || !lives(flowerX[flower]!, flowerY[flower]!)) continue;
       flowerSeed[flower] = flowerSeed[flower]! + SEED_RATE * pollinationBoost(flowerPollen[flower]!) * TICK_SECONDS;
       if (flowerSeed[flower]! < 1) continue;
       flowerSeed[flower] = flowerSeed[flower]! - 1;
@@ -660,9 +798,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       sprout(flowerX[flower]! + Math.cos(turn) * away, flowerY[flower]! + Math.sin(turn) * away);
     }
     // The lush green grows something by itself, now and then.
-    if (growing) for (tries += cells * GROW_RATE * TICK_SECONDS; tries >= 1; tries -= 1) growAt(Math.floor(grow() * cells));
+    const living = (live.maxX - live.minX) * (live.maxY - live.minY);
+    const pick = (k: number): number => (live.minY + Math.floor(k / (live.maxX - live.minX))) * size + live.minX + (k % (live.maxX - live.minX));
+    if (growing) for (tries += living * GROW_RATE * TICK_SECONDS; tries >= 1; tries -= 1) growAt(pick(Math.floor(grow() * living)));
     // And the lush grass flowers.
-    if (flowering) for (blossoms += cells * FLOWER_RATE * TICK_SECONDS; blossoms >= 1; blossoms -= 1) blossomAt(Math.floor(blossom() * cells));
+    if (flowering) for (blossoms += living * FLOWER_RATE * TICK_SECONDS; blossoms >= 1; blossoms -= 1) blossomAt(pick(Math.floor(blossom() * living)));
     // The dead are gone: the last flower takes each one's place, so the pool stays packed.
     let removed = false;
     for (let flower = flowerCount - 1; flower >= 0; flower -= 1) {
@@ -710,7 +850,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       if (trees < TREES_MOST) upgrade((cell % size) + 0.5, Math.floor(cell / size) + 0.5);
       return;
     }
-    if (grown >= GROWN_MOST || Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF) return;
+    if (grown >= GROWN_MOST || !onLand(x, y)) return;
     const kind = (dice - TREE_CHANCE) / (1 - TREE_CHANCE) < LONG_GRASS_SHARE ? LONG_GRASS : SHRUB;
     let crowded = false;
     flowers.query(x, y, GROWN_SPACING, (plant) => {
@@ -725,7 +865,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     const [where, there] = [blossom(), blossom()];
     if (lushFor[cell]! < FLOWER_AFTER || grass[cell]! < FLOWER_GRASS || wild >= WILD_MOST) return;
     const [x, y] = [(cell % size) + 0.2 + where * 0.6, Math.floor(cell / size) + 0.2 + there * 0.6];
-    if (Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF) return;
+    if (!onLand(x, y)) return;
     let crowded = false;
     flowers.query(x, y, FLOWER_SPACING, (plant) => {
       if (flowerKind[plant] === FLOWER) crowded = true;
@@ -760,7 +900,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   // A seed takes at (x, y) only on the land, on comfortable, free green ground with enough water, and greens the ground
   // round it.
   function sprout(x: number, y: number): void {
-    if (wild >= WILD_MOST || Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF || !onMeadow(x, y)) return;
+    if (wild >= WILD_MOST || !onLand(x, y)) return;
     const cell = cellAt(x, y);
     if (ground[cell]! < GREEN_GROUND || water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
     let crowded = false;
@@ -822,7 +962,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   // (the stream's bed is the stream's own); where that has changed, works out the water again.
   function lookAtWater(): void {
     let moved = false;
-    for (let cell = 0; cell < cells; cell += 1) {
+    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
+      const cell = y * size + x;
       const deep = flow.depth[cell]!;
       const wet = bed[cell] === 1 ? 0 : deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : open[cell]!;
       if (wet !== open[cell]) [open[cell], moved] = [wet, true];
@@ -834,15 +975,22 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   // is fed, by how far each cell lies from it (a two-pass chamfer distance over the cells, from the open cells' middles).
   function rewater(): void {
     pools = [];
-    for (let cell = 0; cell < cells; cell += 1) {
-      fromPools[cell] = open[cell] === 1 ? 0 : Infinity;
-      if (open[cell] === 1) pools.push({ points: [(cell % size) + 0.5, Math.floor(cell / size) + 0.5], radius: POOL_CELL });
+    const { minX, minY, maxX, maxY } = live;
+    for (let y = minY; y < maxY; y += 1) {
+      for (let x = minX; x < maxX; x += 1) {
+        const cell = y * size + x;
+        fromPools[cell] = open[cell] === 1 ? 0 : Infinity;
+        if (open[cell] === 1) pools.push({ points: [x + 0.5, y + 0.5], radius: POOL_CELL });
+      }
     }
-    allWater = stream === undefined ? pools : [stream, ...pools];
-    if (pools.length > 0) chamfer(fromPools, size);
-    for (let cell = 0; cell < cells; cell += 1) {
-      const away = Math.min(fromStream[cell]!, fromPools[cell]! - POOL_CELL);
-      fed[cell] = away < FEED_REACH ? FED_WATER - (FED_WATER - GROUND_DRY) * (Math.max(0, away) / FEED_REACH) : 0;
+    allWater = [...streamNear, ...pools];
+    if (pools.length > 0) chamfer(fromPools, size, live);
+    for (let y = minY; y < maxY; y += 1) {
+      for (let x = minX; x < maxX; x += 1) {
+        const cell = y * size + x;
+        const away = Math.min(fromStream[cell]!, fromPools[cell]! - POOL_CELL);
+        fed[cell] = away < FEED_REACH ? FED_WATER - (FED_WATER - GROUND_DRY) * (Math.max(0, away) / FEED_REACH) : 0;
+      }
     }
     waterChanges += 1;
     changes += 1;
@@ -855,6 +1003,17 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
 
   return {
     size,
+    get focus() {
+      return focus;
+    },
+    reach,
+    get live() {
+      return live;
+    },
+    get place() {
+      return place;
+    },
+    follow,
     ground,
     grass,
     water,
@@ -922,10 +1081,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     rainNear(x, y) {
       shower = { x, y };
       spellLeft = SPELL_SECONDS;
-      for (let cell = 0; cell < cells; cell += 1) {
+      falling.fill(0);
+      disc(x, y, SHOWER_REACH, (cell) => {
         const away = Math.hypot((cell % size) + 0.5 - x, Math.floor(cell / size) + 0.5 - y);
         falling[cell] = smooth((SHOWER_REACH - away) / (SHOWER_REACH - SHOWER_FULL));
-      }
+      });
     },
     tick,
     reset,
@@ -941,10 +1101,18 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     green(x, y) {
       green(x, y);
       greened += 1;
+      // The first green she makes in a new place is its middle.
+      if (!place.kept && place.greened === 0 && Math.max(Math.abs(x - focus.x), Math.abs(y - focus.y)) <= GLADE_HALF) {
+        places = places.filter((at) => at !== place);
+        place = placeRound(Math.round(Math.min(reach.max, Math.max(reach.min, x))), Math.round(Math.min(reach.max, Math.max(reach.min, y))));
+        places.push(place);
+      }
+      place.greened += 1;
     },
     get greened() {
       return greened;
     },
+    greenedNear: (within) => places.reduce((sum, at) => sum + (Math.max(Math.abs(at.x - place.x), Math.abs(at.y - place.y)) <= within ? at.greened : 0), 0),
     lower: lowerAt,
     raise: raiseAt,
     walkedBy(occupied) {
@@ -980,49 +1148,49 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   function onMeadow(x: number, y: number): boolean {
     return x >= 0 && y >= 0 && x < size && y < size;
   }
-}
 
-// How much of each cell of a meadow this many cells a side is dirt patch: the most of it found across the cell, so a
-// patch's ground is brown to its edge. The patches never depend on the seed, so it is worked out once for each size.
-const dirtBySize = new Map<number, Float32Array>();
-function dirtCells(size: number): Float32Array {
-  let dirt = dirtBySize.get(size);
-  if (dirt !== undefined) return dirt;
-  dirt = new Float32Array(size * size);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      let most = 0;
-      for (let j = 0.125; j < 1; j += 0.25) for (let i = 0.125; i < 1; i += 0.25) most = Math.max(most, dirtAt(x + i - size / 2, y + j - size / 2));
-      dirt[y * size + x] = most;
-    }
+  // Whether something may grow at (x, y): on the land, off its rim.
+  function onLand(x: number, y: number): boolean {
+    return Math.abs(x - size / 2) <= size / 2 - RIM && Math.abs(y - size / 2) <= size / 2 - RIM && onMeadow(x, y);
   }
-  dirtBySize.set(size, dirt);
-  return dirt;
 }
 
-// Each cell's distance to the nearest cell holding 0, over cells a step or a diagonal apart, in place: two passes, down
-// and back up (Borgefors's chamfer distance).
-function chamfer(distance: Float32Array, size: number): void {
+// How much of the cell whose low corner is at (u, v) from the meadow's middle is dirt patch: the most of it found across
+// the cell, so a patch's ground is brown to its edge. The patches never depend on the seed, so each is worked out once.
+const dirtSeen = new Map<number, number>();
+function dirtCell(u: number, v: number): number {
+  const key = (2 * u + 8192) * 16384 + 2 * v + 8192;
+  let most = dirtSeen.get(key);
+  if (most !== undefined) return most;
+  most = 0;
+  for (let j = 0.125; j < 1; j += 0.25) for (let i = 0.125; i < 1; i += 0.25) most = Math.max(most, dirtAt(u + i, v + j));
+  dirtSeen.set(key, (most = Math.fround(most)));
+  return most;
+}
+
+// Each of these cells' distance to the nearest of them holding 0, over cells a step or a diagonal apart, in place: two
+// passes, down and back up (Borgefors's chamfer distance).
+function chamfer(distance: Float32Array, size: number, { minX, minY, maxX, maxY }: Area): void {
   const diagonal = Math.SQRT2;
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
+  for (let y = minY; y < maxY; y += 1) {
+    for (let x = minX; x < maxX; x += 1) {
       const cell = y * size + x;
       let d = distance[cell]!;
-      if (x > 0) d = Math.min(d, distance[cell - 1]! + 1);
-      if (y > 0) d = Math.min(d, distance[cell - size]! + 1);
-      if (x > 0 && y > 0) d = Math.min(d, distance[cell - size - 1]! + diagonal);
-      if (x < size - 1 && y > 0) d = Math.min(d, distance[cell - size + 1]! + diagonal);
+      if (x > minX) d = Math.min(d, distance[cell - 1]! + 1);
+      if (y > minY) d = Math.min(d, distance[cell - size]! + 1);
+      if (x > minX && y > minY) d = Math.min(d, distance[cell - size - 1]! + diagonal);
+      if (x < maxX - 1 && y > minY) d = Math.min(d, distance[cell - size + 1]! + diagonal);
       distance[cell] = d;
     }
   }
-  for (let y = size - 1; y >= 0; y -= 1) {
-    for (let x = size - 1; x >= 0; x -= 1) {
+  for (let y = maxY - 1; y >= minY; y -= 1) {
+    for (let x = maxX - 1; x >= minX; x -= 1) {
       const cell = y * size + x;
       let d = distance[cell]!;
-      if (x < size - 1) d = Math.min(d, distance[cell + 1]! + 1);
-      if (y < size - 1) d = Math.min(d, distance[cell + size]! + 1);
-      if (x < size - 1 && y < size - 1) d = Math.min(d, distance[cell + size + 1]! + diagonal);
-      if (x > 0 && y < size - 1) d = Math.min(d, distance[cell + size - 1]! + diagonal);
+      if (x < maxX - 1) d = Math.min(d, distance[cell + 1]! + 1);
+      if (y < maxY - 1) d = Math.min(d, distance[cell + size]! + 1);
+      if (x < maxX - 1 && y < maxY - 1) d = Math.min(d, distance[cell + size + 1]! + diagonal);
+      if (x > minX && y < maxY - 1) d = Math.min(d, distance[cell + size - 1]! + diagonal);
       distance[cell] = d;
     }
   }

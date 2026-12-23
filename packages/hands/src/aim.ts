@@ -27,8 +27,9 @@ const BELOW = -2;
 const MARCH = 0.1;
 
 // Aims through the stage's camera onto the land as it stands (the meadow's heights), centred on the meadow's middle: the
-// first point down the ray under the ground, closed in on, so a touch on a hill's near side lands on it.
-export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number, width: number, height: number) => Aim | undefined {
+// first point down the ray under the ground, closed in on, so a touch on a hill's near side lands on it. Where the view has
+// `moved` over the land since she touched (ADR-0040 D5, in cells), it aims at what was under her finger then.
+export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number, width: number, height: number, moved?: { readonly x: number; readonly y: number }) => Aim | undefined {
   const ray = new Raycaster();
   const top = new Plane(new Vector3(0, 1, 0), -ABOVE);
   const ndc = new Vector2();
@@ -42,9 +43,11 @@ export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number
     return hit.y - meadow.heightAt(hit.x + half, hit.z + half);
   };
 
-  return (x, y, width, height) => {
+  return (x, y, width, height, moved = { x: 0, y: 0 }) => {
     ndc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
     ray.setFromCamera(ndc, camera);
+    ray.ray.origin.x -= moved.x;
+    ray.ray.origin.z -= moved.y;
     if (ray.ray.intersectPlane(top, hit) === null) return undefined;
     let [above, below] = [ray.ray.origin.distanceTo(hit), Infinity];
     const step = MARCH / Math.max(0.1, -ray.ray.direction.y);
@@ -66,7 +69,7 @@ export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number
     if (target.x < 0 || target.y < 0 || target.x >= meadow.size || target.y >= meadow.size) return undefined;
     let nearest = REACH_PX;
     for (let flower = 0; flower < meadow.flowerCount; flower += 1) {
-      const [fx, fz] = [meadow.flowerX[flower]! - half, meadow.flowerY[flower]! - half];
+      const [fx, fz] = [meadow.flowerX[flower]! - half + moved.x, meadow.flowerY[flower]! - half + moved.y];
       const tall = Math.max(PLANT_MIDDLE, PLANT_TOP[meadow.flowerKind[flower] as PlantKind] * meadow.flowerGrowth[flower]!);
       const ground = meadow.heightAt(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
       seen.set(fx, ground + PLANT_MIDDLE, fz).project(camera);

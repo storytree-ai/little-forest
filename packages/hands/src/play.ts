@@ -82,6 +82,10 @@ export function createPlay(
     if (bank !== undefined) spirit.goTo(bank.x, bank.y, () => {});
   }
 
+  // As near a tap as she can walk: on a bigger map, short of its edge (ADR-0040 D5).
+  const { min, max } = meadow.reach;
+  const within = (at: number): number => Math.min(max, Math.max(min, at));
+
   return {
     get action() {
       return action;
@@ -94,7 +98,8 @@ export function createPlay(
       const { x, y } = spirit;
       spirit.goTo(x, y, () => ashore(x, y), { dance: "rain", beat: (k) => k === RAIN_BEAT && meadow.rainNear(x, y) });
     },
-    tap({ x, y, flower }) {
+    tap({ x: tapX, y: tapY, flower }) {
+      const [x, y] = [within(tapX), within(tapY)];
       if (flower < 0 && (action === "dig" || action === "raise")) {
         // In the stream there is nothing to dig or raise: she walks to its bank.
         if (meadow.stream !== undefined && waterDistance([meadow.stream], x, y) <= 0) {
@@ -118,7 +123,7 @@ export function createPlay(
         return;
       }
       if (flower >= 0) {
-        const [px, py] = [meadow.flowerX[flower]!, meadow.flowerY[flower]!];
+        const [px, py] = [within(meadow.flowerX[flower]!), within(meadow.flowerY[flower]!)];
         if (action === "green") greenAt(px, py, () => react(flower));
         else spirit.goTo(px, py, () => react(flower));
         return;

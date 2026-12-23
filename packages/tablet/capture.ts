@@ -127,7 +127,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     page.on("pageerror", (error) => result.errors.push(`${query}: ${error.message}`));
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.throttle });
-    await page.goto(`${url}?${query}`);
+    await page.goto(`${url}?map=48&${query}`);
     // The game fetches and lays out its pictures before it draws.
     await page.waitForTimeout(4000);
     return { page, cdp };

@@ -34,6 +34,8 @@ export const SUN_OUT_SECONDS = 12;
 // How high the clouds float and the rain falls from, and the sun, in cells.
 const CLOUD_HEIGHT = 6;
 const SUN_HEIGHT = 7;
+// And where the sun hangs from what the camera looks at, in cells: high in the top-right of the screen.
+const [SUN_RIGHT, SUN_BACK] = [5.4, -4];
 const DROPS = 220;
 const FALL_SPEED = 7;
 // How quickly the shower drifts to where she next dances for rain, a share of the way a second (eased).
@@ -55,8 +57,9 @@ export interface Weather {
   readonly grey: Mesh;
   readonly sun: Group;
   readonly glow: Mesh;
-  // Draws the weather at this many seconds of real time, raining round this point (from the meadow's middle), or clear.
-  update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined): void;
+  // Draws the weather at this many seconds of real time, raining round this point (from the meadow's middle), or clear;
+  // the sun in the sky over what the camera looks at (the middle, unless told).
+  update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined, looking?: { readonly x: number; readonly z: number }): void;
   // Whether anything is showing, so the drawing must go on between the meadow's ticks.
   busy(): boolean;
 }
@@ -132,7 +135,6 @@ export function buildWeather(): Weather {
   const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
   const toCamera = new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
   sun.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), toCamera);
-  sun.position.set(5.4, SUN_HEIGHT, -4);
   const warmth = new MeshBasicMaterial({ color: "#ffe066", vertexColors: true, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
   const glow = new Mesh(wide, warmth);
   glow.renderOrder = 1;
@@ -149,7 +151,8 @@ export function buildWeather(): Weather {
   const upright = new Quaternion();
   const one = new Vector3(1, 1, 1);
 
-  function update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined): void {
+  function update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }): void {
+    sun.position.set(looking.x + SUN_RIGHT, SUN_HEIGHT, looking.z + SUN_BACK);
     const passed = last === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     const step = passed / GATHER_SECONDS;
     last = seconds;

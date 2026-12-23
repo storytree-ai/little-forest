@@ -44,7 +44,7 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 
 // The meadow fresh, then grown lush: a dozen blooms in the glade, moved on until bees and rabbits are at work.
 async function lush(page: Page): Promise<{ bees: number; rabbits: { x: number; y: number; heading: number }[]; flowers: { x: number; y: number }[] }> {
-  await page.goto(`${url}?seed=7&ticks=300`);
+  await page.goto(`${url}?map=48&seed=7&ticks=300`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
@@ -66,7 +66,7 @@ async function lush(page: Page): Promise<{ bees: number; rabbits: { x: number; y
 }
 
 const desktop = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
-await desktop.goto(`${url}?seed=7&ticks=0`);
+await desktop.goto(`${url}?map=48&seed=7&ticks=0`);
 // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
 await desktop.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
 await desktop.waitForTimeout(500);

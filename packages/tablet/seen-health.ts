@@ -83,7 +83,7 @@ const check = (ok: boolean, said: string) => {
 // Opens a fresh game, keeps its glade as forest.test.ts's keep() does and grows it three minutes. On dry land
 // there is no water to keep: no hole is dug.
 async function settledRun(land: "" | "dry" = ""): Promise<void> {
-  await page.goto(`${url}?seed=7&ticks=0${land === "" ? "" : `&land=${land}`}`);
+  await page.goto(`${url}?map=48&seed=7&ticks=0${land === "" ? "" : `&land=${land}`}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);

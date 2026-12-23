@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
-import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Area, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import type { ArtKinds } from "./art-kinds.ts";
@@ -19,7 +19,8 @@ import { bandedMaterial, brownness, groundDrift } from "./meadow-stage.ts";
 // mound of dug soil; the forest's own stand in the grass alone. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
 // straightens again as it recovers. Cracked ground shows its cracks. One instanced mesh per
-// kind and stage, so the whole meadow is a handful of draw calls whatever grows in it.
+// kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
+// living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
 
 // A tuft's height in cells, from grazed bare to lush.
 const TUFT_LOW = 0.12;
@@ -59,6 +60,10 @@ const WIGGLE_SECONDS = 0.8;
 const WIGGLE_LEAN = 0.35;
 const WIGGLE_SPEED = 18;
 
+// The most of any one kind and stage drawn at once: well past what the limits on what grows near her let stand there, and
+// the performance harness's fullest crowd.
+const DRAWN_MOST = 640;
+
 export interface MeadowPlants {
   readonly group: Group;
   readonly tufts: InstancedMesh;
@@ -89,8 +94,11 @@ export function grownHeight(growth: number, [h0, h1, h2]: readonly [number, numb
 
 export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture): MeadowPlants {
   const { size } = meadow;
-  const cells = size * size;
-  const pool = meadow.flowerX.length;
+  // As many cells a side as live at once, and all of them.
+  const across = meadow.live.maxX - meadow.live.minX;
+  const cells = across * across;
+  const plantsMost = meadow.flowerX.length;
+  const pool = Math.min(DRAWN_MOST, plantsMost);
   const material = bandedMaterial();
   const tufts = new InstancedMesh(tuftGeometry(), material, cells);
   const mounds = new InstancedMesh(moundGeometry(), material, pool);
@@ -126,27 +134,49 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     return stageMesh.get(`${PLANT_ART[kind]}/${state}`)!;
   };
   // Where each plant was last drawn: its mesh and its instance there.
-  const drawnMesh = new Int16Array(pool).fill(-1);
-  const drawnIndex = new Int32Array(pool);
+  const drawnMesh = new Int16Array(plantsMost).fill(-1);
+  const drawnIndex = new Int32Array(plantsMost);
   const group = new Group();
   group.add(tufts, mounds, growing, cracks);
 
-  // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow.
-  const random = mulberry32(size);
+  // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow, nor as she
+  // walks: the same every `across` cells over the map.
+  const random = mulberry32(across);
+  const ownX = new Float32Array(cells);
+  const ownZ = new Float32Array(cells);
+  const ownTurn = Array.from({ length: cells }, () => new Quaternion());
+  const up = new Vector3(0, 1, 0);
+  for (let own = 0; own < cells; own += 1) {
+    ownX[own] = 0.2 + random() * 0.6;
+    ownZ[own] = 0.2 + random() * 0.6;
+    ownTurn[own]!.setFromAxisAngle(up, random() * Math.PI * 2);
+  }
+  // Each tuft drawn, one to a living cell: the meadow's cell it is in and its place in the world. Grass grows only on the
+  // land drawn, short of its rim, and only where the ground is green (ADR-0032): where its cell's ground has browned as
+  // far as the tuft's spot, it stands at no height at all. As she walks, a tuft whose cell lives on keeps it.
+  let live: Area | undefined;
+  const tuftCell = new Int32Array(cells).fill(-1);
   const tuftX = new Float32Array(cells);
   const tuftZ = new Float32Array(cells);
-  const tuftTurn = Array.from({ length: cells }, () => new Quaternion());
-  const up = new Vector3(0, 1, 0);
-  for (let cell = 0; cell < cells; cell += 1) {
-    tuftX[cell] = (cell % size) + 0.2 + random() * 0.6 - size / 2;
-    tuftZ[cell] = Math.floor(cell / size) + 0.2 + random() * 0.6 - size / 2;
-    tuftTurn[cell]!.setFromAxisAngle(up, random() * Math.PI * 2);
+  const ashore = new Uint8Array(cells);
+  const tuftDirt = new Float32Array(cells);
+  const tuftDrift = new Float32Array(cells);
+  function plantTufts(area: Area): void {
+    live = area;
+    for (let y = area.minY; y < area.maxY; y += 1) {
+      for (let x = area.minX; x < area.maxX; x += 1) {
+        const tuft = (y % across) * across + (x % across);
+        ashore[tuft] = islandEdge(x - area.minX + ownX[tuft]! - across / 2, y - area.minY + ownZ[tuft]! - across / 2) < -0.9 ? 1 : 0;
+        if (tuftCell[tuft] === y * size + x) continue;
+        tuftCell[tuft] = y * size + x;
+        tuftX[tuft] = x + ownX[tuft]! - size / 2;
+        tuftZ[tuft] = y + ownZ[tuft]! - size / 2;
+        tuftDirt[tuft] = dirtAt(tuftX[tuft]!, tuftZ[tuft]!);
+        tuftDrift[tuft] = groundDrift(tuftX[tuft]!, tuftZ[tuft]!);
+      }
+    }
+    watered = shaped = -1;
   }
-  // Grass grows only on the land, short of its sandy rim, and only where the ground is green
-  // (ADR-0032): where its cell's ground has browned as far as the tuft's spot, it stands at no height at all.
-  const ashore = Array.from({ length: cells }, (_, cell) => islandEdge(tuftX[cell]!, tuftZ[cell]!) < -0.9);
-  const tuftDirt = Float32Array.from({ length: cells }, (_, cell) => dirtAt(tuftX[cell]!, tuftZ[cell]!));
-  const tuftDrift = Float32Array.from({ length: cells }, (_, cell) => groundDrift(tuftX[cell]!, tuftZ[cell]!));
   const still = new Quaternion();
   const lean = new Quaternion();
   const sideways = new Vector3(1, 0, -1).normalize();
@@ -167,40 +197,46 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   let shaped = -1;
 
   function update(state: Meadow, seconds = 0): void {
+    if (state.live !== live) plantTufts(state.live);
     if (state.waterChanges !== watered) {
       watered = state.waterChanges;
-      const stream = state.stream === undefined ? [] : [state.stream];
-      for (let cell = 0; cell < cells; cell += 1) {
-        const [x, y] = [tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2];
-        drowned[cell] = state.open[Math.floor(y) * size + Math.floor(x)] === 1 || waterDistance(stream, x, y) < 0.05 ? 1 : 0;
+      const stream = state.stream === undefined ? [] : state.allWater.filter((body) => !state.pools.includes(body));
+      for (let tuft = 0; tuft < cells; tuft += 1) {
+        drowned[tuft] = state.open[tuftCell[tuft]!] === 1 || waterDistance(stream, tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2) < 0.05 ? 1 : 0;
       }
     }
     if (state.landChanges !== shaped) {
       shaped = state.landChanges;
-      for (let cell = 0; cell < cells; cell += 1) tuftY[cell] = state.heightAt(tuftX[cell]! + size / 2, tuftZ[cell]! + size / 2);
+      for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);
     }
     let cracked = 0;
-    for (let cell = 0; cell < cells; cell += 1) {
-      const grows = ashore[cell] && drowned[cell] === 0 && brownness(state.ground[cell]!, tuftDirt[cell]!, tuftDrift[cell]!) < 0.5;
+    for (let tuft = 0; tuft < cells; tuft += 1) {
+      const cell = tuftCell[tuft]!;
+      const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5;
       const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
-      tufts.setMatrixAt(cell, matrix.compose(at.set(tuftX[cell]!, tuftY[cell]!, tuftZ[cell]!), tuftTurn[cell]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
+      tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1) continue;
-      cracks.setMatrixAt(cracked, matrix.compose(at.set((cell % size) + 0.5 - size / 2, state.heightAt((cell % size) + 0.5, Math.floor(cell / size) + 0.5), Math.floor(cell / size) + 0.5 - size / 2), tuftTurn[cell]!, scale.set(1, 1, 1)));
+      const [x, y] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
+      cracks.setMatrixAt(cracked, matrix.compose(at.set(x - size / 2, state.heightAt(x, y), y - size / 2), ownTurn[tuft]!, scale.set(1, 1, 1)));
       cracked += 1;
     }
     tufts.count = cells;
     tufts.instanceMatrix.needsUpdate = true;
     cracks.count = cracked;
-    cracks.instanceMatrix.needsUpdate = true;
+    send(cracks);
 
     let sown = 0;
     for (const mesh of meshes) mesh.count = 0;
+    const { minX, minY, maxX, maxY } = state.live;
     for (let flower = 0; flower < state.flowerCount; flower += 1) {
+      drawnMesh[flower] = -1;
+      if (state.flowerX[flower]! < minX || state.flowerY[flower]! < minY || state.flowerX[flower]! >= maxX || state.flowerY[flower]! >= maxY) continue;
       const kind = state.flowerKind[flower] as PlantKind;
       const stage = state.stage(flower);
       const which = meshOf(flower, kind, stage);
       const mesh = meshes[which]!;
       const index = mesh.count;
+      if (index === pool) continue;
       mesh.count += 1;
       drawnMesh[flower] = which;
       drawnIndex[flower] = index;
@@ -221,16 +257,15 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const twist = kind === LONG_GRASS ? clump.setFromAxisAngle(up, own * Math.PI * 2).premultiply(harm === HEALTHY ? turn : droop) : harm === HEALTHY ? turn : droop;
       mesh.setMatrixAt(index, matrix.compose(at, twist, scale.set(grown * (0.85 + 0.15 * own), grown * (0.8 + 0.2 * own), grown * (0.85 + 0.15 * own))));
       mesh.setColorAt(index, tint);
-      if (state.flowerSown[flower] !== 1) continue;
+      if (state.flowerSown[flower] !== 1 || sown === pool) continue;
       mounds.setMatrixAt(sown, matrix.compose(at, still, scale.set(1, 1, 1)));
       sown += 1;
     }
     mounds.count = sown;
-    mounds.instanceMatrix.needsUpdate = true;
+    send(mounds);
     for (const mesh of meshes) {
       mesh.visible = mesh.count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      send(mesh);
     }
   }
 
@@ -250,6 +285,16 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     },
     wiggling: (seconds) => seconds - lastWiggle <= WIGGLE_SECONDS,
   };
+}
+
+// Sends the GPU only the instances a mesh draws, not all it has room for.
+function send(mesh: InstancedMesh): void {
+  for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
+    if (attribute === null) continue;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, mesh.count * attribute.itemSize);
+    attribute.needsUpdate = mesh.count > 0;
+  }
 }
 
 // Three flat blades leaning out from the middle, one unit tall, in two greens.

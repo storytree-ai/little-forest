@@ -38,7 +38,7 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true, 
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 
 async function shoot(query: string): Promise<Buffer> {
-  await page.goto(`${url}?${query}`);
+  await page.goto(`${url}?map=48&${query}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);

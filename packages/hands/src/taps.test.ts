@@ -114,3 +114,14 @@ test("1.4 a touch that lands just after the scene changed under her finger is a 
   read.up(at(2, 300, 300, 1000 + HOLDOVER_MS + 120));
   assert.equal(taps.length, 1, "after the holdover, taps count again");
 });
+
+test("ADR-0040 D5 a press she means is told as it lands, and one that can never be a tap is not", () => {
+  const pressed: number[] = [];
+  const read = createTapReader(() => {}, HEIGHT, () => pressed.push(pressed.length));
+  read.down(at(1, 400, 300, 0));
+  assert.equal(pressed.length, 1, "on the press, not the release");
+  read.down(at(2, 500, 300, 20));
+  read.up(at(1, 400, 300, 100));
+  read.down(at(3, 400, HEIGHT - 5, 2000));
+  assert.equal(pressed.length, 1, "neither a second finger nor her wrist");
+});

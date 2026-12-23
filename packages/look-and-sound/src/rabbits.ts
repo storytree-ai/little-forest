@@ -67,6 +67,8 @@ const CURLED = 0.75;
 // ground counts as even and its mouth faces the camera.
 const SLOPE_STEP = 0.3;
 const EVEN = 0.12;
+// The most burrows drawn at once: those of the few places whose rabbits live near her.
+const BURROWS_DRAWN = 4 * BURROWS_MOST;
 export const HUNGRY_TINT = new Color("#c4c0cc");
 // The thought bubble floats over the ears, bobbing slowly.
 export const THOUGHT_HEIGHT = 1.2;
@@ -92,7 +94,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
   const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
   const thirsts = kinds.draw(THIRST_KIND, "default", most, thirstGeometry, ramp);
-  const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_MOST, burrowGeometry, ramp);
+  const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_DRAWN, burrowGeometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.24, 14).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
@@ -162,7 +164,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       }
       if (under === 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
     }
-    const shown = Math.min(dug.length, BURROWS_MOST);
+    const shown = Math.min(dug.length, BURROWS_DRAWN);
     for (let burrow = 0; burrow < shown; burrow += 1) {
       const { x, y } = dug[burrow]!;
       // Its mouth turned down the hill and tipped with the slope; on even ground, toward the camera.

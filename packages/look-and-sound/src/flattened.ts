@@ -60,6 +60,8 @@ export interface FlatPieces {
   // By piece id: its cards, and its shapes casting their shadows.
   readonly cards: ReadonlyMap<string, InstancedMesh>;
   readonly shapes: ReadonlyMap<string, InstancedMesh>;
+  // Sets the pieces out afresh, these instead of the last (what is in sight of her now: ADR-0040 D5); stand them after.
+  place(placements: readonly FlatPlacement[]): void;
   // Stands every piece on the land as it now lies: at the height `ground` gives at its (x, z).
   stand(ground: (x: number, z: number) => number): void;
 }
@@ -190,7 +192,9 @@ export function bleed(rgba: Uint8Array | Uint8ClampedArray, width: number, heigh
   }
 }
 
-export function buildFlatPieces(placements: readonly FlatPlacement[], sources: FlatSources): FlatPieces {
+// The pieces set out at first; with room for `most` of each piece, if they are to be set out afresh as she walks, else for
+// just these.
+export function buildFlatPieces(placements: readonly FlatPlacement[], sources: FlatSources, most = 0): FlatPieces {
   const group = new Group();
   const cards = new Map<string, InstancedMesh>();
   const shapes = new Map<string, InstancedMesh>();
@@ -199,13 +203,20 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
   const still = new Quaternion();
   const at = new Vector3();
   const size = new Vector3();
+  let standing = new Map<string, FlatPlacement[]>();
+  const byPiece = (set: readonly FlatPlacement[]): Map<string, FlatPlacement[]> => {
+    const found = new Map<string, FlatPlacement[]>();
+    for (const placement of set) found.set(placement.id, [...(found.get(placement.id) ?? []), placement]);
+    return found;
+  };
+  const first = byPiece(placements);
   for (const piece of sources.record.pieces) {
-    const mine = placements.filter((placement) => placement.id === piece.id);
-    if (mine.length === 0) continue;
-    const card = new InstancedMesh(flatQuad(piece, sources.record.pixelsPerCell), cardMaterial(piece, sources.pictures.get(piece.id)!), mine.length);
+    const room = Math.max(most, first.get(piece.id)?.length ?? 0);
+    if (room === 0) continue;
+    const card = new InstancedMesh(flatQuad(piece, sources.record.pixelsPerCell), cardMaterial(piece, sources.pictures.get(piece.id)!), room);
     card.receiveShadow = true;
     card.name = piece.id;
-    const shape = new InstancedMesh(sources.proxies.get(piece.id)!, unseen, mine.length);
+    const shape = new InstancedMesh(sources.proxies.get(piece.id)!, unseen, room);
     shape.castShadow = true;
     shape.layers.set(SHAPE_LAYER);
     shape.name = `${piece.id}-shape`;
@@ -214,21 +225,30 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
     shapes.set(piece.id, shape);
     group.add(card, shape);
   }
+  function place(set: readonly FlatPlacement[]): void {
+    standing = byPiece(set);
+    for (const [id, card] of cards) {
+      const count = Math.min(standing.get(id)?.length ?? 0, card.instanceMatrix.count);
+      card.count = shapes.get(id)!.count = count;
+      card.visible = shapes.get(id)!.visible = count > 0;
+    }
+  }
   function stand(ground: (x: number, z: number) => number): void {
     for (const [id, card] of cards) {
       const shape = shapes.get(id)!;
-      placements
-        .filter((placement) => placement.id === id)
-        .forEach((placement, i) => {
-          matrix.compose(at.set(placement.x, ground(placement.x, placement.z), placement.z), still, size.setScalar(placement.scale));
-          card.setMatrixAt(i, matrix);
-          shape.setMatrixAt(i, matrix);
-        });
+      const mine = standing.get(id) ?? [];
+      for (let k = 0; k < card.count; k += 1) {
+        const { x, z, scale } = mine[k]!;
+        matrix.compose(at.set(x, ground(x, z), z), still, size.setScalar(scale));
+        card.setMatrixAt(k, matrix);
+        shape.setMatrixAt(k, matrix);
+      }
       card.instanceMatrix.needsUpdate = shape.instanceMatrix.needsUpdate = true;
     }
   }
+  place(placements);
   stand(() => 0);
-  return { group, cards, shapes, stand };
+  return { group, cards, shapes, place, stand };
 }
 
 // A piece's material: the game's Lambert light, its colour, facing and depth read from its pictures.

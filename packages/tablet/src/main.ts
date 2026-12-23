@@ -13,18 +13,19 @@ import { createTray, isAction, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
-import { buildEmblemTree, EMBLEM_AT, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
+import { buildEmblemTree, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
 import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
+import { createFollow } from "@little-forest/look-and-sound/follow";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
-import { buildScenery, footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
+import { buildScenery, footprint } from "@little-forest/look-and-sound/scenery";
 import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, heardStream, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { type Area, type Footprint, FOREST_SIZE } from "@little-forest/meadow/meadow";
 
 import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
@@ -38,13 +39,15 @@ guardPage(window);
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
 // spirit and tray out, to see the ground's own colours; &land=dry leaves out the land's own stream and rain's water,
-// for a drought that can empty it). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
+// for a drought that can empty it; &map=48 is the one-screen meadow whose view never moves, for a check of what is on it
+// rather than of walking the bigger map, ADR-0040 D5). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
 const seed = query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 31);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
 const landWater = query.get("land") !== "dry";
+const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 
 // For the performance harness and a parent's reading (never her play): ?crowd=50:300 fills the meadow with that many
 // animals and plants at once, and ?perf shows the frame rate in a corner.
@@ -52,7 +55,7 @@ const crowd = readCrowd(query);
 const perf = wantsPerf(query);
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed, { landWater }) : crowdForest(seed, crowd);
+const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater }) : crowdForest(seed, crowd);
 const { meadow, bees, rabbits, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;
@@ -65,9 +68,9 @@ const tick = (): void => {
 };
 const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
 const stage = buildMeadowStage(pictures);
-stage.showStream(meadow.stream);
+stage.showStream(meadow.stream, meadow.size);
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
-const half = MEADOW_SIZE / 2;
+const half = meadow.size / 2;
 const ground = (x: number, y: number): number => meadow.heightAt(x, y);
 const kinds = await gameArtKinds();
 const ramp = stage.ramp;
@@ -75,19 +78,36 @@ const ramp = stage.ramp;
 const plants = buildMeadowPlants(meadow, kinds, ramp);
 const bare = query.get("plants") === "0";
 if (!bare) stage.scene.add(plants.group);
-const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
-const figure = buildForestSpirit(kinds, ramp, MEADOW_SIZE, ground);
+const spirit = createSpirit(half, half);
+// The camera goes with it (ADR-0040 D5), and the forest lives round where the camera looks.
+const follow = createFollow(meadow.size);
+const figure = buildForestSpirit(kinds, ramp, meadow.size, ground);
 if (!bare) stage.scene.add(figure.group);
 // The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
-// the glade, set out once, so a start-over keeps it. Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
-const scenery = buildScenery(flatSources, MEADOW_SIZE);
-// What she plants and makes keeps clear of their footprints and the emblem tree's, and the rabbits go round them.
-meadow.standStill([...sceneryPieces(MEADOW_SIZE).map(footprint), { x: EMBLEM_AT.x, y: EMBLEM_AT.y, radius: EMBLEM_FOOTPRINT }]);
-const flying = buildBees(kinds, ramp, MEADOW_SIZE, bees.most, ground);
-const hopping = buildRabbits(kinds, ramp, MEADOW_SIZE, rabbits.most, ground);
+// the glade, set out once, so a start-over keeps it, and further off from the forest's own seed as she comes to it.
+// Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
+const scenery = buildScenery(flatSources, meadow.size, forest.seed);
+const emblemStands = emblemAt(meadow.size);
+// The land living round her as the stage last drew it. As it moves on with her, the ground, the scenery and all else are
+// drawn over it instead, and what she plants and makes keeps clear of the footprints there and the emblem tree's, and the
+// rabbits go round them.
+let over: Area | undefined;
+// The tick the ground and plants were last drawn at; and the land as the ground was last shaped to it: shaped again, and
+// all that stands on it set on it again, when it changes.
+let drawn = -1;
+let shaped = -1;
+function setOut(): void {
+  stage.over(meadow);
+  if (over === meadow.live) return;
+  over = meadow.live;
+  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }]);
+  shaped = drawn = -1;
+}
+const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
+const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
-const emblem = buildEmblemTree(MEADOW_SIZE);
+const emblem = buildEmblemTree(meadow.size);
 if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather();
 stage.scene.add(weather.group);
@@ -120,7 +140,7 @@ const sound = createSoundscape(() => new AudioContext(), fetchGameSound);
 listenForUnlock(window, sound);
 const viewed = new Vector3();
 const view = (x: number, y: number): { x: number; y: number } => {
-  viewed.set(x - MEADOW_SIZE / 2, 0.3, y - MEADOW_SIZE / 2).project(stage.camera);
+  viewed.set(x - half, 0.3, y - half).project(stage.camera);
   return { x: viewed.x, y: viewed.y };
 };
 // A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
@@ -165,10 +185,16 @@ let healthBefore = 1;
 function restart(): void {
   healthBefore = health.health;
   forest.restart();
+  scenery.reseed(forest.seed);
+  spirit.stand(half, half);
+  follow.jump(half, half);
+  over = undefined;
   dawnAt = seconds();
   drawn = -1;
   reader.sceneChanged(performance.now());
 }
+// Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
+let touched = { x: half, y: half };
 const reader = createTapReader(
   startOverFirst(
     resting,
@@ -182,12 +208,13 @@ const reader = createTapReader(
         else play.rain();
       },
       (x, y) => {
-        const target = aim(x, y, window.innerWidth, window.innerHeight);
+        const target = aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
         if (target !== undefined) play.tap(target);
       },
     ),
   ),
   window.innerHeight,
+  () => (touched = { x: follow.x, y: follow.y }),
 );
 listenForTaps(renderer.domElement, reader);
 // Coming back to the page, the scene has changed under her finger: a touch in the first moment is a holdover.
@@ -204,6 +231,7 @@ if (still !== undefined) {
       health,
       restart,
       spirit,
+      follow,
       tray,
       play,
       sound,
@@ -253,9 +281,6 @@ if (still !== undefined) {
   });
 }
 
-let drawn = -1;
-// The land as the ground was last shaped to it: shaped again, and all that stands on it set on it again, when it changes.
-let shaped = -1;
 let wiggled = false;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
@@ -293,6 +318,7 @@ if (perf) {
         frameAt = undefined;
       },
       counts: () => ({ bees: bees.count, rabbits: rabbits.count, plants: meadow.flowerCount, ticks: meadow.ticks }),
+      at: () => ({ x: follow.x, y: follow.y }),
       cap,
     },
   });
@@ -300,18 +326,29 @@ if (perf) {
 // A hidden page's gap is not a slow frame.
 document.addEventListener("visibilitychange", () => (frameAt = undefined));
 
+// The burrows on the land living round her.
+function burrowsNear(): Footprint[] {
+  const { minX, minY, maxX, maxY } = meadow.live;
+  return meadow.burrows.filter(({ x, y }) => x >= minX && y >= minY && x < maxX && y < maxY);
+}
+
 function draw(alpha = 1): void {
   const now = seconds();
   // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
-  spirit.step(last === undefined ? 0 : Math.min(0.1, now - last));
+  const passed = last === undefined ? 0 : Math.min(0.1, now - last);
   last = now;
+  spirit.step(passed);
+  follow.step(passed, spirit.x, spirit.y);
+  meadow.follow(follow.x, follow.y);
+  stage.look(follow.x - half, follow.y - half);
+  setOut();
   figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.dance, spirit.dancing);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
-  hopping.place(rabbits, still === undefined ? alpha : 1, now, meadow.burrows);
+  hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear());
   kinds.tick(now);
   const { shower } = meadow;
-  weather.update(now, shower === undefined ? undefined : { x: shower.x - half, z: shower.y - half });
+  weather.update(now, shower === undefined ? undefined : { x: shower.x - half, z: shower.y - half }, { x: follow.x - half, z: follow.y - half });
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const dusk = Math.max(health.dusk, 1 - dawn);
@@ -345,7 +382,7 @@ function draw(alpha = 1): void {
     shaped = meadow.landChanges;
     stage.shapeLand(meadow);
     scenery.stand((x, z) => ground(x + half, z + half));
-    emblem.group.position.y = ground(EMBLEM_AT.x, EMBLEM_AT.y);
+    emblem.group.position.y = ground(emblemStands.x, emblemStands.y);
   }
   stage.flow(now);
   const wiggling = plants.wiggling(now);

@@ -73,9 +73,21 @@ export const STREAM_COURSE: readonly number[] = (() => {
   return points;
 })();
 
+// On a map wider than that land (ADR-0040 D5) the stream comes from past the map's edge on that side, meandering more
+// widely, so however far she walks up it she never finds it starting out of nothing.
+const MEANDER = [2.2, 0.16] as const;
+
 // The stream in a meadow this many cells a side, in its cells.
 export function streamIn(size: number): WaterBody {
-  return { points: STREAM_COURSE.map((at) => at + size / 2), radius: STREAM_RADIUS };
+  const upstream: number[] = [];
+  for (let along = STREAM_STEP; size > 48; along += STREAM_STEP) {
+    const u = STREAM_FROM[0] - along;
+    const v = STREAM_FROM[1] + MEANDER[0] * Math.sin(along * MEANDER[1]) * Math.min(1, along / 20);
+    const [x, y] = [(u + v) * Math.SQRT1_2, (v - u) * Math.SQRT1_2];
+    upstream.unshift(x, y);
+    if (x < -size / 2 || y > size / 2) break;
+  }
+  return { points: [...upstream, ...STREAM_COURSE].map((at) => at + size / 2), radius: STREAM_RADIUS };
 }
 
 // Rain's water on the land (ADR-0039; flow.ts): her rain falls at RAIN_RATE cells of depth a second on the ground near

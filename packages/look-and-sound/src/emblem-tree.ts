@@ -1,5 +1,7 @@
 import { Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector3, Euler } from "three";
 
+import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
 import { moodLevel } from "./forest-mood.ts";
 import { coloured } from "./shapes.ts";
 
@@ -11,8 +13,9 @@ import { coloured } from "./shapes.ts";
 // stands in the forest rather than in front of it.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
-// beside the meadow rather than over it.
+// beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts.
 export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
+export const emblemAt = (size: number): { x: number; y: number } => ({ x: EMBLEM_AT.x + (size - MEADOW_SIZE) / 2, y: EMBLEM_AT.y + (size - MEADOW_SIZE) / 2 });
 // The middle of its crown above the ground, and the crown's reach, in cells.
 export const CROWN_HEIGHT = 1.9;
 export const CROWN_RADIUS = 1.05;
@@ -81,7 +84,7 @@ const CLUMP_AT: [number, number, number, number][] = [
 
 export function buildEmblemTree(meadowSize: number): EmblemTree {
   const group = new Group();
-  group.position.set(EMBLEM_AT.x - meadowSize / 2, 0, EMBLEM_AT.y - meadowSize / 2);
+  group.position.set(emblemAt(meadowSize).x - meadowSize / 2, 0, emblemAt(meadowSize).y - meadowSize / 2);
   const tree = new Group();
   group.add(tree);
   const bark = new MeshLambertMaterial({ vertexColors: true });

@@ -78,7 +78,7 @@ const contextState = () => page.evaluate(() => (window as unknown as Window).lit
 // gain, one on the whole mix, a count of the rustles, and a recorder on the whole mix. The first time, it checks the press and the release on their own.
 const fingertip = { radiusX: 6, radiusY: 6 };
 async function open(first = false): Promise<void> {
-  await page.goto(`${url}?seed=7&ticks=0`);
+  await page.goto(`${url}?map=48&seed=7&ticks=0`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);

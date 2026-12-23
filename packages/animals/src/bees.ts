@@ -1,5 +1,5 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { BLOOM, FLOWER, HEALTHY, type Meadow } from "@little-forest/meadow/meadow";
+import { BLOOM, FLOWER, HEALTHY, MEADOW_SIZE, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
 
@@ -10,7 +10,9 @@ import { forestEdge } from "./edges.ts";
 // where they are, given water: meadow.ts). When blooms grow too few for them they show it, flying slow, low and
 // drooping round an empty spot, and then leave by the nearest edge. Nothing hunts them and they never die. Structure of
 // arrays, packed (the last one takes a leaver's place), ticked with the meadow at its fixed rate, seeded. The two kinds
-// live alike; only their drawing differs.
+// live alike; only their drawing differs. All this is round where she is (ADR-0040 D5): the edge and the blooms that
+// count are those of what she sees now. Those she walks away from wait there while she is near, and are gone once she
+// is far: others come wherever she finds, or comes back to, enough blooms.
 
 // The first bee comes once ARRIVE_BLOOMS healthy blooms have held for ARRIVE_AFTER seconds. Another comes each time the
 // blooms hold at BLOOMS_PER_BEE for every bee and one more, up to BEES_MOST: a soft cap tied to blooms.
@@ -137,7 +139,7 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
   // bloom visited lately counts as further off, so a bee works round the meadow rather than between two flowers.
   function nearestBloom(bee: number): number {
     for (const fussy of [true, false]) {
-      for (const reach of [3, 6, 12, meadow.size]) {
+      for (const reach of [3, 6, 12, MEADOW_SIZE]) {
         let best = -1;
         let bestScore = Infinity;
         meadow.flowersNear(x[bee]!, y[bee]!, reach, (flower) => {
@@ -208,10 +210,16 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     for (const column of columns) column[bee] = column[count]!;
   }
 
+  // Whether she can see the bee, or nearly.
+  const seen = (bee: number): boolean => !edge.beyond(x[bee]!, y[bee]!, 1);
+
   function tick(): void {
+    edge.centreOn(meadow.focus.x, meadow.focus.y);
+    const { live } = meadow;
+    for (let bee = count - 1; bee >= 0; bee -= 1) if (x[bee]! < live.minX || y[bee]! < live.minY || x[bee]! > live.maxX || y[bee]! > live.maxY) remove(bee);
     blooms = countBlooms();
     let staying = 0;
-    for (let bee = 0; bee < count; bee += 1) if (state[bee] !== LEAVING) staying += 1;
+    for (let bee = 0; bee < count; bee += 1) if (state[bee] !== LEAVING && seen(bee)) staying += 1;
 
     fedTicks = blooms >= ARRIVE_BLOOMS && blooms >= BLOOMS_PER_BEE * (staying + 1) && count < most ? fedTicks + 1 : 0;
     if (fedTicks >= ARRIVE_AFTER * TICK_HZ) {
@@ -222,7 +230,7 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     if (hungryTicks >= HUNGRY_AFTER * TICK_HZ) {
       hungryTicks = 0;
       for (let bee = 0; bee < count; bee += 1) {
-        if (state[bee] !== FORAGING) continue;
+        if (state[bee] !== FORAGING || !seen(bee)) continue;
         goHungry(bee);
         break;
       }
@@ -232,6 +240,10 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     for (let bee = count - 1; bee >= 0; bee -= 1) {
       lastX[bee] = x[bee]!;
       lastY[bee] = y[bee]!;
+      if (!seen(bee)) {
+        if (state[bee] === LEAVING) remove(bee);
+        continue;
+      }
       switch (state[bee]) {
         // On its way in it makes for a bloom, as it forages; there, it is in.
         case ARRIVING:
@@ -296,7 +308,7 @@ export function createBees(meadow: Meadow, { seed = 1, most = BEES_MOST }: BeesO
     },
     get hungry() {
       let hungry = 0;
-      for (let bee = 0; bee < count; bee += 1) if (state[bee] === HUNGRY || state[bee] === LEAVING) hungry += 1;
+      for (let bee = 0; bee < count; bee += 1) if ((state[bee] === HUNGRY || state[bee] === LEAVING) && seen(bee)) hungry += 1;
       return hungry;
     },
     most,

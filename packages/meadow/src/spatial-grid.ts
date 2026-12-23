@@ -1,5 +1,6 @@
-// A uniform grid over the meadow, one bucket per cell, filled by a counting sort: "which things are near here"
-// without looking at every thing. Rebuilt when the things move or are added.
+// A uniform grid over the meadow, one bucket per cell, each a chain of the things in it: "which things are near
+// here" without looking at every thing. Rebuilt when the things move or are added, at the cost of the things alone, however
+// big the map.
 export interface SpatialGrid {
   rebuild(count: number, xs: Float32Array, ys: Float32Array): void;
   query(x: number, y: number, radius: number, found: (index: number) => void): void;
@@ -7,9 +8,11 @@ export interface SpatialGrid {
 
 export function createSpatialGrid(size: number, capacity: number): SpatialGrid {
   const cells = size * size;
-  const start = new Int32Array(cells + 1);
-  const items = new Int32Array(capacity);
+  // The first thing in each cell, and the next in the same cell after each; -1 for none.
+  const first = new Int32Array(cells).fill(-1);
+  const next = new Int32Array(capacity);
   const cellOf = new Int32Array(capacity);
+  let held = 0;
   let xs: Float32Array = new Float32Array(0);
   let ys: Float32Array = new Float32Array(0);
 
@@ -19,23 +22,22 @@ export function createSpatialGrid(size: number, capacity: number): SpatialGrid {
     rebuild(count, x, y) {
       xs = x;
       ys = y;
-      start.fill(0);
-      for (let i = 0; i < count; i += 1) {
+      for (let i = 0; i < held; i += 1) first[cellOf[i]!] = -1;
+      held = count;
+      // Backward, so each cell's chain runs in the things' own order.
+      for (let i = count - 1; i >= 0; i -= 1) {
         const cell = clampCell(y[i]!) * size + clampCell(x[i]!);
         cellOf[i] = cell;
-        start[cell + 1]! += 1;
+        next[i] = first[cell]!;
+        first[cell] = i;
       }
-      for (let cell = 0; cell < cells; cell += 1) start[cell + 1]! += start[cell]!;
-      const fill = start.slice(0, cells);
-      for (let i = 0; i < count; i += 1) items[fill[cellOf[i]!]!++] = i;
     },
     query(x, y, radius, found) {
       const reach = radius * radius;
       for (let row = clampCell(y - radius); row <= clampCell(y + radius); row += 1) {
         for (let column = clampCell(x - radius); column <= clampCell(x + radius); column += 1) {
           const cell = row * size + column;
-          for (let k = start[cell]!; k < start[cell + 1]!; k += 1) {
-            const i = items[k]!;
+          for (let i = first[cell]!; i >= 0; i = next[i]!) {
             if ((xs[i]! - x) ** 2 + (ys[i]! - y) ** 2 <= reach) found(i);
           }
         }

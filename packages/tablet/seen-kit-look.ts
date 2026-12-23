@@ -35,7 +35,7 @@ const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
 async function open(page: Page, ticks: number): Promise<void> {
-  await page.goto(`${url}?seed=7&ticks=${ticks}`);
+  await page.goto(`${url}?map=48&seed=7&ticks=${ticks}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);

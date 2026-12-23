@@ -100,7 +100,7 @@ async function session(profile: Profile): Promise<void> {
   const cdp: CDPSession = await context.newCDPSession(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${url}?seed=${SEED}&ticks=60`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=60`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(1000);
 
@@ -224,7 +224,7 @@ for (const profile of PROFILES) if (wanted.includes(profile.name)) await session
   const page = await context.newPage();
   const lands: number[][] = [];
   for (const other of [SEED, SEED + 1]) {
-    await page.goto(`${url}?seed=${other}&ticks=60`);
+    await page.goto(`${url}?map=48&seed=${other}&ticks=60`);
     await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
     await page.waitForTimeout(1000);
     lands.push(await page.evaluate(() => Array.from((window as unknown as { littleForest: { meadow: { natural: Float32Array } } }).littleForest.meadow.natural)));

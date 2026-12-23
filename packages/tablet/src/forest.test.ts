@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { COLLAPSE_AFTER, STEADY_ABOVE } from "@little-forest/meadow/health";
-import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, FOREST_SIZE } from "@little-forest/meadow/meadow";
 
 import { createForest, type Forest } from "./forest.ts";
 
@@ -110,7 +110,7 @@ test("4.2 starting over gives a fresh meadow from the next seed: nothing she pla
   run(forest, 4 * MINUTE);
   assert.equal(forest.health.collapsed, true);
   forest.restart();
-  const fresh = createMeadow({ seed: 6, landWater: false });
+  const fresh = createMeadow({ seed: 6, size: FOREST_SIZE, landWater: false });
   assert.equal(forest.seed, 6);
   assert.equal(forest.meadow.flowerCount, 0);
   assert.equal(forest.bees.count, 0);
@@ -128,4 +128,18 @@ test("4.2 starting over gives a fresh meadow from the next seed: nothing she pla
   run(forest, 2 * MINUTE);
   assert.ok(forest.rabbits.count > 0, "rabbits come again");
   assert.equal(forest.health.wobbling, false);
+});
+
+test("ADR-0040 D5 she walks the forest's bigger map, and starting over opens another with her back in its middle", () => {
+  const forest = createForest(5);
+  const { meadow } = forest;
+  assert.equal(meadow.size, FOREST_SIZE);
+  const middle = FOREST_SIZE / 2;
+  for (let step = 0; step <= 120; step += 1) meadow.follow(middle + step / 2, middle);
+  assert.equal(meadow.focus.x, middle + 60);
+  run(forest, 5 * SECOND);
+  forest.restart();
+  assert.deepEqual([meadow.focus.x, meadow.focus.y], [middle, middle]);
+  const fresh = createMeadow({ seed: 6, size: FOREST_SIZE });
+  assert.deepEqual(meadow.height, fresh.height, "nothing left of the last forest's land");
 });

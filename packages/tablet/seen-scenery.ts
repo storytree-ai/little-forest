@@ -27,7 +27,7 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 for (const [name, query] of [["scenery-0", "seed=7&ticks=0"], ["scenery-600", "seed=7&ticks=600"]] as const) {
-  await page.goto(`${url}?${query}`);
+  await page.goto(`${url}?map=48&${query}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);

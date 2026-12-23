@@ -95,7 +95,7 @@ async function watch(name: string, scale: number): Promise<void> {
   const check = (ok: boolean, said: string) => report(ok, `${said}${name}`);
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
   const touch = await page.context().newCDPSession(page);
-  await page.goto(`${url}?seed=${SEED}&ticks=0`);
+  await page.goto(`${url}?map=48&seed=${SEED}&ticks=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   // Runs a function body in the page with the game as g and the given value as a.

@@ -4,10 +4,11 @@
 // travels or dances turns it from where it is toward the new spot, and only the newest tap acts, so mashing never queues
 // a crowd of actions. In meadow cells, in seconds of real time (it moves every frame, between the meadow's ticks).
 
-// A trip takes a moment plus a little more the further it goes, never long.
+// A trip takes a moment plus a little more the further it goes, never long, nor so quick that the land rushes by as the
+// camera goes with it (ADR-0040 D5).
 const TRIP_BASE = 0.5;
 const TRIP_PER_CELL = 0.12;
-const TRIP_LONGEST = 1.8;
+const TRIP_LONGEST = 2.6;
 // Each of her powers, and the dance it is: greening, lowering, raising and rain.
 export type Dance = "green" | "dig" | "raise" | "rain";
 // How long a dance takes, in seconds, and how many beats it has: long enough to read as a dance, never a wait. Beat k
@@ -32,6 +33,8 @@ export interface Spirit {
   // to do or dancing. Where it stands already, it dances at once.
   goTo(x: number, y: number, arrive: () => void, dancing?: Dancing): void;
   step(seconds: number): void;
+  // Stands at (x, y) at once, dropping whatever it was doing: a forest started over.
+  stand(x: number, y: number): void;
 }
 
 export function createSpirit(x: number, y: number): Spirit {
@@ -99,9 +102,13 @@ export function createSpirit(x: number, y: number): Spirit {
       if (dancing !== undefined) dance = { dancing, done: 0, beats: 0, arrive };
       else arrive();
     },
+    stand(x, y) {
+      trip = dance = undefined;
+      [at.x, at.y] = [x, y];
+    },
   };
 }
 
 function easeInOut(t: number): number {
-  return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+  return t * t * (3 - 2 * t);
 }
