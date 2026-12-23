@@ -26,6 +26,7 @@
 //                     back, two rabbits by it, at game scale, the way the eye meets the edge
 //   view=run          modular scenery: one straight run, run, run, opening, run, run, closer, to look for seams
 //
+// A state asset.json says is flat ("faces", the spirit's) stands square to the camera in every view, herds included.
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
@@ -33,8 +34,8 @@ import { Box3, BufferAttribute, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, 
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
 import { buildForestSpirit } from "../../src/forest-spirit.ts";
-import { buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Layout, type Piece, type Spread } from "./shots.ts";
+import { AZIMUTH_DEGREES, buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
+import { facingTurn, framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Faces, type Layout, type Piece, type Spread } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -67,12 +68,16 @@ const missing = () => {
 stage.camera.updateMatrixWorld();
 const right = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).setY(0).normalize();
 const towardViewer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2).setY(0).normalize();
+// A flat state stands square to the camera in every view; anything else at the turn the view gives it.
+const turnOf = (record: ArtRecord & { faces?: Faces }, state: string, turn: number) => facingTurn(record, state, AZIMUTH_DEGREES, turn);
 const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds = kinds, state = shown(record)) => {
   const herd = from.draw(record.kind, state, 1, missing, ramp);
-  herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1)));
+  herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turnOf(record, state, turn), 0)), new Vector3(1, 1, 1)));
   stage.scene.add(herd);
   return herd;
 };
+// A state's size as drawn, its moving parts with it (the spirit's hair hangs wider than her body).
+const boxOf = (from: ArtKinds, kind: string, state: string) => new Box3().setFromObject(from.draw(kind, state, 1, missing, ramp));
 // A three-quarter turn, so the asset's +X front shows to the camera.
 const QUARTER = 0.5;
 
@@ -92,8 +97,12 @@ if (view === "close" || view === "silhouette") {
   zoomTo(Math.max(2.2, subject!.size.cells * 2.9), new Vector3(0, subject!.size.along === "height" ? subject!.size.cells / 2 : subject!.size.cells * 0.45, 0));
   if (view === "silhouette") {
     stage.scene.background = new Color("#ffffff");
-    stage.ground.visible = false;
-    herd.material = new MeshBasicMaterial({ color: "#000000" });
+    // Neither the ground nor the water under it; and the moving parts, which ride on the body, as black as it is.
+    for (const thing of stage.scene.children) if (thing instanceof Mesh && thing !== herd) thing.visible = false;
+    const black = new MeshBasicMaterial({ color: "#000000" });
+    herd.traverse((thing) => {
+      if (thing instanceof Mesh) thing.material = black;
+    });
   }
 } else if (view === "game") {
   for (const [x, z, turn] of [[0, 0, 0.3], [-2.2, 1.4, 2.2], [2.1, -1.2, -0.8], [1.2, 2.3, 1.2]] as const) at(subject!, new Vector3(x, 0, z), turn);
@@ -113,7 +122,7 @@ if (view === "close" || view === "silhouette") {
   // stands far enough behind Sculta's that it shows whole above it.
   const states = subject!.states;
   const boxes = (["blender", "sculta"] as const).map((tool) =>
-    states.map((state) => new Box3().setFromBufferAttribute(byTool![tool].geometry(subject!.kind, state, missing).getAttribute("position") as BufferAttribute)),
+    states.map((state) => boxOf(byTool![tool], subject!.kind, state)),
   );
   const footprint = (box: Box3) => Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
   const widths = states.map((_, i) => Math.max(...boxes.map((row) => footprint(row[i]!))));
@@ -127,7 +136,7 @@ if (view === "close" || view === "silhouette") {
       const herd = from.draw(subject!.kind, state, 1, missing, ramp);
       herd.setMatrixAt(0, new Matrix4().compose(
         right.clone().multiplyScalar(centres[i]!).addScaledVector(towardViewer, depth),
-        new Quaternion().setFromEuler(new Euler(0, QUARTER, 0)),
+        new Quaternion().setFromEuler(new Euler(0, turnOf(subject!, state, QUARTER), 0)),
         new Vector3(1, 1, 1),
       ));
       stage.scene.add(herd);
@@ -166,7 +175,7 @@ if (view === "close" || view === "silhouette") {
     const pose = hop(cycle);
     herd.setMatrixAt(0, new Matrix4().compose(
       right.clone().multiplyScalar((i - (moments.length - 1) / 2) * apart).setY(pose.height),
-      new Quaternion().setFromEuler(new Euler(0, QUARTER, 0)),
+      new Quaternion().setFromEuler(new Euler(0, turnOf(subject!, shown(subject!), QUARTER), 0)),
       pose.scale,
     ));
   });
@@ -183,7 +192,7 @@ if (view === "close" || view === "silhouette") {
   const small = (record: ArtRecord) => record.category === "animal" || record.category === "plant";
   const rows = (view === "lineup-close" ? [accepted.filter(small)] : [accepted.filter((record) => !small(record)), accepted.filter(small)])
     .map((row) => row.flatMap((record) => record.states.map((state) => {
-      const box = new Box3().setFromBufferAttribute(kinds.geometry(record.kind, state, missing).getAttribute("position") as BufferAttribute);
+      const box = boxOf(kinds, record.kind, state);
       return { record, state, box, width: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) };
     })))
     .filter((row) => row.length > 0);
@@ -201,7 +210,7 @@ if (view === "close" || view === "silhouette") {
       const herd = kinds.draw(thing.record.kind, thing.state, 1, missing, ramp);
       herd.setMatrixAt(0, new Matrix4().compose(
         right.clone().multiplyScalar(centres[i]!).addScaledVector(towardViewer, depth),
-        new Quaternion().setFromEuler(new Euler(0, QUARTER, 0)),
+        new Quaternion().setFromEuler(new Euler(0, turnOf(thing.record, thing.state, QUARTER), 0)),
         new Vector3(1, 1, 1),
       ));
       stage.scene.add(herd);
@@ -298,7 +307,7 @@ if (view === "close" || view === "silhouette") {
   const drawn = (await allArtKinds()).kinds;
   const rabbit = records.find((record) => record.id === "rabbit");
   const row = growthRow(subject!, rabbit).map((thing) => ({ ...thing, from: thing.record === subject ? kinds : drawn }));
-  const boxes = row.map(({ record, state, from }) => new Box3().setFromObject(new Mesh(from.geometry(record.kind, state, missing))));
+  const boxes = row.map(({ record, state, from }) => boxOf(from, record.kind, state));
   const { centres, total } = rowAlong(boxes.map((box) => Math.max(0.3, box.max.x - box.min.x, box.max.z - box.min.z)), 0.35);
   row.forEach(({ record, state, from }, i) => at(record, right.clone().multiplyScalar(centres[i]!), QUARTER, from, state));
   const tallest = Math.max(...boxes.map((box) => box.max.y));
@@ -334,7 +343,7 @@ if (view === "close" || view === "silhouette") {
       position.x += Math.cos(heading) * (travelled % 3);
       position.z -= Math.sin(heading) * (travelled % 3);
       position.y = pose.height;
-      turn.setFromEuler(new Euler(0, heading, 0));
+      turn.setFromEuler(new Euler(0, turnOf(subject!, shown(subject!), heading), 0));
       herd.setMatrixAt(i, matrix.compose(position, turn, pose.scale));
     });
     herd.instanceMatrix.needsUpdate = true;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { framePieces, growthRow, herdOf, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
+import { agreed, facingTurn, framePieces, growthRow, herdOf, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
 
 const files = (states: string[]) => renderShots("flower", states).map((shot) => shot.file);
 const query = (file: string) => renderShots("flower", ["seedling", "bloom"]).find((shot) => shot.file === file)?.query;
@@ -129,4 +129,31 @@ test("the meadow spread puts one thing in every cell of a square around the midd
     for (const along of [x, z]) assert.ok(along - Math.floor(along) >= 0.2 && along - Math.floor(along) <= 0.8);
   }
   assert.deepEqual(meadowSpread(400), spots, "the same spread every time, so renders compare");
+});
+
+// Where a turn about y points a direction on the ground, as three.js turns it.
+const pointed = (x: number, z: number, turn: number) => [x * Math.cos(turn) + z * Math.sin(turn), -x * Math.sin(turn) + z * Math.cos(turn)];
+
+test("a flat state is turned so the way it faces looks at the camera, whatever turn the view would give it", () => {
+  const spirit = { faces: { stand: "+X", side: "+Z" } } as const;
+  for (const azimuth of [45, 20]) {
+    const camera = [Math.sin((azimuth * Math.PI) / 180), Math.cos((azimuth * Math.PI) / 180)];
+    for (const [state, x, z] of [["stand", 1, 0], ["side", 0, 1]] as const) {
+      const [px, pz] = pointed(x, z, facingTurn(spirit, state, azimuth, 0.5));
+      assert.ok(Math.abs(px! - camera[0]!) < 1e-9 && Math.abs(pz! - camera[1]!) < 1e-9, `${state} faces ${px}, ${pz}, not the camera at ${camera}`);
+    }
+  }
+});
+
+test("a state that is not flat keeps the turn the view gives it", () => {
+  assert.equal(facingTurn({}, "default", 45, 0.5), 0.5);
+  assert.equal(facingTurn({ faces: { stand: "+X" } }, "side", 45, 2.2), 2.2);
+});
+
+test("a picture is kept once two shots of it agree, so a lone one with something missing is not", async () => {
+  const shoot = (...pictures: string[]) => async () => Buffer.from(pictures.shift()!);
+  assert.equal(String(await agreed(shoot("whole", "whole"))), "whole");
+  assert.equal(String(await agreed(shoot("no trees", "whole", "whole"))), "whole");
+  assert.equal(String(await agreed(shoot("whole", "no trees", "no legs", "whole"))), "whole");
+  await assert.rejects(agreed(shoot("a", "b", "c", "d", "e", "f")), /no two of 6 shots agree/);
 });

@@ -1,12 +1,12 @@
 // Screenshots the stage renderer (render.ts) with headless Chrome, served by Vite, at the tablet's 1280x800.
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 
-import { chromium } from "playwright-core";
+import { chromium, type Browser } from "playwright-core";
 import { createServer } from "vite";
 
-import { lineupShots, renderShots, type Layout } from "./shots.ts";
+import { agreed, lineupShots, renderShots, type Layout } from "./shots.ts";
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
@@ -24,21 +24,27 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
       : renderShotsOf(art, request.id!).map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
     for (const { query, file } of shots) {
       mkdirSync(path.dirname(file), { recursive: true });
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`http://127.0.0.1:${port}/art/render/index.html?${query}&t=1.3`);
-      await page.waitForFunction(() => document.title.startsWith("ready"), null, { timeout: 30000 }).catch(() => {
-        throw new Error(`${query} never drew: ${errors.join("; ") || "no error reported"}`);
-      });
-      await page.screenshot({ path: file });
-      await page.close();
+      writeFileSync(file, await agreed(() => shootPage(browser, `http://127.0.0.1:${port}/art/render/index.html?${query}&t=1.3`)));
       console.log(`rendered ${path.relative(process.cwd(), file)}`);
     }
   } finally {
     await browser.close();
     await server.close();
   }
+}
+
+// A view in a page of its own.
+async function shootPage(browser: Browser, url: string): Promise<Buffer> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction(() => document.title.startsWith("ready"), null, { timeout: 30000 }).catch(() => {
+    throw new Error(`${url} never drew: ${errors.join("; ") || "no error reported"}`);
+  });
+  const shot = await page.screenshot();
+  await page.close();
+  return shot;
 }
 
 function renderShotsOf(art: string, id: string): { query: string; file: string }[] {
