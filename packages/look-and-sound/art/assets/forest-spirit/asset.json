@@ -7,10 +7,11 @@
     "run-a",
     "run-b",
     "run-c",
-    "kneel",
-    "dig",
-    "scoop",
-    "pat"
+    "twirl",
+    "stamp",
+    "crouch",
+    "leap",
+    "sway"
   ],
   "size": {
     "cells": 0.7,
@@ -22,17 +23,18 @@
       "make": "make.py",
       "glb": {
         "file": "forest-spirit-blender.glb",
-        "sha256": "a773b921b3425c2ea1bd758ec76fd1a9342406109ed6f89f93a676b44926b19d"
+        "sha256": "afac209743243c2d791cc5e3c7e72e5f061f8795365b39475a97afb48c6d29c8"
       },
       "triangles": {
-        "dig": 412,
-        "kneel": 404,
-        "pat": 406,
+        "crouch": 568,
+        "leap": 580,
         "run-a": 486,
         "run-b": 444,
         "run-c": 486,
-        "scoop": 400,
-        "stand": 548
+        "stamp": 568,
+        "stand": 550,
+        "sway": 594,
+        "twirl": 556
       },
       "note": {
         "well": "Metaballs squashed thin along one axis make a soft flat cut-out: head, pigtails, dress and the thin limbs (an ellipsoid along each bone) flow into one silhouette with no seams, and a finer metaball step (0.009) keeps the 0.056-thick figure whole. Nothing rises from its round crown (ADR-0038 D1): the pigtails and ponytail hang low, so the top of it reads as a girl's head and never a horn; the run frames read as a stride, a pass and a leap at game scale.",
@@ -44,17 +46,18 @@
       "make": "make.sculta",
       "glb": {
         "file": "forest-spirit-sculta.glb",
-        "sha256": "c56aecf537a59593806c46d952ce9af31fd1ea36123c78304e963bec7aef12d4"
+        "sha256": "b07f59c9d722dfb2b9ebf51088e59107e1f760e35bc4a7b1eb5b97290dff5f1a"
       },
       "triangles": {
-        "dig": 368,
-        "kneel": 360,
-        "pat": 362,
+        "crouch": 524,
+        "leap": 558,
         "run-a": 444,
         "run-b": 400,
         "run-c": 444,
-        "scoop": 356,
-        "stand": 508
+        "stamp": 528,
+        "stand": 508,
+        "sway": 568,
+        "twirl": 516
       },
       "note": {
         "well": "Tubes through the joints make the thin arms and legs directly, and a fine voxel remesh (0.008) keeps the flat figure whole, so the script reads like a stick-figure drawing, part for part with make.py. The flat sides come out smoother than Blender's, with fewer faces (358 to 438 a state).",

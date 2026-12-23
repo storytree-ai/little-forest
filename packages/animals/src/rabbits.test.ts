@@ -212,7 +212,7 @@ test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
   assert.ok(meadow.lower(25.5, 22.5), "dug");
-  meadow.startWeather("rain");
+  meadow.rainNear(23, 24);
   const came = new Map<number, number>();
   const tick = (ticks: number) => {
     const watch = watchArrivals(rabbits, came);
@@ -227,7 +227,7 @@ test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit
   // She greens much more of the glade and makes it rain again: a second comes.
   const { min } = meadow.glade;
   for (let k = 0; k < RABBIT_GREENINGS[1]; k += 1) meadow.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5));
-  meadow.startWeather("rain");
+  meadow.rainNear(23, 24);
   tick(3 * MINUTE);
   assert.ok(came.size >= 2, `once she greened and watered much more, a second came (${came.size})`);
 });
@@ -362,7 +362,7 @@ test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt befo
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
   assert.ok(meadow.lower(25.5, 22.5), "dug");
-  meadow.startWeather("rain");
+  meadow.rainNear(23, 24);
   const lush = new Set<number>();
   const left: number[] = [];
   const munched = new Int32Array(RABBITS_MOST).fill(-1);

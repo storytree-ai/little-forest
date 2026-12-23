@@ -96,7 +96,7 @@ test("ADR-0008 rain keeps the ground green: kept up, it greens what the dry had 
   const meadow = evenGround(0.35, 0.5);
   const dry = evenGround(0.35, 0.5);
   for (let spell = 0; spell < 30; spell += 1) {
-    if (meadow.weather === "clear") meadow.startWeather("rain");
+    if (meadow.weather === "clear") meadow.rainNear(0.5, 0.5);
     run(meadow, 8 * TICK_HZ);
   }
   run(dry, 4 * MINUTE);

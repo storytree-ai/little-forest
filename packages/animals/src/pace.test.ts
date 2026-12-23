@@ -25,7 +25,7 @@ test("ADR-0040 D4 an ordinary game reaches its first flowers and its second rabb
         greenings += 1;
       }
       if (seconds === 45) meadow.lower(25.5, 22.5);
-      if (seconds === 50 || seconds === 180) meadow.startWeather("rain");
+      if (seconds === 50 || seconds === 180) meadow.rainNear(23, 24);
       meadow.tick();
       rabbits.tick();
       for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) if (!came.has(rabbits.id[rabbit]!)) came.set(rabbits.id[rabbit]!, seconds);

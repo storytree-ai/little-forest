@@ -263,7 +263,7 @@ check(running.rustles <= running.rabbits * Math.ceil(12 / RUSTLE_GAP + 1), `rabb
 check(running.levels.mix < 10 ** (-20 / 20), "rabbits: the whole mix stays soft");
 
 // Rain: heard while it falls, gone when it stops.
-await page.evaluate(() => (window as unknown as Window).littleForest.meadow.startWeather("rain"));
+await page.evaluate(() => (window as unknown as Window).littleForest.meadow.rainNear(24, 24));
 const rain = await listen("rain", 4);
 check(rain.levels.rain > HEARD, "while it rains, the rain is heard");
 await advance(200);

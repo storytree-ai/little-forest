@@ -2,7 +2,7 @@
 // still, on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
 // right-hand action panel with walk lit at the start; taps free ground with nothing chosen and checks the spirit only
 // walked there (nothing planted, nothing greened, no hole); taps the green picture and checks it is lit; taps dirt and
-// holds the clock at each frame of her planting gesture in turn (kneeling down, digging, scooping, patting) for close
+// holds the clock at each frame of her greening dance in turn (a twirl) for close
 // pictures, and the ground there greens with no plant; checks there is no flowers picture on the panel (no tap plants
 // anything: ADR-0039) and moves the clock on (window.littleForest.advance) until her green, grown lush, flowers by
 // itself; taps her green again to show green stays chosen; and last taps the dig picture and dirt, and a small hole is
@@ -21,10 +21,10 @@ import { chromium, type CDPSession, type Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { PLANT_SECONDS } from "@little-forest/hands/spirit";
+import { DANCE_SECONDS } from "@little-forest/hands/spirit";
 import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
-import { plantingPose } from "@little-forest/look-and-sound/forest-spirit";
+import { danceFrame } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
@@ -35,13 +35,13 @@ const HEIGHT = 800;
 const SEED = 7;
 const out = process.argv[2] ?? ".";
 const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
-// The planting frames to hold, each at a moment it shows, how far through the gesture: the clock is held as the gesture
+// The dance's frames to hold, each at a moment it shows, how far through it: the clock is held as the dance
 // starts and the spirit stepped on to each exactly, as a slow headless frame rate would step past the short ones.
 const FRAMES = [
-  ["kneel", 0.07],
-  ["dig", 0.19],
-  ["scoop", 0.29],
-  ["pat", 0.58],
+  ["twirl", 0.02],
+  ["run-b", 0.09],
+  ["twirl", 0.15],
+  ["run-b", 0.22],
 ] as const;
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -120,7 +120,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const tap = (at: Point) => press(page, touch, at);
   const settled = () => page.waitForFunction(() => {
     const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
-    return !spirit.travelling && spirit.planting < 0;
+    return !spirit.travelling && spirit.dancing < 0;
   }, null, { timeout: 20_000 });
 
   // Three spots of dirt three cells apart, each a few cells from the spirit at the meadow's middle.
@@ -164,14 +164,14 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=green]")?.dataset.chosen)) === "true", `and it is lit${name}`);
   await page.screenshot({ path: path.join(out, `actions-panel-green${name}.png`), clip: panelBox });
 
-  // 3. A tap with green chosen: she runs there and greens it, kneeling, digging, scooping and patting.
+  // 3. A tap with green chosen: she runs there and greens it, twirling.
   const greenCell = cellOf(greenAt!.x, greenAt!.y);
   await tap(screen(greenAt!.x, greenAt!.y));
   const frames: { picture: Buffer; said: string }[] = [];
   await page.waitForFunction(
     () => {
       const g = (window as unknown as { littleForest: Game }).littleForest;
-      if (g.spirit.planting < 0) return false;
+      if (g.spirit.dancing < 0) return false;
       g.freeze(true);
       return true;
     },
@@ -182,18 +182,18 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     await page.evaluate(
       ([t, seconds]) => {
         const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
-        spirit.step(Math.max(0, t - spirit.planting) * seconds);
+        spirit.step(Math.max(0, t - spirit.dancing) * seconds);
       },
-      [through, PLANT_SECONDS] as const,
+      [through, DANCE_SECONDS] as const,
     );
     await page.waitForTimeout(250);
-    const now = await game<number>("g.spirit.planting");
+    const now = await game<number>("g.spirit.dancing");
     const notYet = (await game<number>(`g.meadow.ground[${greenCell}]`)) < GREEN_GROUND;
-    check(plantingPose(now) === frame && notYet, `${frame}: ${now.toFixed(2)} through the gesture, the ground not green yet${name}`);
+    check(danceFrame("green", now).pose === frame && notYet, `${frame}: ${now.toFixed(2)} through the dance, the ground not green yet${name}`);
     const at = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
     const picture = await page.screenshot({ clip: box(screen(at.x, at.y, 0.3), 200, 160) });
     frames.push({ picture, said: frame });
-    if (frame === "dig") await page.screenshot({ path: path.join(out, `actions-4-greening${name}.jpg`), quality: 85 });
+    if (through === 0.15) await page.screenshot({ path: path.join(out, `actions-4-greening${name}.jpg`), quality: 85 });
   }
   await game("g.freeze(false)");
   await settled();

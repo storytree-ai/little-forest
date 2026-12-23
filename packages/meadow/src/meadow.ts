@@ -24,8 +24,8 @@ import {
 // flowers they seed, and the long grass, shrubs and saplings that grow into trees which lush green grows by itself
 // (ADR-0038 D3), each with its kind, its health and whether it was sown (only a test or the harness sows). Green spreads from green where there is water. A flower's bloom sets seed,
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
-// enough water, greening the ground round it. It is sunny unless she makes it rain over the whole
-// forest, which wets it; too much or too little water, held for a while, makes a puddle or cracks the ground, and the
+// enough water, greening the ground round it. It is sunny but where she has danced for rain, on the ground near her,
+// which wets it; too much or too little water, held for a while, makes a puddle or cracks the ground, and the
 // plants there droop or wilt, then die. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -158,13 +158,18 @@ const BUD_AT = 0.5;
 // Rain wets a disc of cells this wide (radius, in cells): this much at its middle, half that at its edge.
 export const RAIN_RADIUS = 2;
 export const RAIN_WATER = 0.15;
-// Her rain, chosen from the weather control, is for the whole forest: a spell this long, wetting every cell evenly by this
-// much over the spell. Choosing it again keeps it going; one spell is a gentle shower, and only rain kept up spell after
-// spell soaks the ground everywhere, slowly enough to see coming and undo. Otherwise it is clear, and sunny: the sun is
-// the default weather, not a power of hers (ADR-0041 D4).
+// Her rain dance brings rain near her, on a bit of the map (ADR-0040 D2; Mick, voice.note_8e55628e823e: "it rains. in her
+// vicinity"): a spell this long over the ground round where she danced, wetting it by this much over the spell: all of
+// it out to SHOWER_FULL cells, less and less out to SHOWER_REACH, where it ends. That is under half her screen across,
+// so the edge of the rain is in her sight. Dancing for it again keeps it going, or brings it where she is now: there is
+// one shower at a time. One spell is gentle, and only rain kept up spell after spell soaks the ground, slowly enough to
+// see coming and undo. Everywhere else, and whenever it does not rain, it is sunny: the sun is the default weather, not
+// a power of hers (ADR-0041 D4).
 export type Weather = "clear" | "rain";
 export const SPELL_SECONDS = 8;
 export const SPELL_WATER = 0.06;
+export const SHOWER_FULL = 3.5;
+export const SHOWER_REACH = 5;
 // Left alone, each cell's water soaks back toward its own resting level, slowly (a share of the gap per second): a
 // puddle soaks away and dry ground draws water back in a few minutes.
 export const WATER_SETTLE = 1 / 120;
@@ -327,10 +332,11 @@ export interface Meadow {
   // Seconds each cell has been lush, toward what it grows by itself.
   readonly lushFor: Float32Array;
   // Lowers the land at the cell she tapped (terrain.ts): a wide, soft patch, lower with each tap, that water runs into;
-  // whether it did (not in the stream, never under anything planted, a still thing or a burrow).
-  lower(x: number, y: number): boolean;
+  // whether it did (not in the stream, never under anything planted, a still thing or a burrow). Told a share, it goes
+  // that much of the way: one beat of her dance.
+  lower(x: number, y: number, share?: number): boolean;
   // Raises the land at the cell she tapped: a round hill, higher with each tap; whether it did (not in the stream).
-  raise(x: number, y: number): boolean;
+  raise(x: number, y: number, share?: number): boolean;
   // The forest's still things (its trees, rocks, logs, ferns and bushes), each with its footprint, for what she plants
   // and makes to keep clear of; kept through a start-over.
   standStill(things: readonly Footprint[]): void;
@@ -367,9 +373,11 @@ export interface Meadow {
   harm(flower: number): Harm;
   // A bee visits the flower.
   pollinate(flower: number): void;
-  // The forest's weather now, sunny when clear, and her choice of it: a spell of rain over the whole forest.
+  // The weather now: clear, and sunny everywhere, or a shower of rain round (x, y), and sunny beyond SHOWER_REACH of it.
   readonly weather: Weather;
-  startWeather(weather: Exclude<Weather, "clear">): void;
+  readonly shower: { readonly x: number; readonly y: number } | undefined;
+  // Her rain dance at (x, y): a spell of rain near there.
+  rainNear(x: number, y: number): void;
   // Rain falls on a disc around (x, y), wetting it and pouring water there.
   rain(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
@@ -434,7 +442,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   let blossoms = 0;
   let ticks = 0;
   let greened = 0;
-  let weather: Weather = "clear";
+  // Her shower: where she danced for it, how much of it falls on each cell (0 to 1), and how long it has left.
+  let shower: { x: number; y: number } | undefined;
+  const falling = new Float32Array(cells);
   let spellLeft = 0;
 
   let random = mulberry32(seed);
@@ -487,7 +497,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     flowerCount = 0;
     ticks = 0;
     greened = 0;
-    weather = "clear";
+    shower = undefined;
     spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
     changes += 1;
@@ -573,16 +583,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   }
 
   function tick(): void {
-    const raining = weather === "rain" ? (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS : 0;
+    const raining = shower === undefined ? 0 : (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS;
     before.set(ground);
-    // The water runs: her rain falls on all of it, and whenever it is not raining the sun dries it (water.ts).
-    const pouring = landWater && weather === "rain" ? RAIN_RATE : 0;
-    const drying = weather === "rain" ? 0 : POOL_DRYING;
-    const sinking = weather === "rain" ? undefined : FLOOD_SINKING;
-    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, drying, sinking);
+    // The water runs: her rain falls near her, and wherever it is not raining the sun dries it (water.ts).
+    const pouring = landWater && shower !== undefined ? RAIN_RATE : 0;
+    const under = shower === undefined ? undefined : falling;
+    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, POOL_DRYING, FLOOD_SINKING, under);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let cell = 0; cell < cells; cell += 1) {
-      if (weather === "rain") water[cell] = Math.min(1, water[cell]! + raining);
+      if (raining > 0 && falling[cell]! > 0) water[cell] = Math.min(1, water[cell]! + raining * falling[cell]!);
       if (open[cell] === 1) {
         water[cell] = FED_WATER;
         ground[cell] = 1;
@@ -666,9 +675,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       flowers.rebuild(flowerCount, flowerX, flowerY);
       changes += 1;
     }
-    if (weather !== "clear") {
+    if (shower !== undefined) {
       spellLeft -= TICK_SECONDS;
-      if (spellLeft <= 1e-9) weather = "clear";
+      if (spellLeft <= 1e-9) shower = undefined;
     }
     ticks += 1;
   }
@@ -790,7 +799,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   }
 
   // Her dig at the cell at (x, y), clear of every footprint by DIG_CLEAR (each plant's as it will be full grown).
-  function lowerAt(x: number, y: number): boolean {
+  function lowerAt(x: number, y: number, share = 1): boolean {
     if (!onMeadow(x, y)) return false;
     const [cx, cy] = [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
     if (fromStreamAt(cx, cy) <= 0) return false;
@@ -798,13 +807,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     for (let flower = 0; flower < flowerCount; flower += 1) {
       if (Math.hypot(flowerX[flower]! - cx, flowerY[flower]! - cy) < DIG_CLEAR + PLANT_SPREAD[flowerKind[flower] as PlantKind]) return false;
     }
-    if (!lower(height, natural, size, x, y, bed)) return false;
+    if (!lower(height, natural, size, x, y, bed, share)) return false;
     landChanges += 1;
     return true;
   }
 
-  function raiseAt(x: number, y: number): boolean {
-    if (!onMeadow(x, y) || fromStreamAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5) <= 0 || !raise(height, natural, size, x, y, bed)) return false;
+  function raiseAt(x: number, y: number, share = 1): boolean {
+    if (!onMeadow(x, y) || fromStreamAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5) <= 0 || !raise(height, natural, size, x, y, bed, share)) return false;
     landChanges += 1;
     return true;
   }
@@ -889,7 +898,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
       return ticks;
     },
     get weather() {
-      return weather;
+      return shower === undefined ? "clear" : "rain";
+    },
+    get shower() {
+      return shower;
     },
     get still() {
       return still;
@@ -907,9 +919,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
     fits,
     room,
     higherGround,
-    startWeather(chosen) {
-      weather = chosen;
+    rainNear(x, y) {
+      shower = { x, y };
       spellLeft = SPELL_SECONDS;
+      for (let cell = 0; cell < cells; cell += 1) {
+        const away = Math.hypot((cell % size) + 0.5 - x, Math.floor(cell / size) + 0.5 - y);
+        falling[cell] = smooth((SHOWER_REACH - away) / (SHOWER_REACH - SHOWER_FULL));
+      }
     },
     tick,
     reset,

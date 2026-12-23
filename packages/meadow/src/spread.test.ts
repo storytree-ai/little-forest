@@ -124,7 +124,7 @@ test("rain kept up is enough water: blooms on dry ground spread once it has rain
   assert.equal(flowers(meadow), 4, "dry, none");
   // Six spells: kept up much longer, the rain floods the land (ADR-0039), and seeds take on no open water.
   for (let spell = 0; spell < 6; spell += 1) {
-    meadow.startWeather("rain");
+    meadow.rainNear(8, 8);
     run(meadow, 8 * TICK_HZ, 1);
   }
   run(meadow, 3 * MINUTE, 1);

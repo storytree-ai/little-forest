@@ -2,34 +2,41 @@ import type { Meadow } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import type { Aim } from "./aim.ts";
-import { PLANT_SECONDS, type Spirit } from "./spirit.ts";
+import { BEATS, type Spirit } from "./spirit.ts";
 import type { Action } from "./tray.ts";
 
 // What a tap on the forest does is the action she has chosen on the right-hand panel (ADR-0038 D2), walk at the start,
 // and it stays chosen tap after tap until she picks another.
 // - Walk: the spirit runs there and does nothing else, no seed, no greening, no water; on a plant it makes it react
 //   (a wiggle); on the water it stops on the nearest free bank rather than stand in it.
-// - Green: the spirit runs there, plays its planting gesture and greens the ground (ADR-0038 D3): grass, and no plant;
+// - Green: the spirit runs there, dances its greening dance and greens the ground (ADR-0038 D3): grass, and no plant;
 //   on a plant it greens round it and makes it react.
-// - Dig: the spirit runs there, plays its planting gesture as a dig and lowers the land round that cell
-//   (ADR-0040 D1; terrain.ts): a wide, soft patch, lower tap after tap, that water runs into; never at a plant or a
-//   still thing; on a plant it makes it react and lowers nothing. Then it steps back out of the low ground onto free
-//   ground on the side it came from, clear of the water that runs into its middle.
-// - Raise: the same, but it raises the land there, as wide and as soft: a round hill, higher tap after tap.
+// - Dig: the spirit runs there and dances its lowering dance, and the land round it goes down as it dances, a little
+//   each beat (ADR-0040 D1, D2; terrain.ts): a wide, soft patch, lower dance after dance, that water runs into; never at
+//   a plant or a still thing; on a plant it makes it react and lowers nothing. Then it steps back out of the low ground
+//   onto free ground on the side it came from, clear of the water that runs into its middle.
+// - Raise: the same, but its raising dance raises the land there, as wide and as soft: a round hill, higher each time.
+// Rain is a dance too (ADR-0040 D2), from its own control: the spirit dances it where it stands, stopping there if it
+// was on its way somewhere, and it rains near there. While it is dancing it, another tap on the control changes nothing,
+// so mashing never keeps the rain from coming.
 // No tap plants anything (ADR-0039): flowers open by themselves where her green grows lush, and long grass, shrubs and
-// trees come up there by themselves too (meadow.ts). Rain is not the spirit's: it is the whole forest's
-// weather, from the weather control. No tap of hers removes or replaces anything: there is nothing here that can. The
+// trees come up there by themselves too (meadow.ts). No tap of hers removes or replaces anything: there is nothing here that can. The
 // system (grazing, drowning, drought) may still harm the plants.
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
 export const BANK_RADIUS = 0.3;
 // How far from the middle of the cell it lowered the spirit steps back to, in cells: near the edge of the low ground.
 export const STEP_OUT = 2;
+// The beat of the dance the ground greens on, and the one the rain comes on: early enough to be seen to come of it.
+const GREEN_BEAT = 1;
+const RAIN_BEAT = 1;
 
 export interface Play {
   tap(target: Aim): void;
   // Chooses what her taps do from now on.
   choose(action: Action): void;
+  // Her rain dance, where the spirit is.
+  rain(): void;
   readonly action: Action;
 }
 
@@ -55,6 +62,19 @@ export function createPlay(
     }
   }
 
+  // The spirit runs to (x, y) and dances its greening dance there, greening it and doing whatever else goes with that.
+  function greenAt(x: number, y: number, also: () => void = () => {}): void {
+    spirit.goTo(x, y, () => {}, {
+      dance: "green",
+      beat(k) {
+        if (k !== GREEN_BEAT) return;
+        meadow.green(x, y);
+        greened();
+        also();
+      },
+    });
+  }
+
   // Standing at (x, y) in the water, the spirit steps out onto the nearest free bank.
   function ashore(x: number, y: number): void {
     const shore = meadow.nearestWater(x, y);
@@ -69,6 +89,11 @@ export function createPlay(
     choose(chosen) {
       action = chosen;
     },
+    rain() {
+      if (spirit.dance === "rain") return;
+      const { x, y } = spirit;
+      spirit.goTo(x, y, () => ashore(x, y), { dance: "rain", beat: (k) => k === RAIN_BEAT && meadow.rainNear(x, y) });
+    },
     tap({ x, y, flower }) {
       if (flower < 0 && (action === "dig" || action === "raise")) {
         // In the stream there is nothing to dig or raise: she walks to its bank.
@@ -77,42 +102,31 @@ export function createPlay(
           return;
         }
         const [fromX, fromY] = [spirit.x, spirit.y];
-        const digging = action === "dig";
+        const dance = action;
+        const move = dance === "dig" ? meadow.lower : meadow.raise;
+        let moved = false;
         spirit.goTo(
           x,
           y,
           () => {
-            if (!(digging ? meadow.lower(x, y) : meadow.raise(x, y))) return ashore(x, y);
-            dug(x, y);
-            if (digging) stepOut(x, y, fromX, fromY);
+            if (moved) dug(x, y);
+            if (moved && dance === "dig") stepOut(x, y, fromX, fromY);
             else ashore(x, y);
           },
-          PLANT_SECONDS,
+          { dance, beat: () => (moved = move(x, y, 1 / BEATS) || moved) },
         );
         return;
       }
       if (flower >= 0) {
-        spirit.goTo(meadow.flowerX[flower]!, meadow.flowerY[flower]!, () => {
-          if (action === "green") {
-            meadow.green(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
-            greened();
-          }
-          react(flower);
-        });
+        const [px, py] = [meadow.flowerX[flower]!, meadow.flowerY[flower]!];
+        if (action === "green") greenAt(px, py, () => react(flower));
+        else spirit.goTo(px, py, () => react(flower));
         return;
       }
       if (action === "green") {
         // She greens where she tapped, standing clear of the water and whatever stands there.
         const spot = meadow.room(x, y, BANK_RADIUS) ?? { x, y };
-        spirit.goTo(
-          spot.x,
-          spot.y,
-          () => {
-            meadow.green(spot.x, spot.y);
-            greened();
-          },
-          PLANT_SECONDS,
-        );
+        greenAt(spot.x, spot.y);
         return;
       }
       spirit.goTo(x, y, () => ashore(x, y));

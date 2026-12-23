@@ -148,8 +148,8 @@ async function session(profile: Profile): Promise<void> {
     if (!wait) return;
     // The spirit moves by the drawing's frames: wait until it has done what she sent it to.
     await page.waitForFunction(() => {
-      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; planting: number } } }).littleForest;
-      return !spirit.travelling && spirit.planting < 0;
+      const { spirit } = (window as unknown as { littleForest: { spirit: { travelling: boolean; dancing: number } } }).littleForest;
+      return !spirit.travelling && spirit.dancing < 0;
     }, null, { timeout: 30_000 });
   }
   const advance = async (ticks: number): Promise<void> => {

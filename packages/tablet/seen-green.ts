@@ -91,7 +91,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const settled = async () => {
     await page.waitForFunction(() => {
       const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
-      return !spirit.travelling && spirit.planting < 0;
+      return !spirit.travelling && spirit.dancing < 0;
     }, null, { timeout: 20_000 });
     await page.waitForTimeout(300);
   };
@@ -146,7 +146,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   for (const [x, y] of taps) {
     await tap(screen(x, y));
     await page.waitForTimeout(400);
-    if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.planting >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her planting gesture${name}`);
+    if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.dancing >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her greening dance${name}`);
     await settled();
   }
   check((await game<number>("g.meadow.flowerCount")) === 0, `greening plants nothing${name}`);

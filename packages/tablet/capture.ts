@@ -10,7 +10,7 @@
 // forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
 // (9); the sun weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
 // edge (6); the stable reading before and the wobbling one after are shot side by side (10).
-// Then, each on its own page: rain over the whole forest from the weather control, and kept up until its ground is soaked (2); the live game hidden and
+// Then, each on its own page: her rain dance, raining near her and nowhere else, and kept up until its ground is soaked (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
 //
 //   node packages/tablet/capture.ts [out dir] [chrome path] [--profiles desktop,tablet-4x,tablet-6x]
@@ -369,7 +369,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const loaded = await game(page, (g) => Promise.race([g.sound.ready.then(() => true), new Promise((done) => setTimeout(() => done(false), 5000))]));
     const heard = await game(page, (g) => ({ state: g.sound.state, levels: g.sound.levels }));
     check(9, heard.state === "running" && loaded === true, `the audio context runs and the sounds are loaded (${heard.state})`);
-    check(9, heard.levels.rain === 0, "no bed plays: nothing is heard but what is in the forest");
+    check(9, heard.levels.rain.gain === 0, "no bed plays: nothing is heard but what is in the forest");
     check(9, heard.levels.bees.gain > 0 && heard.levels.munching.gain > 0, `the animals are heard: bees ${heard.levels.bees.gain.toFixed(2)}, munching ${heard.levels.munching.gain.toFixed(2)}`);
     result.readings.sound = heard;
 
@@ -434,7 +434,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   }
 
-  // ---- 2. Rain over the whole forest from the weather control, kept up until the ground is soaked, then left to dry.
+  // ---- 2. Her rain dance, raining near her and nowhere else, kept up until the ground is soaked, then left to dry.
   {
     const { page, cdp } = await open("seed=7&ticks=60");
     const tap = tapper(page, cdp);
@@ -460,16 +460,17 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const FAR = { x: 1100, y: 650 };
     await tap(NEAR);
     await tap(FAR);
+    await tap(NEAR, 2600);
     const wetBefore = [await water(NEAR), await water(FAR)];
-    await tap(rainButton!, 1200);
+    await tap(rainButton!, 2600);
     const rainChosen = await chosen();
     await shoot(page, "02-rain");
     await spell();
     const wetAfter = [await water(NEAR), await water(FAR)];
-    check(2, rainChosen === "rain" && wetAfter.every((w, k) => w > wetBefore[k]! + SPELL_WATER / 2), `she chose rain and it rained over the whole forest: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
+    check(2, rainChosen === "rain" && wetAfter[0]! > wetBefore[0]! + SPELL_WATER / 2 && wetAfter[1]! < wetBefore[1]! + SPELL_WATER / 10, `she danced for rain and it rained near her, not far off: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
     // Rain kept up, spell after spell, soaks it; left alone in the sun, it dries.
     for (let k = 0; k < 12; k += 1) {
-      await tap(rainButton!, 700);
+      await tap(rainButton!, 2600);
       await spell();
     }
     await page.waitForTimeout(600);

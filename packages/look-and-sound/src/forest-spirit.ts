@@ -21,34 +21,60 @@ import { coloured } from "./shapes.ts";
 
 // The forest spirit as drawn: a flat shadow of a little girl (ADR-0032 D7, ADR-0037), her outline in one unlit shade of
 // the dusky violet spirit-shadow, no light, shading or highlight on it, that stands facing the camera and runs about.
-// Its outline comes through the art seam in eight poses, one shown at a time: "stand"; the run's three frames, played
-// over and over while it moves; and four planting frames (ADR-0038 D2). Standing, its face (+X) is turned to the
-// camera; running or planting, its flat side is, its +X the way it last went across the screen. Either way it leans
-// back square to the camera's line of sight, so no thickness shows under the high camera: a drawing on the forest, not
-// a figure in it. Planting, it kneels down, digs a little with its hands, scooping the soil back, pats the seed in and
-// kneels up, then stands again: drawn frames, never a squashed standing pose.
+// Its outline comes through the art seam in nine poses, one shown at a time: "stand"; the run's three frames, played
+// over and over while it moves; and its dances' frames (ADR-0040 D2). Standing or dancing, its face (+X) is turned to
+// the camera; running, its flat side is, its +X the way it last went across the screen. Either way it leans back square
+// to the camera's line of sight, so no thickness shows under the high camera: a drawing on the forest, not a figure in
+// it. Every pose is a drawn frame, never a squashed standing one.
 export const SPIRIT_KIND = "spirit";
-export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c", "kneel", "dig", "scoop", "pat"] as const;
+export const SPIRIT_POSES = ["stand", "run-a", "run-b", "run-c", "twirl", "stamp", "crouch", "leap", "sway"] as const;
 export type SpiritPose = (typeof SPIRIT_POSES)[number];
 const RUN: readonly SpiritPose[] = ["run-a", "run-b", "run-c"];
-// The planting gesture's frames, each until this far through it (0 to 1): kneeling down, digging twice, patting twice
-// (the pat coming down to the soil in the digging frame, hands on the ground), kneeling up.
-const PLANTING: ReadonlyArray<readonly [SpiritPose, number]> = [
-  ["kneel", 0.14],
-  ["dig", 0.24],
-  ["scoop", 0.34],
-  ["dig", 0.44],
-  ["scoop", 0.54],
-  ["pat", 0.62],
-  ["dig", 0.7],
-  ["pat", 0.78],
-  ["dig", 0.86],
-  ["kneel", Infinity],
-];
+// The poses drawn facing the camera; the rest are side on.
+export const FACING_POSES: ReadonlySet<SpiritPose> = new Set(["stand", "twirl", "stamp", "crouch", "leap", "sway"]);
 
-// The planting frame shown this far through the gesture (0 to 1).
-export function plantingPose(planting: number): SpiritPose {
-  return PLANTING.find(([, until]) => planting < until)![0];
+// Each of her powers is a dance of its own, told apart by its shape and its motion alone, four beats long; the power
+// works halfway through a beat (hands' spirit.ts), as the stamp lands or the leap leaves the ground:
+// - green, a twirl: she spins round and round with her arms out, a turn a beat;
+// - dig (lowering), a stamp: one knee up, then down low onto that foot, then the other, pressing the land down;
+// - raise, a leap: crouched low, then springing up with her arms flung high, higher each time, drawing the land up;
+// - rain, a sway: her arms up over to one side, then the other, leaning like a tree in the wind.
+export type SpiritDance = "green" | "dig" | "raise" | "rain";
+const DANCE_BEATS = 4;
+const HOP = 0.05;
+const LEAP = 0.2;
+const LEAP_MORE = 0.1;
+const SWAY = 0.24;
+
+export interface DanceFrame {
+  readonly pose: SpiritPose;
+  // Turned about: its back to the camera (its mirror image, in one flat shade), or side on facing left.
+  readonly turned: boolean;
+  // How high off the ground, in cells; and how far it leans to the screen's right, in radians.
+  readonly lift: number;
+  readonly lean: number;
+}
+
+// The frame of a dance this far through it (0 to 1).
+export function danceFrame(dance: SpiritDance, through: number): DanceFrame {
+  const along = Math.min(DANCE_BEATS - 1e-6, Math.max(0, through * DANCE_BEATS));
+  const beat = Math.floor(along);
+  const t = along - beat;
+  const odd = beat % 2 === 1;
+  const arc = (from: number): number => Math.sin((Math.PI * (t - from)) / 0.5);
+  switch (dance) {
+    case "green": {
+      const quarter = Math.floor(t * 4);
+      return { pose: quarter % 2 === 0 ? "twirl" : "run-b", turned: quarter >= 2, lift: HOP * Math.sin(Math.PI * t), lean: 0 };
+    }
+    case "dig":
+      return t < 0.5 ? { pose: "stamp", turned: odd, lift: HOP * arc(0), lean: 0 } : { pose: "crouch", turned: odd, lift: 0, lean: 0 };
+    case "raise":
+      return t < 0.5 ? { pose: "crouch", turned: false, lift: 0, lean: 0 } : { pose: "leap", turned: false, lift: (LEAP + LEAP_MORE * beat) * arc(0.5), lean: 0 };
+    case "rain":
+      // Drawn, her arms are over to the screen's right; she leans the way they go.
+      return { pose: "sway", turned: odd, lift: 0, lean: (odd ? -1 : 1) * SWAY * Math.sin(Math.PI * t) };
+  }
 }
 
 // Its one shade: the palette's spirit-shadow, a dusky violet darker than every green and ground (ADR-0035), kept
@@ -73,8 +99,8 @@ export interface ForestSpirit {
   readonly poses: Readonly<Record<SpiritPose, InstancedMesh>>;
   readonly shadow: Mesh;
   // Puts it at (x, y) in meadow cells at this many seconds of real time, running on its way somewhere or standing, or
-  // planting, this far through its gesture (0 to 1; -1 for not).
-  place(x: number, y: number, seconds: number, running: boolean, planting?: number): void;
+  // dancing this dance, this far through it (0 to 1).
+  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through?: number): void;
 }
 
 // It stands on the land at the height `ground` gives at its (x, y) in meadow cells.
@@ -116,6 +142,10 @@ export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: n
     right: new Quaternion().setFromAxisAngle(up, azimuth).premultiply(lean),
     left: new Quaternion().setFromAxisAngle(up, azimuth + Math.PI).premultiply(lean),
   };
+  const about = new Quaternion().setFromAxisAngle(up, Math.PI);
+  const toCamera = new Vector3().crossVectors(right, up).applyQuaternion(lean);
+  const leaning = new Quaternion();
+  const turn = new Quaternion();
   const matrix = new Matrix4();
   const at = new Vector3();
   const size = new Vector3().setScalar(SPIRIT_SCALE);
@@ -124,22 +154,23 @@ export function buildForestSpirit(kinds: ArtKinds, _ramp: Texture, meadowSize: n
   let ran = 0;
   let goingLeft = false;
 
-  function place(x: number, y: number, seconds: number, running: boolean, planting = -1): void {
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through = 0): void {
     if (running && last !== undefined) {
       ran += Math.max(0, seconds - last.seconds);
       const across = (x - last.x) * right.x + (y - last.y) * right.z;
       if (Math.abs(across) > 1e-4) goingLeft = across < 0;
     } else if (!running) ran = 0;
     last = { x, y, seconds };
-    const pose: SpiritPose = running
-      ? RUN[Math.floor(ran * RUN_FRAMES) % RUN.length]!
-      : planting >= 0
-        ? plantingPose(planting)
-        : "stand";
+    const step = running || dance === undefined ? undefined : danceFrame(dance, through);
+    const pose: SpiritPose = running ? RUN[Math.floor(ran * RUN_FRAMES) % RUN.length]! : (step?.pose ?? "stand");
     for (const each of SPIRIT_POSES) poses[each].visible = each === pose;
     const floor = ground(x, y);
-    at.set(x - half, floor + (BOUNCE[pose] ?? 0), y - half);
-    const turn = pose === "stand" ? facing.stand : goingLeft ? facing.left : facing.right;
+    at.set(x - half, floor + (step?.lift ?? BOUNCE[pose] ?? 0), y - half);
+    if (FACING_POSES.has(pose)) {
+      turn.copy(facing.stand);
+      if (step?.turned) turn.multiply(about);
+    } else turn.copy((step?.turned ?? goingLeft) ? facing.left : facing.right);
+    if (step !== undefined && step.lean !== 0) turn.premultiply(leaning.setFromAxisAngle(toCamera, -step.lean));
     poses[pose].setMatrixAt(0, matrix.compose(at, turn, size));
     poses[pose].instanceMatrix.needsUpdate = true;
     shadow.position.set(at.x, floor + 0.1, at.z);

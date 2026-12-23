@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { Vector3 } from "three";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { createMeadow, FLOWER, MEADOW_SIZE, TREE } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, MEADOW_SIZE, SHOWER_REACH, TREE } from "@little-forest/meadow/meadow";
 
 import { REACH_PX, createAim } from "./aim.ts";
 import { BANK_RADIUS, createPlay } from "./play.ts";
-import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
+import { createSpirit, DANCE_SECONDS, type Dance } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, isAction, trayFirst, type Action, type Choice } from "./tray.ts";
 import { BRUSH_REACH, STREAM_SURFACE } from "@little-forest/meadow/terrain";
@@ -19,7 +19,7 @@ const HEIGHT = 800;
 // Her hands end to end, as the game wires them: the tap reader, aimed through the game's own camera, driving the
 // spirit, which walks, greens, lowers the land or raises a hill where it lands, as her chosen action says (no tap
 // plants anything: flowers open by themselves in lush grass, ADR-0039); the action panel on the right-hand edge, which
-// chooses it; and the weather controls, which bring weather to the whole forest. Given an action, she has chosen it on
+// chooses it; and the rain control, which has her dance for rain where she is. Given an action, she has chosen it on
 // the panel first.
 function hands(action?: Action) {
   const meadow = createMeadow({ seed: 3 });
@@ -40,7 +40,7 @@ function hands(action?: Action) {
       (chosen) => {
         if (isAction(chosen)) return play.choose(chosen);
         weather.push(chosen);
-        meadow.startWeather(chosen);
+        play.rain();
       },
       (x, y) => {
         const target = aim(x, y, WIDTH, HEIGHT);
@@ -106,7 +106,7 @@ test("ADR-0038 D2 a tap with nothing chosen walks the spirit there and does noth
     h.tap(x, y);
     const target = h.aim(x, y, WIDTH, HEIGHT)!;
     assert.ok(Math.hypot(h.spirit.x - target.x, h.spirit.y - target.y) < 1e-6, "she walked to the tap");
-    assert.equal(h.spirit.planting, -1, "with no planting gesture");
+    assert.equal(h.spirit.dancing, -1, "with no dance");
   }
   assert.equal(h.meadow.flowerCount, 0, "nothing planted");
   assert.ok(h.meadow.ground.every((ground) => ground === 0), "nothing greened");
@@ -153,15 +153,15 @@ test("ADR-0038 D2 an action chosen on the right-hand panel stays chosen for tap 
   assert.equal(greened(), before, "walk chosen again, she only walks");
 });
 
-test("ADR-0038 D3 with green chosen, a tap greens the ground there with the planting gesture, and plants nothing", () => {
+test("ADR-0038 D3 with green chosen, a tap greens the ground there with her greening dance, and plants nothing", () => {
   const h = hands("green");
   h.meadow.ground.fill(0);
   h.tap(640, 400, { settle: 0 });
   while (h.spirit.travelling) h.spirit.step(1 / 60);
   h.spirit.step(1 / 60);
-  assert.ok(h.spirit.planting >= 0, "landed, it plays the planting gesture");
+  assert.ok(h.spirit.dancing >= 0, "landed, it dances");
   assert.ok(h.meadow.ground.every((ground) => ground === 0), "and nothing is green yet");
-  for (let frame = 0; frame < PLANT_SECONDS * 60 + 2; frame += 1) h.spirit.step(1 / 60);
+  for (let frame = 0; frame < DANCE_SECONDS * 60 + 2; frame += 1) h.spirit.step(1 / 60);
   const there = Math.floor(h.spirit.y) * MEADOW_SIZE + Math.floor(h.spirit.x);
   assert.equal(h.meadow.ground[there], 1, "then the ground she tapped is green");
   assert.equal(h.meadow.ground[2 * MEADOW_SIZE + 2], 0, "and the ground far off is still brown");
@@ -246,19 +246,86 @@ test("4.1 a tap on a plant, even a finger's width off, makes it react and never 
   assert.equal(h.made.length, 1, "further off is free ground again");
 });
 
-test("rain from the top-left control falls on the whole forest at once; the spirit stays put and nothing is planted", () => {
-  const h = hands();
-  const [rain] = h.tray.layout(WIDTH, HEIGHT);
-  const near = Math.floor(h.spirit.y) * MEADOW_SIZE + Math.floor(h.spirit.x);
-  const far = 2 * MEADOW_SIZE + 2;
-  const before = [h.meadow.water[near]!, h.meadow.water[far]!];
-  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
-  assert.deepEqual(h.weather, ["rain"]);
-  assert.equal(h.meadow.weather, "rain", "it is raining over the forest");
-  assert.ok(!h.spirit.travelling && h.spirit.x === MEADOW_SIZE / 2, "the spirit is not sent anywhere");
-  assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
+// Whether it rains within a spell of ticks, and on which cells: those wetter than a minute of sun would leave them.
+function rainedOn(h: ReturnType<typeof hands>): Set<number> {
+  const before = h.meadow.water.slice();
   for (let t = 0; t < 30; t += 1) h.meadow.tick();
-  assert.ok(h.meadow.water[near]! > before[0]! && h.meadow.water[far]! > before[1]!, "near the spirit and far from it, the ground is wetter");
+  return new Set([...before.keys()].filter((cell) => h.meadow.water[cell]! > before[cell]! + 0.01));
+}
+
+test("ADR-0040 D2 a tap on rain has her dance her rain dance where she stands, and it rains near her and nowhere else", () => {
+  const h = hands();
+  h.tap(500, 480);
+  const at = { x: h.spirit.x, y: h.spirit.y };
+  const [rain] = h.tray.layout(WIDTH, HEIGHT);
+  h.meadow.water.fill(0.5);
+  h.meadow.restWater.fill(0.5);
+  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2, { settle: 0 });
+  assert.deepEqual(h.weather, ["rain"]);
+  h.spirit.step(1 / 60);
+  h.spirit.step(DANCE_SECONDS / 100);
+  assert.equal(h.spirit.dance, "rain", "she begins at once");
+  assert.equal(h.meadow.shower, undefined, "and the rain comes of her dance, not of the button");
+  let rainedAt = -1;
+  while (h.spirit.dance === "rain") {
+    if (h.meadow.shower !== undefined && rainedAt < 0) rainedAt = h.spirit.dancing;
+    h.spirit.step(1 / 60);
+  }
+  assert.ok(rainedAt > 0.1 && rainedAt < 0.6, `it comes while she is dancing (${rainedAt.toFixed(2)} through)`);
+  assert.deepEqual(h.meadow.shower, at, "round where she danced");
+  assert.ok(Math.hypot(h.spirit.x - at.x, h.spirit.y - at.y) < 1e-6, "and she has gone nowhere");
+  const wetter = rainedOn(h);
+  assert.ok(wetter.has(Math.floor(at.y) * MEADOW_SIZE + Math.floor(at.x)), "the ground by her is wetter");
+  for (const cell of wetter) {
+    const away = Math.hypot((cell % MEADOW_SIZE) + 0.5 - at.x, Math.floor(cell / MEADOW_SIZE) + 0.5 - at.y);
+    const fromStream = h.meadow.fed[cell]! > 0;
+    assert.ok(away < SHOWER_REACH || fromStream, `no rain ${away.toFixed(1)} cells from her`);
+  }
+  assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
+});
+
+test("ADR-0040 D2 rain tapped on her way stops her there to dance for it; tapped again and again, it never starts her dance over", () => {
+  const h = hands("green");
+  h.tap(1000, 200, { settle: 0.4 });
+  assert.ok(h.spirit.travelling);
+  const at = { x: h.spirit.x, y: h.spirit.y };
+  h.play.rain();
+  for (let k = 0; k < 40 && h.meadow.weather === "clear"; k += 1) {
+    for (let frame = 0; frame < 6; frame += 1) h.spirit.step(1 / 60);
+    h.play.rain();
+  }
+  assert.equal(h.meadow.weather, "rain", "mashing the button still brings the rain");
+  assert.ok(Math.hypot(h.meadow.shower!.x - at.x, h.meadow.shower!.y - at.y) < 1e-6, "where she was");
+  for (let frame = 0; frame < 4 * 60; frame += 1) h.spirit.step(1 / 60);
+  assert.equal(h.meadow.greened, 0, "only her newest tap acts");
+  assert.equal(h.play.action, "green", "and what her taps on the forest do has not changed");
+});
+
+test("ADR-0040 D1 D2 each power is danced with its own dance, and the land moves as she dances, a beat at a time", () => {
+  const dances: Dance[] = [];
+  for (const action of ["green", "dig", "raise"] as const) {
+    const h = hands(action);
+    const target = h.aim(560, 420, WIDTH, HEIGHT)!;
+    const cell = Math.floor(target.y) * MEADOW_SIZE + Math.floor(target.x);
+    const heights = [h.meadow.height[cell]!];
+    h.tap(560, 420, { settle: 0 });
+    for (let frame = 0; frame < 5 * 60; frame += 1) {
+      h.spirit.step(1 / 60);
+      if (h.spirit.dance !== undefined && !dances.includes(h.spirit.dance)) dances.push(h.spirit.dance);
+      if (h.meadow.height[cell] !== heights.at(-1)) heights.push(h.meadow.height[cell]!);
+    }
+    if (action === "green") {
+      assert.equal(heights.length, 1, "greening moves no land");
+      continue;
+    }
+    assert.ok(heights.length >= 4, `${action}: in a few soft steps, not one (${heights.map((height) => height.toFixed(2)).join(" ")})`);
+    for (let k = 1; k < heights.length; k += 1) assert.ok(action === "dig" ? heights[k]! < heights[k - 1]! : heights[k]! > heights[k - 1]!, "each the same way");
+    const whole = createMeadow({ seed: 3 });
+    whole[action === "dig" ? "lower" : "raise"](target.x, target.y);
+    assert.ok(Math.abs(heights.at(-1)! - whole.height[cell]!) < 0.03, `${action}: a whole dance moves it one step of hers (${heights.at(-1)!.toFixed(3)}, ${whole.height[cell]!.toFixed(3)})`);
+    assert.equal(h.made.length, 1, "told once");
+  }
+  assert.deepEqual(dances, ["green", "dig", "raise"], "three different dances");
 });
 
 test("with green chosen, a tap greens, whatever the weather", () => {
@@ -297,7 +364,7 @@ function waterHole(meadow: ReturnType<typeof createMeadow>, x: number, y: number
   for (let tick = 0; tick < 100; tick += 1) meadow.tick();
 }
 
-test("ADR-0040 D1 with dig chosen on the panel, her tap sends the spirit to lower the land there, with its planting gesture, not to plant", () => {
+test("ADR-0040 D1 with dig chosen on the panel, her tap sends the spirit to lower the land there with her lowering dance, not to plant", () => {
   const h = hands();
   h.choose("dig");
   assert.equal(h.play.action, "dig", "the dig action is lit");
@@ -309,9 +376,9 @@ test("ADR-0040 D1 with dig chosen on the panel, her tap sends the spirit to lowe
   let gestured = false;
   for (let frame = 0; frame < 4 * 60; frame += 1) {
     h.spirit.step(1 / 60);
-    gestured ||= h.spirit.planting >= 0;
+    gestured ||= h.spirit.dance === "dig";
   }
-  assert.ok(gestured, "it played its digging gesture");
+  assert.ok(gestured, "it danced");
   const there = h.aim(400, 300, WIDTH, HEIGHT)!;
   assert.deepEqual(h.made, [`${Math.floor(there.x)},${Math.floor(there.y)}`]);
   const cell = Math.floor(there.y) * MEADOW_SIZE + Math.floor(there.x);
@@ -391,7 +458,7 @@ test("with green chosen, a tap on a rock or on the water: the spirit runs to the
   for (let frame = 0; frame < 6 * 60; frame += 1) spirit.step(1 / 60);
   assert.equal(meadow.greened, 1, "she greened");
   assert.ok(Math.hypot(spirit.x - 20, spirit.y - 20) >= 0.5 + BANK_RADIUS - 1e-4, "standing beside the rock, not in it");
-  assert.equal(meadow.ground[Math.floor(spirit.y) * MEADOW_SIZE + Math.floor(spirit.x)], 1, "the ground where she knelt is green");
+  assert.equal(meadow.ground[Math.floor(spirit.y) * MEADOW_SIZE + Math.floor(spirit.x)], 1, "the ground where she danced is green");
   waterHole(meadow, 28.5, 28.5);
   assert.equal(meadow.open[28 * meadow.size + 28], 1, "water stands in the hole");
   play.tap({ x: 28.5, y: 28.5, flower: -1 });

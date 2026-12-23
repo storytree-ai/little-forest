@@ -105,7 +105,7 @@ test("ADR-0038 D3 rain is water for the green to spread by", () => {
   const dry = dirt(0.55);
   for (const meadow of [rained, dry]) meadow.green(12.5, 12.5);
   for (let spell = 0; spell < 30; spell += 1) {
-    if (rained.weather === "clear") rained.startWeather("rain");
+    if (rained.weather === "clear") rained.rainNear(12.5, 12.5);
     run(rained, 8 * TICK_HZ);
   }
   run(dry, 4 * MINUTE);
