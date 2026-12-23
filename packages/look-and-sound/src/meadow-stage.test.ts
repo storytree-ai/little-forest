@@ -302,14 +302,13 @@ test("ADR-0032 the ground wears its life: green where the meadow's ground is gre
   assert.ok(changes > 6, `brown and green come and go along a line (${changes} changes)`);
 });
 
-test("ADR-0039 the land is drawn at its own heights: a dug hole reads as a hole, its floor and sides below the ground round it and bare earth, and a raise as a hill", () => {
+test("ADR-0040 D1 the land is drawn at its own heights: lowered ground as a wide hollow that keeps its grass, not bare dug earth, and a raise as a hill", () => {
   const meadow = createMeadow({ seed: 5 });
   const stage = buildMeadowStage();
   const half = GROUND_CELLS / 2;
   const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
   const vertexAt = (x: number, y: number): number => Math.round((y - half + LAND_REACH) * LAND_VERTICES) * side + Math.round((x - half + LAND_REACH) * LAND_VERTICES);
   const position = () => stage.ground.geometry.getAttribute("position");
-  const dug = () => stage.ground.geometry.getAttribute("dug");
   stage.shapeLand(meadow);
   for (const [x, y] of [[26, 21], [30, 18], [24, 24]] as const) {
     assert.ok(Math.abs(position().getY(vertexAt(x, y)) - meadow.heightAt(x, y)) < 1e-4, `the ground stands at the land's height at ${x}, ${y}`);
@@ -322,17 +321,16 @@ test("ADR-0039 the land is drawn at its own heights: a dug hole reads as a hole,
 
   const [hx, hy] = [27.5, 21.5];
   const [kx, ky] = [21.5, 27.5];
-  const before = { hole: meadow.heightAt(hx, hy), hill: meadow.heightAt(kx, ky) };
-  for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.lower(hx, hy), "she digs");
+  const before = { hollow: meadow.heightAt(hx, hy), hill: meadow.heightAt(kx, ky) };
+  for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.lower(hx, hy), "she lowers");
   for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.raise(kx, ky), "she raises");
   stage.shapeLand(meadow);
   const floor = position().getY(vertexAt(hx, hy));
-  assert.ok(floor < before.hole - 0.4, `the hole's floor is well down (${(before.hole - floor).toFixed(2)} cells)`);
+  assert.ok(floor < before.hollow - 0.4, `the hollow's floor is well down (${(before.hollow - floor).toFixed(2)} cells)`);
   for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2]] as const) {
     assert.ok(position().getY(vertexAt(hx + dx, hy + dy)) > floor + 0.3, "the ground round it stands above its floor, so it has sides");
   }
-  assert.ok(dug().getX(vertexAt(hx, hy)) > 0.9, "its floor is bare dug earth");
-  assert.equal(dug().getX(vertexAt(10, 10)), 0, "and the land she left alone is not");
+  for (const mark of ["dug", "hollow"]) assert.equal(stage.ground.geometry.hasAttribute(mark), false, "nothing marks it as dug, so its ground is drawn as any other");
   const top = position().getY(vertexAt(kx, ky));
   assert.ok(top > before.hill + 0.4, `the raise stands as a hill (${(top - before.hill).toFixed(2)} cells up)`);
   for (const [dx, dy] of [[3, 0], [0, 3], [-3, 0], [0, -3]] as const) assert.ok(position().getY(vertexAt(kx + dx, ky + dy)) < top - 0.3, "falling away all round");

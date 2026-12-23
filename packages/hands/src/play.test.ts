@@ -11,13 +11,13 @@ import { BANK_RADIUS, createPlay } from "./play.ts";
 import { createSpirit, PLANT_SECONDS } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, isAction, trayFirst, type Action, type Choice } from "./tray.ts";
-import { STREAM_SURFACE } from "@little-forest/meadow/terrain";
+import { BRUSH_REACH, STREAM_SURFACE } from "@little-forest/meadow/terrain";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 
 // Her hands end to end, as the game wires them: the tap reader, aimed through the game's own camera, driving the
-// spirit, which walks, greens, digs a little hole or raises a hill where it lands, as her chosen action says (no tap
+// spirit, which walks, greens, lowers the land or raises a hill where it lands, as her chosen action says (no tap
 // plants anything: flowers open by themselves in lush grass, ADR-0039); the action panel on the right-hand edge, which
 // chooses it; and the weather controls, which bring weather to the whole forest. Given an action, she has chosen it on
 // the panel first.
@@ -301,7 +301,7 @@ function waterHole(meadow: ReturnType<typeof createMeadow>, x: number, y: number
   for (let tick = 0; tick < 100; tick += 1) meadow.tick();
 }
 
-test("ADR-0038 D5 with dig chosen on the panel, her tap sends the spirit to dig a very small hole there, with its planting gesture, not to plant", () => {
+test("ADR-0040 D1 with dig chosen on the panel, her tap sends the spirit to lower the land there, with its planting gesture, not to plant", () => {
   const h = hands();
   h.choose("dig");
   assert.equal(h.play.action, "dig", "the dig action is lit");
@@ -309,7 +309,7 @@ test("ADR-0038 D5 with dig chosen on the panel, her tap sends the spirit to dig 
   const land = h.meadow.height.slice();
   h.tap(400, 300, { settle: 0 });
   assert.equal(h.play.action, "dig", "it stays chosen");
-  assert.deepEqual(h.meadow.height, land, "the hole comes when the spirit gets there, not before");
+  assert.deepEqual(h.meadow.height, land, "the land lowers when the spirit gets there, not before");
   let gestured = false;
   for (let frame = 0; frame < 4 * 60; frame += 1) {
     h.spirit.step(1 / 60);
@@ -321,7 +321,7 @@ test("ADR-0038 D5 with dig chosen on the panel, her tap sends the spirit to dig 
   const cell = Math.floor(there.y) * MEADOW_SIZE + Math.floor(there.x);
   let deepest = cell;
   for (let other = 0; other < land.length; other += 1) if (land[other]! - h.meadow.height[other]! > land[deepest]! - h.meadow.height[deepest]!) deepest = other;
-  assert.equal(deepest, cell, "a hole, deepest in the cell she tapped");
+  assert.equal(deepest, cell, "lowered most in the cell she tapped");
   assert.ok(h.meadow.height[cell]! < land[cell]!);
   assert.equal(h.meadow.flowerCount, 0, "and nothing planted");
   const dug = h.meadow.height.slice();
@@ -348,7 +348,7 @@ test("ADR-0039 with raise chosen on the panel, her taps send the spirit to raise
   assert.equal(h.meadow.flowerCount, 0, "nothing planted");
 });
 
-test("ADR-0038 D5 a dig tap beside the stream digs a hole that fills from it, and the spirit steps out of it onto dry ground", () => {
+test("ADR-0038 D5 a dig tap beside the stream lowers ground that fills from it, and the spirit steps out of it onto dry ground", () => {
   const h = hands();
   const stream = h.meadow.stream!;
   const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
@@ -364,7 +364,7 @@ test("ADR-0038 D5 a dig tap beside the stream digs a hole that fills from it, an
   assert.ok(!h.spirit.travelling, "it has stopped");
   const shore = h.meadow.nearestWater(h.spirit.x, h.spirit.y)!;
   assert.ok(shore.distance >= 0, `out of the water (${shore.distance.toFixed(2)} from its edge)`);
-  assert.ok(Math.hypot(h.spirit.x - (Math.floor(hx) + 0.5), h.spirit.y - (Math.floor(hy) + 0.5)) < 2, "on the bank beside it, not off somewhere");
+  assert.ok(Math.hypot(h.spirit.x - (Math.floor(hx) + 0.5), h.spirit.y - (Math.floor(hy) + 0.5)) < BRUSH_REACH, "on the bank beside it, not off somewhere");
   // A dig tap in the stream digs nothing, and the spirit does not stay standing in it either.
   const [sx, sy] = [stream.points.at(-10)!, stream.points.at(-9)!];
   const water = h.screen(sx, sy);

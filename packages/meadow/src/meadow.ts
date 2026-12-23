@@ -339,7 +339,7 @@ export interface Meadow {
   readonly greened: number;
   // Seconds each cell has been lush, toward what it grows by itself.
   readonly lushFor: Float32Array;
-  // Lowers the land at the cell she tapped (terrain.ts): a small hole, deeper with each tap, that water runs into;
+  // Lowers the land at the cell she tapped (terrain.ts): a wide, soft patch, lower with each tap, that water runs into;
   // whether it did (not in the stream, never under anything planted, a still thing or a burrow).
   lower(x: number, y: number): boolean;
   // Raises the land at the cell she tapped: a round hill, higher with each tap; whether it did (not in the stream).
