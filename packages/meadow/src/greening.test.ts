@@ -8,6 +8,7 @@ import {
   createMeadow,
   DIRT_GROUND,
   FLOWER,
+  FLOWER_AFTER,
   GRASS_FLOOR,
   GREEN_GROUND,
   GROUND_WET,
@@ -116,7 +117,7 @@ test("ADR-0038 D3 lush green grows long grass and small bushes by itself, and a 
   meadow.ground.fill(1);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
   run(meadow, LUSH_AFTER * TICK_HZ - 10);
-  assert.equal(meadow.flowerCount, 0, "fresh green grows nothing at once");
+  assert.equal(meadow.flowerCount - plants(meadow, FLOWER), 0, "fresh green grows nothing but its flowers at once");
   run(meadow, 2 * MINUTE);
   const early = { grass: plants(meadow, LONG_GRASS), shrubs: plants(meadow, SHRUB), trees: plants(meadow, TREE) };
   assert.ok(early.grass > 0 && early.shrubs > 0, `long grass and small bushes come up (${early.grass} and ${early.shrubs})`);
@@ -144,12 +145,12 @@ test("ADR-0039 lush grass flowers by itself, and the flowers bloom: no tap plant
   const meadow = dirt(0.6, 24, 5);
   meadow.ground.fill(1);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
-  run(meadow, LUSH_AFTER * TICK_HZ - 10);
+  run(meadow, FLOWER_AFTER * TICK_HZ - 10);
   assert.equal(plants(meadow, FLOWER), 0, "fresh green flowers not at once");
-  run(meadow, MINUTE);
+  run(meadow, MINUTE / 2);
   const opened = plants(meadow, FLOWER);
-  assert.ok(opened >= 6, `a minute lush and flowers have opened in it (${opened})`);
-  run(meadow, MINUTE);
+  assert.ok(opened >= 6, `half a minute more and flowers have opened in it (${opened})`);
+  run(meadow, 1.5 * MINUTE);
   let blooms = 0;
   for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
     assert.equal(meadow.flowerSown[plant], 0, "the forest's own, not hers");

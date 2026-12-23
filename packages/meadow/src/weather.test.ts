@@ -24,9 +24,10 @@ function run(meadow: Meadow, ticks: number): void {
   for (let t = 0; t < ticks; t += 1) meadow.tick();
 }
 
-// A meadow whose every cell has the same water (and soaks back to it) and the same sun.
+// A meadow whose every cell has the same water (and soaks back to it) and the same sun, none of its grass flowering by
+// itself, so only the flowers a test plants stand in it.
 function evenMeadow(water: number, sun = 0.6, size = 16): Meadow {
-  const meadow = createMeadow({ seed: 1, size, landWater: false });
+  const meadow = createMeadow({ seed: 1, size, flowering: false, landWater: false });
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);

@@ -105,8 +105,8 @@ export const LONG_GRASS = 3;
 export type PlantKind = typeof FLOWER | typeof SHRUB | typeof TREE | typeof LONG_GRASS;
 export const PLANT_KINDS = [FLOWER, SHRUB, TREE, LONG_GRASS] as const;
 // Seconds each kind takes in comfortable ground from its first sprout (0) to full size (1), through its middle stage
-// at half grown: slowly, in sight, a flower in under half a minute, a tree in a minute and a half.
-export const GROWTH_SECONDS = [25, 45, 90, 30] as const;
+// at half grown: slowly, in sight, a flower in some twenty seconds (ADR-0040 D4), a tree in a minute and a half.
+export const GROWTH_SECONDS = [21, 45, 90, 30] as const;
 // How far round its root each kind spreads at full size, in cells: its footprint, where nothing else goes in. A
 // sapling's is the tree it grows into, so nothing grows inside anything else. A shrub and a tree grow small (ADR-0038
 // D3), and their footprints with them.
@@ -129,12 +129,14 @@ const LONG_GRASS_SHARE = 0.6;
 export const GROWN_MOST = 60;
 export const TREES_MOST = 12;
 // Flowers open by themselves where the grass grows lush (ADR-0039; Mick, voice.note_b2eac94ffebe: "flowers should happen
-// ... whenever the grass grows and that space becomes lush"): once a cell has been lush for LUSH_AFTER seconds and its
+// ... whenever the grass grows and that space becomes lush"): once a cell has been lush for FLOWER_AFTER seconds and its
 // grass stands at FLOWER_GRASS or more, a flower opens somewhere in it at FLOWER_RATE a second, never within
-// FLOWER_SPACING cells of another flower, so a lush green comes into flower over a minute or two and draws the bees and
+// FLOWER_SPACING cells of another flower, so a lush green comes into flower within a minute (ADR-0040 D4; Mick,
+// voice.note_6fbe70dc89b8: "they can come out relatively quickly"), before its bushes, and draws the bees and
 // butterflies (animals' bees.ts). They count among the wild flowers (WILD_MOST). Drawn from a stream of their own.
+export const FLOWER_AFTER = 15;
 export const FLOWER_GRASS = 0.6;
-export const FLOWER_RATE = 1 / 150;
+export const FLOWER_RATE = 1 / 60;
 export const FLOWER_SPACING = 1.8;
 // Where her tap lands on something, the plant goes to the nearest free ground up to this far off, in cells, looking
 // every ROOM_STEP outward.
@@ -712,7 +714,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = 256, g
   // On a cell whose grass has grown lush, a flower opens somewhere in it, if there is room.
   function blossomAt(cell: number): void {
     const [where, there] = [blossom(), blossom()];
-    if (lushFor[cell]! < LUSH_AFTER || grass[cell]! < FLOWER_GRASS || wild >= WILD_MOST) return;
+    if (lushFor[cell]! < FLOWER_AFTER || grass[cell]! < FLOWER_GRASS || wild >= WILD_MOST) return;
     const [x, y] = [(cell % size) + 0.2 + where * 0.6, Math.floor(cell / size) + 0.2 + there * 0.6];
     if (Math.abs(x - size / 2) > DIRT_HALF || Math.abs(y - size / 2) > DIRT_HALF) return;
     let crowded = false;

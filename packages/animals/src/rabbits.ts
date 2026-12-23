@@ -31,18 +31,20 @@ import { CLEARANCE, createWays } from "./ways.ts";
 
 // What they come and go by is the glade's green (gladeGreen): its grass over the floor where they graze, in lush cells'
 // worth, 0 to the 81 cells they graze. Once she has greened, a rabbit comes when the glade's green has held at
-// RABBIT_GRASS[n] (n the rabbits staying already) for ARRIVE_AFTER seconds, the first, or n times LATER_AFTER, every
-// later one, and every later one only once there is water besides the stream: the first soon, the second only once more
-// than half of the glade is green and watered and stays so for a minute, each further one harder again. Never more than
+// RABBIT_GRASS[n] (n the rabbits staying already) for ARRIVE_AFTER seconds, the first, SECOND_AFTER, the second, or
+// n times LATER_AFTER, every later one, and all but the first only once there is water besides the stream: the first
+// soon, the second only once about half of the glade is green and watered and stays so for most of a minute (ADR-0040
+// D4 made it a little easier; Mick, voice.note_684a878d835e), each further one harder again. Never more than
 // RABBIT_GRASS has lines, so a few at the most; the pool holds RABBITS_MOST, room to spare. One tap of rain greens
 // nearly all the glade by itself (its green grows from her few greenings to some 70 in three minutes), so the glade's
 // green alone cannot tell her effort: each rabbit also wants her to have greened RABBIT_GREENINGS[n] times since the
-// forest started, the first once, the second many more times than a first few greenings by the stream
+// forest started, the first once, the second more times than a first few greenings by the stream
 // (increment_abea1f9c6697: three greenings, a hole and a tap of rain had brought a second at 83 s), each further one
 // more again.
-export const RABBIT_GRASS = [8, 50, 62, 70] as const;
-export const RABBIT_GREENINGS = [1, 8, 16, 24] as const;
+export const RABBIT_GRASS = [8, 42, 62, 70] as const;
+export const RABBIT_GREENINGS = [1, 6, 16, 24] as const;
 export const ARRIVE_AFTER = 4;
+export const SECOND_AFTER = 40;
 export const LATER_AFTER = 60;
 export const RABBITS_MOST = 10;
 // Rabbits go hungry when the glade's green falls below HUNGRY_GRASS for each staying, held for HUNGRY_AFTER seconds:
@@ -66,10 +68,12 @@ export const MUNCH_SECONDS = 18;
 export const EAT_RATE = 0.06;
 const EATEN_DOWN = 0.12;
 // A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to the nearest water to drink at its
-// edge for DRINK_SECONDS. With no water it can get to, it shows its thirst for THIRSTY_SECONDS, then wanders off.
+// edge for DRINK_SECONDS. Should the water draw back
+// meanwhile, its drinking spot more than SHORE_MOVED cells off, it follows. With no water it can get to, it shows its thirst for THIRSTY_SECONDS, then wanders off.
 export const THIRSTY_AFTER = 60;
 export const DRINK_SECONDS = 3;
 export const THIRSTY_SECONDS = 10;
+const SHORE_MOVED = 0.25;
 // A rabbit well fed (the glade's green at FED_GRASS for each staying) and watered (it has drunk, and is not yet thirsty)
 // for HAPPY_AFTER seconds makes a home: a burrow with room (each holds BURROW_HOLDS rabbits), or else it digs one, for
 // DIG_SECONDS, up to BURROWS_MOST in the glade. After each drink it goes home and rests there for REST_SECONDS.
@@ -256,6 +260,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
   // The water's depth over each cell when it was last looked at, and ticks till the next look.
   const lastDepth = Float32Array.from(meadow.depth);
   let floodLook = 0;
+  let waterSeen = -1;
   // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
   meadow.walkedBy((px, py, radius) => {
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
@@ -611,7 +616,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
 
     const inviting = meadow.greened >= (RABBIT_GREENINGS[staying] ?? Infinity) && !parched && (staying === 0 || watered) && green >= (RABBIT_GRASS[staying] ?? Infinity);
     fedTicks = inviting && count < most ? fedTicks + 1 : 0;
-    if (fedTicks >= (staying === 0 ? ARRIVE_AFTER : LATER_AFTER * staying) * TICK_HZ) {
+    if (fedTicks >= (staying === 0 ? ARRIVE_AFTER : staying === 1 ? SECOND_AFTER : LATER_AFTER * staying) * TICK_HZ) {
       fedTicks = 0;
       arrive();
     }
@@ -624,6 +629,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
         break;
       }
     }
+    const waterMoved = meadow.waterChanges !== waterSeen;
+    waterSeen = meadow.waterChanges;
     const wellFed = green >= FED_GRASS * Math.max(1, staying);
     // Every FLOOD_LOOK seconds each rabbit looks whether the water near it is rising.
     floodLook -= 1;
@@ -685,6 +692,14 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = RABBITS_MOST }:
           break;
         }
         case DRINKING: {
+          // The water has moved (a pool drying draws back from its edge): it makes for the edge as it is now.
+          if (waterMoved && (meadow.nearestWater(x[rabbit]!, y[rabbit]!)?.distance ?? 0) > 0) {
+            const spot = drinkingSpot(rabbit);
+            if (spot !== undefined && Math.hypot(spot.x - x[rabbit]!, spot.y - y[rabbit]!) > SHORE_MOVED) {
+              drinking[rabbit] = 0;
+              [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+            }
+          }
           if (drinking[rabbit] === 0) {
             const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
             // The water it made for has gone, or something stands in the way: it looks again.

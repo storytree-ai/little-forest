@@ -33,6 +33,7 @@ import {
   RABBIT_GREENINGS,
   RABBITS_MOST,
   RESTING,
+  SECOND_AFTER,
   SLEEP_SECONDS,
   SLEEPING,
   SLEEPY_AFTER,
@@ -49,7 +50,7 @@ const MINUTE = 60 * TICK_HZ;
 // itself, so only her flowers stand in it): by default she has greened it as many times as the most rabbits want, so
 // the glade's green and water decide, and dug a water hole in its far corner for them to drink at.
 function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(-1)!, planted = 0, hole = true }: { greened?: boolean; greenings?: number; planted?: number; hole?: boolean } = {}): Meadow {
-  const meadow = createMeadow({ seed, growing: false, landWater: false });
+  const meadow = createMeadow({ seed, growing: false, flowering: false, landWater: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -173,21 +174,23 @@ test("3.1 no rabbit comes while the glade holds too little green for one, howeve
 test("ADR-0038 D4 the second rabbit is hard to earn: only once much more of the glade is green, held a good while", () => {
   assert.ok(RABBIT_GRASS[1] >= 4 * RABBIT_GRASS[0], `the second wants far more green than the first (${RABBIT_GRASS[1]} against ${RABBIT_GRASS[0]})`);
   for (let k = 1; k < RABBIT_GRASS.length; k += 1) assert.ok(RABBIT_GRASS[k]! > RABBIT_GRASS[k - 1]!, "each further one harder again");
-  assert.ok(LATER_AFTER >= 3 * ARRIVE_AFTER, `and that green held longer (${LATER_AFTER} s)`);
+  assert.ok(SECOND_AFTER >= 3 * ARRIVE_AFTER, `and that green held longer (${SECOND_AFTER} s)`);
+  assert.ok(RABBIT_GRASS[1] < 50 && SECOND_AFTER < LATER_AFTER, "a little easier than the fourth round's (ADR-0040 D4), the later ones as hard as they were");
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 1 });
   run(meadow, rabbits, 5 * MINUTE, () => assert.ok(rabbits.count <= 1), levelFor(meadow, RABBIT_GRASS[1] - 2));
   assert.equal(rabbits.count, 1, "the first came, and stayed alone");
   let arrived = -1;
-  run(meadow, rabbits, (LATER_AFTER + 1) * SECOND, (tick) => {
+  run(meadow, rabbits, (SECOND_AFTER + 1) * SECOND, (tick) => {
     if (arrived < 0 && rabbits.count > 1) arrived = tick;
   }, levelFor(meadow, RABBIT_GRASS[1] + 2));
-  assert.ok(arrived >= 0 && Math.abs((arrived + 1) * TICK_SECONDS - LATER_AFTER) <= TICK_SECONDS, `the second came once the green held ${LATER_AFTER} s (${((arrived + 1) * TICK_SECONDS).toFixed(1)} s)`);
+  assert.ok(arrived >= 0 && Math.abs((arrived + 1) * TICK_SECONDS - SECOND_AFTER) <= TICK_SECONDS, `the second came once the green held ${SECOND_AFTER} s (${((arrived + 1) * TICK_SECONDS).toFixed(1)} s)`);
 });
 
 test("ADR-0038 D4 the second rabbit wants her effort: a glade lush and watered by itself, greened only a few times, draws one", () => {
   assert.ok(RABBIT_GREENINGS[0] === 1, "the first comes once she has greened at all");
-  assert.ok(RABBIT_GREENINGS[1] >= 2 * 3 + 1, `the second wants far more greening than the third round's play of three (${RABBIT_GREENINGS[1]})`);
+  assert.ok(RABBIT_GREENINGS[1] > 3 + 1, `the second wants more greening than the third round's play of three (${RABBIT_GREENINGS[1]})`);
+  assert.ok(RABBIT_GREENINGS[1] < 8, `but, a little easier, fewer than the fourth round's eight (ADR-0040 D4; ${RABBIT_GREENINGS[1]})`);
   for (let k = 1; k < RABBIT_GREENINGS.length; k += 1) assert.ok(RABBIT_GREENINGS[k]! > RABBIT_GREENINGS[k - 1]!, "each further one more again");
   assert.equal(RABBIT_GREENINGS.length, RABBIT_GRASS.length);
   const meadow = lushMeadow(7, { greenings: 3 });
@@ -196,7 +199,7 @@ test("ADR-0038 D4 the second rabbit wants her effort: a glade lush and watered b
   assert.equal(rabbits.count, 1, "the first came, and stays alone, however lush and wet");
   for (let k = 3; k < RABBIT_GREENINGS[1]; k += 1) meadow.green(4 + k, 4);
   let arrived = -1;
-  run(meadow, rabbits, (LATER_AFTER + 1) * SECOND, (tick) => {
+  run(meadow, rabbits, (SECOND_AFTER + 1) * SECOND, (tick) => {
     if (arrived < 0 && rabbits.count > 1) arrived = tick;
   }, GRASS_MOST);
   assert.ok(arrived >= 0, `she greened ${RABBIT_GREENINGS[1]} times in all, and a second came`);
@@ -235,7 +238,7 @@ test("ADR-0038 D4 the second rabbit wants her water too: green and watered", () 
   run(meadow, rabbits, 45 * SECOND, () => assert.ok(rabbits.count <= 1), GRASS_MOST);
   assert.equal(rabbits.count, 1);
   waterHole(meadow, meadow.glade.min + 2, meadow.glade.min + 2);
-  run(meadow, rabbits, (LATER_AFTER + 1) * SECOND, () => {}, GRASS_MOST);
+  run(meadow, rabbits, (SECOND_AFTER + 1) * SECOND, () => {}, GRASS_MOST);
   assert.equal(rabbits.count, 2, "with water, a second comes");
 });
 
@@ -249,7 +252,7 @@ test("ADR-0038 D4 never a horde: the lushest glade there is draws a few, one by 
   assert.ok(Math.max(rabbits.count, came.size) <= few, `never past the few (${came.size} came)`);
   assert.equal(rabbits.count, few, "held at the lushest, they come up to it");
   const times = [...came.values()].sort((a, b) => a - b);
-  for (let k = 1; k < times.length; k += 1) assert.ok((times[k]! - times[k - 1]!) * TICK_SECONDS >= k * LATER_AFTER - TICK_SECONDS, "each a good while after the last, and longer each time");
+  for (let k = 1; k < times.length; k += 1) assert.ok((times[k]! - times[k - 1]!) * TICK_SECONDS >= (k === 1 ? SECOND_AFTER : k * LATER_AFTER) - TICK_SECONDS, "each a good while after the last, and longer each time");
 });
 
 test("1.3 3.1 lushness that comes and goes too quickly brings no rabbit", () => {
