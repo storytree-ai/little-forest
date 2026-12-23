@@ -114,6 +114,11 @@ function watchArrivals(rabbits: Rabbits, came: Map<number, number>): (tick: numb
   };
 }
 
+// Keeps them from their sleep, so that none has babies (breeding.test.ts, ADR-0040 D8): every rabbit there walked in.
+function unbred(rabbits: Rabbits): void {
+  rabbits.awake.fill(0);
+}
+
 test("3.1 lushness is the mean grass over the glade", () => {
   const meadow = lushMeadow();
   holdGrass(meadow, 0.4);
@@ -248,7 +253,11 @@ test("ADR-0038 D4 never a horde: the lushest glade there is draws a few, one by 
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 2 });
   const came = new Map<number, number>();
-  run(meadow, rabbits, 10 * MINUTE, watchArrivals(rabbits, came), GRASS_MOST);
+  const watch = watchArrivals(rabbits, came);
+  run(meadow, rabbits, 10 * MINUTE, (tick) => {
+    watch(tick);
+    unbred(rabbits);
+  }, GRASS_MOST);
   assert.ok(Math.max(rabbits.count, came.size) <= few, `never past the few (${came.size} came)`);
   assert.equal(rabbits.count, few, "held at the lushest, they come up to it");
   const times = [...came.values()].sort((a, b) => a - b);
@@ -272,6 +281,7 @@ test("ADR-0036 D1 a rabbit walks in from a random spot along the edge, out of th
   const firsts = new Map<number, [number, number]>();
   const grazedInside = new Set<number>();
   run(meadow, rabbits, 7 * MINUTE, () => {
+    unbred(rabbits);
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
       const id = rabbits.id[rabbit]!;
       const [x, y] = [rabbits.x[rabbit]!, rabbits.y[rabbit]!];
@@ -412,8 +422,10 @@ test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the
   let dirt = 0;
   const watch = watchLeaving(rabbits);
   let gone = 0;
+  const all = new Set<number>();
   run(meadow, rabbits, 15 * MINUTE, (tick) => {
     watch(() => (gone += 1));
+    for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) all.add(rabbits.id[rabbit]!);
     if (tick % SECOND !== 0) return;
     counts.push(rabbits.count);
     greens.push(gladeGreen(meadow));
@@ -421,8 +433,9 @@ test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the
   });
   assert.ok(dirt >= 40, `the glade they grazed went to dirt (${dirt} cells at the most)`);
   assert.ok(Math.min(...greens) < HUNGRY_GRASS * came, `till little green was left (${Math.min(...greens).toFixed(1)})`);
-  assert.ok(rabbits.count < came && gone === came - rabbits.count, `they wandered off, none died (${rabbits.count} of ${came} left)`);
-  for (let k = 1; k < counts.length; k += 1) assert.ok(counts[k]! <= counts[k - 1]!, "while it is bare, none comes");
+  assert.ok(rabbits.count < came && gone === all.size - rabbits.count, `they wandered off, none died (${rabbits.count} of ${all.size} left)`);
+  // Any babies came while it was still green (ADR-0040 D8).
+  for (let k = counts.lastIndexOf(Math.max(...counts)) + 1; k < counts.length; k += 1) assert.ok(counts[k]! <= counts[k - 1]!, "while it is bare, none comes");
   // She greens the glade again, and a rabbit comes back to it.
   const before = rabbits.count;
   for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) meadow.green(x, y);

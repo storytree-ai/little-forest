@@ -32,7 +32,7 @@ import { coloured } from "./shapes.ts";
 // and comes back up out of it (ADR-0039 D5); and with no burrow yet it naps curled up low where it is. A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
-// only so: never a bar or a number. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
+// only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
 // the ground when it hops, and each burrow an opening dug into the slope, facing down the hill.
 export const RABBIT_KIND = "rabbit";
 export const THOUGHT_KIND = "hunger-thought";
@@ -63,6 +63,8 @@ const DIG_LIFT = 0.03;
 // curls up this low.
 export const SINK = 0.7;
 const CURLED = 0.75;
+// How big a newborn is beside a grown rabbit.
+export const BABY_SIZE = 0.45;
 // A burrow's slope is read SLOPE_STEP either side of it; flatter than EVEN (the glade's own gentle unevenness), the
 // ground counts as even and its mouth faces the camera.
 const SLOPE_STEP = 0.3;
@@ -72,6 +74,8 @@ const BURROWS_DRAWN = 4 * BURROWS_MOST;
 export const HUNGRY_TINT = new Color("#c4c0cc");
 // The thought bubble floats over the ears, bobbing slowly.
 export const THOUGHT_HEIGHT = 1.2;
+// How high a grown rabbit's ears reach: a smaller one's bubble floats as much lower as its ears are.
+const EARS = 0.67;
 const THOUGHT_BOB = 0.04;
 
 export interface DrawnRabbits {
@@ -135,9 +139,10 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const low = (state === HUNGRY || state === THIRSTY || state === LEAVING) && rabbits.flooded[rabbit] === 0;
       const hop = rabbits.hop[rabbit]!;
       const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
+      const big = BABY_SIZE + (1 - BABY_SIZE) * rabbits.grown[rabbit]!;
       // A hungry or thirsty rabbit's hops are half as high; at home it sinks into its burrow.
       const napping = state === SLEEPING && rabbits.home[rabbit]! < 0;
-      const lift = Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - under * SINK;
+      const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - under * SINK);
       const nose = low
         ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
         : rabbits.munching[rabbit] === 1
@@ -150,11 +155,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       turn.setFromEuler(euler.set(0, -rabbits.heading[rabbit]!, nose));
       // Stretched a little long in the air, as a hop does.
       const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
-      matrix.compose(at.set(x, floor + lift, z), turn, low ? size.set(stretch, SAGS, THIN) : size.set(stretch, napping ? CURLED : 1, 1));
+      matrix.compose(at.set(x, floor + lift, z), turn, (low ? size.set(stretch, SAGS, THIN) : size.set(stretch, napping ? CURLED : 1, 1)).multiplyScalar(big));
       if (low) {
         hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
-        const over = matrix.compose(at.set(x, floor + THOUGHT_HEIGHT + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
+        const over = matrix.compose(at.set(x, floor + THOUGHT_HEIGHT - (1 - big) * EARS + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
         if (rabbits.thirsty[rabbit] === 1) thirsts.setMatrixAt(drops++, over);
         else thoughts.setMatrixAt(bowls++, over);
         sad += 1;
@@ -162,7 +167,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         grazing.setMatrixAt(well, matrix);
         well += 1;
       }
-      if (under === 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(1 / (1 + 2 * lift))));
+      if (under === 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
     }
     const shown = Math.min(dug.length, BURROWS_DRAWN);
     for (let burrow = 0; burrow < shown; burrow += 1) {
