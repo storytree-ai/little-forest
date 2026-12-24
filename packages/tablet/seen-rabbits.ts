@@ -12,7 +12,7 @@
 // burrow stays. It shoots each moment, the rabbits shown and hidden on the same
 // held frame: what differs where the rabbit it is about stands must be that rabbit. From the game's state it checks no
 // rabbit before she greened, the first soon after, no second till she greened much more, the grazed patch gone from
-// grass to dirt, each one coming in from the edge, a drinking rabbit at the water's edge facing it, the burrow dug only
+// grass to dirt, each one coming in from the edge or born in a burrow, a drinking rabbit at the water's edge facing it, the burrow dug only
 // after a rabbit drank, a rabbit at rest in it, and each one leaving by the edge near the nearest to where it set off,
 // none dying.
 //
@@ -51,7 +51,7 @@ if (url === undefined) throw new Error("the preview server has no address");
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 
 type Point = { x: number; y: number };
-type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number; under: number };
+type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number; under: number; grown: number };
 type Seen = { rabbits: Rabbit[]; burrows: { x: number; y: number }[]; drank: boolean; ticks: number; gone: { id: number; x: number; y: number }[] };
 
 const failures: string[] = [];
@@ -89,7 +89,8 @@ const holes = holeSpots
   })
   .sort((a, b) => Math.hypot(a.x - min, a.y - min) - Math.hypot(b.x - min, b.y - min));
 
-for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) await watch(name, scale);
+// Both sizes at once, each on its own page.
+await Promise.all([watch("", 1), watch("-tablet", 1.5)]);
 
 async function watch(name: string, scale: number): Promise<void> {
   const check = (ok: boolean, said: string) => report(ok, `${said}${name}`);
@@ -112,6 +113,8 @@ async function watch(name: string, scale: number): Promise<void> {
   // before it left, and whether any rabbit drank before the first burrow; stops once `until` holds. In a drought it holds
   // the forest dry each tick before it moves on.
   const firsts = new Map<number, Point>();
+  // Those born here, not come in from the forest, and whether each was first seen in a burrow (ADR-0040 D8).
+  const born = new Map<number, boolean>();
   const setOff = new Map<number, Point>();
   const left: { id: number; x: number; y: number }[] = [];
   let drankBeforeBurrow = false;
@@ -120,7 +123,7 @@ async function watch(name: string, scale: number): Promise<void> {
   const READ = `
     const r = g.rabbits;
     return {
-      rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k], target: r.target[k], munching: r.munching[k], under: r.under[k] })),
+      rabbits: Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], x: r.x[k], y: r.y[k], lastX: r.lastX[k], lastY: r.lastY[k], state: r.state[k], heading: r.heading[k], drinking: r.drinking[k], home: r.home[k], hop: r.hop[k], target: r.target[k], munching: r.munching[k], under: r.under[k], grown: r.grown[k] })),
       burrows: g.meadow.burrows.map((b) => ({ x: b.x, y: b.y })),
     };
   `;
@@ -163,7 +166,10 @@ async function watch(name: string, scale: number): Promise<void> {
     );
     for (const step of seen) {
       for (const rabbit of step.rabbits) {
-        if (!firsts.has(rabbit.id)) firsts.set(rabbit.id, { x: rabbit.lastX, y: rabbit.lastY });
+        if (!firsts.has(rabbit.id) && !born.has(rabbit.id)) {
+          if (rabbit.grown < 1) born.set(rabbit.id, step.burrows.some((b) => Math.hypot(b.x - rabbit.x, b.y - rabbit.y) < 0.05));
+          else firsts.set(rabbit.id, { x: rabbit.lastX, y: rabbit.lastY });
+        }
         if (rabbit.state === LEAVING && !setOff.has(rabbit.id)) setOff.set(rabbit.id, { x: rabbit.x, y: rabbit.y });
       }
       if (step.burrows.length === 0 && step.drank) drankBeforeBurrow = true;
@@ -175,15 +181,32 @@ async function watch(name: string, scale: number): Promise<void> {
   }
   const now = (): Promise<{ rabbits: Rabbit[]; burrows: { x: number; y: number }[] }> => game(READ);
 
-  // A picture's pixels, and its width (CSS px times the device pixel ratio).
-  const decode = (png: Buffer) =>
-    page.evaluate(async (data) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(bitmap, 0, 0);
-      return { pixels: Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data), width: bitmap.width };
-    }, png.toString("base64"));
+  // Where a rabbit is seen: it stands on the land, which rises and falls, so at the land's height under it.
+  const seenAt = async (at: Point, lift = 0): Promise<Point> => screen(at.x, at.y, (await game<number>("return g.meadow.heightAt(a.x, a.y)", { x: at.x, y: at.y })) + lift);
+
+  // How many CSS pixels within 22 of a point differ between two pictures: counted in the page, for a whole picture's
+  // pixels take a minute to bring out of it.
+  const differing = (shown: Buffer, hidden: Buffer, around: Point): Promise<number> =>
+    page.evaluate(
+      async ([one, other, x, y, k]) => {
+        const read = async (data: string) => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const [{ data: a, width, height }, { data: b }] = [await read(one), await read(other)];
+        let differs = 0;
+        for (let row = Math.max(0, y - 22); row < Math.min(height / k, y + 22); row += 1) {
+          for (let column = Math.max(0, x - 22); column < Math.min(width / k, x + 22); column += 1) {
+            const at = (Math.floor(row * k) * width + Math.floor(column * k)) * 4;
+            if (Math.abs(a[at]! - b[at]!) + Math.abs(a[at + 1]! - b[at + 1]!) + Math.abs(a[at + 2]! - b[at + 2]!) > 60) differs += 1;
+          }
+        }
+        return differs;
+      },
+      [shown.toString("base64"), hidden.toString("base64"), Math.round(around.x), Math.round(around.y), scale] as const,
+    );
 
   // Shoots the held frame, and the same frame with the rabbits hidden: the rabbit it is about must be what differs where
   // it stands; or, `gone`, it is down its burrow and nothing differs there. With a clip, a close picture of that part of
@@ -202,16 +225,7 @@ async function watch(name: string, scale: number): Promise<void> {
       await page.waitForTimeout(200);
       const hidden = await page.screenshot();
       await game("g.showRabbits(true)");
-      const [{ pixels: a, width }, { pixels: b }] = [await decode(shown), await decode(hidden)];
-      const k = width / WIDTH;
-      const body = screen(about.x, about.y, 0.2);
-      let differs = 0;
-      for (let y = Math.max(0, Math.round(body.y) - 22); y < Math.min(HEIGHT, Math.round(body.y) + 22); y += 1) {
-        for (let x = Math.max(0, Math.round(body.x) - 22); x < Math.min(WIDTH, Math.round(body.x) + 22); x += 1) {
-          const at = (Math.floor(y * k) * width + Math.floor(x * k)) * 4;
-          if (Math.abs(a[at]! - b[at]!) + Math.abs(a[at + 1]! - b[at + 1]!) + Math.abs(a[at + 2]! - b[at + 2]!) > 60) differs += 1;
-        }
-      }
+      const differs = await differing(shown, hidden, await seenAt(about, 0.2));
       if (gone) check(differs <= 5, `${what}: rabbit ${about.id} is down its burrow, out of sight (${differs} pixels differ there)`);
       else check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
     }
@@ -245,7 +259,7 @@ async function watch(name: string, scale: number): Promise<void> {
     for (let k = 0; k < 40; k += 1) {
       const last = (await now()).rabbits.reduce((a, b) => (b.id > a.id ? b : a));
       const near = edge.nearest(last.x, last.y);
-      if (onScreen(screen(last.x, last.y)) && Math.hypot(near.x - last.x, near.y - last.y) > 2.5) break;
+      if (onScreen(await seenAt(last)) && Math.hypot(near.x - last.x, near.y - last.y) > 2.5) break;
       await advance(5);
     }
     return (await now()).rabbits.reduce((a, b) => (b.id > a.id ? b : a));
@@ -265,7 +279,7 @@ async function watch(name: string, scale: number): Promise<void> {
   await advance(1200, "munching");
   const munching = (await now()).rabbits.find((r) => r.munching === 1);
   check(munching !== undefined, "a rabbit munches the grass");
-  const grazedAt = munching === undefined ? undefined : screen((munching.target % MEADOW_SIZE) + 0.5, Math.floor(munching.target / MEADOW_SIZE) + 0.5);
+  const grazedAt = munching === undefined ? undefined : await seenAt({ x: (munching.target % MEADOW_SIZE) + 0.5, y: Math.floor(munching.target / MEADOW_SIZE) + 0.5 });
   if (munching !== undefined && grazedAt !== undefined) {
     const cell = munching.target;
     const groundAt = () => game<number>("return g.meadow.ground[a]", cell);
@@ -305,7 +319,7 @@ async function watch(name: string, scale: number): Promise<void> {
     await advance(1800, "drinking");
     await advance(8);
     drinker = (await now()).rabbits.find((r) => r.drinking === 1);
-    if (drinker === undefined || onScreen(screen(drinker.x, drinker.y))) break;
+    if (drinker === undefined || onScreen(await seenAt(drinker))) break;
     await advance(60);
   }
   check(drinker !== undefined, "a rabbit drinks");
@@ -313,7 +327,7 @@ async function watch(name: string, scale: number): Promise<void> {
     const shore = await game<{ x: number; y: number; distance: number }>("return g.meadow.nearestWater(a.x, a.y)", drinker);
     check(shore.distance > 0 && shore.distance < 0.6, `at the water's edge, not in it (${shore.distance.toFixed(2)} cells)`);
     check(Math.cos(Math.atan2(shore.y - drinker.y, shore.x - drinker.x) - drinker.heading) > 0.7, "facing the water");
-    await shoot("drinking", drinker, screen(drinker.x, drinker.y));
+    await shoot("drinking", drinker, await seenAt(drinker));
   }
 
   // 8. Well fed and watered a while, a rabbit digs a burrow, and rests at home in it.
@@ -324,13 +338,13 @@ async function watch(name: string, scale: number): Promise<void> {
   check(drankBeforeBurrow, "only after a rabbit had drunk");
   check(home.burrows.every((b) => b.x >= min && b.y >= min && b.x <= max && b.y <= max), "in the glade");
   check(resting !== undefined, "and a rabbit rests at home in it");
-  if (resting !== undefined) await shoot("burrow", resting, screen(resting.x, resting.y));
+  if (resting !== undefined) await shoot("burrow", resting, await seenAt(resting));
 
   // 8b. Sleepy, a rabbit goes down into its burrow, is out of sight while it sleeps, and comes back up out of it.
   await advance(3600, "going-down");
   const goingDown = (await now()).rabbits.find((r) => r.home >= 0 && r.under > 0.35 && r.under < 0.6);
   check(goingDown !== undefined, "a rabbit goes down into its burrow");
-  if (goingDown !== undefined) await shoot("going-down", goingDown, screen(goingDown.x, goingDown.y));
+  if (goingDown !== undefined) await shoot("going-down", goingDown, await seenAt(goingDown));
   await advance(3600, "asleep");
   const asleep = await now();
   const sleeper = asleep.rabbits.find((r) => r.state === SLEEPING && r.under === 1 && asleep.rabbits.every((o) => o === r || o.under === 1 || Math.hypot(o.x - r.x, o.y - r.y) > 1.5));
@@ -341,13 +355,13 @@ async function watch(name: string, scale: number): Promise<void> {
     await page.waitForTimeout(1500);
     const still = (await now()).rabbits.find((r) => r.id === sleeper.id);
     check(still?.under === 1, "still asleep down its burrow");
-    await shoot("asleep", sleeper, screen(sleeper.x, sleeper.y), true);
+    await shoot("asleep", sleeper, await seenAt(sleeper), true);
     await advance(3600, "back-up", sleeper.id);
     const up = (await now()).rabbits.find((r) => r.id === sleeper.id);
     check(up !== undefined && up.under === 0 && up.state !== SLEEPING, "and comes back up out of it");
     if (up !== undefined) await advance(6);
     const after = (await now()).rabbits.find((r) => r.id === sleeper.id);
-    if (after !== undefined) await shoot("back-up", after, screen(after.x, after.y));
+    if (after !== undefined) await shoot("back-up", after, await seenAt(after));
   }
 
   // 9. The forest dries: the grass dies back, the rabbits go hungry and wander off by the nearest edge; the burrow stays.
@@ -359,7 +373,7 @@ async function watch(name: string, scale: number): Promise<void> {
   await advance(6000, "gone");
   check((await now()).rabbits.length === 0, "every rabbit has gone");
   const dug = home.burrows[0];
-  await shoot("burrow-stays", undefined, dug === undefined ? undefined : screen(dug.x, dug.y));
+  await shoot("burrow-stays", undefined, dug === undefined ? undefined : await seenAt(dug));
   check((await now()).burrows.length === home.burrows.length, "the burrow stays, for rabbits that come again");
 
   // Where pines stand on the edge, a rabbit comes in from (and goes out by) the nearest open ground there: on the edge,
@@ -369,6 +383,7 @@ async function watch(name: string, scale: number): Promise<void> {
     return edge.beyond(p.x, p.y) || Math.hypot(near.x - p.x, near.y - p.y) < 1;
   };
   for (const [id, from] of firsts) check(atEdge(from), `rabbit ${id} came in from the forest's edge (${from.x.toFixed(2)}, ${from.y.toFixed(2)})`);
+  for (const [id, inBurrow] of born) check(inBurrow, `rabbit ${id} was born in a burrow`);
   for (const gone of left) {
     const from = setOff.get(gone.id);
     check(from !== undefined, `rabbit ${gone.id} wandered off rather than vanish`);
