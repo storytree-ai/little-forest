@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { agreed, facingTurn, framePieces, growthRow, herdOf, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
+import { facingTurn, framePieces, growthRow, herdOf, holdSteady, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
 
 const files = (states: string[]) => renderShots("flower", states).map((shot) => shot.file);
 const query = (file: string) => renderShots("flower", ["seedling", "bloom"]).find((shot) => shot.file === file)?.query;
@@ -150,10 +150,10 @@ test("a state that is not flat keeps the turn the view gives it", () => {
   assert.equal(facingTurn({ faces: { stand: "+X" } }, "side", 45, 2.2), 2.2);
 });
 
-test("a picture is kept once two shots of it agree, so a lone one with something missing is not", async () => {
-  const shoot = (...pictures: string[]) => async () => Buffer.from(pictures.shift()!);
-  assert.equal(String(await agreed(shoot("whole", "whole"))), "whole");
-  assert.equal(String(await agreed(shoot("no trees", "whole", "whole"))), "whole");
-  assert.equal(String(await agreed(shoot("whole", "no trees", "no legs", "whole"))), "whole");
-  await assert.rejects(agreed(shoot("a", "b", "c", "d", "e", "f")), /no two of 6 shots agree/);
+test("a browser drawing through OpenGL is refused, for it leaves things out of pictures; Vulkan and software are not", () => {
+  // As Chrome names them on the Mint box (WEBGL_debug_renderer_info).
+  assert.throws(() => holdSteady("ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)"), /OpenGL ES 3\.2.*leaves things out/);
+  assert.throws(() => holdSteady("ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL 4.5.0)"), /leaves things out/);
+  holdSteady("ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 2060 (0x00001E89)), NVIDIA)");
+  holdSteady("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)");
 });

@@ -18,16 +18,11 @@ export function renderShots(id: string, states: string[], layout?: Layout): { qu
   ];
 }
 
-/** Shoots a frozen view until two shots of it are the same, byte for byte, and gives that picture: now and then (about
- * one page in eleven, on the busy Mint box) the browser draws a page with some of its things missing. Two alike can still both be wrong, only rarely: look at them. */
-export async function agreed(shoot: () => Promise<Buffer>, most = 6): Promise<Buffer> {
-  const seen: Buffer[] = [];
-  while (seen.length < most) {
-    const shot = await shoot();
-    if (seen.some((other) => other.equals(shot))) return shot;
-    seen.push(shot);
-  }
-  throw new Error(`no two of ${most} shots agree`);
+/** Refuses a browser that draws through OpenGL, by the renderer's name as WebGL gives it: on the Mint box's NVIDIA
+ * driver Chrome's OpenGL path now and then leaves whole things out of a page, though every buffer it was given is right
+ * and it reports no error. Its Vulkan path draws every page the same. */
+export function holdSteady(renderer: string): void {
+  if (renderer.includes("OpenGL")) throw new Error(`Chrome is drawing with ${renderer}, which leaves things out of pictures: it must draw through Vulkan`);
 }
 
 /** Which way each of an asset's flat states faces, by state, as its asset.json declares it (a paper-thin drawing: the

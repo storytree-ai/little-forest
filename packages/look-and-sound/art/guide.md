@@ -68,8 +68,8 @@ outside tool, nothing of it ships) and headless Chrome.
    up and at game scale (`<id>-states-close.png`, `<id>-states-game.png`), and each version's states in a row beside
    the rabbit (`<id>-<tool>-growth.png`); for modular scenery, each version framing a meadow at game scale and in a
    straight run closer (`<id>-<tool>-frame.png`, `<id>-<tool>-run.png`, below); and the drawn one beside the line-up.
-   Open the pictures and look. The browser now and then leaves a thing out of a picture; each is shot until two agree,
-   which catches nearly all of that, so if something is missing, render again before blaming the asset.
+   Open the pictures and look. Chrome draws them through Vulkan and refuses OpenGL, which on the Mint box left things
+   out of pictures now and then; the same asset gives the same picture, byte for byte.
    - **Modular scenery** (pieces that tile, as the forest edge's gap did before it went) declares its `layout` in
      `asset.json`, so the renderer can lay the pieces out: each state runs along its z with its meadow side to +X and takes its `pitch` in cells
      along that z; `run` is the piece that repeats, `corner` closes a corner, `opening` is the way through. That
