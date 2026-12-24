@@ -144,3 +144,40 @@ test("ADR-0040 D5 she walks the forest's bigger map, and starting over opens ano
   const fresh = createMeadow({ seed: 6, size: FOREST_SIZE });
   assert.deepEqual(meadow.height, fresh.height, "nothing left of the last forest's land");
 });
+
+// Six minutes of an ordinary game: she greens every ten seconds for two minutes, round the glade, then every thirty; it
+// rains a minute in every four. How many flowers stand within six cells of the middle, and when the first bee came.
+function ordinary(seed: number, most?: number): { near: number; came: number } {
+  const forest = createForest(seed, most === undefined ? {} : { bees: most });
+  const { meadow, bees } = forest;
+  const middle = meadow.size / 2;
+  let came = Infinity;
+  run(forest, 6 * MINUTE, (tick) => {
+    if (bees.count > 0) came = Math.min(came, tick / SECOND);
+    const second = (tick + 1) / SECOND;
+    if (second % (second < 120 ? 10 : 30) === 0) {
+      const k = second < 120 ? second / 10 : 12 + (second - 120) / 30;
+      const [away, turn] = [4.5 * Math.sqrt(((k % 14) + 0.5) / 14), k * 2.4];
+      meadow.green(middle + away * Math.cos(turn), middle + away * Math.sin(turn));
+    }
+    if (second % 240 === 60) meadow.switchTo("rain");
+    if (second % 240 === 120) meadow.switchTo("clear");
+  });
+  let near = 0;
+  for (let flower = 0; flower < meadow.flowerCount; flower += 1) if (meadow.flowerKind[flower] === FLOWER && Math.hypot(meadow.flowerX[flower]! - middle, meadow.flowerY[flower]! - middle) < 6) near += 1;
+  return { near, came };
+}
+
+// Before ADR-0043 D5 such a game had 25 to 37 flowers there by then, a third more than without bees, and its first bee at
+// about a minute.
+test("2.1 2.2 an ordinary game has far fewer flowers than it had, the bees still come in good time, and still make more of them", () => {
+  let [withBees, without] = [0, 0];
+  for (const seed of [1, 2, 5, 7]) {
+    const { near, came } = ordinary(seed);
+    assert.ok(near >= 6 && near <= 22, `seed ${seed}: flowers round her, but few (${near})`);
+    assert.ok(came < 150, `seed ${seed}: the first bee comes within two and a half minutes (${came} s)`);
+    withBees += near;
+    without += ordinary(seed, 0).near;
+  }
+  assert.ok(withBees > without * 1.15, `the bees make more flowers (${withBees} against ${without} without)`);
+});

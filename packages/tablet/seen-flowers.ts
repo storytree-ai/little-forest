@@ -6,7 +6,9 @@
 // (window.littleForest.advance) and shoots the patch as its grass, grown lush, comes into flower by itself, and again
 // once the bees and butterflies have come to the flowers. It checks the game's state: the panel's two actions, no
 // flower in the patch at first and none sown by any tap, flowers open in it in a few minutes, and bees and butterflies
-// come.
+// come. Then (ADR-0043 D5) no rain comes: it shoots the flowers drooping as their ground dries, brings them back with her
+// own switch to rain, leaves them dry again till the land is desert, and checks that none ever stands in it. And on
+// another page it plays six minutes of an ordinary game and shoots the green meadow, for how many flowers it holds.
 //
 //   node packages/tablet/seen-flowers.ts [out dir] [chrome path]
 //
@@ -26,7 +28,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { DIRT_GROUND, FLOWER, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { DIRT_GROUND, FLOWER, GREEN_GROUND, HEALTHY, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -99,7 +101,7 @@ const cellOf = (x: number, y: number) => Math.floor(y) * MEADOW_SIZE + Math.floo
 
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
 
-for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
+const seen = async (name: string, scale: number): Promise<void> => {
   const tablet = scale > 1;
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: tablet, isMobile: tablet });
   const touch = tablet ? await page.context().newCDPSession(page) : undefined;
@@ -135,7 +137,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     if (patch.length === 4) break;
   }
   check(patch.length === 4, `a patch of four spots of brown ground near the middle (${JSON.stringify(patch)})${name}`);
-  if (patch.length < 4) continue;
+  if (patch.length < 4) return;
   const middle = { x: patch.reduce((sum, [x]) => sum + x, 0) / 4, y: patch.reduce((sum, [, y]) => sum + y, 0) / 4 };
   const close = box(screen(middle.x, middle.y), 520, 380);
   // The flowers in the patch, and all of them sown by any tap.
@@ -172,8 +174,77 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check(kinds.includes(BEE) && kinds.includes(BUTTERFLY), `bees and butterflies have come to the flowers (${kinds.length} of them)${name}`);
   await page.screenshot({ path: path.join(out, `flowers-3-bees${name}.png`) });
   await page.screenshot({ path: path.join(out, `flowers-3-bees-close${name}.png`), clip: close });
+
+  // No rain: the patch's flowers droop as their ground dries.
+  const states = () =>
+    game<{ x: number; y: number; harm: number; health: number; desert: number }[]>(
+      `Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], harm: g.meadow.harm(k), health: g.meadow.flowerHealth[k], desert: g.meadow.desert[Math.floor(g.meadow.flowerY[k]) * g.meadow.size + Math.floor(g.meadow.flowerX[k])] }))`,
+    );
+  const here = (flower: { x: number; y: number }) => patch.some(([x, y]) => Math.hypot(flower.x - x, flower.y - y) < 3);
+  const drooping = async () => (await states()).filter((flower) => here(flower) && flower.harm === WILTING && flower.health < 0.75);
+  for (let step = 0; step < 100 && !(await states()).some((flower) => here(flower) && flower.harm === WILTING && flower.health < 0.9); step += 1) await game(`g.advance(${5 * TICK_HZ})`);
+  await page.waitForTimeout(600);
+  const first = (await states()).filter((flower) => here(flower) && flower.harm === WILTING).sort((a, b) => a.health - b.health)[0];
+  if (first !== undefined) await page.screenshot({ path: path.join(out, `flowers-4-drooping-first${name}.png`), clip: box(screen(first.x, first.y, 0.3), 200, 150) });
+  for (let step = 0; step < 100 && (await drooping()).length < 2; step += 1) await game(`g.advance(${5 * TICK_HZ})`);
+  await page.waitForTimeout(600);
+  const drooped = await drooping();
+  check(drooped.length >= 2, `left dry, the patch's flowers droop (${drooped.length} at ${Math.round((await game<number>("g.meadow.ticks")) / TICK_HZ)} s)${name}`);
+  if (drooped.length > 0) {
+    await page.screenshot({ path: path.join(out, `flowers-4-drooping${name}.png`), clip: close });
+    const one = drooped.sort((a, b) => a.health - b.health)[0]!;
+    await page.screenshot({ path: path.join(out, `flowers-4-drooping-close${name}.png`), clip: box(screen(one.x, one.y, 0.3), 200, 150) });
+    // Her switch to rain, and they stand up again.
+    await tap(middleOf("weather"));
+    await settled();
+    await advance(15 * TICK_HZ);
+    const back = (await states()).filter((flower) => drooped.some(({ x, y }) => x === flower.x && y === flower.y));
+    check(back.length === drooped.length && back.every(({ harm }) => harm === HEALTHY), `a quarter of a minute of rain and all of them stand up again (${back.length} of ${drooped.length})${name}`);
+    await page.screenshot({ path: path.join(out, `flowers-5-recovered${name}.png`), clip: close });
+    await tap(middleOf("weather"));
+    await settled();
+  }
+  // And left dry for good, they go before the desert comes.
+  let onDesert = 0;
+  for (let step = 0; step < 100; step += 1) {
+    await game(`g.advance(${10 * TICK_HZ})`);
+    onDesert += (await states()).filter(({ desert }) => desert > 0).length;
+  }
+  await page.waitForTimeout(600);
+  const sand = await game<number>("g.meadow.desert.reduce((sum, desert) => sum + (desert > 0.9 ? 1 : 0), 0)");
+  check(sand > 200 && onDesert === 0, `the land goes to desert (${sand} cells) and no flower ever stands in it (${onDesert})${name}`);
+  await page.screenshot({ path: path.join(out, `flowers-6-desert${name}.png`) });
   await page.close();
-}
+
+  // Six minutes of an ordinary game: a greening every ten seconds for two minutes, then every thirty, and a minute's rain
+  // in every four.
+  const meadowPage = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: tablet, isMobile: tablet });
+  await meadowPage.goto(`${url}?seed=${SEED}&ticks=1`);
+  await meadowPage.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  const near = await meadowPage.evaluate(() => {
+    const { meadow, advance } = (window as unknown as { littleForest: Game }).littleForest;
+    const middle = meadow.size / 2;
+    for (let second = 0; second < 360; second += 10) {
+      if (second < 120 || second % 30 === 0) {
+        const k = second < 120 ? second / 10 : 12 + (second - 120) / 30;
+        const [away, turn] = [4.5 * Math.sqrt(((k % 14) + 0.5) / 14), k * 2.4];
+        meadow.green(middle + away * Math.cos(turn), middle + away * Math.sin(turn));
+      }
+      if (second % 240 === 60) meadow.switchTo("rain");
+      if (second % 240 === 120) meadow.switchTo("clear");
+      advance(100);
+    }
+    meadow.switchTo("clear");
+    let found = 0;
+    for (let k = 0; k < meadow.flowerCount; k += 1) if (meadow.flowerKind[k] === 0 && Math.hypot(meadow.flowerX[k]! - middle, meadow.flowerY[k]! - middle) < 6) found += 1;
+    return found;
+  });
+  await meadowPage.waitForTimeout(800);
+  check(near >= 6 && near <= 20, `six minutes of play, and the meadow round her has flowers, but few (${near})${name}`);
+  await meadowPage.screenshot({ path: path.join(out, `flowers-7-meadow${name}.png`) });
+  await meadowPage.close();
+};
+await Promise.all([seen("", 1), seen("-tablet", 1.5)]);
 
 await browser.close();
 server.httpServer.close();

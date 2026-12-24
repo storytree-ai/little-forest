@@ -28,8 +28,8 @@ const MINUTE = 60 * TICK_HZ;
 
 // A comfortable meadow the game's size, wet enough for its flowers to spread, whose flowers are planted in its glade
 // and grown at once to bloom. Its lush grass is left unflowered (ADR-0039), so its blooms are these and their seeds.
-function meadowWith(blooms: number, seed = 7): Meadow {
-  const meadow = createMeadow({ seed, flowering: false });
+function meadowWith(blooms: number, seed = 7, drying = true): Meadow {
+  const meadow = createMeadow({ drying, seed, flowering: false });
   meadow.water.fill(0.65);
   meadow.restWater.fill(0.65);
   meadow.sun.fill(0.6);
@@ -234,7 +234,7 @@ test("2.2 bees visit the blooms, nearest first, hovering a moment at each", () =
 
 test("2.2 flowers spread measurably faster with bees than without, in the same seeded run", () => {
   const grow = (withBees: boolean): number => {
-    const meadow = meadowWith(8, 11);
+    const meadow = meadowWith(8, 11, false);
     const bees = createBees(meadow, { seed: 5 });
     for (let tick = 0; tick < 8 * MINUTE; tick += 1) {
       meadow.tick();

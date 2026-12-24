@@ -19,6 +19,7 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
+import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { CRACKS_FROM, DESERT_SECONDS, DRY_AFTER } from "@little-forest/meadow/meadow";
 
 const [WIDTH, HEIGHT] = [1280, 800];
@@ -76,7 +77,10 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     await settled();
   };
   const advance = async (seconds: number): Promise<void> => {
-    for (let left = Math.round(seconds * TICK_HZ); left > 0; left -= 600) await game(`g.advance(${Math.min(600, left)})`);
+    // A forest with nothing left alive in it ends in COLLAPSE_AFTER seconds, and starts over (contract 4.2). Its health is
+    // started afresh more often than that, to hold the ending off while the desert is looked at.
+    const most = (COLLAPSE_AFTER / 2) * TICK_HZ;
+    for (let left = Math.round(seconds * TICK_HZ); left > 0; left -= most) await game(`(g.health.reset(), g.advance(${Math.min(most, left)}))`);
   };
   const picture = async (stageName: string): Promise<void> => {
     await page.waitForTimeout(400);
@@ -138,7 +142,6 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   // A pond the rain left in a hollow keeps its own green till it dries.
   const left = await share(at, 14, "m.desert[c] === 1");
   check(left > 0.7, `left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (${(left * 100).toFixed(0)}%)`);
-  check(!(await game<boolean>("g.health.collapsed")), "and the forest has not ended: she can go on");
   await page.close();
 }
 

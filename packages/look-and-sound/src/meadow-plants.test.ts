@@ -86,7 +86,7 @@ test("ADR-0032 D3 each kind she plants is drawn from the art factory's own asset
   }
   const drawnCount = plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0);
   assert.equal(drawnCount, planted.length, "each drawn once");
-  assert.ok(plants.meshes.every((mesh) => plants.growing.children.includes(mesh)) && plants.meshes.length <= 15, `one instanced mesh per kind and stage (${plants.meshes.length})`);
+  assert.ok(plants.meshes.every((mesh) => plants.growing.children.includes(mesh)) && plants.meshes.length <= 16, `one instanced mesh per kind and stage (${plants.meshes.length})`);
 });
 
 test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up through its stages to full size, never jumping", async () => {
@@ -275,6 +275,35 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
   assert.ok(lean(plants, wilting) > 0.05, "a wilting plant leans too");
   assert.notDeepEqual(tint(wilting), tint(drowning), "drooping in a puddle and wilting in drought look different");
   assert.notDeepEqual(tint(well), tint(drowning));
+});
+
+test("3.3 a flower whose ground is drying is seen to droop within seconds: it leans well over and browns, long before it dies", async () => {
+  const meadow = createMeadow({ seed: 2, size: 8, flowering: false, growing: false, landWater: false });
+  meadow.water.fill(0.55);
+  meadow.restWater.fill(0.55);
+  meadow.sun.fill(0.6);
+  const flower = meadow.plant(4.5, 4.5);
+  meadow.flowerGrowth[flower] = 1;
+  while (meadow.flowerHealth[flower] === 1) meadow.tick();
+  for (let t = 0; t < 100; t += 1) meadow.tick();
+  const plants = await drawn(meadow);
+  assert.ok(lean(plants, flower) > 0.35, `ten seconds on it leans well over (${lean(plants, flower).toFixed(2)})`);
+  const { mesh, index } = plants.drawnAt(flower);
+  assert.ok(mesh.instanceColor!.getZ(index) < 0.6, "and has browned");
+  assert.ok(meadow.flowerHealth[flower]! > 0.8, "with most of its life left for rain to save");
+  // Leaning across her view, not toward it, which from above would hardly show.
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(index, matrix);
+  const top = new Vector3(0, 1, 0).applyQuaternion(new Quaternion().setFromRotationMatrix(matrix.extractRotation(matrix)));
+  assert.ok(Math.abs(top.x + top.z) < 1e-6 && Math.abs(top.x - top.z) > 0.3, `it leans across the screen (${top.toArray().map((v) => v.toFixed(2))})`);
+  while (meadow.flowerHealth[flower]! > 0.5) meadow.tick();
+  plants.update(meadow);
+  assert.equal(plants.drawnAt(flower).mesh.name, "flower/wilt", "then it hangs its head, faded, in the flower's own wilted art");
+  meadow.switchTo("rain");
+  for (let t = 0; t < 100; t += 1) meadow.tick();
+  plants.update(meadow);
+  assert.match(plants.drawnAt(flower).mesh.name, /^flower\/bloom/, "and rain brings its bloom back");
+  assert.ok(lean(plants, flower) < 1e-6, "upright");
 });
 
 test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the grass between", async () => {

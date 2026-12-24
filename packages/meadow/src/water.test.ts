@@ -112,13 +112,15 @@ test("water greens browned ground back round it, and feeds the plants there: the
   const meadow = dryForest();
   meadow.ground.fill(0.3);
   const flower = meadow.plant(8.5 + POOL_CELL + 1.3, 8.5);
-  const thirsty = meadow.plant(26.5, 26.5);
+  meadow.plant(26.5, 26.5);
   waterHole(meadow, 8.5, 8.5);
-  run(meadow, 6 * MINUTE);
+  run(meadow, 3 * MINUTE);
+  assert.equal(meadow.flowerGrowth[1], 0, "one in the dry corner has not grown");
+  run(meadow, 3 * MINUTE);
   const beside = cellOf(meadow, 8.5 + POOL_CELL + 1.3, 8.5);
   assert.ok(meadow.ground[beside]! > 0.6, `brown ground beside the hole greens again (${meadow.ground[beside]!.toFixed(2)})`);
   assert.equal(meadow.flowerGrowth[flower], 1, "a plant by the water grows to bloom");
-  assert.equal(meadow.flowerGrowth[thirsty], 0, "one in the dry corner has not grown");
+  assert.ok(!Array.from(meadow.flowerX.slice(0, meadow.flowerCount)).includes(26.5), "and the one in the dry corner has died of the drought");
 });
 
 test("open water grows no grass, never puddles or cracks, and starting over levels every hole", () => {
