@@ -4,9 +4,9 @@
 // stream trickling softly from the left, louder as she walks to it and gone as she walks far from it; greened and grown
 // a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum softly, the
 // munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
-// while it rains and stops with it; and once a drought has emptied the forest, only the stream is heard again. Each
-// time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it plays. Last, the
-// page is hidden: the audio context suspends, and resumes on return.
+// while it rains and stops with it; and once a drought, on land without its own stream, has emptied the forest, nothing
+// is heard. Each time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it
+// plays. Last, the page is hidden: the audio context suspends, and resumes on return.
 //
 //   node packages/tablet/seen-sound.ts [out dir] [chrome path]
 //
@@ -77,8 +77,8 @@ const contextState = () => page.evaluate(() => (window as unknown as Window).lit
 // else in the game (but its release is still a user activation); then puts an analyser on each layer, after its own
 // gain, one on the whole mix, a count of the rustles, and a recorder on the whole mix. The first time, it checks the press and the release on their own.
 const fingertip = { radiusX: 6, radiusY: 6 };
-async function open(first = false): Promise<void> {
-  await page.goto(`${url}?map=48&seed=7&ticks=0`);
+async function open(first = false, land = ""): Promise<void> {
+  await page.goto(`${url}?map=48&seed=7&ticks=0${land === "" ? "" : `&land=${land}`}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
@@ -164,16 +164,16 @@ async function play(seconds: number): Promise<void> {
 
 // Opens a fresh game, greens the glade where she plants (a fresh forest opens mostly dirt, flowers go only on green, and
 // a rabbit comes only once she has greened), plants eight flowers there and grows it three minutes (or until a rabbit
-// has come). Unless green is false: then the flowers go straight in, ungreened, and bees come but no rabbit.
-async function settledRun(until = "", green = true): Promise<void> {
-  await open();
-  await page.evaluate((greening) => {
+// has come). On dry land, there is no stream.
+async function settledRun(until = "", land = ""): Promise<void> {
+  await open(false, land);
+  await page.evaluate(() => {
     const { meadow } = (window as unknown as Window).littleForest;
     const { min } = meadow.glade;
     const spots = Array.from({ length: 8 }, (_, k) => [min + 2 + (k % 4) * 2, min + 2 + Math.floor(k / 4) * 3] as const);
-    if (greening) for (const [x, y] of spots) meadow.green(x, y);
+    for (const [x, y] of spots) meadow.green(x, y);
     for (const [x, y] of spots) meadow.plant(x, y, 0 /* a flower */);
-  }, green);
+  });
   await advance(1800, until);
 }
 
@@ -271,9 +271,11 @@ await page.waitForTimeout(8000);
 const after = await listen("after-rain", 3);
 check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
-// Drought, on to collapse and dusk. A rabbit her green drew keeps by the stream through a drought (the forest is
-// forgiving), so the forest emptied here is one whose flowers went in ungreened: its bees, and no rabbit.
-await settledRun("", false);
+// Drought, on to collapse and dusk, on land without its own water, as seen-health's: the stream keeps the flowers and the
+// animals by it through any drought (the forest is forgiving), so only land without it can empty.
+await settledRun("", "dry");
+const before = await page.evaluate(() => (window as unknown as Window).littleForest.bees.count);
+check(before > 0, `before the drought, bees live there (${before})`);
 await page.evaluate(() => {
   const { meadow } = (window as unknown as Window).littleForest;
   meadow.water.fill(0);
@@ -284,6 +286,7 @@ await page.waitForTimeout(3000);
 const collapsed = await listen("collapsed", 4);
 check(collapsed.bees + collapsed.rabbits === 0, "the drought has emptied the forest of animals");
 quietForest("an empty forest", collapsed);
+check(collapsed.levels.trickle < SILENT, "an empty forest: with no stream, no trickle plays");
 
 // Hidden: the audio context suspends with the meadow, and resumes on return.
 const setHidden = (hidden: boolean) =>
