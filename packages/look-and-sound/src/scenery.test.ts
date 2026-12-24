@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { Raycaster, Texture, Vector3 } from "three";
+import { type InstancedBufferAttribute, Raycaster, Texture, Vector3 } from "three";
 
 import { createMeadow, glade, PLANT_SPREAD, type PlantKind } from "@little-forest/meadow/meadow";
 import { PLANT_CLEAR, streamIn, waterDistance } from "@little-forest/meadow/water";
@@ -167,4 +167,34 @@ test("ADR-0036 D3 nothing at the forest's edge reads as a gateway: no arch is dr
   const assets = new URL("../art/assets/", import.meta.url);
   const kinds = readdirSync(assets).map((id) => (JSON.parse(readFileSync(new URL(`${id}/asset.json`, assets), "utf8")) as { kind: string }).kind);
   assert.equal(kinds.includes("forest-edge"), false, "no accepted art of the gap's bushes and arch");
+});
+
+test("ADR-0040 D3 each piece of scenery dries as the ground under it goes to desert, and comes back as the ground does", async () => {
+  const flat = buildScenery(await sources(), SIZE);
+  const half = SIZE / 2;
+  const desert = new Float32Array(SIZE * SIZE);
+  const dry = (): void => flat.dry((x, z) => desert[Math.floor(z + half) * SIZE + Math.floor(x + half)]!);
+  // How dry each piece is drawn, beside how far the ground it is drawn on has gone.
+  const drawn = (): { is: number; ground: number }[] =>
+    [...flat.cards.values()].flatMap((card) =>
+      Array.from({ length: card.count }, (_, k) => {
+        const [x, z] = [card.instanceMatrix.array[k * 16 + 12]!, card.instanceMatrix.array[k * 16 + 14]!];
+        return { is: card.geometry.getAttribute("dryness").getX(k), ground: desert[Math.floor(z + half) * SIZE + Math.floor(x + half)]! };
+      }),
+    );
+  const uploads = (): number => [...flat.cards.values()].reduce((sum, card) => sum + (card.geometry.getAttribute("dryness") as InstancedBufferAttribute).version, 0);
+  assert.equal(drawn().length, sceneryPieces(SIZE).length);
+  assert.ok(drawn().every(({ is }) => is === 0), "all green at first");
+
+  // Half the land goes, and then comes back.
+  for (const gone of [0.5, 1, 0.5, 0]) {
+    for (let cell = 0; cell < desert.length; cell += 1) desert[cell] = cell % SIZE < half ? gone : 0;
+    dry();
+    const pieces = drawn();
+    assert.ok(pieces.some(({ ground }) => ground === gone) && pieces.some(({ ground }) => ground === 0));
+    for (const { is, ground } of pieces) assert.equal(is, ground);
+    const sent = uploads();
+    dry();
+    assert.equal(uploads(), sent, "nothing is sent again while the ground is as it was");
+  }
 });

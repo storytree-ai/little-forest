@@ -11,6 +11,7 @@ import {
   BufferGeometry,
   DataTexture,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -64,7 +65,15 @@ export interface FlatPieces {
   place(placements: readonly FlatPlacement[]): void;
   // Stands every piece on the land as it now lies: at the height `ground` gives at its (x, z).
   stand(ground: (x: number, z: number) => number): void;
+  // Dries every piece as far as `dryness` gives at its (x, z), 0 (green) to 1: its leaves go to straw.
+  dry(dryness: (x: number, z: number) => number): void;
 }
+
+// The colour a dry piece's leaves go to, straw, for a leaf as bright as the kit's pines (linear); a brighter leaf is paler.
+const STRAW = [0.38, 0.215, 0.075] as const;
+const LEAF_LIGHT = 0.21;
+// Dryness is drawn in this many steps, too fine to see, so most of the ticks a desert is coming send nothing.
+const DRY_STEPS = 32;
 
 // How far a pixel's place is nudged toward the sun before the sun's shadow is looked up there, in cells: the proxy is
 // only near the piece's true surface, so without it the piece would fall in its own shape's shadow. Its far side is
@@ -214,6 +223,7 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
     const room = Math.max(most, first.get(piece.id)?.length ?? 0);
     if (room === 0) continue;
     const card = new InstancedMesh(flatQuad(piece, sources.record.pixelsPerCell), cardMaterial(piece, sources.pictures.get(piece.id)!), room);
+    card.geometry.setAttribute("dryness", new InstancedBufferAttribute(new Float32Array(room), 1));
     card.receiveShadow = true;
     card.name = piece.id;
     const shape = new InstancedMesh(sources.proxies.get(piece.id)!, unseen, room);
@@ -246,9 +256,21 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
       card.instanceMatrix.needsUpdate = shape.instanceMatrix.needsUpdate = true;
     }
   }
+  function dry(dryness: (x: number, z: number) => number): void {
+    for (const [id, card] of cards) {
+      const drawn = card.geometry.getAttribute("dryness") as InstancedBufferAttribute;
+      const mine = standing.get(id) ?? [];
+      for (let k = 0; k < card.count; k += 1) {
+        const now = Math.round(dryness(mine[k]!.x, mine[k]!.z) * DRY_STEPS) / DRY_STEPS;
+        if (drawn.getX(k) === now) continue;
+        drawn.setX(k, now);
+        drawn.needsUpdate = true;
+      }
+    }
+  }
   place(placements);
   stand(() => 0);
-  return { group, cards, shapes, place, stand };
+  return { group, cards, shapes, place, stand, dry };
 }
 
 // A piece's material: the game's Lambert light, its colour, facing and depth read from its pictures.
@@ -276,14 +298,15 @@ function cardMaterial(piece: FlatPiece, pictures: FlatPictures): MeshLambertMate
     // The camera's depth range is read at each draw, so the depth written matches it whatever the stage sets.
     material.userData.depthScale = shader.uniforms.flatDepthScale;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vFlatScale;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvFlatScale = length(instanceMatrix[0].xyz);\n#else\nvFlatScale = 1.0;\n#endif");
+      .replace("#include <common>", "#include <common>\nvarying float vFlatScale;\nattribute float dryness;\nvarying float vDryness;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDryness = dryness;\n#ifdef USE_INSTANCING\nvFlatScale = length(instanceMatrix[0].xyz);\n#else\nvFlatScale = 1.0;\n#endif");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         [
           "#include <common>",
           "varying float vFlatScale;",
+          "varying float vDryness;",
           "uniform sampler2D flatNormal;",
           "uniform sampler2D flatDepth;",
           "uniform vec2 flatRange;",
@@ -300,7 +323,10 @@ function cardMaterial(piece: FlatPiece, pictures: FlatPictures): MeshLambertMate
         /* glsl */ `
         vec4 flatPaint = texture2D(map, vMapUv);
         if (flatPaint.a < 0.5) discard;
-        diffuseColor.rgb *= flatPaint.rgb;
+        // Only what is green dries: leaves, needles and fronds are greener than they are red, and no trunk or stone is.
+        float flatLeaf = smoothstep(0.02, 0.08, flatPaint.g - flatPaint.r);
+        vec3 flatStraw = vec3(${STRAW.join(", ")}) * dot(flatPaint.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${LEAF_LIGHT.toFixed(2)};
+        diffuseColor.rgb *= mix(flatPaint.rgb, flatStraw, flatLeaf * vDryness);
         vec3 flatN = normalize(texture2D(flatNormal, vMapUv).rgb * 2.0 - 1.0);
         // How far behind the ground point's plane this pixel of the piece lies, in cells.
         float flatT = mix(flatRange.x, flatRange.y, texture2D(flatDepth, vMapUv).r) * vFlatScale;

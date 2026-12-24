@@ -97,6 +97,8 @@ const emblemStands = emblemAt(meadow.size);
 // rabbits go round them.
 let over: Area | undefined;
 const standScenery = (): void => scenery.stand((x, z) => ground(x + half, z + half));
+// Its leaves dry as the ground under each piece goes to desert, and green again as that comes back.
+const dryScenery = (): void => scenery.dry((x, z) => meadow.desert[Math.floor(z + half) * meadow.size + Math.floor(x + half)] ?? 0);
 // The ticks the ground and the plants were last drawn at; and the land as the ground was last shaped to it: shaped again, and
 // all that stands on it set on it again, when it changes.
 let drawn = -1;
@@ -114,6 +116,7 @@ function setOut(): void {
   over = meadow.live;
   meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }, ...springFootprint(meadow.stream)]);
   standScenery();
+  dryScenery();
   shaped = drawn = grown = -1;
 }
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
@@ -413,6 +416,7 @@ function draw(alpha = 1): void {
   if (behind < 2 && (drawn !== meadow.ticks || again)) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert);
     else stage.paintGrass(everywhere);
+    dryScenery();
     stage.paintWater(meadow);
     drawn = meadow.ticks;
   }
