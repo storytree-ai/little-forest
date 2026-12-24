@@ -122,6 +122,35 @@ test("the finish joins the parts into one state, fits, grounds and centres it, a
   }
 });
 
+// Each corner of a finished GLB's first mesh: where it is, and which way it faces.
+function corners(glb: Uint8Array): { at: string; faces: number[] }[] {
+  const parsed = parseGlb(glb);
+  const { attributes } = parsed.json.meshes![0]!.primitives[0]!;
+  const [position, normal] = [accessor(parsed, attributes.POSITION!), accessor(parsed, attributes.NORMAL!)];
+  const three = [0, 1, 2];
+  return Array.from({ length: position.count }, (_, i) => ({ at: three.map((c) => position.get(i, c).toFixed(5)).join(), faces: three.map((c) => normal.get(i, c)) }));
+}
+
+test("a smooth asset's faces share one facing at each corner, but for an edge sharper than the style sheet's crease", () => {
+  const smooth = { surface: "smooth", light: "smooth" } as const;
+  // Every edge of the test's octahedra is sharper than the crease the soft shapes are smoothed by.
+  const round = { ...factory, style: { ...factory.style, crease: 180 } };
+  const glb = finish(sculptedRabbit(), SCRIPT, { ...record(), ...smooth }, round);
+  assert.deepEqual(checkAsset({ id: "rabbit", record: { ...record(glb), ...smooth }, glbs: { sculta: glb, blender: glb } }, factory), []);
+  const facing = new Map<string, number[]>();
+  for (const { at, faces } of corners(glb)) {
+    assert.ok(Math.abs(Math.hypot(...faces) - 1) < 1e-5, "a facing one long");
+    const first = facing.get(at) ?? faces;
+    facing.set(at, first);
+    assert.ok(faces.every((value, c) => Math.abs(value - first[c]!) < 1e-5), `one facing at ${at}`);
+  }
+  assert.ok(facing.size > 6);
+
+  const creased = finish(sculptedRabbit(), SCRIPT, { ...record(), ...smooth }, { ...factory, style: { ...factory.style, crease: 10 } });
+  const flat = finish(sculptedRabbit(), SCRIPT, record(), factory);
+  assert.deepEqual(corners(creased), corners(flat), "every edge over the crease stays an edge");
+});
+
 test("the finish refuses a colour not in the palette, and a sway naming no part", () => {
   assert.throws(() => finish(sculptedRabbit([0, 0, 1]), SCRIPT, record(), factory), /not in palette\.json/);
   assert.throws(() => finish(sculptedRabbit(), "#| sway ears z 0 1\n", record(), factory), /names no part "ears"/);

@@ -197,7 +197,7 @@ def main():
     if missing:
         raise KeyError(f"the kit has no {', '.join(missing)}")
 
-    # One scale per kind, from the style sheet's size for it, so the kind's pieces keep the kit's own variety.
+    # One scale per kind, from flatten.json's size for it, so the kind's pieces keep the kit's own variety.
     points = {p["id"]: world_points([bpy.data.objects[n] for n in p["objects"]]) for p in config["pieces"]}
     scales = {}
     for name, kind in config["kinds"].items():

@@ -150,7 +150,7 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [hopping.group, flying.group, emblem.group, plants.growing, plants.mounds]) shadowed(group);
+for (const group of [hopping.group, flying.group, emblem.group, plants.growing]) shadowed(group);
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
@@ -278,9 +278,9 @@ if (still !== undefined) {
       showRabbits(shown: boolean) {
         for (const mesh of hopping.group.children) if (mesh !== hopping.burrows) mesh.visible = shown;
       },
-      // And the plants alone (with the mounds she dug for them).
+      // And the plants alone.
       showFlowers(shown: boolean) {
-        plants.growing.visible = plants.mounds.visible = shown;
+        plants.growing.visible = shown;
       },
       // Paints every ground cell as grass at this biomass (or as the meadow holds it again, given none): the ground's
       // own lushest and barest pictures, for a picture check to read each cell's greening between.

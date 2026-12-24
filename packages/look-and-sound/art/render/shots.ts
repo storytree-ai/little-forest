@@ -1,6 +1,8 @@
 // What pnpm art render shoots for an asset, how a view lays a row out and how a herd is spread: the stage renderer's
 // plain arithmetic, which the tests can hold without a browser.
 
+import type { SceneryKind } from "../../src/scenery.ts";
+
 // Each tool's version alone (and, for an asset with growth states, every state of it beside the rabbit; for modular
 // scenery that declares a layout, framing a meadow and in a straight run), then both side by side, then, for an asset
 // with growth states, every state of both, then the drawn version beside the line-up.
@@ -49,13 +51,19 @@ export function rowAlong(widths: number[], gap: number): { centres: number[]; to
   return { centres, total };
 }
 
-/** What pnpm art lineup shoots into reference/: every accepted asset in every state at true relative scale, the small
- * ones again closer, and an in-game scene that mixes them. */
+/** The painted scenery (src/scenery.ts's kinds) that stands beside the assets in each line-up, one piece of each named. */
+export const LINEUP_SCENERY = {
+  lineup: ["pine", "bush", "fern", "boulder", "stone-heap", "log"],
+  "lineup-close": ["bush", "fern", "boulder"],
+} as const satisfies Record<string, readonly SceneryKind[]>;
+
+/** What pnpm art lineup shoots into reference/: every accepted asset in every state and the painted scenery, each as big
+ * as the game draws it, the small ones again closer, and an in-game scene that mixes them. */
 export function lineupShots(): { query: string; file: string }[] {
   return ["lineup", "lineup-close", "scene"].map((view) => ({ query: `view=${view}`, file: `${view}.png` }));
 }
 
-/** The in-game scene's things beyond its trees and forest edge: the research pass's counts for the prototype (about 50
+/** The in-game scene's things beyond its trees and scenery: the research pass's counts for the prototype (about 50
  * animals and 300 plants on screen), in a lush meadow with a little of everything. */
 export const SCENE_COUNTS: { kind: string; state: string; category: "animal" | "plant"; count: number }[] = [
   { kind: "spirit", state: "stand", category: "animal", count: 1 },

@@ -5,10 +5,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Color } from "three";
+import { LONG_GRASS } from "@little-forest/meadow/meadow";
+import { Color, Vector3 } from "three";
 
+import { BUTTERFLY_KIND, butterflyGeometry } from "../../src/bees.ts";
 import { SPIRIT_KIND } from "../../src/forest-spirit.ts";
+import { PLANT_ART } from "../../src/meadow-plants.ts";
 import { GROUND_PALETTE } from "../../src/meadow-stage.ts";
+import { BURROW_KIND, burrowGeometry, THIRST_KIND, thirstGeometry, THOUGHT_KIND, thoughtGeometry } from "../../src/rabbits.ts";
+import { SCENERY_KINDS } from "../../src/scenery.ts";
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./checks.ts";
 import { accessor, parseGlb, writeGlb } from "./glb.ts";
 
@@ -224,19 +229,41 @@ test("the style sheet sizes the forest spirit under the kind the game draws it b
   assert.deepEqual(factory.style.sizes[SPIRIT_KIND], { cells: 0.7, along: "height" });
 });
 
-// The six rebuilds in storytree 0.2's look (research_9f587d24a9db, ADR-0029): their sizes and categories are set
-// before any of them is made, so no asset session edits the shared files.
-const REBUILDS = { boulder: "scenery", "stone-heap": "scenery", pine: "tree", log: "scenery", fern: "plant", bush: "scenery" } as const;
+// The kinds the game still draws in code, whose sizes and categories are set before any of them is made (ADR-0045 D2), so
+// no asset session edits the shared files: each under the kind the game draws it by, so the record check binds it.
+const DRAWN_IN_CODE = {
+  [BUTTERFLY_KIND]: "animal",
+  [PLANT_ART[LONG_GRASS]]: "plant",
+  [BURROW_KIND]: "scenery",
+  [THOUGHT_KIND]: "scenery",
+  [THIRST_KIND]: "scenery",
+  "emblem-tree": "tree",
+  "rain-cloud": "scenery",
+  sun: "scenery",
+};
 
-test("the style sheet sizes and categorises the six 0.2-look rebuilds, and the line-up holds", () => {
-  for (const [kind, category] of Object.entries(REBUILDS)) {
-    assert.ok(factory.style.sizes[kind] !== undefined, `${kind} has a size`);
-    assert.equal(factory.style.categories[kind], category, kind);
+test("the style sheet sizes and categorises every kind still drawn in code, as big as the game draws it", () => {
+  const { sizes, categories, tolerance } = factory.style;
+  for (const [kind, category] of Object.entries(DRAWN_IN_CODE)) {
+    assert.ok(sizes[kind] !== undefined, `${kind} has a size`);
+    assert.equal(categories[kind], category, kind);
   }
-  const { sizes } = factory.style;
-  assert.ok(sizes.pine!.cells > sizes.tree!.cells, "the pine stands a little taller than the round tree");
-  assert.ok(sizes.boulder!.cells < sizes.rabbit!.cells * 2, "a boulder is well under two rabbits long");
-  assert.ok(sizes.boulder!.cells < sizes["stone-heap"]!.cells, "a heap of stones is bigger than one boulder");
+  const axis = { length: "x", height: "y", width: "z" } as const;
+  for (const [kind, drawn] of [[BUTTERFLY_KIND, butterflyGeometry()], [BURROW_KIND, burrowGeometry()], [THOUGHT_KIND, thoughtGeometry()], [THIRST_KIND, thirstGeometry()]] as const) {
+    drawn.computeBoundingBox();
+    const { cells, along } = sizes[kind]!;
+    const measured = drawn.boundingBox!.getSize(new Vector3())[axis[along]];
+    assert.ok(Math.abs(measured - cells) <= cells * tolerance.size, `${kind} is drawn ${measured.toFixed(3)} cells along its ${along}, the sheet says ${cells}`);
+  }
+});
+
+test("the rebuilds the painted scenery replaced are gone, their sizes with them", () => {
+  const ids = findAssets(art).map((asset) => asset.id);
+  for (const kind of SCENERY_KINDS) {
+    assert.ok(!ids.includes(kind), `no ${kind} asset: every player would download it and the game would never draw it`);
+    assert.equal(factory.style.sizes[kind], undefined, kind);
+    assert.equal(factory.style.categories[kind], undefined, kind);
+  }
 });
 
 test("the style sheet's table says every size in style.json", () => {
@@ -299,13 +326,11 @@ test("no two palette colours are close enough for the checks to mistake one for 
 });
 
 test("a layout must name the asset's own states and give each a pitch", () => {
-  // No accepted asset tiles any more (the forest edge's gap went, ADR-0036 D3), so a bush stands in as modular scenery.
-  const bush = path.join(art, "assets", "bush");
-  const record = JSON.parse(readFileSync(path.join(bush, "asset.json"), "utf8")) as AssetRecord;
-  const glbs = Object.fromEntries(TOOLS.map((tool) => [tool, new Uint8Array(readFileSync(path.join(bush, record.versions[tool].glb.file)))]));
+  // No accepted asset tiles any more (the forest edge's gap went, ADR-0036 D3), so the rabbit stands in for one.
+  const { record, glbs } = rabbit();
   const state = record.states[0]!;
   const layout = { pitch: { [state]: 1 }, run: state, corner: state, opening: state };
-  const problems = (layout: unknown) => checkAsset({ id: "bush", record: { ...record, layout } as AssetRecord, glbs }, factory).filter((problem) => problem.startsWith("layout:"));
+  const problems = (layout: unknown) => checkAsset({ id: "rabbit", record: { ...record, layout } as AssetRecord, glbs }, factory).filter((problem) => problem.startsWith("layout:"));
   assert.deepEqual(problems(layout), [], "a layout over its own states passes");
   const fails = (layout: unknown) => assert.ok(problems(layout).length > 0, JSON.stringify(layout));
   fails({ ...layout, run: "hedge" });
@@ -358,6 +383,36 @@ test("an asset's light is the game's banded toon or the scenery's smooth light, 
   }
   const problems = checkAsset({ id: "rabbit", record: { ...record, light: "glossy" as AssetRecord["light"] }, glbs }, factory);
   assert.ok(problems.some((problem) => problem.startsWith("record:") && problem.includes("glossy")), problems.join("\n"));
+});
+
+// The rabbit with every corner's normal turned a little its own way in one tool's GLB: rounded faces.
+function rounded(tool: Tool): Asset {
+  return changed(tool, (glb) => {
+    const normal = accessor(glb, glb.json.meshes![0]!.primitives[0]!.attributes.NORMAL!);
+    for (let i = 0; i < normal.count; i += 1) {
+      const n = [0, 1, 2].map((c) => normal.get(i, c) + (c === i % 3 ? 0.4 : 0));
+      const length = Math.hypot(...n);
+      for (let c = 0; c < 3; c += 1) normal.raw[i * 3 + c] = n[c]! / length;
+    }
+  });
+}
+
+test("an asset's faces are flat unless its surface is smooth, and then they are rounded, in both tools' versions", () => {
+  for (const tool of TOOLS) {
+    failsWith(rounded(tool), "surface", tool);
+    const { record, glbs } = rounded(tool);
+    const problems = problemsOf({ record: { ...record, surface: "smooth", light: "smooth" }, glbs });
+    const other = TOOLS.find((each) => each !== tool)!;
+    assert.ok(problems.length > 0 && problems.every((problem) => problem.startsWith(`surface: rabbit (${other}):`)), `only the version left flat fails: ${problems.join(" | ")}`);
+  }
+});
+
+test("a surface is faceted or smooth, and a smooth one takes the scenery's soft light, never the hard bands", () => {
+  const { record, glbs } = rabbit();
+  assert.deepEqual(problemsOf({ record: { ...record, surface: "faceted" }, glbs }), []);
+  failsWith({ record: { ...record, surface: "furry" as AssetRecord["surface"] }, glbs }, "record");
+  failsWith({ record: { ...record, surface: "smooth", light: "toon" }, glbs }, "record");
+  failsWith({ record: { ...record, surface: "smooth", light: undefined }, glbs }, "record");
 });
 
 test("a record's faces names one of its states and the way it faces, +X or +Z", () => {

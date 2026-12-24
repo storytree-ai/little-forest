@@ -5,7 +5,8 @@
 # noise roughs the fur, the skin is decimated to the style sheet's facet size (or, where that would pass its category's
 # ceiling, to the ceiling, leaving room for details: lf_facets.py), small details (eyes, shines, noses) are
 # joined on, every face is painted from the palette by the part it lies on, and one export call writes the GLB with
-# the factory's fixed glTF settings. The library fits the model to its size in cells, stands it on y = 0 with its
+# the factory's fixed glTF settings. Its faces are flat, or, if its asset.json names the smooth surface, rounded into one
+# another. The library fits the model to its size in cells, stands it on y = 0 with its
 # origin under its middle, so an asset cannot float or come out the wrong size. A detail given a moving part's name
 # (detail(..., part="wings"), the name listed in asset.json's "parts") stays out of the body: it is exported as its own
 # mesh, "<state>-<part>", fitted, grounded and centred together with its body, never on its own.
@@ -76,16 +77,21 @@ class Model:
     cells and along: the asset's size from the style sheet, e.g. 0.75 along "length" for the rabbit.
     category: its category in asset.json ("animal", "plant", "tree" or "scenery"), whose ceiling decimate() keeps under;
     by default the one in the asset.json beside the make.py being run.
+    surface: "faceted" (each face flat) or "smooth" (faces rounded into one another, but for an edge sharper than the
+    style sheet's crease); by default the one that asset.json names, so both tools' versions agree.
     resolution: the metaball's polygonisation step, in modelling units (finer than the facet size; it is decimated).
     """
 
-    def __init__(self, name, cells, along, category=None, resolution=0.018, threshold=0.6):
+    def __init__(self, name, cells, along, category=None, resolution=0.018, threshold=0.6, surface=None):
         category = category or lf_facets.script_category()
+        surface = surface or lf_facets.script_surface()
+        if surface not in ("faceted", "smooth"):
+            raise ValueError(f"Model '{name}': surface '{surface}' is neither faceted nor smooth")
         if category not in STYLE["ceilings"]:
             raise ValueError(f"Model '{name}': category '{category}' is not one of {', '.join(STYLE['ceilings'])}")
         if not _started:
             start()
-        self.name, self.cells, self.along, self.category = name, cells, along, category
+        self.name, self.cells, self.along, self.category, self.surface = name, cells, along, category, surface
         self.meta = bpy.data.metaballs.new(name)
         self.meta.resolution = resolution
         self.meta.render_resolution = resolution
@@ -198,7 +204,7 @@ class Model:
                 loop.color_srgb = (*rgb, 1.0)
 
     def finish(self, sway=None):
-        """Join the details on, set each vertex's _SWAY weight, triangulate, flatten, fit, ground and centre.
+        """Join the details on, set each vertex's _SWAY weight, triangulate, shade (flat or smooth), fit, ground and centre.
 
         sway(part, point) returns a vertex's sway weight, 0 (still) to 1 (sways most), point in modelling units.
         Animals move by their instance transforms; sway is for what bends: stems, grass, leaves, ears.
@@ -220,7 +226,9 @@ class Model:
             bm.to_mesh(obj.data)
             bm.free()
             for polygon in obj.data.polygons:
-                polygon.use_smooth = False
+                polygon.use_smooth = self.surface == "smooth"
+            if self.surface == "smooth":
+                obj.data.set_sharp_from_angle(angle=math.radians(STYLE["crease"]))
         ceiling = STYLE["ceilings"][self.category]
         triangles = sum(len(obj.data.polygons) for obj in meshes)
         if triangles > ceiling:
@@ -288,7 +296,7 @@ def export(path, states):
     """Write the GLB: one named mesh per growth state (states is {name: object}), one material, no textures.
 
     Each state's moving parts are written beside it as their own named meshes, "<state>-<part>" (asset.json's parts).
-    The settings are fixed so every asset is exported alike: Y up, flat normals, corner colours as COLOR_0, the
+    The settings are fixed so every asset is exported alike: Y up, each corner's normal, corner colours as COLOR_0, the
     _SWAY weights as a custom attribute, no UVs, no animation, no skins, and nothing but the states.
     """
     material = bpy.data.materials.new("little-forest")

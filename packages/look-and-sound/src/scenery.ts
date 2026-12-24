@@ -9,7 +9,7 @@ import { islandEdge } from "./island.ts";
 // A fresh game opens on a forest (ADR-0032 D1): groves stand on every side of the glade and run on past every edge of
 // her screen, so her patch reads as a section of a wider forest.
 // Each is one of the bought kit's pieces flattened to pictures by the art factory (ADR-0031), drawn on its card with
-// its own shape for the shadow (flattened.ts); the art factory's earlier rebuilds of them are no longer drawn here.
+// its own shape for the shadow (flattened.ts).
 // Round where she starts it is set out once, never by the meadow's seed, so a capture is repeatable and a start-over keeps
 // it. On the bigger map (ADR-0040 D5) the forest runs on past that, from its own seed, WOOD cells square at a time as she
 // comes near: thick with groves in one, open in the next. By where she starts, all of it stands outside the glade, where she plants and the animals graze; the tall
@@ -82,9 +82,9 @@ const ROCKS: { kind: "boulder" | "stone-heap"; at: [number, number] }[] = [
   { kind: "boulder", at: [5.9, 11.4] },
   { kind: "stone-heap", at: [1.5, 11.6] },
 ];
-// Each kind's size on the island against its flattened picture's (the style sheet's): Mick's pictures' boulders and
-// stone heaps stand bigger beside their pines than the style sheet's pebbles.
-const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
+// Each kind's size on the island against its flattened picture's (flatten.json's): Mick's pictures' boulders and
+// stone heaps stand bigger beside their pines than their pictures' pebbles.
+export const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, "stone-heap": 1.3, log: 1, fern: 1, bush: 1 };
 // Each kind's footprint (meadow.ts) at its size on the island and a scale of 1: the ground under it, where nothing else
 // is set out, planted or made, roughly half its picture's width at the ground. The animals go round all of it but the
 // ferns, which are soft. Pieces stand at up to MOST_SCALE.

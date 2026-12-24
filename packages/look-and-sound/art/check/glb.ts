@@ -85,6 +85,7 @@ export interface StateMesh {
   readonly name: string;
   readonly positions: Accessor[];
   readonly colours: (Accessor | undefined)[];
+  readonly normals: (Accessor | undefined)[];
   /** Each primitive's triangles as vertex indices, three per triangle. */
   readonly triangles: number[][];
 }
@@ -97,15 +98,17 @@ export function stateMeshes(glb: Glb): StateMesh[] {
       const mesh = glb.json.meshes![node.mesh!]!;
       const positions: Accessor[] = [];
       const colours: (Accessor | undefined)[] = [];
+      const normals: (Accessor | undefined)[] = [];
       const triangles: number[][] = [];
       for (const primitive of mesh.primitives) {
         const position = accessor(glb, primitive.attributes.POSITION!);
         positions.push(position);
         colours.push(primitive.attributes.COLOR_0 === undefined ? undefined : accessor(glb, primitive.attributes.COLOR_0));
+        normals.push(primitive.attributes.NORMAL === undefined ? undefined : accessor(glb, primitive.attributes.NORMAL));
         const indices = primitive.indices === undefined ? undefined : accessor(glb, primitive.indices);
         triangles.push(indices ? Array.from(indices.raw) : Array.from({ length: position.count }, (_, i) => i));
       }
-      return { name: node.name ?? "", positions, colours, triangles };
+      return { name: node.name ?? "", positions, colours, normals, triangles };
     });
 }
 

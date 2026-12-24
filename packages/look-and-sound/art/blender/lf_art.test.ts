@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { loadFactory, triangleCounts } from "../check/checks.ts";
+import { loadFactory, roundedFaces, triangleCounts } from "../check/checks.ts";
 import { parseGlb, stateMeshes } from "../check/glb.ts";
 
 const blenderDir = fileURLToPath(new URL(".", import.meta.url));
@@ -45,7 +45,7 @@ test("where the facet size and the ceiling disagree, the ceiling wins, less the 
 test("a Model's category defaults to the asset.json beside the make.py Blender runs, so no make.py names it", () => {
   const assets = fileURLToPath(new URL("../assets", import.meta.url));
   const category = (argv: string[]) => python(`lf_facets.script_category(${JSON.stringify(argv)})`);
-  for (const [id, expected] of [["round-tree", "tree"], ["bush", "scenery"], ["bee", "animal"]] as const) {
+  for (const [id, expected] of [["round-tree", "tree"], ["flower", "plant"], ["bee", "animal"]] as const) {
     assert.equal(category(["blender", "-b", "--python", path.join(assets, id, "make.py"), "--", "out.glb"]), expected);
   }
   assert.equal(category(["blender", "-b"]), null, "no script: no category");
@@ -79,6 +79,44 @@ test("Blender: a tree-sized shape decimates under the tree ceiling, details and 
   const triangles = triangleCounts(new Uint8Array(readFileSync(glb))).default!;
   assert.ok(triangles <= factory.style.ceilings.tree, `${triangles} triangles, over the tree ceiling of ${factory.style.ceilings.tree}`);
   assert.ok(triangles > factory.style.ceilings.tree / 2, `${triangles} triangles: the ceiling is a budget to use, not to undershoot`);
+});
+
+test("a Model's surface is the asset.json's beside its make.py, faceted unless it says smooth", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "lf-art-"));
+  const surface = () => python(`lf_facets.script_surface(${JSON.stringify(["blender", "--python", path.join(dir, "make.py")])})`);
+  assert.equal(surface(), "faceted", "no asset.json");
+  writeFileSync(path.join(dir, "asset.json"), JSON.stringify({ category: "animal" }));
+  assert.equal(surface(), "faceted");
+  writeFileSync(path.join(dir, "asset.json"), JSON.stringify({ category: "animal", surface: "smooth" }));
+  assert.equal(surface(), "smooth");
+});
+
+test("Blender: a smooth asset is exported with rounded faces, a faceted one with flat", { skip: !hasBlender && "no Blender on this machine" }, () => {
+  for (const surface of ["faceted", "smooth"]) {
+    const dir = mkdtempSync(path.join(tmpdir(), "lf-art-"));
+    const script = path.join(dir, "make.py");
+    const glb = path.join(dir, "ball.glb");
+    writeFileSync(path.join(dir, "asset.json"), JSON.stringify({ category: "scenery", surface }));
+    writeFileSync(
+      script,
+      [
+        "import sys",
+        `sys.path.insert(0, ${JSON.stringify(blenderDir)})`,
+        "import lf_art as lf",
+        'ball = lf.Model("ball", 0.5, "length")',
+        'ball.part("body", (0, 0, 0.3), (0.4, 0.3, 0.3), "earth")',
+        "ball.fuse()",
+        "ball.decimate()",
+        "ball.paint()",
+        'lf.export(lf.out_path("ball.glb"), {"default": ball.finish()})',
+      ].join("\n"),
+    );
+    const run = spawnSync(blender, ["-b", "--factory-startup", "--python", script, "--", glb], { encoding: "utf8" });
+    assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+    const [ball] = stateMeshes(parseGlb(new Uint8Array(readFileSync(glb))));
+    const share = roundedFaces(ball!) / triangleCounts(new Uint8Array(readFileSync(glb))).default!;
+    assert.ok(surface === "smooth" ? share > 0.9 : share === 0, `${surface}: ${share} of its faces rounded`);
+  }
 });
 
 test("Blender: a moving part's details are their own mesh, placed where they sit on the body", { skip: !hasBlender && "no Blender on this machine" }, () => {
