@@ -93,7 +93,7 @@ const MOST_SCALE = 1.15;
 
 // A piece's footprint, by its kind and size.
 export function footprint(piece: SceneryPiece): Footprint {
-  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern" };
+  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern", shelter: piece.kind === "pine" || piece.kind === "bush" };
 }
 
 // How many of each other low thing is scattered over the land round the glade, at the density of Mick's pictures.

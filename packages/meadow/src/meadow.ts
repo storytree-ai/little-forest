@@ -318,12 +318,13 @@ export const WILTING = 2;
 export type Harm = typeof HEALTHY | typeof DROWNING | typeof WILTING;
 
 // A thing's footprint: the disc round where it stands, in cells, that nothing else goes in. A solid one the animals go
-// round too; a soft one (a fern) they pass through.
+// round too; a soft one (a fern) they pass through. A bush or a tree gives shelter from the rain beside it.
 export interface Footprint {
   readonly x: number;
   readonly y: number;
   readonly radius: number;
   readonly solid?: boolean;
+  readonly shelter?: boolean;
 }
 
 export interface MeadowOptions {

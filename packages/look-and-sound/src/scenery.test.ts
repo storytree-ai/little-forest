@@ -74,6 +74,7 @@ test("no scenery piece stands inside another, and a tap on one plants on the fre
   });
   assert.deepEqual(problems, []);
   for (const piece of pieces) assert.equal(footprint(piece).solid, piece.kind !== "fern", `the animals go round a ${piece.kind}${piece.kind === "fern" ? ", not a fern" : ""}`);
+  for (const piece of pieces) assert.equal(footprint(piece).shelter, piece.kind === "pine" || piece.kind === "bush", `a rabbit shelters from rain by a bush or a tree (${piece.kind})`);
   const meadow = createMeadow({ seed: 3 });
   meadow.standStill(pieces.map(footprint));
   for (const piece of pieces) {
