@@ -1,7 +1,7 @@
 // A rabbit's trip into its burrow and out of it, frame by frame (increment_f6f65fa3f386; Mick, voice.note_6bff9137f4b4:
 // "the rabbit going into its burrow looks buggy"): builds the game, opens it at 1280x800 on a fixed seed with the meadow
 // held still, once at 1x and once at her tablet's 1.5 device pixel ratio, digs a burrow where a rabbit would, and
-// sets one sleepy rabbit down two cells off it, from each of two sides: before its mouth, and behind its bank. The game
+// sets one rabbit on its way home to rest down two cells off it, from each of two sides: before its mouth, and behind its bank. The game
 // itself takes the rabbit home, down, and up again. Each tick of the last of the way in, and of the way out, is shot
 // close and laid out in one strip, read left to right and down.
 //
@@ -17,7 +17,7 @@ import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { BURROW_REACH, SLEEPING } from "@little-forest/animals/rabbits";
+import { BURROW_REACH, RESTING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { BURROW_RADIUS, glade, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -73,7 +73,7 @@ await Promise.all(
     const step = () => game<Step>("g.advance(1); const r = g.rabbits, b = g.meadow.burrows[0]; return { under: r.under[0], state: r.state[0], drawn: g.drawn().rabbits, away: Math.hypot(r.x[0] - b.x, r.y[0] - b.y) };");
 
     const burrow = await game<{ x: number; y: number; h: number }>(
-      `const [m, radius, reach, low, high, off] = a;
+      `const [m, radius, reach, low, high, off, resting] = a;
       g.showBees(false);
       const { meadow, rabbits } = g;
       meadow.grass.fill(0.9);
@@ -84,9 +84,10 @@ await Promise.all(
       const dx = h(chosen.x - s, chosen.y) - h(chosen.x + s, chosen.y), dy = h(chosen.x, chosen.y - s) - h(chosen.x, chosen.y + s), long = Math.hypot(dx, dy) || 1;
       const rabbit = rabbits.crowdIn(chosen.x + (dx / long) * off, chosen.y + (dy / long) * off);
       rabbits.home[rabbit] = 0;
-      rabbits.awake[rabbit] = 500;
+      rabbits.state[rabbit] = resting;
+      [rabbits.spotX[rabbit], rabbits.spotY[rabbit]] = [chosen.x, chosen.y];
       return { ...chosen, h: h(chosen.x, chosen.y) };`,
-      [middle, BURROW_RADIUS, BURROW_REACH, min + 0.5, max - 1.5, off],
+      [middle, BURROW_RADIUS, BURROW_REACH, min + 0.5, max - 1.5, off, RESTING],
     );
     const at = screen(burrow.x, burrow.y, burrow.h + 0.1);
     const clip = { x: Math.round(at.x - SIDE / 2), y: Math.round(at.y - SIDE / 2), width: SIDE, height: SIDE };
@@ -110,7 +111,7 @@ await Promise.all(
       if (now.under >= 1) break;
       now = await step();
     }
-    report(now.under === 1 && now.state === SLEEPING, `it went home from ${side} and down (${into.length} frames)${name}`);
+    report(now.under === 1 && now.state === RESTING, `it went home from ${side} and down (${into.length} frames)${name}`);
     await settled();
     report((await game<number>("return g.drawn().rabbits")) === 0, `down it, not drawn${name}`);
     await strip("in", into);
@@ -123,7 +124,7 @@ await Promise.all(
       if (now.under === 0) up += 1;
       now = await step();
     }
-    report(now.under === 0 && now.state !== SLEEPING, `and it came up again (${upAt.length} frames)${name}`);
+    report(now.under === 0 && now.state !== RESTING, `and it came up again (${upAt.length} frames)${name}`);
     await strip("out", upAt);
     await page.close();
   }),

@@ -6,7 +6,7 @@
 // chooses green on the right-hand panel and taps once through Chrome's touch input, and the spirit greens there. One rabbit walks in from the forest's edge within
 // seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
-// fed and watered a while, digs a burrow and rests at home in it; and, sleepy, a rabbit goes down into its burrow, out
+// fed and watered a while, digs a burrow and rests at home in it; and, at night, a rabbit goes down into its burrow, out
 // of sight while it sleeps, and comes back up out of it (ADR-0039 D5). Then the forest dries, held dry tick by tick (its rain
 // pools would green it again otherwise): the rabbits go hungry and wander off by the nearest edge, and the
 // burrow stays. It shoots each moment, the rabbits shown and hidden on the same
@@ -210,11 +210,11 @@ async function watch(name: string, scale: number): Promise<void> {
   // Where a rabbit is seen: it stands on the land, which rises and falls, so at the land's height under it.
   const seenAt = async (at: Point, lift = 0): Promise<Point> => screen(at.x, at.y, (await game<number>("return g.meadow.heightAt(a.x, a.y)", { x: at.x, y: at.y })) + lift);
 
-  // How many CSS pixels within 22 of a point differ between two pictures: counted in the page, for a whole picture's
+  // How many CSS pixels within reach of a point differ between two pictures: counted in the page, for a whole picture's
   // pixels take a minute to bring out of it.
-  const differing = (shown: Buffer, hidden: Buffer, around: Point): Promise<number> =>
+  const differing = (shown: Buffer, hidden: Buffer, around: Point, near = 22): Promise<number> =>
     page.evaluate(
-      async ([one, other, x, y, k]) => {
+      async ([one, other, x, y, k, reach]) => {
         const read = async (data: string) => {
           const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
           const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
@@ -223,15 +223,15 @@ async function watch(name: string, scale: number): Promise<void> {
         };
         const [{ data: a, width, height }, { data: b }] = [await read(one), await read(other)];
         let differs = 0;
-        for (let row = Math.max(0, y - 22); row < Math.min(height / k, y + 22); row += 1) {
-          for (let column = Math.max(0, x - 22); column < Math.min(width / k, x + 22); column += 1) {
+        for (let row = Math.max(0, y - reach); row < Math.min(height / k, y + reach); row += 1) {
+          for (let column = Math.max(0, x - reach); column < Math.min(width / k, x + reach); column += 1) {
             const at = (Math.floor(row * k) * width + Math.floor(column * k)) * 4;
             if (Math.abs(a[at]! - b[at]!) + Math.abs(a[at + 1]! - b[at + 1]!) + Math.abs(a[at + 2]! - b[at + 2]!) > 60) differs += 1;
           }
         }
         return differs;
       },
-      [shown.toString("base64"), hidden.toString("base64"), Math.round(around.x), Math.round(around.y), scale] as const,
+      [shown.toString("base64"), hidden.toString("base64"), Math.round(around.x), Math.round(around.y), scale, near] as const,
     );
 
   // Shoots the held frame, and the same frame with the rabbits hidden: the rabbit it is about must be what differs where
@@ -253,7 +253,8 @@ async function watch(name: string, scale: number): Promise<void> {
       await settled();
       const hidden = await page.screenshot();
       await game("g.showRabbits(true)");
-      const differs = await differing(shown, hidden, await seenAt(about, 0.2));
+      // One going in at home is drawn at the burrow's mouth, a little off its middle.
+      const differs = await differing(shown, hidden, await seenAt(about, 0.2), what === "burrow" ? 44 : 22);
       if (gone) check(differs <= 5, `${what}: rabbit ${about.id} is down its burrow, out of sight (${differs} pixels differ there)`);
       else check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
     }
@@ -370,12 +371,12 @@ async function watch(name: string, scale: number): Promise<void> {
   check(resting !== undefined, "and a rabbit rests at home in it");
   if (resting !== undefined) await shoot("burrow", resting, await seenAt(resting));
 
-  // 8b. Sleepy, a rabbit goes down into its burrow, is out of sight while it sleeps, and comes back up out of it.
+  // 8b. At night a rabbit goes down into its burrow, is out of sight while it sleeps, and comes back up out of it.
   await advance(3600, "going-down");
   const goingDown = (await now()).rabbits.find((r) => r.id === down);
   check(goingDown !== undefined, "a rabbit goes down into its burrow");
   if (goingDown !== undefined) await shoot("going-down", goingDown, await seenAt(goingDown));
-  await advance(3600, "asleep");
+  await advance(6600, "asleep");
   const asleep = await now();
   const sleeper = asleep.rabbits.find((r) => r.state === SLEEPING && r.under === 1 && asleep.rabbits.every((o) => o === r || (o.state === SLEEPING && o.under === 1) || Math.hypot(o.x - r.x, o.y - r.y) > 1.5));
   check(sleeper !== undefined, "a rabbit sleeps down in its burrow");

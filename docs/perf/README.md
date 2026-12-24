@@ -16,6 +16,16 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With rabbits home by night (2026-12-25, the same box, loaded by other work)
+
+Measured for increment_05849d2561ec (ADR-0044 D1), one run each, this branch then main, at 4x with 50:300. What is new is
+each rabbit's look at the time of day each tick.
+
+| fps, p95 ms, work mean ms | load average | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 16 to 23 | 60.0, 16.8, 7.1 | 58.0, 16.8, 9.3 | 56.3, 33.3, 11.1 |
+| main | 23 to 27 | 58.8, 16.8, 10.8 | 54.6, 33.3, 12.8 | 53.1, 33.4, 14.0 |
+
 ## With a slow day and night (2026-12-25, the same box, loaded by other work)
 
 Measured for increment_04859be820b8 (ADR-0048 D1), this branch by day and at full night (`--at 565`: the moon and stars out),

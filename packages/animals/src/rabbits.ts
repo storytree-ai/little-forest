@@ -1,4 +1,5 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
+import { CYCLE_SECONDS, DAWN_SECONDS, DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
 import { lushness } from "@little-forest/meadow/health";
 import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Footprint, type Meadow, type Place, type PlantKind } from "@little-forest/meadow/meadow";
 import { OPEN_BELOW } from "@little-forest/meadow/water";
@@ -18,20 +19,21 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to
 // the nearest water (a rain pool, the only water there is, ADR-0043 D2) to drink at its edge; with none to drink at it shows
 // its thirst and wanders off too, and no more come till there is water. A rabbit well fed and watered for a while digs
-// a burrow in the glade, which stays its home: it goes back to rest there after a drink. Each rabbit sleeps on its own
-// rhythm (there is no day and night): awake a while it grows sleepy, goes home and down into its burrow, out of sight,
-// sleeps, and comes back up out of it (ADR-0039 D5; Mick, voice.note_b67976f611d0: "they don't really disappear into the
-// burrow ... It seems like they just sit on it"); one with no burrow yet naps where it is. When flood water rises toward
+// a burrow in the glade, which stays its home: it goes back to rest there after a drink. Rabbits are out by day (ADR-0044 D1, ADR-0048 D1): through the long dusk each goes home, unhurried, in its own time, and down into
+// its burrow, out of sight (Mick, voice.note_b67976f611d0: "they don't really disappear into the burrow ... It seems like
+// they just sit on it"), sleeps through the short night, and comes back up out of it at dawn or a little after; one with
+// no burrow yet sleeps where it is. While it sleeps it grows no hungrier or thirstier, so the night never costs her a
+// rabbit (ADR-0044 D5). When flood water rises toward
 // a rabbit, whatever it is doing, it hops away from it to dry and higher ground near by, or, with none left in reach,
 // out of the forest by the nearest edge, gently and unharmed (ADR-0039; Mick, voice.note_84d6f4bddff4: "a flooding
 // mechanic that floods the map and then the rabbits will run away"). Nothing shows how fed,
-// watered or sleepy a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
-// Two or more that have eaten, drunk, made their home and slept have babies, while the land round them can feed more
-// (ADR-0040 D8; Mick, voice.note_d23b835e52c7): one comes up out of its burrow from a sleep, and small ones after it,
+// or watered a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
+// Two or more that have eaten, drunk, made their home and rested in it have babies, while the land round them can feed more
+// (ADR-0040 D8; Mick, voice.note_d23b835e52c7): one comes up out of its burrow from a rest or a sleep, and small ones after it,
 // that grow. No mating is shown.
 // The moment she switches rain on, every rabbit near her stops what it is doing and bolts for its burrow, down out of the
 // wet, or, with none, for the nearest bush or tree, to sit tight there; in the sun they come out again, each in its own
-// time (ADR-0044 D1). While it rains none grows hungry, thirsty or sleepy, and sheltering is not the sleep babies follow,
+// time (ADR-0044 D1). While it rains none grows hungry or thirsty, and sheltering is not the rest babies follow,
 // so rain never costs her a rabbit nor breeds her one (D5). A flood still moves one first.
 // Wherever they hop they go round the solid things in the way (ways.ts), never through one.
 //
@@ -78,11 +80,12 @@ export const GRAZE_REACH = 3;
 export const NEAR_SIDE = 1;
 const FURTHER_COSTS = 0.05;
 // A rabbit munches a cell for up to MUNCH_SECONDS, eating EAT_RATE of its grass a second, and moves on sooner once it
-// has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in about a quarter minute, so one rabbit eats a few cells
+// has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in under twenty seconds (no faster, for it is
+// out eating all day), so one rabbit eats a few cells
 // of her green back to dirt a minute. MUNCH_SECONDS leaves it time to, even where wet green round the cell spreads back
 // into it as it eats, so a lone rabbit leaves dirt behind it, not part-green.
 export const MUNCH_SECONDS = 18;
-export const EAT_RATE = 0.06;
+export const EAT_RATE = 0.05;
 const EATEN_DOWN = 0.12;
 // A rabbit gets thirsty THIRSTY_AFTER seconds after it last drank (or came in), and hops to the nearest water to drink at its
 // edge for DRINK_SECONDS. Should the water draw back
@@ -105,21 +108,26 @@ export const BURROWS_MOST = 4;
 export const BURROW_REACH = 8;
 export const DIG_SECONDS = 4;
 export const REST_SECONDS = 5;
-// A rabbit grows sleepy SLEEPY_AFTER seconds after it last slept (each rabbit a little sooner or later, its own rhythm,
-// and each coming in part way through it), and between mouthfuls goes home to sleep for SLEEP_SECONDS. At home, resting
-// or asleep, it goes down into its burrow over DOWN_SECONDS, out of sight, and comes back up out of it as long at the end.
-export const SLEEPY_AFTER = 90;
-export const SLEEP_SECONDS = 20;
+// Between BED_FROM and BED_LAST of the way through the dusk, each at its own time, a rabbit sets off home to sleep between
+// mouthfuls, at HOME_SPEED; the last still has time to walk there before it is dark. It wakes from WAKE_FROM to WAKE_LAST
+// seconds after the night ends, so some are up at dawn and some only once it is day. At home, resting or asleep, it goes
+// down into its burrow over DOWN_SECONDS, out of sight, and comes back up out of it as long at the end.
+export const BED_FROM = 0.4;
+export const BED_LAST = 0.75;
+export const HOME_SPEED = 1;
+export const WAKE_FROM = 10;
+export const WAKE_LAST = 45;
 export const DOWN_SECONDS = 0.8;
-const RHYTHM_SPREAD = 0.2;
-// Babies: a grown rabbit that has drunk and slept wakes in its burrow, another such lives in the same glade, and up to
+// Babies: a grown rabbit that has drunk comes up from a rest or a sleep in its burrow, another such lives in the same
+// glade, and up to
 // LITTER babies are born there, if none were in that glade for BREED_AFTER seconds: each only if the glade's green would
-// still be BREED_GRASS for every rabbit with it, water to drink stands within BREED_WATER cells of the burrow, and fewer
+// still be BREED_GRASS for every rabbit with it (more than
+// keeps them happy, for all of them graze all day), water to drink stands within BREED_WATER cells of the burrow, and fewer
 // than RABBITS_MOST live near her. So they breed as far as the land carries, and stop when grass or water runs short,
 // well before any goes hungry. A baby is grown GROW_SECONDS later; one whose burrow is overfull then makes its own home.
 export const LITTER = 2;
 export const BREED_AFTER = 90;
-export const BREED_GRASS = HAPPY_GRASS;
+export const BREED_GRASS = 7;
 export const BREED_WATER = 12;
 export const GROW_SECONDS = 120;
 // The flood: every FLOOD_LOOK seconds a rabbit looks at the standing water within FLOOD_NEAR cells of it, and
@@ -140,12 +148,11 @@ export const LEAVE_SPEED = 0.9;
 export const HOP_SECONDS = 0.4;
 // The rain (ADR-0044 D1): the moment it starts a rabbit bolts at BOLT_SPEED for its burrow, or, with none it can get to,
 // for the nearest bush or tree, where rabbits sit SIT_APART from each other. It comes out again once the sun has held for
-// OUT_AFTER seconds and up to OUT_SPREAD more, each rabbit its own time, and stays up OUT_AWHILE at least before it sleeps.
+// OUT_AFTER seconds and up to OUT_SPREAD more, each rabbit its own time, or, by night, sleeps on till morning.
 export const BOLT_SPEED = 3;
 export const SIT_APART = 0.6;
 export const OUT_AFTER = 1;
 export const OUT_SPREAD = 4;
-export const OUT_AWHILE = 15;
 
 export const ARRIVING = 0;
 export const GRAZING = 1;
@@ -169,7 +176,7 @@ const SIDES = 12;
 const ARRIVED = 0;
 const MOVING = 1;
 const STUCK = 2;
-// Where a resting or sleeping rabbit is: on its way, there at its burrow, or napping in the open.
+// Where a resting or sleeping rabbit is: on its way, there at its burrow, or asleep in the open.
 const ON_ITS_WAY = 0;
 const IN_BURROW = 1;
 const IN_THE_OPEN = 2;
@@ -210,9 +217,8 @@ export interface Rabbits {
   readonly thirsty: Uint8Array;
   readonly digging: Uint8Array;
   readonly home: Int32Array;
-  // Its sleep need: seconds since it last slept; how far down into its burrow it is, 0 up on the ground to 1 out of
+  // How far down into its burrow it is, 0 up on the ground to 1 out of
   // sight in it, and how far it was a tick ago.
-  readonly awake: Float32Array;
   readonly under: Float32Array;
   readonly lastUnder: Float32Array;
   // Where it makes for, to munch, drink, dig or rest: a digging rabbit's burrow will be there.
@@ -222,7 +228,7 @@ export interface Rabbits {
   readonly grown: Float32Array;
   // 1 while it runs from a flood, or leaves the forest because of one.
   readonly flooded: Uint8Array;
-  // 1 while it sits tight out of the rain under a bush or tree, or, with none, in the open.
+  // 1 while it sits tight out of the rain under a bush or tree, or, with none, in the open; or sleeps in the open.
   readonly tucked: Uint8Array;
   // How many of them live, and stay, where the forest lives now, round her.
   readonly near: number;
@@ -267,20 +273,18 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const thirsty = new Uint8Array(most);
   const digging = new Uint8Array(most);
   const home = new Int32Array(most);
-  const awake = new Float32Array(most);
   const under = new Float32Array(most);
   const lastUnder = new Float32Array(most);
   const grown = new Float32Array(most);
   const flooded = new Uint8Array(most);
   const tucked = new Uint8Array(most);
-  // How long it can stay awake before it is sleepy, its own rhythm; where it rests or sleeps (ON_ITS_WAY, IN_BURROW or
-  // IN_THE_OPEN).
-  const sleepyAfter = new Float32Array(most);
+  // Where it rests or sleeps (ON_ITS_WAY, IN_BURROW or IN_THE_OPEN).
   const restingAt = new Uint8Array(most);
-  // How long it has been happy with its grass and watered, in seconds, and whether it has drunk, and slept, since it came.
+  // How long it has been happy with its grass and watered, in seconds, and whether it has drunk, and
+  // rested in its burrow, since it came.
   const content = new Float32Array(most);
   const drank = new Uint8Array(most);
-  const slept = new Uint8Array(most);
+  const rested = new Uint8Array(most);
   // A munching, sipping, digging or resting rabbit's time at it, or a hungry or thirsty rabbit's time left; where it
   // makes for: in its cell to munch, at the water's edge, its burrow or the edge of the forest.
   const timer = new Float32Array(most);
@@ -293,7 +297,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const wayFor = new Int32Array(most).fill(-1);
   const along = new Int32Array(most);
   const avoid = new Int32Array(most).fill(-1);
-  // Whether a sheltering rabbit is coming up out of its burrow again: once it is, it comes all the way.
+  // Whether a sheltering or sleeping rabbit is coming up out of its burrow again: once it is, it comes all the way.
   const comingUp = new Uint8Array(most);
   // And whether it makes for its burrow, not a bush or tree.
   const homing = new Uint8Array(most);
@@ -301,7 +305,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // The place each lives in; and, one leaving, the edge's move it set off by.
   const living: Place[] = Array.from({ length: most }, () => meadow.place);
   const wentBy = new Int32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, lastUnder, grown, flooded, tucked, sleepyAfter, restingAt, content, drank, slept, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy];
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -321,6 +325,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const lastDepth = Float32Array.from(meadow.depth);
   let floodLook = 0;
   let waterSeen = -1;
+  // Seconds since the last night ended.
+  let sinceNight = 0;
   // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
   meadow.walkedBy((px, py, radius) => {
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
@@ -470,8 +476,6 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     thirsty[rabbit] = 0;
     digging[rabbit] = 0;
     home[rabbit] = -1;
-    sleepyAfter[rabbit] = SLEEPY_AFTER * (1 - RHYTHM_SPREAD + 2 * RHYTHM_SPREAD * random());
-    awake[rabbit] = random() * 0.5 * sleepyAfter[rabbit]!;
     under[rabbit] = lastUnder[rabbit] = 0;
     grown[rabbit] = 1;
     flooded[rabbit] = 0;
@@ -479,7 +483,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     restingAt[rabbit] = ON_ITS_WAY;
     content[rabbit] = 0;
     drank[rabbit] = 0;
-    slept[rabbit] = 0;
+    rested[rabbit] = 0;
     wayFor[rabbit] = -1;
     avoid[rabbit] = -1;
     return rabbit;
@@ -584,26 +588,33 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     return true;
   }
 
-  // It goes home to rest, or (as) to sleep: down into its burrow. A sleepy rabbit with no home yet moves into a burrow
-  // with room, or else naps where it is.
+  // It goes home to rest, or (as) to sleep: down into its burrow. One with no home yet moves into a burrow with
+  // room, or else sleeps where it is.
   function goHome(rabbit: number, as: typeof RESTING | typeof SLEEPING = RESTING): void {
     if (home[rabbit]! < 0) home[rabbit] = roomyBurrow(rabbit);
     state[rabbit] = as;
     target[rabbit] = -1;
-    munching[rabbit] = 0;
+    munching[rabbit] = thirsty[rabbit] = 0;
     timer[rabbit] = 0;
-    restingAt[rabbit] = home[rabbit]! < 0 ? IN_THE_OPEN : ON_ITS_WAY;
+    restingAt[rabbit] = ON_ITS_WAY;
+    if (home[rabbit]! < 0) sleepInTheOpen(rabbit);
     const burrow = meadow.burrows[home[rabbit]!];
     [spotX[rabbit], spotY[rabbit]] = burrow === undefined ? [x[rabbit]!, y[rabbit]!] : [burrow.x, burrow.y];
+  }
+
+  function sleepInTheOpen(rabbit: number): void {
+    restingAt[rabbit] = IN_THE_OPEN;
+    tucked[rabbit] = 1;
+    hop[rabbit] = 0;
   }
 
   // Whether it could be a parent: grown, and with all of a rabbit's needs met.
   function parental(rabbit: number): boolean {
     const as = state[rabbit];
-    return grown[rabbit] === 1 && home[rabbit]! >= 0 && drank[rabbit] === 1 && slept[rabbit] === 1 && as !== HUNGRY && as !== THIRSTY && as !== LEAVING && as !== FLEEING;
+    return grown[rabbit] === 1 && home[rabbit]! >= 0 && drank[rabbit] === 1 && rested[rabbit] === 1 && as !== HUNGRY && as !== THIRSTY && as !== LEAVING && as !== FLEEING;
   }
 
-  // The rabbit has woken in its burrow: its babies are born there, if it has a mate in its glade and the land there can
+  // The rabbit comes up out of its burrow: its babies are born there, if it has a mate in its glade and the land there can
   // carry them. They come up after it one behind another.
   function breed(rabbit: number, green: number, staying: Staying): void {
     const at = living[rabbit]!;
@@ -619,7 +630,6 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       living[born] = at;
       home[born] = home[rabbit]!;
       grown[born] = 0;
-      awake[born] = 0;
       under[born] = lastUnder[born] = 1;
       restingAt[born] = IN_BURROW;
       timer[born] = REST_SECONDS - (1 + baby) * DOWN_SECONDS;
@@ -629,21 +639,35 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     }
   }
 
-  // It has slept, and wakes, in its burrow or out of it.
-  function wake(rabbit: number, green: number, staying: Staying): void {
-    awake[rabbit] = 0;
-    slept[rabbit] = 1;
-    if (restingAt[rabbit] === IN_BURROW) breed(rabbit, green, staying);
+  // It has rested or slept, in its burrow or out of it.
+  function rise(rabbit: number, green: number, staying: Staying): void {
+    if (restingAt[rabbit] !== IN_BURROW) return;
+    rested[rabbit] = 1;
+    breed(rabbit, green, staying);
   }
 
-  // Out in the sun again after the rain, up a while at least before it goes down to sleep.
-  function comeOut(rabbit: number): void {
-    graze(rabbit);
-    awake[rabbit] = Math.min(awake[rabbit]!, sleepyAfter[rabbit]! - OUT_AWHILE);
+  // Each rabbit's own place, 0 to 1, among the rest in what they do one after another: spread by the golden ratio, so no
+  // two that came one after the other do it together.
+  function turnOf(rabbit: number): number {
+    return (id[rabbit]! * 0.618034) % 1;
   }
 
-  function sleepy(rabbit: number): boolean {
-    return awake[rabbit]! >= sleepyAfter[rabbit]!;
+  // Whether it is the rabbit's time to be home, till the night ends; and whether, having slept, it is its time to be up.
+  function bedtime(rabbit: number): boolean {
+    return sinceNight >= DAWN_SECONDS + DAY_SECONDS + DUSK_SECONDS * (BED_FROM + turnOf(rabbit) * (BED_LAST - BED_FROM));
+  }
+
+  function morning(rabbit: number): boolean {
+    return sinceNight >= WAKE_FROM + turnOf(rabbit) * (WAKE_LAST - WAKE_FROM) && !bedtime(rabbit);
+  }
+
+  // What it is at that bedtime ends: grazing (between mouthfuls), wanting for grass or water, or a rest, asleep then where
+  // it rests unless it is on its way up.
+  function turnsIn(rabbit: number): boolean {
+    const as = state[rabbit];
+    if (as === GRAZING) return munching[rabbit] === 0;
+    if (as === RESTING) return restingAt[rabbit] !== IN_BURROW || REST_SECONDS - timer[rabbit]! > DOWN_SECONDS;
+    return as === HUNGRY || as === THIRSTY;
   }
 
   function graze(rabbit: number): void {
@@ -690,10 +714,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     hop[rabbit] = 0;
   }
 
-  // How long the sun must hold before it comes out: its own time, spread by the golden ratio, so no two that came one
-  // after the other come out together.
+  // How long the sun must hold before it comes out: its own time.
   function outAfter(rabbit: number): number {
-    return OUT_AFTER + ((id[rabbit]! * 0.618034) % 1) * OUT_SPREAD;
+    return OUT_AFTER + turnOf(rabbit) * OUT_SPREAD;
   }
 
   // Beside the nearest bush or tree, on the rabbit's side of it as near as may be, clear of the others sheltering;
@@ -817,6 +840,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     edge.centreOn(meadow.focus.x, meadow.focus.y);
     const { place } = meadow;
     const raining = meadow.weather === "rain";
+    sinceNight = (meadow.time.seconds + DAWN_SECONDS) % CYCLE_SECONDS;
     lush = lushness(meadow);
     // The rabbits staying, near her and by the place they live in; and each of those places' green.
     let staying = 0;
@@ -839,7 +863,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const inviting = !parched && (staying === 0 || watered) && meadow.greenedNear(NEAR_PLACES) >= (RABBIT_GREENINGS[staying] ?? Infinity) && (greenIn.get(place) ?? gladeGreen(meadow)) >= (RABBIT_GRASS[staying] ?? Infinity);
     const fed = inviting && count < most ? (fedTicks.get(place) ?? 0) + 1 : 0;
     fedTicks.set(place, fed);
-    if (fed >= (staying === 0 ? ARRIVE_AFTER : staying === 1 ? SECOND_AFTER : LATER_AFTER * staying) * TICK_HZ) {
+    // None sets out for the glade once the last here is going home to bed: it comes in the morning.
+    const late = sinceNight >= DAWN_SECONDS + DAY_SECONDS + DUSK_SECONDS * BED_LAST;
+    if (!late && fed >= (staying === 0 ? ARRIVE_AFTER : staying === 1 ? SECOND_AFTER : LATER_AFTER * staying) * TICK_HZ) {
       fedTicks.set(place, 0);
       arrive();
     }
@@ -884,13 +910,16 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
         if (grown[rabbit] === 1 && state[rabbit] === GRAZING && homedIn(home[rabbit]!) > BURROW_HOLDS) home[rabbit] = -1;
       }
       const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING || state[rabbit] === SLEEPING;
-      // While it rains, or it has yet to come out after, its needs hold as they were.
-      const held = raining || state[rabbit] === SHELTERING;
-      if (state[rabbit] !== SLEEPING && !held) awake[rabbit] = awake[rabbit]! + TICK_SECONDS;
+      // While it rains, or it has yet to come out after, or it sleeps, its needs hold as they were.
+      const held = raining || state[rabbit] === SHELTERING || state[rabbit] === SLEEPING;
       if (settled && !held) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
       if (!held) content[rabbit] = settled && green >= HAPPY_GRASS * shared && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       if (looking && state[rabbit] !== LEAVING && state[rabbit] !== FLEEING && floodNear(rabbit)) flee(rabbit);
       if (raining && bolts(rabbit)) shelter(rabbit);
+      else if (bedtime(rabbit) && turnsIn(rabbit)) {
+        if (state[rabbit] === RESTING) state[rabbit] = SLEEPING;
+        else goHome(rabbit, SLEEPING);
+      }
       switch (state[rabbit]) {
         case ARRIVING:
           if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED) !== MOVING) graze(rabbit);
@@ -902,10 +931,6 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
             break;
           }
           if (munching[rabbit] === 0 && home[rabbit]! < 0 && content[rabbit]! >= HAPPY_AFTER && makeHome(rabbit)) break;
-          if (munching[rabbit] === 0 && sleepy(rabbit)) {
-            goHome(rabbit, SLEEPING);
-            break;
-          }
           if (target[rabbit]! < 0) {
             // Nothing in reach left to eat, it eaten down round it: it looks over the whole glade for green.
             const best = bestGrass(rabbit, (cell) => meadow.grass[cell]!);
@@ -962,8 +987,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           thirst[rabbit] = 0;
           drank[rabbit] = 1;
           drinking[rabbit] = 0;
-          if (sleepy(rabbit)) goHome(rabbit, SLEEPING);
-          else if (home[rabbit]! >= 0) goHome(rabbit);
+          // Home to rest, or, with no home yet, into a burrow with room.
+          if (home[rabbit]! < 0) home[rabbit] = roomyBurrow(rabbit);
+          if (home[rabbit]! >= 0) goHome(rabbit);
           else graze(rabbit);
           break;
         }
@@ -1003,44 +1029,68 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           goHome(rabbit);
           break;
         }
-        case RESTING:
-        case SLEEPING: {
+        case RESTING: {
           if (restingAt[rabbit] === ON_ITS_WAY) {
             const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOP_SPEED);
-            // No way home: a sleepy rabbit naps where it is, a resting one grazes on.
-            if (went === STUCK && state[rabbit] === RESTING) graze(rabbit);
-            if (went === STUCK) restingAt[rabbit] = IN_THE_OPEN;
-            if (went === MOVING || state[rabbit] === GRAZING) break;
-            if (went === ARRIVED) restingAt[rabbit] = IN_BURROW;
+            // No way home: it grazes on.
+            if (went === STUCK) graze(rabbit);
+            if (went !== ARRIVED) break;
+            restingAt[rabbit] = IN_BURROW;
           }
           hop[rabbit] = 0;
           timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
-          const length = state[rabbit] === SLEEPING ? SLEEP_SECONDS : REST_SECONDS;
-          // Waking to rain, it stays down out of it.
-          if (raining && state[rabbit] === SLEEPING && under[rabbit] === 1 && timer[rabbit]! + 1e-6 >= length - DOWN_SECONDS) {
-            wake(rabbit, green, tally);
-            shelter(rabbit);
+          // Down into its burrow, out of sight, and back up out of it at the end.
+          under[rabbit] = Math.max(0, Math.min(1, Math.min(timer[rabbit]!, REST_SECONDS - timer[rabbit]!) / DOWN_SECONDS));
+          if (timer[rabbit]! + 1e-6 < REST_SECONDS) break;
+          rise(rabbit, green, tally);
+          graze(rabbit);
+          break;
+        }
+        case SLEEPING: {
+          const up = morning(rabbit);
+          if (restingAt[rabbit] === ON_ITS_WAY) {
+            const went = up ? STUCK : go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HOME_SPEED);
+            // No way home: it sleeps where it is.
+            if (went === STUCK) sleepInTheOpen(rabbit);
+            if (went === MOVING) break;
+            if (went === ARRIVED) restingAt[rabbit] = IN_BURROW;
+          }
+          hop[rabbit] = 0;
+          if (restingAt[rabbit] === IN_THE_OPEN) {
+            if (up) graze(rabbit);
             break;
           }
-          // Down into its burrow, out of sight, and back up out of it at the end.
-          if (restingAt[rabbit] === IN_BURROW) under[rabbit] = Math.max(0, Math.min(1, Math.min(timer[rabbit]!, length - timer[rabbit]!) / DOWN_SECONDS));
-          if (timer[rabbit]! + 1e-6 < length) break;
-          if (state[rabbit] === SLEEPING) wake(rabbit, green, tally);
-          graze(rabbit);
+          // All the way down into its burrow, and, its morning come, all the way up again; waking to rain, it stays down out
+          // of it.
+          if (comingUp[rabbit] === 1) {
+            under[rabbit] = Math.max(0, under[rabbit]! - TICK_SECONDS / DOWN_SECONDS);
+            if (under[rabbit]! > 0) break;
+            rise(rabbit, green, tally);
+            graze(rabbit);
+          } else if (under[rabbit]! < 1) under[rabbit] = Math.min(1, under[rabbit]! + TICK_SECONDS / DOWN_SECONDS);
+          else if (up && raining) {
+            rise(rabbit, green, tally);
+            shelter(rabbit);
+          } else if (up) comingUp[rabbit] = 1;
           break;
         }
         case SHELTERING: {
           // The sun must hold a while before it comes out, so a switch turned back and forth keeps it in.
           timer[rabbit] = raining ? outAfter(rabbit) : timer[rabbit]! - TICK_SECONDS;
           const sunny = timer[rabbit]! <= 0;
+          // The sun come out by night, one down its burrow sleeps on there.
+          if (sunny && under[rabbit] === 1 && comingUp[rabbit] === 0 && bedtime(rabbit)) {
+            state[rabbit] = SLEEPING;
+            break;
+          }
           if (comingUp[rabbit] === 1) {
             under[rabbit] = Math.max(0, under[rabbit]! - TICK_SECONDS / DOWN_SECONDS);
-            if (under[rabbit] === 0) comeOut(rabbit);
+            if (under[rabbit] === 0) graze(rabbit);
             break;
           }
           if (restingAt[rabbit] === ON_ITS_WAY) {
             if (sunny) {
-              comeOut(rabbit);
+              graze(rabbit);
               break;
             }
             const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, BOLT_SPEED);
@@ -1053,7 +1103,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           hop[rabbit] = 0;
           if (restingAt[rabbit] === IN_BURROW && under[rabbit]! < 1) under[rabbit] = Math.min(1, under[rabbit]! + TICK_SECONDS / DOWN_SECONDS);
           else if (sunny && restingAt[rabbit] === IN_BURROW) comingUp[rabbit] = 1;
-          else if (sunny) comeOut(rabbit);
+          else if (sunny) graze(rabbit);
           break;
         }
         case HUNGRY: {
@@ -1122,7 +1172,6 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     thirsty,
     digging,
     home,
-    awake,
     under,
     lastUnder,
     spotX,

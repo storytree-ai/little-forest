@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
+import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS } from "@little-forest/meadow/day";
 import { createMeadow, FLOWER, FOREST_SIZE, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
@@ -34,9 +35,7 @@ import {
   RABBITS_MOST,
   RESTING,
   SECOND_AFTER,
-  SLEEP_SECONDS,
   SLEEPING,
-  SLEEPY_AFTER,
   THIRSTY,
   THIRSTY_AFTER,
   THIRSTY_SECONDS,
@@ -117,9 +116,9 @@ function watchArrivals(rabbits: Rabbits, came: Map<number, number>): (tick: numb
   };
 }
 
-// Keeps them from their sleep, so that none has babies (breeding.test.ts, ADR-0040 D8): every rabbit there walked in.
+// Keeps them from growing up, so that none has babies (breeding.test.ts, ADR-0040 D8): every rabbit there walked in.
 function unbred(rabbits: Rabbits): void {
-  rabbits.awake.fill(0);
+  rabbits.grown.fill(0.99);
 }
 
 test("3.1 lushness is the mean grass over the glade", () => {
@@ -750,9 +749,7 @@ test("the burrow: in a forest left to the rabbits' own grazing beside her water 
   assert.ok(meadow.burrows.length > 0, "a burrow is dug");
 });
 
-test("sleep: each rabbit grows sleepy awake, goes down into its burrow out of sight, sleeps, and comes back up", () => {
-  assert.ok(SLEEPY_AFTER >= 45 && SLEEPY_AFTER <= 180, `a rhythm she sees in a play session (${SLEEPY_AFTER} s awake)`);
-  assert.ok(SLEEP_SECONDS >= 10 && SLEEP_SECONDS <= 60, `and a sleep she waits out (${SLEEP_SECONDS} s)`);
+test("sleep: at night a rabbit goes down into its burrow out of sight, sleeps, and comes back up", () => {
   assert.ok(DOWN_SECONDS > 0 && DOWN_SECONDS <= 1.5, "going down and coming up are quick, but seen");
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 13 });
@@ -779,7 +776,7 @@ test("sleep: each rabbit grows sleepy awake, goes down into its burrow out of si
         else if ((hidden.get(id) ?? 0) > 0) {
           // A sleep the water hole's shower cut short, its water rising near the burrow, is no sleep: it ran from it.
           if (rabbits.flooded[rabbit] === 0) {
-            assert.ok(hidden.get(id)! * TICK_SECONDS >= SLEEP_SECONDS - 2 * DOWN_SECONDS - 0.1, `it slept a good while out of sight (${hidden.get(id)! * TICK_SECONDS} s)`);
+            assert.ok(hidden.get(id)! * TICK_SECONDS >= NIGHT_SECONDS, `it slept a good while out of sight (${hidden.get(id)! * TICK_SECONDS} s)`);
             sleeps.set(id, (sleeps.get(id) ?? 0) + 1);
           }
           hidden.set(id, 0);
@@ -797,35 +794,7 @@ test("sleep: each rabbit grows sleepy awake, goes down into its burrow out of si
     0.9,
   );
   assert.ok(sleeps.size >= 1, "rabbits slept down in their burrows");
-  assert.ok([...sleeps.values()].some((n) => n >= 2), `and slept again: a rhythm (${[...sleeps.values()]})`);
   assert.ok(cameUp > 0, "and came back up to graze");
-});
-
-test("sleep: the need grows while it is awake and is met by sleep, each rabbit on its own rhythm", () => {
-  const meadow = lushMeadow();
-  const rabbits = createRabbits(meadow, { seed: 13 });
-  const one = rabbits.crowdIn(24, 24);
-  const two = rabbits.crowdIn(26, 26);
-  // Without a burrow yet, a sleepy rabbit naps where it is, in sight.
-  rabbits.thirst[one] = rabbits.thirst[two] = 0;
-  let napped = false;
-  let firstNap = -1;
-  let awakeAtNap = 0;
-  const startOne = rabbits.awake[one]!;
-  const startTwo = rabbits.awake[two]!;
-  assert.notEqual(startOne, startTwo, "each starts at its own point in its rhythm");
-  run(meadow, rabbits, 3 * MINUTE, (tick) => {
-    if (rabbits.state[one] === SLEEPING) {
-      if (!napped) [firstNap, awakeAtNap] = [tick, rabbits.awake[one]!];
-      napped = true;
-      assert.equal(rabbits.under[one], 0, "napping in the open, in sight");
-    }
-    rabbits.thirst[one] = rabbits.thirst[two] = 0;
-  }, 0.9);
-  assert.ok(napped, "the sleepy rabbit slept");
-  assert.ok(awakeAtNap >= SLEEPY_AFTER * 0.7, `only once it had been awake a while (${awakeAtNap.toFixed(1)} s)`);
-  assert.ok(firstNap >= 0);
-  assert.ok(rabbits.awake[one]! < SLEEPY_AFTER, "sleep met the need");
 });
 
 // Water rising round a rabbit: each second a pour of rain at (x, y) beside it, as her rain kept up floods the low ground.
@@ -853,7 +822,7 @@ test("the flood: water rising beside a rabbit sends it hopping away from it, gen
     flood(tick);
     assert.equal(rabbits.count, 1, "it stays in the forest: there is dry ground to run to");
     assert.equal(rabbits.id[0], id);
-    rabbits.thirst[0] = rabbits.awake[0] = 0;
+    rabbits.thirst[0] = 0;
     const [x, y] = [rabbits.x[0]!, rabbits.y[0]!];
     if (rabbits.state[0] === FLEEING) {
       fled += 1;
@@ -876,12 +845,11 @@ test("the flood: water rising beside a rabbit sends it hopping away from it, gen
 
 test("the flood: a rabbit asleep in its burrow comes up and runs from water rising round it", () => {
   const meadow = lushMeadow(7, { hole: false });
+  while (meadow.ticks < (DAY_SECONDS + DUSK_SECONDS) * SECOND) meadow.tick();
   const rabbits = createRabbits(meadow, { seed: 15 });
   assert.ok(meadow.dig(24.5, 24.5), "a burrow");
   const rabbit = rabbits.crowdIn(24.5, 24.5);
   rabbits.home[rabbit] = 0;
-  rabbits.awake[rabbit] = SLEEPY_AFTER * 2;
-  rabbits.thirst[rabbit] = 0;
   run(meadow, rabbits, 3 * SECOND, () => {}, 0.9);
   assert.equal(rabbits.state[0], SLEEPING, "asleep");
   assert.equal(rabbits.under[0], 1, "down in its burrow");
@@ -910,7 +878,7 @@ test("the flood: with no dry ground left in reach, a rabbit runs off by the edge
     // Rain kept up floods all the land.
     for (let cell = 0; cell < meadow.depth.length; cell += 1) meadow.depth[cell] = meadow.depth[cell]! + 0.05 * TICK_SECONDS;
     if (rabbits.count > 0) {
-      rabbits.thirst[0] = rabbits.awake[0] = 0;
+      rabbits.thirst[0] = 0;
       if (trail.at(-1) !== rabbits.state[0]) trail.push(rabbits.state[0]!);
       if (rabbits.state[0] === LEAVING && setOff === undefined) {
         setOff = [rabbits.x[0]!, rabbits.y[0]!];
@@ -937,7 +905,7 @@ test("the flood: still water is no flood: a rabbit grazes beside a settled pool 
   assert.ok(meadow.pools.length > 0, "a pool");
   rabbits.crowdIn(24.3, 24.5);
   run(meadow, rabbits, 30 * SECOND, () => {
-    rabbits.thirst[0] = rabbits.awake[0] = 0;
+    rabbits.thirst[0] = 0;
     assert.notEqual(rabbits.state[0], FLEEING, "the still pool scares no one");
   }, 0.9);
 });

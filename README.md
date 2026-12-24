@@ -89,12 +89,14 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
   once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
   an empty bowl in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
-  eat grass, never her flowers, and never die. Two or more that have eaten, drunk, made a burrow and slept have babies,
+  eat grass, never her flowers, and never die. Two or more that have eaten, drunk, made a burrow and rested in it have babies,
   up to two at a time and a minute and a half apart at the least, while the glade holds grass enough for one more and
   water is near; they come up out of the burrow small and are grown in two minutes. So a well-kept glade carries eight
   rabbits or more, and one left to them thins again.
   When she switches rain on, every rabbit near her bolts for its burrow, or, with none, for the nearest bush or tree, and
   stays there while it rains, growing no hungrier or thirstier; in the sun they come out again, each in its own time.
+  They are out by day: through the dusk each walks home in its own time and sleeps in its burrow through the short night (one
+  with none sleeps in the open), growing no hungrier or thirstier, and they come up again at dawn and a little after.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -159,12 +161,15 @@ where the animal arrays put it.
 `node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
 shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.
 
-`node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a sleepy rabbit home from before its burrow
+`node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a rabbit home to rest from before its burrow
 and from behind it, at 1280x800 and at her tablet's size, and lays out every tick of it going in at the mouth, and coming
 out, as strips to be looked at.
 
 `node packages/tablet/seen-rain-bolt.ts docs/seen/rain-bolt` sets out five rabbits at both sizes, taps the switch to rain
 and lays out their bolt, tick by tick, as strips, then taps back to the sun and lays out their coming out.
+
+`node packages/tablet/seen-rabbit-night.ts docs/seen/rabbit-night` sets out seven rabbits at noon at both sizes, moves the
+meadow on through dusk, night and dawn, and checks that they are out by day, home by dark and up again, with none lost.
 
 `node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
 minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it

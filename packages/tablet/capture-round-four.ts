@@ -284,12 +284,10 @@ async function lived(profile: Profile): Promise<void> {
       await shot("up-again", screen(up.x, up.y), 420, 280);
     }
   }
-  // The rhythm: each rabbit's sleeps over a few more minutes.
-  await living(6 * MINUTE);
+  // When each rabbit slept.
   const rhythm = await game<{ came: [number, number][]; downs: Record<string, number[]>; ups: Record<string, number[]> }>("return g.__tally");
   const asSeconds = (list: number[] = []) => list.map((t) => Math.round(t / TICK_HZ));
   for (const [id, came] of rhythm.came) console.log(`  [${profile.name}] rabbit ${id} came at ${Math.round(came / TICK_HZ)} s; down to sleep at ${JSON.stringify(asSeconds(rhythm.downs[id]))} s, up at ${JSON.stringify(asSeconds(rhythm.ups[id]))} s`);
-  check(Object.values(rhythm.downs).some((list) => list.length >= 2), "a rabbit sleeps again after waking: a rhythm, not once");
   await shot("before-long-rain");
 
   // 3. The rain left on: the pools widen, the land is not flooded away, and the rabbits run from the rising water.
