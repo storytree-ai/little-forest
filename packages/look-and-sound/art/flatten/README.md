@@ -23,7 +23,7 @@ layers go to a scratch folder under the system's temp folder, which is removed a
   screen, so they hold up at a closer camera (ADR-0030 D4) and on a tablet's denser screen.
 - **The pieces**: four pines (Pine_Leaves_01 to 04 on Pine_Trunk_01 to 04), five boulders (Rock_01, 02, 03, 08, 09),
   four stone heaps (Rock_04 to 07), two logs, three ferns and three leafy bushes. Each kind is scaled to its size in
-  `kinds` (the style sheet's, except the fern, measured across, since the kit's fern spreads low), with one scale per
+  `kinds` (the fern measured across, since the kit's fern spreads low), with one scale per
   kind so its pieces keep the kit's own variety.
 
 ## What it writes, in `../flattened/`

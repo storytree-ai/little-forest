@@ -16,19 +16,20 @@ outside tool, nothing of it ships) and headless Chrome.
   arc: a shared change is its own increment.
 - **No paid or generative tools, and no bought kits' files.** Shapes come from named parts in code. Nothing that costs
   money and no image or 3D generators. A bought kit's files (its .blend, .fbx, models, textures, or a render or tracing
-  of them) are never opened, converted, used or committed (ADR-0027), save by the kit-flattening step below. A rebuild in a kit's look (the six rebuilt in the
-  look of storytree 0.2's pine kit: ADR-0029, `docs/art-factory/reuse-0.2/`) may look at the kit's contact sheet in
-  storytree's library for silhouette and proportion (`storytree media get research_9f587d24a9db
-  pine-kit-contact-sheet.png --out <a folder outside the repository>`), and builds its shape from named parts like any
-  other asset. The checks still refuse a texture, a UV or an image in any GLB.
+  of them) are never opened, converted, used or committed (ADR-0027), save by the kit-flattening step below. The
+  checks refuse a texture, a UV or an image in any GLB.
+- **A remake is free to reimagine** (ADR-0040 D10): the old asset's shape, parts, colours and way of moving bind nothing,
+  and its scripts are yours to rewrite. Keep the style sheet, the kind, the states the game asks for and the table's size.
 - **Keep the child's name out of everything**, file names and colours included.
 
 ## The steps
 
 1. **Read** your increment's brief, `style-sheet.md`, and the line-up in `reference/`: `lineup.png` (every accepted
-   asset so far in each of its states, each its drawn version, at true relative scale), `lineup-close.png` (its animals
-   and plants, nearer) and `scene.png` (them mixed in the game at the research pass's counts). The rabbit (`assets/rabbit/`) is the worked example and
-   the line-up's reference: read its `make.py` and `make.sculta`.
+   asset in each of its states, each its drawn version, with a painted piece of each kind of the game's scenery, all as
+   big as the game draws them), `lineup-close.png` (its animals and plants, nearer, by the low scenery) and `scene.png`
+   (them mixed in a fresh forest at the research pass's counts). The style is **her character's and the painted
+   scenery's**: an asset there that is still faceted or neon is one waiting for its remake, not one to match. The rabbit
+   (`assets/rabbit/`) is the worked example of the two scripts: read its `make.py` and `make.sculta`.
 2. **Make it in Blender**, `assets/<id>/make.py`, on the shared library `blender/lf_art.py`, from named parts. Never
    place vertices by hand.
    - `lf.Model(<id>, **lf.STYLE["sizes"][<kind>])` (its category, for its ceiling, is read from the `asset.json`
@@ -37,12 +38,18 @@ outside tool, nothing of it ships) and headless Chrome.
      of `finish(...)`.
    - `decimate()` keeps the skin under the category's ceiling, leaving room for a face's details (two eyes, their
      shines, a nose); `finish()` refuses a state over the ceiling. More details than that: `decimate(room=...)`.
+   - `"surface": "smooth"` in the `asset.json`, with `"light": "smooth"`, makes both libraries round the faces into one
+     another (style sheet). Leave `fur(...)` out of a smooth asset: its noise is for flat faces and roughens the outline.
+     `paint()` colours whole faces, so on a smooth skin the line between two colours zigzags: where that line shows, make
+     the second colour its own `detail(...)`, or keep the join out of sight.
    - Growth states: one `Model` per state, exported together: `lf.export(path, {"seedling": a.finish(), ...})`.
 3. **Make it in Sculta**, `assets/<id>/make.sculta`, on the shared library (`sculta/lf_art.sculta`, and
    `sculta/lf_art.ts`, whose header says what it adds), from the same parts, sizes and colours. Never place vertices
    by hand.
    - Each named part (`fur = ...`) is joined from `blob(...)`s (`union([...])`, `remesh(voxel_size=...)`), then
      `facets()` for a soft shape or `decimate(faces=...)` for a small detail, `flat()`, and `paint("<palette name>")`.
+     `flat()` stays in a smooth asset too: the library sets every corner's facing itself, rounding each named part on its
+     own.
    - What bends: a `#| sway <parts> <axis> <from> <to>` line. Growth states: `group("<state>")` on each part.
    - Sculta has no metaballs: each colour is its own shape, overlapping the next. The library fits, grounds and
      centres it and writes the GLB, as Blender's does.
@@ -53,14 +60,15 @@ outside tool, nothing of it ships) and headless Chrome.
      with its state, never on its own. The checks hold a state with its parts (one ceiling, one size, one ground) and
      fail a mesh that is neither. The bee (`assets/bee/`) is the worked example.
 4. **In both**: colours by palette name only, sizes from the style sheet's table only. Write
-   `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `drawn`, `versions`,
-   `licence`, `maker` naming your increment, `status`), then `pnpm art make <id>`, which makes both versions,
+   `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `surface`, `light`, `drawn`,
+   `versions`, `licence`, `maker` naming your increment, `status`), then `pnpm art make <id>`, which makes both versions,
    writes `<id>-blender.glb` and `<id>-sculta.glb`, and fills in each one's hash and triangle counts. Never edit
    those by hand. `pnpm art make <id> sculta` (or `blender`) remakes one.
 5. **Check**: `pnpm art check <id>`, on both versions: budget, palette, grounded, middle, size, facing, friendly eyes,
-   one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
+   surface (rounded or flat, as `asset.json` names), one material, no textures, states, hash, triangles and the notes. **The checks are the gate**: nothing lands red,
    and `pnpm test` runs them all.
-6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`: each version close up, at game scale, as a
+6. **Look**: `pnpm art render <id>` writes `assets/<id>/renders/`, on the game's own painted ground, in its light and
+   shadows: each version close up, at game scale, as a
    silhouette, in a herd drawn through the game's seam (a plant at meadow density, one in every cell as the meadow
    plants its grass; an animal scattered), and at five moments of a hop with its sway at full swing (a plant: its
    sway at full swing one way, at rest and the other way); both versions side by side, close up and at game scale;
@@ -81,8 +89,8 @@ outside tool, nothing of it ships) and headless Chrome.
    - Compare each pass with the last and with the line-up. **Keep a change only if it reads better**; otherwise put
      it back.
    - **At most 3 look passes per tool.** Then stop, even if you would like one more.
-   - Ask: does it read at game scale? Is the silhouette clear? Does it sit with the line-up (size, facets, colours,
-     eyes)? Is it friendly?
+   - Ask: does it read at game scale? Is the silhouette clear? Does it sit with her character and the painted
+     scenery (size, outline, quiet colours, eyes)? Is it friendly?
 7. **Choose and note.** Set `"drawn"` to the version the game draws: your call, by the style sheet and the line-up,
    until the consistency pass. Then write each version's `note`, a sentence or three each: `well` (what the tool did
    well on this asset), `badly` (what it did badly), and `animates` (how well it moves: the hop, squash and

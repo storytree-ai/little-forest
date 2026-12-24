@@ -1,9 +1,9 @@
 // The stage renderer: draws an asset through the game's own seam (src/art-kinds.ts) on the game's real meadow stage,
-// under its fixed camera, toon bands and lights. pnpm art render|lineup screenshot it; any Vite server rooted at
+// its painted ground lush, under its fixed camera, lights and shadows. pnpm art render|lineup screenshot it; any Vite server rooted at
 // packages/look-and-sound shows it live at /art/render/index.html?view=<view>&id=<id>&tool=<blender|sculta>.
 //
 //   view=close        one, close up (2.2 cells across the screen)
-//   view=game         a few, at game scale (the game's 14 cells across)
+//   view=game         a few, at game scale (the game's 22 cells across)
 //   view=silhouette   one, close up, flat black on white: does the shape read without its colours?
 //   view=herd         many as one InstancedMesh at game scale, animals hopping by their instance transforms: a plant
 //                     at meadow density (a tuft per cell, as the meadow plants them, 400), an animal scattered (40);
@@ -17,11 +17,13 @@
 //   view=states-game  the same rows at game scale
 //   view=growth       every growth state of one version in a row at true relative scale, then the rabbit (its drawn
 //                     version) for scale, on the meadow
-//   view=lineup       every accepted asset (and this one) in each of its states at true relative scale, on the meadow:
-//                     animals and plants in front, trees and scenery behind
-//   view=lineup-close the animals and plants of the line-up alone, nearer
-//   view=scene        an in-game scene at game scale: trees, and the research pass's counts of animals and plants
-//                     (shots.ts's SCENE_COUNTS), all in their drawn versions
+//   view=lineup       every accepted asset (and this one) in each of its states, and a painted piece of each kind of the
+//                     game's scenery, each as big as the game draws it: animals and plants in front, trees and scenery
+//                     behind
+//   view=lineup-close the animals and plants of the line-up, nearer, the low scenery beside them
+//   view=scene        an in-game scene at game scale: a fresh forest's scenery and emblem tree, and in its glade trees
+//                     and the research pass's counts of animals and plants (shots.ts's SCENE_COUNTS), all in their
+//                     drawn versions, as big as the game draws them
 //   view=frame        modular scenery (an asset.json with a layout): a meadow framed by its pieces, the opening at the
 //                     back, two rabbits by it, at game scale, the way the eye meets the edge
 //   view=run          modular scenery: one straight run, run, run, opening, run, run, closer, to look for seams
@@ -30,12 +32,18 @@
 // &tool picks the version (each asset's drawn one if none is named; the line-up always shows drawn versions).
 // &state=<state> draws that state in the one-state views (the size state if none is named).
 // &t=<seconds> freezes the clock for a screenshot; without it the herd moves.
-import { Box3, BufferAttribute, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, WebGLRenderer } from "three";
+import { glade, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { Box3, BufferAttribute, Color, Euler, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PCFShadowMap, Quaternion, Vector3, WebGLRenderer } from "three";
 
 import { allArtKinds, type ArtKinds, type ArtRecord, type ArtTool } from "../../src/art-kinds.ts";
-import { buildForestSpirit } from "../../src/forest-spirit.ts";
-import { AZIMUTH_DEGREES, buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { facingTurn, framePieces, growthRow, herdOf, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Faces, type Layout, type Piece, type Spread } from "./shots.ts";
+import { FLY_HEIGHT } from "../../src/bees.ts";
+import { buildEmblemTree } from "../../src/emblem-tree.ts";
+import { buildFlatPieces, type FlatPlacement, gameFlatSources } from "../../src/flattened.ts";
+import { buildForestSpirit, SPIRIT_KIND, SPIRIT_SCALE } from "../../src/forest-spirit.ts";
+import { drawnScale } from "../../src/meadow-plants.ts";
+import { AZIMUTH_DEGREES, buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES, GROUND_CELLS, groundPictures } from "../../src/meadow-stage.ts";
+import { KIND_SCALE, PIECES, type SceneryKind, sceneryPieces } from "../../src/scenery.ts";
+import { facingTurn, framePieces, growthRow, herdOf, LINEUP_SCENERY, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Faces, type Layout, type Piece, type Spread } from "./shots.ts";
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "herd";
@@ -43,9 +51,15 @@ const id = params.get("id");
 const tool = (params.get("tool") ?? undefined) as ArtTool | undefined;
 const frozen = params.has("t") ? Number(params.get("t")) : undefined;
 
-const stage = buildMeadowStage();
+// The game's own ground, painted and lush, under its own sun.
+const stage = buildMeadowStage(await groundPictures());
+stage.paintGrass(new Float32Array(GROUND_CELLS * GROUND_CELLS).fill(1));
+// What the stage stands things in, and what lights itself: left as it is when everything live is given its shadows.
+const setting = new Set<Object3D>(stage.scene.children);
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 stage.resize(innerWidth, innerHeight);
@@ -91,6 +105,68 @@ function zoomTo(cellsAcross: number, middle?: Vector3): void {
 }
 
 let animate: (seconds: number) => void = () => {};
+
+// What stands in the line-up, as the game draws it: how wide and tall it is, in cells, and how to stand it somewhere.
+interface Thing {
+  readonly wide: number;
+  readonly tall: number;
+  stand(at: Vector3): void;
+}
+
+function assetThing(record: ArtRecord, state: string): Thing {
+  const scale = drawnScale(record.kind, state);
+  const box = boxOf(kinds, record.kind, state);
+  return {
+    wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * scale,
+    tall: box.max.y * scale,
+    stand(position) {
+      const herd = kinds.draw(record.kind, state, 1, missing, ramp);
+      herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turnOf(record, state, QUARTER), 0)), new Vector3().setScalar(scale)));
+      stage.scene.add(herd);
+    },
+  };
+}
+
+// The spirit as the game draws her (src/forest-spirit.ts), from her asset's pieces: standing, facing us, or on her way.
+function spiritThing(state: string): Thing {
+  const box = boxOf(kinds, SPIRIT_KIND, state);
+  return {
+    wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * SPIRIT_SCALE,
+    tall: box.max.y * SPIRIT_SCALE,
+    stand(position) {
+      const spirit = buildForestSpirit(kinds, ramp, 0);
+      // On her way she has come the last cell at a walk.
+      const steps = state === "side" ? 20 : 0;
+      for (let step = steps; step >= 0; step -= 1) {
+        const from = position.clone().addScaledVector(right, -step * 0.05);
+        spirit.place(from.x, from.z, (steps - step) * 0.03, state === "side");
+      }
+      setting.add(spirit.group);
+      stage.scene.add(spirit.group);
+    },
+  };
+}
+
+// The game's painted scenery (src/scenery.ts): what is to stand, put on the stage together by standPainted.
+const painting: FlatPlacement[] = [];
+const flat = view === "scene" || view.startsWith("lineup") ? await gameFlatSources() : undefined;
+function paintedThing(kind: SceneryKind): Thing {
+  const { id, pixels, ground } = flat!.record.pieces.find((piece) => piece.id === PIECES[kind][0])!;
+  const [scale, cell] = [KIND_SCALE[kind], flat!.record.pixelsPerCell];
+  return {
+    wide: (pixels[0] / cell) * scale,
+    tall: ((ground[1] / cell) * scale) / Math.cos((ELEVATION_DEGREES * Math.PI) / 180),
+    stand(position) {
+      const at = position.clone().addScaledVector(right, ((ground[0] - pixels[0] / 2) / cell) * scale);
+      painting.push({ id, x: at.x, z: at.z, scale });
+    },
+  };
+}
+function standPainted(): void {
+  const { group } = buildFlatPieces(painting, flat!);
+  setting.add(group);
+  stage.scene.add(group);
+}
 
 if (view === "close" || view === "silhouette") {
   const herd = at(subject!, new Vector3(), QUARTER);
@@ -182,72 +258,66 @@ if (view === "close" || view === "silhouette") {
   zoomTo(subject!.size.cells * 7.5, new Vector3(0, subject!.size.cells * 0.5, 0));
   animate = () => kinds.tick(Math.PI / 2 / 1.8);
 } else if (view === "lineup" || view === "lineup-close") {
-  // Every accepted asset (and this one, if not yet accepted) in each of its states, at true relative scale: the
-  // animals and plants in the front row, the trees and scenery in a row behind, standing far enough back that
-  // they show whole above it. lineup-close is the front row alone, nearer.
+  // Every accepted asset (and this one, if not yet accepted) in each of its states, with a painted piece of each kind of
+  // the game's scenery, each as big as the game draws it: the animals and plants in the front row, the trees and scenery
+  // in a row behind, standing far enough back that they show whole above it. lineup-close is the front row, nearer, the
+  // low scenery beside it.
   const accepted = records.filter((record) => record.status === "accepted" && record.id !== id);
   if (subject) accepted.push(subject);
   const order = ["animal", "plant", "tree", "scenery"];
   accepted.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
   const small = (record: ArtRecord) => record.category === "animal" || record.category === "plant";
-  const rows = (view === "lineup-close" ? [accepted.filter(small)] : [accepted.filter((record) => !small(record)), accepted.filter(small)])
-    .map((row) => row.flatMap((record) => record.states.map((state) => {
-      const box = boxOf(kinds, record.kind, state);
-      return { record, state, box, width: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) };
-    })))
-    .filter((row) => row.length > 0);
+  const assets = (some: ArtRecord[]) => some.flatMap((record) => record.states.map((state) => (record.kind === SPIRIT_KIND ? spiritThing(state) : assetThing(record, state))));
+  const painted = LINEUP_SCENERY[view].map(paintedThing);
+  const rows: Thing[][] = view === "lineup-close"
+    ? [[...assets(accepted.filter(small)), ...painted]]
+    : [[...assets(accepted.filter((record) => !small(record))), ...painted], assets(accepted.filter(small))];
   const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
-  const gap = view === "lineup-close" ? 0.2 : 0.3;
   const front = rows[rows.length - 1]!;
-  const frontTallest = Math.max(...front.map((thing) => thing.box.max.y));
-  const behind = rows.length > 1 ? frontTallest / Math.tan(elevation) + Math.max(...rows.flat().map((thing) => thing.width)) * 0.6 + 0.3 : 0;
+  const frontTallest = Math.max(...front.map((thing) => thing.tall));
+  const behind = rows.length > 1 ? frontTallest / Math.tan(elevation) + Math.max(...rows.flat().map((thing) => thing.wide)) * 0.6 + 0.3 : 0;
   let widest = 0;
   rows.forEach((row, r) => {
-    const { centres, total } = rowAlong(row.map((thing) => thing.width), gap);
+    const { centres, total } = rowAlong(row.map((thing) => thing.wide), view === "lineup-close" ? 0.2 : 0.3);
     widest = Math.max(widest, total);
     const depth = (r - (rows.length - 1) / 2) * behind;
-    row.forEach((thing, i) => {
-      const herd = kinds.draw(thing.record.kind, thing.state, 1, missing, ramp);
-      herd.setMatrixAt(0, new Matrix4().compose(
-        right.clone().multiplyScalar(centres[i]!).addScaledVector(towardViewer, depth),
-        new Quaternion().setFromEuler(new Euler(0, turnOf(thing.record, thing.state, QUARTER), 0)),
-        new Vector3(1, 1, 1),
-      ));
-      stage.scene.add(herd);
-    });
+    row.forEach((thing, i) => thing.stand(right.clone().multiplyScalar(centres[i]!).addScaledVector(towardViewer, depth)));
   });
-  const tallest = Math.max(...rows.flat().map((thing) => thing.box.max.y));
+  standPainted();
+  const tallest = Math.max(...rows.flat().map((thing) => thing.tall));
   const high = behind * Math.sin(elevation) + tallest * Math.cos(elevation);
   zoomTo(Math.max(3, widest * 1.12, high * (innerWidth / innerHeight) * 1.3), new Vector3(0, tallest * 0.35, 0));
 } else if (view === "scene") {
-  // An in-game scene at the game's own scale: a few trees, and the research pass's counts of plants and animals
-  // (SCENE_COUNTS) on a lush meadow, frozen mid-hop.
+  // An in-game scene at the game's own scale: the scenery and the emblem tree where a fresh forest has them, and in its
+  // glade a few trees and the research pass's counts of plants and animals (SCENE_COUNTS), each as big as the game draws
+  // it, frozen mid-hop.
   const random = seeded(11);
   const place = (kind: string, state: string, matrices: Matrix4[]) => {
     const herd = kinds.draw(kind, state, matrices.length, missing, ramp);
-    matrices.forEach((matrix, i) => herd.setMatrixAt(i, matrix));
+    matrices.forEach((matrix, i) => herd.setMatrixAt(i, matrix.scale(new Vector3().setScalar(drawnScale(kind, state)))));
     stage.scene.add(herd);
   };
   const turned = (x: number, y: number, z: number, turn: number, scale = new Vector3(1, 1, 1)) =>
     new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, turn, 0)), scale);
-  // The meadow's back corner at (-5, -5), shifted towards the viewer so it shows at the top of the screen.
-  const shift = new Vector3(1.6, 0, 1.6);
-  const trees: [state: string, x: number, z: number][] = [["grown", -3.0, 3.4], ["grown", 2.2, -3.3], ["young", -0.6, -3.2], ["grown", 4.6, 3.6], ["sapling", 0.8, 1.2], ["young", -3.2, 5.4]];
-  const treeAt = trees.map(([, x, z]) => new Vector3(x, 0, z).add(shift));
+  const half = MEADOW_SIZE / 2;
+  for (const { id, x, y, scale } of sceneryPieces(MEADOW_SIZE)) painting.push({ id, x: x - half, z: y - half, scale });
+  standPainted();
+  stage.scene.add(buildEmblemTree(MEADOW_SIZE).group);
+  const trees: [state: string, x: number, z: number][] = [["grown", -3.0, 3.4], ["grown", 2.2, -3.3], ["young", -0.6, -3.2], ["grown", 4.6, 3.6], ["sapling", 0.8, 1.2], ["young", -3.2, 4.6]];
+  const treeAt = trees.map(([, x, z]) => new Vector3(x, 0, z));
   trees.forEach(([state], i) => place("tree", state, [turned(treeAt[i]!.x, 0, treeAt[i]!.z, random() * 6)]));
-  // A spot on the meadow that shows on screen, clear of its back corner and the trees' trunks.
+  // A spot in the glade, clear of the trees' trunks.
+  const { min, max } = glade(MEADOW_SIZE);
   const spot = (near?: Vector3, spread = 0): Vector3 => {
     for (;;) {
-      const p = near ? near.clone().add(new Vector3((random() - 0.5) * spread, 0, (random() - 0.5) * spread)) : new Vector3(random() * 14 - 4.4, 0, random() * 14 - 4.4).add(shift);
-      const across = p.dot(right);
-      const toward = p.dot(towardViewer) * Math.sin((ELEVATION_DEGREES * Math.PI) / 180);
-      const inside = p.x - shift.x > -4.3 && p.z - shift.z > -4.3;
-      if (inside && Math.abs(across) < 6.9 && Math.abs(toward) < 4.3 && treeAt.every((tree) => tree.distanceTo(p) > 0.75)) return p;
+      const p = near ? near.clone().add(new Vector3((random() - 0.5) * spread, 0, (random() - 0.5) * spread)) : new Vector3(min + random() * (max - min) - half, 0, min + random() * (max - min) - half);
+      const inside = [p.x, p.z].every((at) => at > min - half && at < max - half);
+      if (inside && treeAt.every((tree) => tree.distanceTo(p) > 0.75)) return p;
     }
   };
   const patches = Array.from({ length: 7 }, () => spot());
   for (const { kind, state, count } of SCENE_COUNTS) {
-    if (kind === "spirit" || kind === "rabbit" || kind === "bee") continue;
+    if (kind === SPIRIT_KIND || kind === "rabbit" || kind === "bee") continue;
     place(kind, state, Array.from({ length: count }, () => {
       const p = kind === "flower" ? spot(patches[Math.floor(random() * patches.length)], 2.6) : spot();
       return turned(p.x, 0, p.z, random() * 6.3);
@@ -261,12 +331,9 @@ if (view === "close" || view === "silhouette") {
   }));
   place("bee", "default", Array.from({ length: count("bee") }, () => {
     const p = spot(patches[Math.floor(random() * patches.length)], 2.2);
-    return turned(p.x, 0.35 + random() * 0.3, p.z, random() * 6.3);
+    return turned(p.x, FLY_HEIGHT + (random() - 0.5) * 0.1, p.z, random() * 6.3);
   }));
-  // The spirit as the game draws it (src/forest-spirit.ts): standing, a little larger than its figure, facing the camera.
-  const spirit = buildForestSpirit(kinds, ramp, 0);
-  spirit.place(1.4, 1.8, 0, false);
-  stage.scene.add(spirit.group);
+  spiritThing("stand").stand(new Vector3(1.4, 0, 1.8));
   animate = () => kinds.tick(Math.PI / 2 / 1.8);
 } else if (view === "frame" || view === "run") {
   const layout = (subject as ArtRecord & { layout?: Layout }).layout;
@@ -351,6 +418,15 @@ if (view === "close" || view === "silhouette") {
   };
 } else {
   throw new Error(`no view ${view}`);
+}
+
+// Lit as in the game: everything live casts the sun's shadow and takes it. The scenery's shapes cast their own, and the
+// spirit, a shadow herself, casts none.
+for (const thing of stage.scene.children) {
+  if (setting.has(thing)) continue;
+  thing.traverse((child) => {
+    if (child instanceof Mesh) child.castShadow = child.receiveShadow = true;
+  });
 }
 
 let frames = 0;

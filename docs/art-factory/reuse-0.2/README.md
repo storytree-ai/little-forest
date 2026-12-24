@@ -21,6 +21,9 @@ the product may not be used in a logo. It says nothing about games, the web or r
 
 ## The choice: rebuild (c), six assets
 
+**Dropped since (ADR-0045 D4).** The six were made and landed, then the painted pieces (ADR-0031) took their place in the
+game, so on 2026-12-25 they went from the factory. What follows is how they were chosen.
+
 Sprites (a) would break the game's own rules: real-time meshes in its toon light, instanced per kind, swaying, with
 palette colours and no textures. The other ways rule themselves out: (b) is not plain under the licence and would
 need paid storage.

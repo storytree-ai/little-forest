@@ -9,7 +9,7 @@ import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildMeadowPlants, HARM_TINT, type MeadowPlants } from "./meadow-plants.ts";
+import { buildMeadowPlants, drawnScale, HARM_TINT, type MeadowPlants } from "./meadow-plants.ts";
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
@@ -54,7 +54,7 @@ test("2.1 grass tufts draw as one instanced mesh, a tuft per cell, taller where 
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = 0.08 + (0.9 * cell) / meadow.grass.length;
   const plants = await drawn(meadow);
-  assert.ok([plants.tufts, plants.mounds, plants.cracks, plants.growing].every((part) => plants.group.children.includes(part)), "tufts, the soil she planted in, cracked ground and what grows");
+  assert.ok([plants.tufts, plants.cracks, plants.growing].every((part) => plants.group.children.includes(part)), "tufts, cracked ground and what grows");
   assert.equal(plants.tufts.count, meadow.grass.length, "a tuft per cell");
   const heights = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y);
   // Off the dirt patches, where tufts stand at all.
@@ -109,7 +109,7 @@ test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up t
     const top = heights.at(-1)!;
     full.push(top);
     assert.ok(heights[0]! < top / 3, `kind ${k} starts as a small sprout (${heights[0]!.toFixed(2)} of ${top.toFixed(2)} cells)`);
-    assert.ok(heights[0]! > 0.18, `that shows over its mound of dug soil, 0.15 cells tall, from the start (${heights[0]!.toFixed(2)})`);
+    assert.ok(heights[0]! > 0.18, `that shows from the start (${heights[0]!.toFixed(2)})`);
     for (let step = 1; step < heights.length; step += 1) {
       assert.ok(heights[step]! >= heights[step - 1]! - 1e-6, `kind ${k} never shrinks as it grows (step ${step})`);
       assert.ok(heights[step]! - heights[step - 1]! < top * 0.05, `kind ${k} grows smoothly, even as one stage gives way to the next (step ${step}: ${heights[step - 1]!.toFixed(3)} to ${heights[step]!.toFixed(3)})`);
@@ -187,18 +187,17 @@ test("ADR-0032 D3 her flowers open in all the bloom's colours, each keeping its 
   assert.equal(plants.drawnAt(0).mesh.name, blooms[moved], "and it keeps its colour");
 });
 
-test("2.2 only what she sowed stands in a mound of dug soil; wild sprouts stand in the grass", async () => {
-  const meadow = createMeadow({ seed: 2, size: 8 });
-  const hers = meadow.plant(1.5, 2.5);
-  const wild = meadow.plant(4.5, 4.5, FLOWER);
-  const alsoHers = meadow.plant(6.5, 1.5);
-  meadow.flowerSown[wild] = 0;
-
-  const plants = await drawn(meadow);
-  assert.equal(plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0), 3, "every plant is drawn");
-  assert.equal(plants.mounds.count, 2, "but only hers in a mound");
-  const mounds = [0, 1].map((mound) => placed(plants.mounds, mound).position);
-  assert.deepEqual(mounds, [plantAt(plants, hers).position, plantAt(plants, alsoHers).position], "each under one of hers");
+test("a plant's drawn scale is how much bigger than its asset the game draws it full grown in that state", async () => {
+  const meadow = createMeadow({ seed: 2, size: 24 });
+  const grown = PLANT_KINDS.map((kind, k) => meadow.plant(4.5 + 7 * k, 12.5, kind));
+  for (const plant of grown) meadow.flowerGrowth[plant] = 1;
+  const plants = await drawn(meadow, true);
+  for (const plant of grown) {
+    const [art, state] = plants.drawnAt(plant).mesh.name.split("/") as [string, string];
+    assert.ok(Math.abs(drawnScale(art, state) - plantAt(plants, plant).scale.y) < 1e-6, `${art}/${state}`);
+  }
+  assert.equal(drawnScale("flower", "wilt"), drawnScale("flower", "bloom"), "a wilted bloom as big as an open one");
+  assert.equal(drawnScale("rabbit", "default"), 1, "what is no plant is drawn at its own size");
 });
 
 test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", async () => {
@@ -365,23 +364,6 @@ test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks
   meadow.cracked.fill(0);
   plants.update(meadow);
   assert.equal(plants.cracks.count, 0, "and none once it is mended");
-});
-
-test("the mounds of soil she plants in wear the pine-kit pictures' colours", async () => {
-  // ADR-0030 D1: the kit family, softer and less saturated than the earlier bright browns, so where she planted sits
-  // among the flattened kit pieces. What grows in them is the art factory's, held to its palette by its own checks.
-  const palette = JSON.parse(readFileSync(new URL("../art/palette.json", import.meta.url), "utf8")) as { kit: string[]; colours: Record<string, string> };
-  const named = (r: number, g: number, b: number): string =>
-    Object.keys(palette.colours).find((name) => {
-      const c = new Color(palette.colours[name]);
-      return Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < 0.01;
-    }) ?? `unnamed ${r.toFixed(3)},${g.toFixed(3)},${b.toFixed(3)}`;
-  const meadow = createMeadow({ seed: 2, size: 8 });
-  meadow.plant(1.5, 2.5);
-  const plants = await drawn(meadow);
-  const colour = plants.mounds.geometry.getAttribute("color");
-  const mound = new Set(Array.from({ length: colour.count }, (_, i) => named(colour.getX(i), colour.getY(i), colour.getZ(i))));
-  assert.deepEqual([...mound].filter((name) => !palette.kit.includes(name)), [], "its mound in the kit's soils");
 });
 
 test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; and in her hole they come back once she starts over", async () => {

@@ -14,8 +14,7 @@ import { bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stag
 // by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (long grass, as yet, in code: a
 // clump of tall blades, its look varied by where it stands), growing in sight from a small first sprout to full size:
 // within each stage it grows a little every tick, and each stage takes over from the last at the height that one
-// reached, so it never jumps. One sown (no tap sows any more, ADR-0039: only a test or a harness) stands in a little
-// mound of dug soil; the forest's own stand in the grass alone. A plant in trouble leans over and fades into its
+// reached, so it never jumps. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
 // straightens again as it recovers; a flower in bloom that wilts on hangs its head, faded (ADR-0043 D5). Cracked ground shows its cracks, till the sand of a desert buries them. One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
@@ -37,12 +36,20 @@ export const PLANT_STATES: Record<PlantKind, readonly [string, string, string]> 
 // A flower in bloom opens in one of the flower asset's three colourways, its own for good.
 export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
 // How much bigger than its asset each kind is drawn, stage by stage: her flower stands out over the grass, not lost in
-// it; her first sprouts show over their mound of dug soil; and full grown, a shrub stands a little over a flower and a
+// it; first sprouts show from the start; and full grown, a shrub stands a little over a flower and a
 // tree, a little over half its asset's size, clearly under the standing pines (ADR-0038 D3), so a green patch full of
 // them still reads tidy. Each kind's footprint (meadow.ts, PLANT_SPREAD) is its grown crown's.
 const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56], [LONG_GRASS]: [1, 1, 1] };
-// How much of its first stage's height a plant shows the moment the seed goes in, though never less than SPROUT_LEAST
-// cells (a little over the mound of dug soil it stands in, 0.15 tall), so her sprout shows at once.
+// How much bigger than its asset a plant is drawn full grown in one of its art's states (a bloom's every colourway and its
+// wilted state as its last); 1 for what is no plant. For the art factory's line-up, which shows things as the game does.
+export function drawnScale(art: string, state: string): number {
+  const kind = PLANT_KINDS.find((each) => PLANT_ART[each] === art);
+  if (kind === undefined) return 1;
+  const stage = PLANT_STATES[kind].indexOf(state);
+  return DRAWN[kind][stage === -1 ? BLOOM : stage]!;
+}
+// How much of its first stage's height a plant shows the moment it comes up, though never less than SPROUT_LEAST cells, so
+// it shows at once.
 export const FIRST_SPROUT = 0.5;
 const SPROUT_LEAST = 0.2;
 // How far each kind leans when in trouble, of a flower's lean: a shrub stiffer, a tree hardly at all.
@@ -75,7 +82,6 @@ export interface MeadowPlants {
   // What grows, one instanced mesh per kind and stage, each named "<art>/<state>".
   readonly growing: Group;
   readonly meshes: readonly InstancedMesh[];
-  readonly mounds: InstancedMesh;
   readonly cracks: InstancedMesh;
   // Draws the meadow as it is, with any wiggles as they stand at this many seconds of real time.
   update(meadow: Meadow, seconds?: number): void;
@@ -106,8 +112,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const pool = Math.min(DRAWN_MOST, plantsMost);
   const material = bandedMaterial();
   const tufts = new InstancedMesh(tuftGeometry(), material, cells);
-  const mounds = new InstancedMesh(moundGeometry(), material, pool);
-  mounds.count = 0;
   const cracks = new InstancedMesh(crackGeometry(), material, cells);
   cracks.count = 0;
   // Each kind's stages, the bloom in each of its colourways, drawn from its art (or its placeholder) in the toon light;
@@ -142,7 +146,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const drawnMesh = new Int16Array(plantsMost).fill(-1);
   const drawnIndex = new Int32Array(plantsMost);
   const group = new Group();
-  group.add(tufts, mounds, growing, cracks);
+  group.add(tufts, growing, cracks);
 
   // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow, nor as she
   // walks: the same every `across` cells over the map.
@@ -229,7 +233,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     cracks.count = cracked;
     send(cracks);
 
-    let sown = 0;
     for (const mesh of meshes) mesh.count = 0;
     const { minX, minY, maxX, maxY } = state.live;
     for (let flower = 0; flower < state.flowerCount; flower += 1) {
@@ -263,12 +266,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const twist = kind === LONG_GRASS ? clump.setFromAxisAngle(up, own * Math.PI * 2).premultiply(harm === HEALTHY ? turn : droop) : harm === HEALTHY ? turn : droop;
       mesh.setMatrixAt(index, matrix.compose(at, twist, scale.set(grown * (0.85 + 0.15 * own), grown * (0.8 + 0.2 * own), grown * (0.85 + 0.15 * own))));
       mesh.setColorAt(index, tint);
-      if (state.flowerSown[flower] !== 1 || sown === pool) continue;
-      mounds.setMatrixAt(sown, matrix.compose(at, still, scale.set(1, 1, 1)));
-      sown += 1;
     }
-    mounds.count = sown;
-    send(mounds);
     for (const mesh of meshes) {
       mesh.visible = mesh.count > 0;
       send(mesh);
@@ -281,7 +279,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     tufts,
     growing,
     meshes,
-    mounds,
     cracks,
     update,
     drawnAt: (flower) => ({ mesh: meshes[drawnMesh[flower]!]!, index: drawnIndex[flower]! }),
@@ -393,24 +390,6 @@ function flowerGeometry(): BufferGeometry {
     const a = (k * Math.PI * 2) / 6;
     const b = ((k + 1) * Math.PI * 2) / 6;
     shape.triangle([0, 0.95, 0], [Math.cos(a) * 0.1, 0.9, Math.sin(a) * 0.1], [Math.cos(b) * 0.1, 0.9, Math.sin(b) * 0.1], middle);
-  }
-  return shape.geometry();
-}
-
-// A low mound of dug soil, about a fifth of a cell across, a darker ring round a lighter crown: the kit's red-brown
-// (kit-bark) round its soft dirt (ground-dirt).
-function moundGeometry(): BufferGeometry {
-  const shape = new Shape();
-  const rim = new Color("#7b4a37");
-  const crown = new Color("#a89683");
-  const sides = 9;
-  for (let k = 0; k < sides; k += 1) {
-    const [a, b] = [(k * Math.PI * 2) / sides, ((k + 1) * Math.PI * 2) / sides];
-    const outer = (t: number): number[] => [Math.cos(t) * 0.24, 0.08, Math.sin(t) * 0.24];
-    const inner = (t: number): number[] => [Math.cos(t) * 0.13, 0.13, Math.sin(t) * 0.13];
-    shape.triangle(outer(a), inner(a), outer(b), rim);
-    shape.triangle(outer(b), inner(a), inner(b), rim);
-    shape.triangle([0, 0.15, 0], inner(b), inner(a), crown);
   }
   return shape.geometry();
 }

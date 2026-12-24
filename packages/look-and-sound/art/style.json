@@ -1,6 +1,7 @@
 {
   "about": "The style sheet's numbers (style-sheet.md says them in words). lf_art.py builds to them and check/ holds every committed GLB to them. One unit is one meadow cell.",
   "facetArea": 0.001,
+  "crease": 60,
   "ceilings": { "animal": 1500, "plant": 400, "tree": 900, "scenery": 900 },
   "sizes": {
     "rabbit": { "cells": 0.75, "along": "length" },
@@ -9,13 +10,15 @@
     "flower": { "cells": 0.4, "along": "height" },
     "grass-tuft": { "cells": 0.3, "along": "height" },
     "tree": { "cells": 2.5, "along": "height" },
-    "boulder": { "cells": 0.5, "along": "length" },
-    "stone-heap": { "cells": 0.8, "along": "length" },
-    "pine": { "cells": 2.6, "along": "height" },
-    "log": { "cells": 1.0, "along": "length" },
-    "fern": { "cells": 0.45, "along": "height" },
-    "bush": { "cells": 0.7, "along": "height" },
-    "shrub": { "cells": 0.8, "along": "height" }
+    "shrub": { "cells": 0.8, "along": "height" },
+    "butterfly": { "cells": 0.33, "along": "width" },
+    "long-grass": { "cells": 0.85, "along": "height" },
+    "burrow": { "cells": 0.87, "along": "length" },
+    "emblem-tree": { "cells": 3, "along": "height" },
+    "hunger-thought": { "cells": 0.56, "along": "width" },
+    "thirst-thought": { "cells": 0.56, "along": "width" },
+    "rain-cloud": { "cells": 2, "along": "length" },
+    "sun": { "cells": 3.9, "along": "height" }
   },
   "categories": {
     "rabbit": "animal",
@@ -24,13 +27,15 @@
     "flower": "plant",
     "grass-tuft": "plant",
     "tree": "tree",
-    "boulder": "scenery",
-    "stone-heap": "scenery",
-    "pine": "tree",
-    "log": "scenery",
-    "fern": "plant",
-    "bush": "scenery",
-    "shrub": "tree"
+    "shrub": "tree",
+    "butterfly": "animal",
+    "long-grass": "plant",
+    "burrow": "scenery",
+    "emblem-tree": "tree",
+    "hunger-thought": "scenery",
+    "thirst-thought": "scenery",
+    "rain-cloud": "scenery",
+    "sun": "scenery"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }

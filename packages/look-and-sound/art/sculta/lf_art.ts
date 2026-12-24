@@ -14,7 +14,7 @@
 // Each named part (a name = ... not starting with _) is one part. A part with no group(...) is in state "default";
 // group("bloom") puts it in state bloom. The finish then joins each state's parts into one mesh, fits the size state
 // to its cells (scaling every state alike), stands each state on y = 0 with its origin under its middle, gives every
-// face its own flat normal, and writes one material and nothing else. A part asset.json names in "parts" (a bee's
+// face its own flat normal (or, if asset.json names the smooth surface, rounds each part's faces into one another), and writes one material and nothing else. A part asset.json names in "parts" (a bee's
 // wings) stays its own mesh, "<state>-<part>", moved with its state's body but never grounded or centred on its own.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -169,6 +169,7 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
     return json.accessors!.length - 1;
   };
 
+  const crease = record.surface === "smooth" ? factory.style.crease : undefined;
   for (const state of states) {
     const inState = parts.filter((part) => part.state === state);
     // The body is every part not named as moving; each moving part is its own mesh, in the body's frame.
@@ -213,7 +214,7 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
       const max = [0, 1, 2].map((c) => Math.max(...own.filter((_, i) => i % 3 === c)));
       const attributes = {
         POSITION: add(own, 5126, "VEC3", corners, { min, max }),
-        NORMAL: add(flatNormals(own), 5126, "VEC3", corners),
+        NORMAL: add(normalsOf(own, mesh.parts, crease), 5126, "VEC3", corners),
         COLOR_0: add(colours.slice(from * 4, (from + corners) * 4), 5123, "VEC4", corners, { normalized: true }),
         _SWAY: add(sway.slice(from, from + corners), 5126, "SCALAR", corners),
       };
@@ -288,6 +289,40 @@ function flatNormals(positions: Float32Array): Float32Array {
     for (let k = 0; k < 3; k += 1) normals.set(length > 0 ? [x / length, y / length, z / length] : [0, 1, 0], t + k * 3);
   }
   return normals;
+}
+
+// Every corner's normal, a mesh's parts one after another: its face's own, or, given a crease (degrees), the mean of the
+// faces meeting at that corner within the same part, the bigger ones counting for more, but for any that turn from its
+// own face more sharply than the crease. Parts stay apart: each is its own shape, of its own colour.
+function normalsOf(positions: Float32Array, parts: RawPart[], crease: number | undefined): Float32Array {
+  const flat = flatNormals(positions);
+  if (crease === undefined) return flat;
+  const least = Math.cos((crease * Math.PI) / 180) - 1e-9;
+  const smooth = new Float32Array(flat);
+  let from = 0;
+  for (const part of parts) {
+    const to = from + part.positions.length / 3;
+    const meeting = new Map<string, number[]>();
+    const at = (i: number) => [0, 1, 2].map((c) => Math.round(positions[i * 3 + c]! * 1e5)).join();
+    for (let i = from; i < to; i += 1) {
+      const key = at(i);
+      if (!meeting.has(key)) meeting.set(key, []);
+      meeting.get(key)!.push(i);
+    }
+    for (let i = from; i < to; i += 1) {
+      const sum = [0, 0, 0];
+      for (const other of meeting.get(at(i))!) {
+        const turn = [0, 1, 2].reduce((dot, c) => dot + flat[i * 3 + c]! * flat[other * 3 + c]!, 0);
+        if (turn < least) continue;
+        const weight = triangle(positions, Math.floor(other / 3) * 9).length;
+        for (let c = 0; c < 3; c += 1) sum[c]! += flat[other * 3 + c]! * weight;
+      }
+      const length = Math.hypot(...sum);
+      if (length > 0) for (let c = 0; c < 3; c += 1) smooth[i * 3 + c] = sum[c]! / length;
+    }
+    from = to;
+  }
+  return smooth;
 }
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

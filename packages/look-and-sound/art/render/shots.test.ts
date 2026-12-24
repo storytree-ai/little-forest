@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { facingTurn, framePieces, growthRow, herdOf, holdSteady, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
+import { SCENERY_KINDS } from "../../src/scenery.ts";
+import { facingTurn, framePieces, growthRow, herdOf, holdSteady, LINEUP_SCENERY, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
 
 const files = (states: string[]) => renderShots("flower", states).map((shot) => shot.file);
 const query = (file: string) => renderShots("flower", ["seedling", "bloom"]).find((shot) => shot.file === file)?.query;
@@ -42,6 +43,11 @@ test("the line-up refreshes reference/ with every asset at true scale, the small
     { query: "view=lineup-close", file: "lineup-close.png" },
     { query: "view=scene", file: "scene.png" },
   ]);
+});
+
+test("the line-up stands a painted piece of every kind of the game's scenery beside the assets", () => {
+  assert.deepEqual([...new Set(LINEUP_SCENERY.lineup)].sort(), [...SCENERY_KINDS].sort());
+  assert.deepEqual(LINEUP_SCENERY["lineup-close"], ["bush", "fern", "boulder"], "the low ones beside the small assets, nearer");
 });
 
 test("the in-game scene holds the research pass's counts: about 50 animals and 300 plants", () => {

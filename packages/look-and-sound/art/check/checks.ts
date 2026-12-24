@@ -11,6 +11,8 @@ export type Category = "animal" | "plant" | "tree" | "scenery";
 export type Along = "length" | "width" | "height";
 export const LIGHTS = ["toon", "smooth"] as const;
 export type Light = (typeof LIGHTS)[number];
+export const SURFACES = ["faceted", "smooth"] as const;
+export type Surface = (typeof SURFACES)[number];
 
 /** Every asset is made in both tools for now (ADR-0026), so their strengths show asset by asset. */
 export const TOOLS = ["blender", "sculta"] as const;
@@ -43,6 +45,10 @@ export interface AssetRecord {
   /** The light the game draws it in: the game's banded toon ramp (the default), or the smooth Lambert light the ground
    * and the flattened kit pieces take. Either way its sway is kept. */
   light?: Light;
+  /** How its faces are shaded: each flat (the default, the low-poly look the first assets were made in), or smooth, one
+   * facing shared at each corner, so its shape reads as one clear round form (the style sheet's look, ADR-0045 D1). Both
+   * tools' libraries read it here. A smooth asset takes the smooth light. */
+  surface?: Surface;
   /** How modular scenery tiles (render/shots.ts), so the renderer can frame a meadow with it. */
   layout?: Layout;
   /** Which way each flat state faces (render/shots.ts), so the renderer shows it face on. */
@@ -59,6 +65,8 @@ export interface Palette {
 
 export interface Style {
   facetArea: number;
+  /** Degrees: on a smooth asset, two faces that meet more sharply than this keep the edge between them. */
+  crease: number;
   ceilings: Record<Category, number>;
   sizes: Record<string, { cells: number; along: Along }>;
   /** Each kind's category, so its ceiling is set before anyone models it. */
@@ -111,6 +119,8 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   if (record.status !== "draft" && record.status !== "accepted") problem("record", `status "${record.status}" is neither draft nor accepted`);
   if (!Array.isArray(record.states) || record.states.length === 0) problem("record", "it names no states");
   if (record.light !== undefined && !(LIGHTS as readonly string[]).includes(record.light)) problem("record", `light is "${record.light}", not one of ${LIGHTS.join(", ")}`);
+  if (record.surface !== undefined && !(SURFACES as readonly string[]).includes(record.surface)) problem("record", `surface is "${record.surface}", not one of ${SURFACES.join(", ")}`);
+  if (record.surface === "smooth" && record.light !== "smooth") problem("record", 'a smooth surface takes the scenery\'s soft light: name "light": "smooth" too');
   if (record.parts !== undefined) {
     if (!Array.isArray(record.parts)) problem("record", "parts is not a list of names");
     else for (const part of record.parts) {
@@ -205,10 +215,15 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
       name: body.name,
       positions: withParts.flatMap((mesh) => mesh.positions),
       colours: withParts.flatMap((mesh) => mesh.colours),
+      normals: withParts.flatMap((mesh) => mesh.normals),
       triangles: withParts.flatMap((mesh) => mesh.triangles),
     };
     const triangles = trianglesOf(state);
     if (triangles > ceiling) problem("budget", `state ${state.name}${withParts.length > 1 ? " with its parts" : ""} has ${triangles} triangles, over the ${record.category} ceiling of ${ceiling}`);
+
+    const rounded = roundedFaces(state);
+    if (record.surface === "smooth" && rounded === 0) problem("surface", `state ${state.name}'s faces are all flat, though asset.json says it is smooth: make it again`);
+    if (record.surface !== "smooth" && rounded > 0) problem("surface", `${rounded} of state ${state.name}'s faces are rounded, though asset.json does not name "surface": "smooth"`);
 
     if (state.colours.some((colour) => colour === undefined)) {
       problem("colours", `state ${state.name} has a mesh with no corner colours`);
@@ -268,6 +283,20 @@ export function partMesh(state: string, part: string): string {
 
 function trianglesOf(state: StateMesh): number {
   return state.triangles.reduce((sum, indices) => sum + indices.length / 3, 0);
+}
+
+/** How many of a state's faces are shaded round: their corners face different ways (with no normals, all are flat). */
+export function roundedFaces(state: StateMesh): number {
+  let rounded = 0;
+  state.triangles.forEach((indices, p) => {
+    const normal = state.normals[p];
+    if (normal === undefined) return;
+    for (let t = 0; t < indices.length; t += 3) {
+      const turned = (corner: number) => [0, 1, 2].some((c) => Math.abs(normal.get(indices[t + corner]!, c) - normal.get(indices[t]!, c)) > 0.01);
+      if (turned(1) || turned(2)) rounded += 1;
+    }
+  });
+  return rounded;
 }
 
 function bounds(state: StateMesh): { min: number[]; max: number[] } {

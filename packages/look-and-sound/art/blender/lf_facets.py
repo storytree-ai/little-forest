@@ -25,13 +25,23 @@ def decimate_ratio(area, triangles, facet_area, ceiling, room=DETAIL_ROOM):
     return min(1.0, skin_faces(area, facet_area, ceiling, room) / max(1, triangles))
 
 
-def script_category(argv=None):
-    """The category in the asset.json beside the make.py Blender is running (--python), or None outside assets/."""
+def script_record(argv=None):
+    """The asset.json beside the make.py Blender is running (--python), or {} outside assets/."""
     argv = sys.argv if argv is None else argv
     if "--python" not in argv:
-        return None
+        return {}
     record = os.path.join(os.path.dirname(os.path.abspath(argv[argv.index("--python") + 1])), "asset.json")
     if not os.path.exists(record):
-        return None
+        return {}
     with open(record) as file:
-        return json.load(file).get("category")
+        return json.load(file)
+
+
+def script_category(argv=None):
+    """The category that asset.json names, or None."""
+    return script_record(argv).get("category")
+
+
+def script_surface(argv=None):
+    """The surface that asset.json names: "faceted" (each face flat), unless it says "smooth"."""
+    return script_record(argv).get("surface", "faceted")
