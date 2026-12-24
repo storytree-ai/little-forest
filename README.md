@@ -162,6 +162,10 @@ read off the scenery's bushes, is as warm and bright as the mood for each readin
 state it checks the stable run never wobbled, the others did, the collapse came only after 20 s bare and empty, and
 starting over gave a fresh, calm meadow.
 
+`node packages/tablet/seen-emblem.ts docs/seen/emblem` sets her down at two places far apart, the emblem tree out of
+sight, and shoots each forest stable and then wobbling, at 1280x800 and at her tablet's size: the tree in the corner's
+round picture must be green, then straw and thinner, and where she starts the corner must be empty.
+
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
 time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
