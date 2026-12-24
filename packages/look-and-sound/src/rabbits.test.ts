@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SLEEPING, THIRSTY } from "@little-forest/animals/rabbits";
+import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SHELTERING, SLEEPING, THIRSTY } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
@@ -218,6 +218,38 @@ test("ADR-0039 D5 a sleepy rabbit with no burrow naps in the open, lying low and
   assert.ok(napping.scale.y < 0.85, `curled up low (${napping.scale.y})`);
   const nose = new Vector3(1, 0, 0).applyEuler(napping.turn);
   assert.ok(Math.abs(nose.y) < 0.05, "its head resting, not nibbling or lapping");
+});
+
+test("2.4 a rabbit bolting from the rain is drawn hopping well, and sat tight under a bush, low and still", async () => {
+  const { meadow, rabbits } = fourMore();
+  rabbits.state[5] = SHELTERING;
+  rabbits.drinking[5] = 0;
+  rabbits.hop[5] = 0.5;
+  const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  const bolting = placed(drawn.grazing, 2);
+  assert.ok(Math.abs(bolting.position.y - HOP_HEIGHT) < 0.01 && bolting.scale.y > 0.95, "up in the air, no hunger shown");
+  rabbits.hop[5] = 0;
+  rabbits.tucked[5] = 1;
+  drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  const sat = placed(drawn.grazing, 2);
+  assert.ok(sat.scale.y < 0.85 && Math.abs(sat.position.y) < 0.01, `sat low (${sat.scale.y})`);
+  assert.ok(Math.abs(sat.position.x + 1) < 0.01 && Math.abs(sat.position.z - 1) < 0.01, "where it is");
+});
+
+test("2.4 a rabbit bolting home goes round to its burrow's mouth as one going to rest does", async () => {
+  const { meadow, rabbits } = fourMore();
+  const drawnAs = async (state: number) => {
+    rabbits.state[7] = state;
+    rabbits.x[7] = rabbits.lastX[7] = 24.5;
+    rabbits.y[7] = rabbits.lastY[7] = 21.9;
+    rabbits.heading[7] = Math.PI / 2;
+    const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+    drawn.place(rabbits, 1, 0.3, meadow.burrows);
+    return placed(drawn.grazing, 4).position;
+  };
+  const [resting, bolting] = [await drawnAs(RESTING), await drawnAs(SHELTERING)];
+  assert.ok(resting.distanceTo(bolting) < 1e-6, "the same way in");
 });
 
 test("the burrows are drawn where the meadow holds them, each a hole in a low bank of dug earth", async () => {

@@ -110,7 +110,7 @@ function setOut(): void {
   }
   behind = over === undefined ? 0 : 2;
   over = meadow.live;
-  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT }]);
+  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT, shelter: true }]);
   standScenery();
   dryScenery();
   shaped = drawn = grown = -1;

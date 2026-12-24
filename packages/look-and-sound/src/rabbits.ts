@@ -18,7 +18,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
@@ -30,7 +30,7 @@ import { coloured } from "./shapes.ts";
 // rabbit while there is none. A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
 // down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
 // resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
-// and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. A hungry or thirsty rabbit (and one on its way out, which
+// and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
 // only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
@@ -60,7 +60,7 @@ const DIG = -0.5;
 const DIG_BOB = 0.15;
 const DIG_SPEED = 18;
 const DIG_LIFT = 0.03;
-// Napping in the open, it curls up this low.
+// Napping in the open, or sat tight out of the rain, it curls up this low.
 const CURLED = 0.75;
 // How big a newborn is beside a grown rabbit.
 export const BABY_SIZE = 0.45;
@@ -166,7 +166,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     const state = rabbits.state[rabbit];
     const id = rabbits.id[rabbit]!;
     const heading = rabbits.heading[rabbit]!;
-    const inward = state === RESTING || state === SLEEPING || state === DIGGING;
+    const inward = state === RESTING || state === SLEEPING || state === DIGGING || (state === SHELTERING && rabbits.tucked[rabbit] === 0);
     const at = state === DIGGING ? { x: rabbits.spotX[rabbit]!, y: rabbits.spotY[rabbit]! } : homes[rabbits.home[rabbit]!];
     const reach = inward ? GOING_REACH : OUT_REACH;
     let trip = trips.get(id);
@@ -266,7 +266,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         continue;
       }
       // A hungry or thirsty rabbit's hops are half as high.
-      const napping = state === SLEEPING && rabbits.home[rabbit]! < 0;
+      const napping = (state === SLEEPING && rabbits.home[rabbit]! < 0) || rabbits.tucked[rabbit] === 1;
       const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0));
       const nose = low
         ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
