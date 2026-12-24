@@ -104,7 +104,7 @@ type Game = {
   bees: import("@little-forest/animals/bees").Bees;
   rabbits: import("@little-forest/animals/rabbits").Rabbits;
   health: import("@little-forest/meadow/health").ForestHealth;
-  spirit: { x: number; y: number };
+  spirit: { x: number; y: number; travelling: boolean };
   sound: import("@little-forest/look-and-sound/sound").Soundscape;
   advance(ticks: number): void;
   freeze(held: boolean): void;
@@ -208,7 +208,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(1, toGo > 0.05 && toGo < whole - 0.05 && midway.flowers === 0, `the spirit is on its way, running (${toGo.toFixed(2)} of ${whole.toFixed(2)} cells to go, ${midway.flowers} planted)`);
     await page.waitForTimeout(2500);
     for (const at of taps.slice(1)) await tap(at, 1800);
-    await page.waitForTimeout(1500);
+    // Until she stands at the last one, however slow the frames; if she never does, the check below says so.
+    await page.waitForFunction(() => !(window as unknown as { littleForest: Game }).littleForest.spirit.travelling, null, { timeout: 15_000 }).catch(() => {});
     check(1, (await game(page, (g) => g.meadow.flowerCount)) === 0, "her walking taps planted nothing");
     await page.evaluate(
       (at) => {
