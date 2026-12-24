@@ -20,8 +20,8 @@ export interface Aim {
   flower: number;
 }
 
-// The land's heights a touch is looked for between, in cells: over the highest hill she can raise, under her deepest
-// hole; and how finely, in cells along the ray, before closing in on the ground.
+// The land's heights a touch is looked for between, in cells: over the highest hill, under the deepest
+// hollow; and how finely, in cells along the ray, before closing in on the ground.
 const ABOVE = 3;
 const BELOW = -2;
 const MARCH = 0.1;

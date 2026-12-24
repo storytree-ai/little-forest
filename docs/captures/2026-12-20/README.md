@@ -136,3 +136,9 @@ forest from the start, not one she grew.
 - **The oak from the start is still the biggest tree** on the screen, bigger than the pines. Trees she grows are small.
 - **In the walking picture the spirit has only just set off**, so it shows her standing pose. Her run frames are in
   `spirit/`.
+
+## Retired, 2026-12-24
+
+`packages/tablet/capture-round-three.ts` is retired (increment_8cba30363f91): it plays a round that is past, and digs,
+which she no longer can (ADR-0043 D1). It is in the repository's history, last at `5072b1f`. `capture-round-four.ts`
+plays the game as it is now.

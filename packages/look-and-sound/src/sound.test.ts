@@ -89,7 +89,6 @@ test("3.1 no audio context is made or resumed before her first tap is released",
   }, fetchNothing);
   sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, stream: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } });
   sound.rustle(0);
-  sound.water(0);
   sound.hidden(true);
   sound.hidden(false);
   assert.equal(made.length, 0, "nothing made before a user activation");
@@ -199,16 +198,6 @@ test("a rabbit rustles only while it runs through grass, and slowly: never more 
   assert.equal(heard.get(2), undefined, "a rabbit sitting still makes no sound");
 });
 
-test("water she makes is heard where it is made: a short wash of water, its own pitch, from its side of the screen", async () => {
-  const context = fakeContext();
-  const sound = createSoundscape(() => context, fetchNothing);
-  sound.unlock();
-  await sound.ready;
-  const before = context.started.length;
-  assert.doesNotThrow(() => sound.water(-0.4));
-  assert.equal(context.started.length, before + 1, "the water is heard");
-});
-
 test("a sound fault never reaches the game: a one-shot that the audio refuses is left out quietly", async () => {
   const context = fakeContext();
   const sound = createSoundscape(() => context, fetchNothing);
@@ -217,7 +206,7 @@ test("a sound fault never reaches the game: a one-shot that the audio refuses is
   context.createBufferSource = () => {
     throw new Error("the audio refused");
   };
-  for (const cue of [sound.rustle, sound.thump, sound.water]) assert.doesNotThrow(() => cue(0));
+  for (const cue of [sound.rustle, sound.thump]) assert.doesNotThrow(() => cue(0));
 });
 
 // The camera's view: a point in the meadow to screen x and y, -1 to 1 across the view.

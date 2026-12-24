@@ -58,7 +58,7 @@ function go(spirit: ForestSpirit, speed: number, seconds: number, see: () => voi
     see();
   }
 }
-const DANCE_NAMES = ["green", "dig", "raise", "rain"] as const satisfies readonly SpiritDance[];
+const DANCE_NAMES = ["green", "rain"] as const satisfies readonly SpiritDance[];
 // Dances her through a dance, looking at her each frame.
 function dances(spirit: ForestSpirit, dance: SpiritDance, see: (through: number) => void): void {
   spirit.place(20, 20, 1, false);
@@ -252,7 +252,7 @@ test("ADR-0040 D2 dancing, she faces the camera where she stopped, and stands ag
   }
 });
 
-test("ADR-0040 D2 each dance is its own: she spins to green, stamps the land down, leaps it up and sways for rain", async () => {
+test("ADR-0040 D2 each dance is its own: she spins to green and sways for rain", async () => {
   const kinds = await assetKinds();
   const seen = Object.fromEntries(
     DANCE_NAMES.map((dance) => {
@@ -272,38 +272,23 @@ test("ADR-0040 D2 each dance is its own: she spins to green, stamps the land dow
 
   assert.ok(most("green", "spin") > 3.9 * 2 * Math.PI, "round and round, a turn a beat");
   assert.ok(most("green", "skirt") > 0.36, `her skirt flying out (${most("green", "skirt").toFixed(2)} across)`);
-  for (const other of ["dig", "raise", "rain"] as const) assert.equal(most(other, "spin"), 0, "as no other dance does");
-
-  const [first, second] = [seen.dig.slice(0, 30), seen.dig.slice(30, 60)];
-  assert.ok(Math.max(...first.map((now) => now.foot)) > 0.08 && Math.max(...first.map((now) => now.other)) < 0.01, "one knee up high");
-  assert.ok(Math.max(...second.map((now) => now.other)) > 0.08 && Math.max(...second.map((now) => now.foot)) < 0.01, "then the other");
-  const lowest = Math.min(...seen.dig.map((now) => now.crown));
-  assert.ok(lowest < 0.64 && most("dig", "lift") === 0, `pressed down low (${lowest.toFixed(2)}), never off the ground`);
-
-  assert.ok(most("raise", "lift") > 0.3 && most("raise", "lift") > 5 * Math.max(most("green", "lift"), most("rain", "lift")), "leaping far higher than in any other");
-  assert.ok(Math.max(...seen.raise.slice(60).map((now) => now.lift)) > Math.max(...seen.raise.slice(0, 60).map((now) => now.lift)) + 0.05, "higher and higher, as the land does");
+  assert.equal(most("rain", "spin"), 0, "as her rain dance does not");
 
   const swaying = seen.rain.slice(15, 105);
   assert.ok(Math.min(...swaying.map((now) => now.hands)) > 0.45, "her arms up all the while");
   assert.ok(most("rain", "lean") > 0.25 && Math.min(...seen.rain.map((now) => now.lean)) < -0.25, "bending to one side and the other");
 });
 
-test("ADR-0040 D2 her dances keep the powers' beats: a stamp lands and a leap leaves the ground halfway through each, and there she glows", () => {
+test("ADR-0040 D2 her dances keep the powers' beats: she glows halfway through each, as the power works", () => {
   for (let beat = 0; beat < 4; beat += 1) {
     const at = (beat + 0.5) / 4;
-    const foot = (through: number): number => {
-      const pose = DANCES.dig(through);
-      return Math.max(pose.footLv, pose.footRv);
-    };
-    assert.ok(foot(at - 0.03) > foot(at) + 0.05 && Math.abs(foot(at) - JOINTS.stand.ankle[1]) < 0.002, "down on the beat");
-    assert.ok(DANCES.raise(at - 0.005).lift === 0 && DANCES.raise(at + 0.02).lift > 0.04, "up on the beat");
     for (const dance of DANCE_NAMES) {
       assert.ok(DANCES[dance](at).glow > 0.95 && DANCES[dance](beat / 4).glow < 0.05, `${dance}: brightest on the beat`);
     }
   }
 });
 
-test("her hair and skirt follow by themselves, so a dance is only a pose at each moment: thrown out as she spins, up as she falls", async () => {
+test("her hair and skirt follow by themselves, so a dance is only a pose at each moment: thrown out as she spins", async () => {
   const spirit = await drawn();
   const bunches = (): number => {
     const [a, b] = span(corners(spirit, ["hairl", "hairr"]), 0);
@@ -313,11 +298,7 @@ test("her hair and skirt follow by themselves, so a dance is only a pose at each
   let spinning = 0;
   dances(spirit, "green", () => (spinning = Math.max(spinning, bunches())));
   assert.ok(spinning > still + 0.08, `spinning, her bunches fly out (${still.toFixed(2)} to ${spinning.toFixed(2)})`);
-  let falling = 0;
-  dances(spirit, "raise", () => (falling = Math.max(falling, middle(corners(spirit, ["hairl"]), 1) - middle(corners(spirit, ["head"]), 1))));
   spirit.place(20, 20, 9, false);
   for (let k = 0; k < 120; k += 1) spirit.place(20, 20, 9 + k * FRAME, false);
-  const hanging = middle(corners(spirit, ["hairl"]), 1) - middle(corners(spirit, ["head"]), 1);
-  assert.ok(falling > hanging + 0.03, "falling, they float up");
   assert.ok(Math.abs(bunches() - still) < 0.03, "and they come to rest");
 });

@@ -1,6 +1,6 @@
 // Green grows from dirt as seen (ADR-0038 D3): builds the game and opens it on a fixed seed with the meadow held still,
 // at 1280x800 on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
-// fresh forest, mostly dirt; digs a hole on dirt from the dig picture, rains from the rain picture till it holds water,
+// fresh forest, mostly dirt; sinks a hollow in the dirt, rains from the rain picture till it holds water,
 // and greens three spots beside it from the green picture, shooting before and after the green has had three minutes
 // to spread there; runs on until the lush green has grown long grass and small bushes and opened flowers by itself,
 // then longer until a tree; and checks there is no flowers picture on the panel (no tap plants anything: ADR-0039), the
@@ -118,7 +118,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check((await game<number>("g.meadow.flowerCount")) === 0, `nothing grows in it yet${name}`);
   await shoot("1-fresh");
 
-  // 2. A hole dug on dirt in sight, rain to fill it, and three green taps beside it.
+  // 2. A hollow in the dirt in sight, rain to fill it, and three green taps beside it.
   const spots: [number, number][] = [];
   for (let y = 10.5; y < MEADOW_SIZE - 10; y += 1) for (let x = 10.5; x < MEADOW_SIZE - 10; x += 1) spots.push([x, y]);
   // The hole, and three spots round it for her green, each on dirt, in sight and clear of the still things.
@@ -130,12 +130,13 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   if (hole === undefined) continue;
   const [px, py] = hole;
   const around = steps.filter(([dx, dy]) => open(px + dx!, py + dy!)).slice(0, 3);
-  await tap(middleOf("dig"));
-  await page.waitForTimeout(300);
+  check(await game<boolean>(`g.meadow.lower(${px}, ${py}) && g.meadow.lower(${px}, ${py})`), `a hollow in the dirt${name}`);
   await tap(screen(px, py));
+  await page.waitForTimeout(300);
   await settled();
-  check((await game<number>("g.meadow.holes.length")) === 1, `a small hole dug in the dirt${name}`);
   await tap(middleOf("rain"));
+  await page.waitForTimeout(300);
+  await settled();
   await advance((SPELL_SECONDS + 2) * TICK_HZ);
   check((await game<number>(`g.meadow.open[${Math.floor(py) * MEADOW_SIZE + Math.floor(px)}]`)) === 1, `rain fills it: the hole holds water${name}`);
   await tap(middleOf("green"));
@@ -194,7 +195,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
 
   // 5. No flowers picture on the panel: the flowers by her green opened by themselves, none planted by a tap.
   const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
-  check(actions.join(" ") === "walk green dig", `the panel holds walk, green and dig, and no flowers picture (${actions.join(", ")})${name}`);
+  check(actions.join(" ") === "walk green", `the panel holds walk and green alone, no digging, raising or flowers (${actions.join(", ")})${name}`);
   const flowers = await game<(Point & { sown: number })[]>(`Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], sown: g.meadow.flowerSown[k] }))`);
   const byHer = flowers.filter(({ x, y }) => Math.hypot(x - px, y - py) < 7);
   check(byHer.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers opened by themselves by her green (${byHer.length} within 7 cells of the hole), none of them planted${name}`);

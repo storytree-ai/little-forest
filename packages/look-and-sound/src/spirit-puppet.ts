@@ -139,23 +139,13 @@ export function goingPose(cycle: number, run: number): Pose {
 }
 
 // Her dances (ADR-0040 D2), told apart by shape and motion alone, four beats each. The power works halfway through a
-// beat (hands' spirit.ts), as the stamp lands or the leap leaves the ground, and there she glows.
+// beat (hands' spirit.ts), and there she glows.
 export const DANCE_BEATS = 4;
-const beats = (through: number): { beat: number; t: number; along: number } => {
+const beats = (through: number): { t: number; along: number } => {
   const along = Math.min(DANCE_BEATS - 1e-6, Math.max(0, through * DANCE_BEATS));
-  const beat = Math.floor(along);
-  return { beat, t: along - beat, along };
+  return { t: along - Math.floor(along), along };
 };
 const shine = (t: number): number => (t < 0.5 ? smooth((t - 0.38) / 0.12) : 1 - smooth((t - 0.5) / 0.4));
-
-// A pose given for one side, the other way about.
-function mirrored(pose: Pose): Pose {
-  return {
-    ...pose, x: -pose.x, lean: -pose.lean, head: -pose.head,
-    upperL: pose.upperR, foreL: pose.foreR, upperR: pose.upperL, foreR: pose.foreL,
-    footLu: -pose.footRu, footLv: pose.footRv, footL: -pose.footR, footRu: -pose.footLu, footRv: pose.footLv, footR: -pose.footL,
-  };
-}
 
 // Greening: she spins round and round, a turn a beat, on one toe with her arms and her other foot out.
 function twirl(through: number): Pose {
@@ -169,41 +159,6 @@ function twirl(through: number): Pose {
     reach: mix(1, 1.15, open),
     footLu: mix(FOOT[0], 0.17, open), footLv: mix(FOOT[1], 0.115, open), footL: -0.5 * open,
     lift: 0.02 * rise, spin: along * TURN, glow: shine(t),
-  };
-}
-
-// Lowering the land: one knee up high and her fists with it, then down hard, low onto that foot; then the other.
-function stamp(through: number): Pose {
-  const { beat, t } = beats(through);
-  const up = t < 0.5 ? smooth(t / 0.24) * (1 - smooth((t - 0.32) / 0.18)) : 0;
-  const low = t < 0.5 ? 0 : smooth((t - 0.5) / 0.05) * (1 - smooth((t - 0.66) / 0.32));
-  const pose: Pose = {
-    ...STAND,
-    x: -0.016 * up, y: 0.004 * up - 0.085 * low, lean: -0.1 * up, head: 0.08 * up - 0.05 * low,
-    upperL: 0.55 + 0.75 * up + 0.35 * low, foreL: 0.24 + 2.3 * up - 0.15 * low, upperR: 0.55 + 0.75 * up + 0.35 * low, foreR: 0.24 + 2.3 * up - 0.15 * low,
-    footLu: FOOT[0] + 0.012 + 0.035 * up + 0.022 * low, footLv: FOOT[1] + 0.12 * up, footL: -0.25 * up,
-    footRu: -FOOT[0] - 0.034 * low, footRv: FOOT[1], footR: 0, glow: shine(t),
-  };
-  return beat % 2 === 0 ? pose : mirrored(pose);
-}
-
-// Raising it: crouched low with her hands by the ground, then springing up with everything flung wide, higher each time.
-const LEAP = 0.17;
-const LEAP_MORE = 0.075;
-function leap(through: number): Pose {
-  const { beat, t } = beats(through);
-  const low = t < 0.5 ? (beat === 0 ? smooth(t / 0.25) : 1) * (1 - smooth((t - 0.36) / 0.14)) : smooth((t - 0.88) / 0.12);
-  const high = t < 0.5 ? smooth((t - 0.2) / 0.3) : 1 - smooth((t - 0.7) / 0.3);
-  const air = t < 0.5 ? 0 : Math.sin((Math.PI * (t - 0.5)) / 0.5);
-  const flung = Math.max(high, air);
-  const arm = mix(mix(0.5, 0.42, low), 2.2, flung);
-  const fore = mix(mix(0.24, 0.1, low), 2.45, flung);
-  return {
-    ...STAND, y: -0.115 * low,
-    upperL: arm, foreL: fore, upperR: arm, foreR: fore, reach: mix(1, 1.3, flung),
-    footLu: FOOT[0] + 0.035 * low + 0.1 * air, footLv: FOOT[1] + 0.03 * air, footL: -0.7 * air,
-    footRu: -FOOT[0] - 0.035 * low - 0.1 * air, footRv: FOOT[1] + 0.03 * air, footR: 0.7 * air,
-    lift: (LEAP + LEAP_MORE * beat) * air, glow: shine(t),
   };
 }
 
@@ -226,8 +181,8 @@ function sway(through: number): Pose {
   };
 }
 
-export type SpiritDance = "green" | "dig" | "raise" | "rain";
-export const DANCES: Readonly<Record<SpiritDance, (through: number) => Pose>> = { green: twirl, dig: stamp, raise: leap, rain: sway };
+export type SpiritDance = "green" | "rain";
+export const DANCES: Readonly<Record<SpiritDance, (through: number) => Pose>> = { green: twirl, rain: sway };
 
 // What trails behind her: how far each bunch of her hair and her skirt have swung (radians, to the right), and how far
 // her skirt has flown out and up.

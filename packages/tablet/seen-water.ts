@@ -1,13 +1,13 @@
 // The land and its water, as seen (ADR-0039): builds the game and opens it on a fixed seed with the meadow held still,
 // on a desktop (1280x800, a mouse) and at her tablet's size (1280x800 CSS at a 1.5 device pixel ratio, touch), and
-// plays it through Chrome's input. It shoots the right-hand panel with dig and raise among its actions; chooses dig and
-// taps open ground near the middle of the screen three times, and the spirit lowers a wide, soft hollow there, its floor well down;
-// chooses raise and taps three times further off, and a round hill rises; taps rain in the top-left corner and moves the
+// plays it through Chrome's input. It shoots the right-hand panel with walk and green alone on it; sets a wide,
+// soft hollow in open ground near the middle of the screen, its floor well down, and a round hill further off (no control
+// of hers shapes the land: ADR-0043 D1); walks her to the hollow; taps rain in the top-left corner and moves the
 // meadow on three spells (window.littleForest.advance), and the rain, which falls only near her (ADR-0040 D2), runs into
 // the hole and the low ground and pools; keeps the rain up in one place, spell after spell, and the pools widen but the
 // land does not flood (ADR-0040 D3); and opens a second game on another seed, on other natural heights. It checks the
 // meadow (the hole's floor lower and the land round it higher, the hill higher; the hole wet after rain, the
-// pools in the low ground; more water after the rain kept up, but none deep outside her hole and most of the land dry;
+// pools in the low ground; more water after the rain kept up, but none deep outside the hole and most of the land dry;
 // the two lands different)
 // and the pictures (the hole and the widened pools blue on screen).
 //
@@ -38,7 +38,7 @@ const SPELL = SPELL_SECONDS * TICK_HZ;
 // land a dozen dances in one place may cover.
 const LOW_SHARE = 0.9;
 const MOSTLY_DRY = 0.15;
-// Her hole reaches this far from its middle, in cells: water may stand deep in it.
+// The hole reaches this far from its middle, in cells: water may stand deep in it.
 const HOLE_REACH = 4;
 const flag = (name: string, fallback: string): string => {
   const at = process.argv.indexOf(`--${name}`);
@@ -84,8 +84,8 @@ const middleOf = (control: string): Point => {
 };
 const inSight = (p: Point) => p.x > 160 && p.y > 160 && p.x < WIDTH - 160 && p.y < HEIGHT - 100;
 
-// Where she digs: open ground near the middle of the screen, clear of the forest's still things and well off the
-// stream; and where she raises a hill, open ground four or more cells off it.
+// Where the hollow goes: open ground near the middle of the screen, clear of the forest's still things and well off the
+// stream; and where the hill goes, open ground four or more cells off it.
 const still = sceneryPieces(MEADOW_SIZE);
 const open = (x: number, y: number, room: number) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > room);
 const stream = streamIn(MEADOW_SIZE);
@@ -166,17 +166,17 @@ async function session(profile: Profile): Promise<void> {
   };
   const clipAt = (p: Point, width = 440, height = 280) => ({ x: Math.max(0, p.x - width / 2), y: Math.max(0, p.y - height / 2), width, height });
 
-  // 1. The panel: dig and raise among her actions.
-  check(CONTROLS.includes("dig") && CONTROLS.includes("raise"), `the panel's controls: ${CONTROLS.join(", ")}`);
+  // 1. The panel: rain, and walk and green, with nothing to dig or raise the land.
+  check(CONTROLS.join(" ") === "rain walk green", `the panel's controls: ${CONTROLS.join(", ")}`);
   const fresh = await shot("01-panel");
   await shot("01-panel-close", { x: WIDTH - 200, y: 0, width: 200, height: HEIGHT });
   const ring = (p: Point, away: number) => [[away, 0], [-away, 0], [0, away], [0, -away]].map(([dx, dy]) => cellOf({ x: p.x + dx!, y: p.y + dy! }));
   const heights = (cells: number[]) => game<number[]>("return a.map((c) => g.meadow.height[c])", cells);
 
-  // 2. Dig chosen, three taps on open ground: a wide, soft hollow, its floor well down, and no rim round it.
-  await tap(middleOf("dig"), 400, false);
+  // 2. The land lowered three times in open ground: a wide, soft hollow, its floor well down, and no rim round it.
   const [floorBefore, ...edgeBefore] = await heights([cellOf(hole), ...ring(hole, 2)]);
-  for (let k = 0; k < 3; k += 1) await tap(screen(hole.x, hole.y), 800);
+  await game("for (let k = 0; k < 3; k += 1) g.meadow.lower(a.x, a.y)", hole);
+  await page.waitForTimeout(400);
   const [floor, ...round] = await heights([cellOf(hole), ...ring(hole, 2)]);
   check(floor! < floorBefore! - 0.4, `the hole's floor is down ${(floorBefore! - floor!).toFixed(2)} cells`);
   check(round.every((h) => h > floor! + 0.3), `the ground round it stands above its floor (${round.map((h) => (h - floor!).toFixed(2)).join(", ")})`);
@@ -184,15 +184,18 @@ async function session(profile: Profile): Promise<void> {
   check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, "and it is dry");
   await shot("02-hole", clipAt(screen(hole.x, hole.y)));
 
-  // 3. Raise chosen, three taps further off: a round hill.
-  await tap(middleOf("raise"), 400, false);
+  // 3. Raised three times further off: a round hill.
   const [topBefore] = await heights([cellOf(hill)]);
-  for (let k = 0; k < 3; k += 1) await tap(screen(hill.x, hill.y), 800);
+  await game("for (let k = 0; k < 3; k += 1) g.meadow.raise(a.x, a.y)", hill);
+  await page.waitForTimeout(400);
   const [top, ...foot] = await heights([cellOf(hill), ...ring(hill, 3)]);
   check(top! > topBefore! + 0.4, `the hill's top is up ${(top! - topBefore!).toFixed(2)} cells`);
   check(foot.every((h) => h < top! - 0.3), "and the land falls away all round it");
   await shot("03-hill", clipAt(screen(hill.x, hill.y)));
-  await shot("04-dug-and-raised");
+  await shot("04-hollow-and-hill");
+
+  // She walks to the hollow, so her rain falls round it.
+  await tap(screen(hole.x, hole.y), 800);
 
   // 4. Rain near her, a few spells: it runs downhill into the hole and the low ground, and pools.
   // One spell of it, danced for and rained out. (Each dance is let end: a tap for rain while she dances
@@ -202,7 +205,7 @@ async function session(profile: Profile): Promise<void> {
     await game("g.advance(a)", SPELL);
   };
   // The cells of open water off the stream's bed; how many of them lie in the lower half of the land; and how many are
-  // flooded outside her hole.
+  // flooded outside the hole.
   const pools = async (): Promise<{ cells: number; low: number; flooded: number }> => {
     const wet = await game<{ cell: number; depth: number }[]>("return Array.from(g.meadow.open.keys()).filter((c) => g.meadow.open[c] === 1 && g.meadow.bed[c] === 0).map((cell) => ({ cell, depth: g.meadow.depth[cell] }))");
     const height = await game<number[]>("return Array.from(g.meadow.height)");
@@ -231,7 +234,7 @@ async function session(profile: Profile): Promise<void> {
   check(widened.cells > 2 * pooled.cells, `rain kept up widens the pools (${pooled.cells} → ${widened.cells} cells)`);
   check(
     widened.cells < MOSTLY_DRY * MEADOW_SIZE * MEADOW_SIZE && widened.flooded === 0,
-    `and floods nothing (${widened.cells} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water, ${widened.flooded} of them deep outside her hole)`,
+    `and floods nothing (${widened.cells} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water, ${widened.flooded} of them deep outside the hole)`,
   );
   const wide = await shot("06-rain-kept-up");
   const middle = { x: WIDTH / 2, y: HEIGHT / 2 };

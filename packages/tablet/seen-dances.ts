@@ -1,10 +1,10 @@
 // Her dances and her rain as seen (ADR-0040 D2, ADR-0041 D4): builds the game, opens it at 1280x800 on a fixed seed with
 // the meadow held still, and plays it through Chrome's touch input. She walks to one side of the screen and dances for
 // rain: it shoots the rain falling round her, reads which cells it wets, and checks the picture against the clear sky's:
-// changed near her, and not on the far side. The spell over, the sun comes back out there. She lowers a dip, dances for
-// rain beside it, and it fills. Then for each of her powers it taps its picture (and, but for rain, the forest), holds
+// changed near her, and not on the far side. The spell over, the sun comes back out there. She dances for rain beside a dip
+// in the land, and it fills. Then for each of her powers it taps its picture (and, but for rain, the forest), holds
 // the clock as she begins to dance and steps her through half the dance, a picture each step, in one strip a dance; it
-// reads the land move and the ground green as she dances.
+// reads the ground green as she dances.
 //
 //   node packages/tablet/seen-dances.ts [out dir] [chrome path] [rain|dances]
 //
@@ -132,20 +132,18 @@ await shot("sun-after-rain");
 const flooded = await game<number>(`return Array.from(g.meadow.depth).filter((d, cell) => g.meadow.bed[cell] === 0 && d > ${FLOODED}).length`);
 check(flooded === 0, "and one dance floods nothing");
 
-// 2. A dip lowered, and rain danced for beside it, fills.
+// 2. A dip in the land, and rain danced for beside it, fills.
 const dip = { x: 28.5, y: 25.5 };
-await tap(middleOf("dig"));
-for (let k = 0; k < 2; k += 1) {
-  await tap(await screen(dip.x, dip.y));
-  await settled();
-}
+await game(`for (let k = 0; k < 2; k += 1) g.meadow.lower(${dip.x}, ${dip.y})`);
+await tap(await screen(dip.x, dip.y));
+await settled();
 const dipCell = Math.floor(dip.y) * MEADOW_SIZE + Math.floor(dip.x);
 await shot("dip-dry");
 const dry = await game<number>(`return g.meadow.open[${dipCell}]`);
 await tap(middleOf("rain"));
 await settled();
 await advance(SPELL + 20);
-check(dry === 0 && (await game<number>(`return g.meadow.open[${dipCell}]`)) === 1, "one rain dance beside a dip she lowered fills it with water");
+check(dry === 0 && (await game<number>(`return g.meadow.open[${dipCell}]`)) === 1, "one rain dance beside a dip in the land fills it with water");
 await page.waitForTimeout(400);
 await shot("dip-filled");
 
@@ -174,8 +172,8 @@ async function eachDance(): Promise<void> {
 // 3. Each dance, held and stepped through its first two beats.
 const STEPS = 8;
 const strips: { dance: Dance; frames: Buffer[] }[] = [];
-const spots: Record<Dance, Point> = { green: { x: 27, y: 22 }, dig: { x: 21, y: 25 }, raise: { x: 25, y: 28 }, rain: { x: 24, y: 24 } };
-for (const dance of ["green", "dig", "raise", "rain"] as const) {
+const spots: Record<Dance, Point> = { green: { x: 27, y: 22 }, rain: { x: 24, y: 24 } };
+for (const dance of ["green", "rain"] as const) {
   await tap(middleOf(dance === "rain" ? "walk" : dance));
   const spot = spots[dance];
   await tap(await screen(spot.x, spot.y));
@@ -193,8 +191,7 @@ for (const dance of ["green", "dig", "raise", "rain"] as const) {
   const at = await her();
   const seen = await screen(at.x, at.y);
   const cell = Math.floor(at.y) * MEADOW_SIZE + Math.floor(at.x);
-  const read = () => game<{ height: number; ground: number }>(`return { height: g.meadow.height[${cell}], ground: g.meadow.ground[${cell}] }`);
-  const before = await read();
+  const read = () => game<{ ground: number }>(`return { ground: g.meadow.ground[${cell}] }`);
   const frames: Buffer[] = [];
   let through = await game<number>("return g.spirit.dancing");
   for (let k = 0; k < STEPS; k += 1) {
@@ -206,8 +203,6 @@ for (const dance of ["green", "dig", "raise", "rain"] as const) {
   }
   const during = await read();
   check(await game<boolean>(`return g.spirit.dance === "${dance}"`), `${dance}: still dancing half way`);
-  if (dance === "dig") check(during.height < before.height, `the land goes down as she dances (${before.height.toFixed(2)} to ${during.height.toFixed(2)})`);
-  if (dance === "raise") check(during.height > before.height, `the land rises as she dances (${before.height.toFixed(2)} to ${during.height.toFixed(2)})`);
   if (dance === "green") check(during.ground === 1, "the ground greens as she dances");
   strips.push({ dance, frames });
   await game("g.freeze(false)");

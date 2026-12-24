@@ -1,6 +1,6 @@
 // The stream and its spring, played (ADR-0040 D6, ADR-0041 D3): builds the game, opens it at 1280x800 on a fixed seed, and
-// has her walk up the stream to its spring; then, back by where it ends, lower a dip beside it, which fills into a pond;
-// then lead a channel off it, which turns it. No rain ever falls. Checks what the meadow holds at each, and that a long
+// has her walk up the stream to its spring; then, back by where it ends, the land beside it is lowered, which fills into a
+// pond; then a channel is lowered off it, which turns it (no control of hers lowers land: ADR-0043 D1). No rain ever falls. Checks what the meadow holds at each, and that a long
 // time after, the water stands just where it did.
 //
 //   node packages/tablet/seen-spring.ts [out dir] [chrome path]
@@ -66,23 +66,12 @@ const screen = async (at: Point, from: Point): Promise<Point> => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const buttons = createTray().layout(WIDTH, HEIGHT);
-const choose = async (action: string): Promise<void> => {
-  const { x, y, width, height } = buttons.find((button) => button.control === action)!;
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await page.waitForTimeout(450);
-};
 const picture = async (name: string): Promise<void> => {
   await page.waitForTimeout(250);
   writeFileSync(path.join(out, `spring-${name}.png`), await page.screenshot());
 };
 const advance = async (seconds: number): Promise<void> => {
   await game(`g.advance(${Math.round(seconds * TICK_HZ)})`);
-};
-// A tap on this point of the forest, walking nearer first if it is off the screen's middle.
-const tapAt = async (at: Point): Promise<void> => {
-  const p = await screen(at, await looking());
-  await page.mouse.click(p.x, p.y);
-  await settled();
 };
 const toward = async (to: Point): Promise<void> => {
   for (let tap = 0; tap < 8 && apart(await spirit(), to) > 1; tap += 1) {
@@ -105,8 +94,9 @@ const beside = (share: number, away: number): Point => {
 };
 const lowered = async (at: Point): Promise<void> => {
   const land = await game<number>("g.meadow.landChanges");
-  for (let dance = 0; dance < 3; dance += 1) await tapAt(at);
-  check((await game<number>("g.meadow.landChanges")) > land, `she lowers the land at ${at.x.toFixed(0)}, ${at.y.toFixed(0)}`);
+  for (let step = 0; step < 3; step += 1) await game(`g.meadow.lower(${at.x}, ${at.y})`);
+  await page.waitForTimeout(300);
+  check((await game<number>("g.meadow.landChanges")) > land, `the land is lowered at ${at.x.toFixed(0)}, ${at.y.toFixed(0)}`);
 };
 
 await picture("start");
@@ -120,7 +110,6 @@ writeFileSync(path.join(out, "spring-close.png"), await page.screenshot({ clip: 
 await toward(beside(0.62, -2.5));
 await picture("before");
 check((await wet()) === 0, "no water stands anywhere off the stream");
-await choose("dig");
 await lowered(beside(0.45, 2));
 await advance(20);
 const pond = await wet();
@@ -135,7 +124,7 @@ await picture("turning");
 await advance(40);
 const turned = await course();
 const tip = { x: turned.at(-2)!, y: turned.at(-1)! };
-check(apart(tip, beside(0.75, -8)) < 3, "the stream is turned: it runs down her channel to its end");
+check(apart(tip, beside(0.75, -8)) < 3, "the stream is turned: it runs down the channel to its end");
 check((await game<number>(`g.meadow.depth[${Math.floor(first.at(-1)!) * size + Math.floor(first.at(-2)!)}]`)) === 0, "and its old end is dry");
 await picture("turned");
 const held = await wet();

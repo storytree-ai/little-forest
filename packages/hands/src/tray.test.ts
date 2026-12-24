@@ -27,8 +27,8 @@ test("the weather is one picture button, rain (the sun is the default, no power 
   }
 });
 
-test("ADR-0038 D2, ADR-0039 her actions are a column of picture buttons, walk, green, dig and raise (no flowers), at least 2 cm, flush against the right-hand edge, clear of the bottom", () => {
-  assert.deepEqual(ACTIONS, ["walk", "green", "dig", "raise"]);
+test("ADR-0038 D2, ADR-0043 D1 her actions are a column of picture buttons, walk and green (no dig, raise or flowers), at least 2 cm, flush against the right-hand edge, clear of the bottom", () => {
+  assert.deepEqual(ACTIONS, ["walk", "green"]);
   for (const [width, height] of SCREENS) {
     const tray = createTray();
     const buttons = tray.layout(width, height).filter((b) => isAction(b.control));
@@ -47,18 +47,16 @@ test("ADR-0038 D2, ADR-0039 her actions are a column of picture buttons, walk, g
 
 test("a tap on an action's button chooses it; a near miss into the right-hand gutter or just beside the column still hits", () => {
   const tray = createTray();
-  const [walk, plant, dig, raise] = tray.layout(1280, 800).filter((b) => isAction(b.control));
+  const [walk, green] = tray.layout(1280, 800).filter((b) => isAction(b.control));
   const middle = (b: typeof walk) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 });
   assert.equal(tray.hit(middle(walk).x, middle(walk).y), "walk");
-  assert.equal(tray.hit(middle(plant).x, middle(plant).y), "green");
-  assert.equal(tray.hit(middle(dig).x, middle(dig).y), "dig");
-  assert.equal(tray.hit(middle(raise).x, middle(raise).y), "raise");
-  assert.equal(tray.hit(1279, middle(plant).y), "green", "the gutter at the right edge");
-  assert.equal(tray.hit(plant!.x - 3 * MM, middle(plant).y), "green", "a few millimetres left of it");
+  assert.equal(tray.hit(middle(green).x, middle(green).y), "green");
+  assert.equal(tray.hit(1279, middle(green).y), "green", "the gutter at the right edge");
+  assert.equal(tray.hit(green!.x - 3 * MM, middle(green).y), "green", "a few millimetres left of it");
   assert.equal(tray.hit(middle(walk).x, walk!.y - 3 * MM), "walk", "a few millimetres above the column");
-  assert.equal(tray.hit(middle(raise).x, raise!.y + raise!.height + 3 * MM), "raise", "a few millimetres below it");
-  assert.equal(tray.hit(plant!.x - 20 * MM, middle(plant).y), undefined, "well off the column is the forest");
-  assert.equal(tray.hit(middle(raise).x, raise!.y + raise!.height + 20 * MM), undefined);
+  assert.equal(tray.hit(middle(green).x, green!.y + green!.height + 3 * MM), "green", "a few millimetres below it");
+  assert.equal(tray.hit(green!.x - 20 * MM, middle(green).y), undefined, "well off the column is the forest");
+  assert.equal(tray.hit(middle(green).x, green!.y + green!.height + 20 * MM), undefined, "where dig and raise were is the forest");
 });
 
 test("a tap on the rain control chooses rain; a near miss into the corner's gutters or just beside it still hits", () => {

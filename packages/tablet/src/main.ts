@@ -168,9 +168,9 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the rain control in the top-left corner has the spirit dance for rain where it
-// is, and it rains near there (ADR-0040 D2); a tap on an action down the right-hand edge (walk, green, dig, raise) chooses what her taps on the forest
+// is, and it rains near there (ADR-0040 D2); a tap on an action down the right-hand edge (walk, green) chooses what her taps on the forest
 // do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
-// nothing chosen only moves the spirit (ADR-0038 D2). A tap on something she planted makes it wiggle.
+// nothing chosen only moves the spirit (ADR-0038 D2). A tap on a plant does the same there, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -181,11 +181,6 @@ const play = createPlay(
   (flower) => plants.wiggle(flower, seconds()),
   () => {
     drawn = grown = -1;
-  },
-  (x, y) => {
-    drawn = grown = -1;
-    // A hole dug beside the water fills from it, and is heard washing in.
-    if (play.action === "dig" && (meadow.nearestWater(x, y)?.distance ?? Infinity) < 1) sound.water(view(x, y).x);
   },
 );
 const tray = createTray();

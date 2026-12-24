@@ -1,8 +1,7 @@
 import type { Control } from "./tray.ts";
 
 // The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops; and her actions,
-// two little footprints walking (in the spirit's dusky violet), a tuft of new grass on a mound of brown soil, a little
-// spade dug into brown soil beside a small dark hole, and a round green hill rising under a little arrow pointing up.
+// two little footprints walking (in the spirit's dusky violet) and a tuft of new grass on a mound of brown soil.
 // Pictures only: nothing on them is ever read.
 const PICTURES: Record<Control, string> = {
   rain: [
@@ -30,24 +29,6 @@ const PICTURES: Record<Control, string> = {
       [64, 74, 6],
       [74, 76, 14],
     ].map(([x, y, lean]) => `<path d="M${x! - 4} ${y} C${x! - 2} ${y! - 18} ${x! + lean!} ${y! - 30} ${x! + lean!} ${y! - 38} C${x! + 2} ${y! - 24} ${x! + 4} ${y! - 14} ${x! + 4} ${y} Z" fill="${x! % 20 === 4 ? "#5f9a3a" : "#8cc463"}"/>`),
-  ].join(""),
-  dig: [
-    `<ellipse cx="50" cy="76" rx="40" ry="15" fill="#8a5a36"/>`,
-    `<ellipse cx="38" cy="78" rx="15" ry="6.5" fill="#4a2f1c"/>`,
-    `<path d="M60 70 C64 64 76 64 80 70 C76 74 64 74 60 70 Z" fill="#a8744a"/>`,
-    `<path d="M73 14 L67 50" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
-    `<path d="M64 12 L82 15" stroke="#b07a45" stroke-width="7" stroke-linecap="round"/>`,
-    `<path d="M58 48 L78 52 L74 70 C72 76 62 76 58 72 Z" fill="#9aa3ad" stroke="#6f7882" stroke-width="2.5" stroke-linejoin="round"/>`,
-  ].join(""),
-  raise: [
-    `<path d="M6 86 C20 86 28 40 50 38 C72 40 80 86 94 86 Z" fill="#8a5a36"/>`,
-    `<path d="M20 66 C28 48 38 40 50 40 C62 40 72 48 80 66 C68 60 32 60 20 66 Z" fill="#7fb35a"/>`,
-    ...[
-      [36, 54, -8],
-      [50, 50, 0],
-      [64, 54, 8],
-    ].map(([x, y, lean]) => `<path d="M${x! - 3} ${y} C${x! - 1} ${y! - 8} ${x! + lean!} ${y! - 14} ${x! + lean!} ${y! - 18} C${x! + 2} ${y! - 10} ${x! + 3} ${y! - 6} ${x! + 3} ${y} Z" fill="#5f9a3a"/>`),
-    `<path d="M50 4 L66 20 L57 20 L57 30 L43 30 L43 20 L34 20 Z" fill="#fbf5ea" stroke="#8a5a36" stroke-width="3" stroke-linejoin="round"/>`,
   ].join(""),
 };
 

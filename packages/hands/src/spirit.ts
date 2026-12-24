@@ -9,10 +9,10 @@
 const TRIP_BASE = 0.5;
 const TRIP_PER_CELL = 0.12;
 const TRIP_LONGEST = 2.6;
-// Each of her powers, and the dance it is: greening, lowering, raising and rain.
-export type Dance = "green" | "dig" | "raise" | "rain";
+// Each of her powers, and the dance it is: greening and rain.
+export type Dance = "green" | "rain";
 // How long a dance takes, in seconds, and how many beats it has: long enough to read as a dance, never a wait. Beat k
-// falls halfway through its share of the dance, as its stamp, leap, turn or sway comes to its height.
+// falls halfway through its share of the dance, as its turn or sway comes to its height.
 export const DANCE_SECONDS = 2;
 export const BEATS = 4;
 
