@@ -1,5 +1,4 @@
 import { PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
-import { waterDistance } from "@little-forest/meadow/water";
 
 // The ways round things (Mick's voice note, 2026-12-17): an animal on the ground goes round every solid thing, the
 // forest's trees, rocks, logs and bushes, the shrubs and saplings the green grows (by the tree each grows into) and her
@@ -92,16 +91,7 @@ export function createWays(meadow: Meadow): Ways {
       const kind = meadow.flowerKind[plant] as PlantKind;
       if (kind === SHRUB || kind === TREE) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
     }
-    // The water, a piece of its course at a time.
-    for (const { points, radius } of meadow.allWater) {
-      const reach = radius + CLEARANCE;
-      for (let k = 0; k === 0 || k + 3 < points.length; k += 2) {
-        const [ax, ay] = [points[k]!, points[k + 1]!];
-        const [bx, by] = [points[k + 2] ?? ax, points[k + 3] ?? ay];
-        const piece = [{ points: [ax, ay, bx, by], radius }];
-        block(Math.min(ax, bx) - reach, Math.min(ay, by) - reach, Math.max(ax, bx) + reach, Math.max(ay, by) + reach, (x, y) => waterDistance(piece, x, y) < CLEARANCE);
-      }
-    }
+    for (const pool of meadow.pools) stamp(pool.x, pool.y, pool.radius);
     // The regions: each open point not yet in one floods a new one, over its open neighbours, diagonals too.
     region.fill(0);
     let regions = 0;

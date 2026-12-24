@@ -12,13 +12,11 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   dirt patches (`dirt.ts`) in a fresh forest. Where she taps, the spirit greens a dirt patch's width of ground and its
   grass. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
   (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
-  She can make water (`water.ts`): little ponds and stretches of river, which keep the ground round them wet and green
-  out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the meadow
-  holds the nearest shore for the rabbits to drink at. Water never covers what she planted or the forest's trees, rocks
-  and logs: a pond shrinks clear of them, a river stops short.
-  The forest's steady water is its one stream (ADR-0040 D6): it rises at a spring on a hill and runs with no rain at all.
-  Land she lowers beside it fills into a pond, and a channel led away from it turns it (`stream.ts`): it drains wherever
-  it then ends, never rising over its own level, so it never floods the land.
+  Rain runs down the land's heights and pools in its hollows (`water.ts`, `flow.ts`): the pools keep the ground round them
+  wet and green out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the
+  meadow holds the nearest shore for the rabbits to drink at.
+  There is no river, stream or spring (ADR-0043 D2): the only water is what her rain leaves in the land's hollows, and a
+  thirsty rabbit waits two minutes, showing its thirst, for her to make it rain before it wanders off.
   It is sunny unless she makes it rain (ADR-0041): one spell of rain makes small pools in the hollows, only many spells
   kept up flood the land, and whenever it is not raining standing water dries, a flood drawing back within a minute and
   one spell's pools lasting about a quarter of an hour. Each cell's soil water soaks slowly back to its own level.
@@ -128,16 +126,16 @@ dirt patch through Chrome's touch input and checks the spirit greened it, in the
 the meadow on with no rain and checks the driest green that no water feeds holds for four minutes and then browns, minute
 by minute, in both.
 
-`node packages/tablet/seen-land.ts docs/seen/land` shows the stream on the same fixed meadow, blue with green round it;
+`node packages/tablet/seen-land.ts docs/seen/land` shows a fresh forest on the same fixed meadow, with some green and no stream;
 then she walks to low ground, dances for rain there, and it pools there, blue on screen, and has shrunk but not gone
-three minutes later.
+three minutes later. Last, on the bigger map, it shoots the land where the stream's valley and spring were.
 
 `node packages/tablet/seen-water.ts docs/seen/water` lowers a hollow and raises a hill on the same fixed meadow, then
 dances for rain: it runs down and pools in the hollow and the low ground, and kept up in one place it widens
 those pools and leaves the land mostly dry, checked in the game's state and shown blue on screen. Two new games open on
 different heights. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
-`node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow without its stream, moves it on, and
+`node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow without rain's pools, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left
 one hungry, and when all have gone. Each picture with bees is set against the same frozen frame without them: what
 differs must be the bees, each where the animal arrays put it, at the height its state says (high when well, low when
@@ -164,10 +162,9 @@ starting over gave a fresh, calm meadow.
 
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
-time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest has only its
-stream's soft trickle, louder beside it and gone far from it;
+time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
 greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
-once each every couple of seconds; rain is heard while it falls and not after; a forest emptied by a drought, on land without its stream, is
+once each every couple of seconds; rain is heard while it falls and not after; a forest emptied by a drought, on land without rain's pools, is
 silent; and the audio context is suspended while the page is hidden.
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every

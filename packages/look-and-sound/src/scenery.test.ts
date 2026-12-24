@@ -5,7 +5,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { type InstancedBufferAttribute, Raycaster, Texture, Vector3 } from "three";
 
 import { createMeadow, glade, PLANT_SPREAD, type PlantKind } from "@little-forest/meadow/meadow";
-import { PLANT_CLEAR, streamIn, waterDistance } from "@little-forest/meadow/water";
 
 import type { Flattened } from "../art/flatten/checks.ts";
 import { FLY_HEIGHT } from "./bees.ts";
@@ -53,16 +52,14 @@ test("the scenery is seeded and fixed: the same layout every time, whatever the 
   assert.equal(sceneryPieces.length, 1, "it takes the meadow's size alone, never its seed");
 });
 
-test("the scenery stands on the land, off her planting cells, out from under the emblem tree and clear of the stream", () => {
+test("the scenery stands on the land, off her planting cells and out from under the emblem tree", () => {
   const { min, max } = glade(SIZE);
   const half = SIZE / 2;
-  const stream = streamIn(SIZE);
   for (const piece of sceneryPieces(SIZE)) {
     const where = `a ${piece.kind} at (${piece.x.toFixed(2)}, ${piece.y.toFixed(2)})`;
     assert.ok(islandEdge(piece.x - half, piece.y - half) < -0.9, `${where} stands on the land, clear of its rim`);
     assert.ok(piece.x < min - 0.5 || piece.x > max + 0.5 || piece.y < min - 0.5 || piece.y > max + 0.5, `${where} keeps out of the glade`);
     assert.ok(Math.hypot(piece.x - EMBLEM_AT.x, piece.y - EMBLEM_AT.y) > CROWN_RADIUS + 0.5, `${where} stands clear of the emblem tree`);
-    assert.ok(waterDistance([stream], piece.x, piece.y) >= footprint(piece).radius + PLANT_CLEAR, `${where} stands clear of the stream`);
   }
 });
 

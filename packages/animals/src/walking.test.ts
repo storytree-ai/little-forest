@@ -111,7 +111,7 @@ test("ADR-0040 D5 rabbits far apart dig their burrows each where it lives, and g
     walk(meadow, x, y);
     for (let time = 0; time < 40 && !(meadow.burrows.some((b) => Math.hypot(b.x - x, b.y - y) < 9)); time += 1) {
       greenRound(meadow, x, y);
-      if (meadow.pools.filter((pool) => Math.hypot(pool.points[0]! - x, pool.points[1]! - y) < 12).length < 6) meadow.rain(x - 2, y - 6);
+      if (meadow.pools.filter((pool) => Math.hypot(pool.x - x, pool.y - y) < 12).length < 6) meadow.rain(x - 2, y - 6);
       if (time === 0) for (let tap = 0; tap < 3; tap += 1) meadow.lower(x - 2, y - 6);
       run(meadow, rabbits, 10);
     }

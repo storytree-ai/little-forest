@@ -8,7 +8,7 @@
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
 // fed and watered a while, digs a burrow and rests at home in it; and, sleepy, a rabbit goes down into its burrow, out
 // of sight while it sleeps, and comes back up out of it (ADR-0039 D5). Then the forest dries, held dry tick by tick (its rain
-// pools and stream would green it again otherwise): the rabbits go hungry and wander off by the nearest edge, and the
+// pools would green it again otherwise): the rabbits go hungry and wander off by the nearest edge, and the
 // burrow stays. It shoots each moment, the rabbits shown and hidden on the same
 // held frame: what differs where the rabbit it is about stands must be that rabbit. From the game's state it checks no
 // rabbit before she greened, the first soon after, no second till she greened much more, the grazed patch gone from
@@ -238,13 +238,16 @@ async function watch(name: string, scale: number): Promise<void> {
   await shoot("none-at-start");
 
   // 2. A small hole is dug just off the glade, in sight, where there is room clear of the forest's things, so its water
-  // greens little of the glade, and she taps rain: a spell of it fills the hole. She chooses green and taps once in the
+  // greens little of the glade, and she taps rain: spells of it fill the hole. She chooses green and taps once in the
   // glade, and the spirit greens there.
   const dugAt = await game<Point | undefined>("for (const at of a) if (g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y)) return at;", holes);
   check(dugAt !== undefined, `a small hole by the glade (${JSON.stringify(dugAt)})`);
-  await tap(middleOf("rain"), 300);
-  await advance((SPELL_SECONDS + 2) * TICK_HZ);
   const holeCell = dugAt === undefined ? -1 : Math.floor(dugAt.y) * MEADOW_SIZE + Math.floor(dugAt.x);
+  // A few spells, for one alone may not run enough into it.
+  for (let spell = 0; spell < 4 && (await game<number>("return g.meadow.open[a]", holeCell)) !== 1; spell += 1) {
+    await tap(middleOf("rain"), 300);
+    await advance((SPELL_SECONDS + 2) * TICK_HZ);
+  }
   check((await game<number>("return g.meadow.open[a]", holeCell)) === 1 && (await now()).rabbits.length === 0, "rain fills it, and still no rabbit");
   await tap(middleOf("green"), 300);
   await tap(screen(min + 4, max - 3));
@@ -312,7 +315,7 @@ async function watch(name: string, scale: number): Promise<void> {
   await advance(300);
   await shoot("two");
 
-  // 7. A thirsty rabbit drinks at the water, in sight (the stream and the rain's pools are water too, and some out of
+  // 7. A thirsty rabbit drinks at the water, in sight (the rain's pools are water too, and some out of
   // sight: each drink seen elsewhere is waited out for the next).
   let drinker: Rabbit | undefined;
   for (let k = 0; k < 6; k += 1) {

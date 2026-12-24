@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { DIRT_HALF } from "./dirt.ts";
 import {
   BRUSH_REACH,
-  courseDistance,
   DEEPEST,
   GLADE_EVEN,
   HIGHEST,
@@ -14,15 +13,12 @@ import {
   naturalLand,
   raise,
   RELIEF,
-  STREAM_SURFACE,
-  streamBed,
   TALUS,
 } from "./terrain.ts";
-import { streamIn } from "./water.ts";
 
 // The land with real height (ADR-0039; research_d7bf9e6fe83a (a) and (b)): each new forest opens on gently randomised
-// natural heights from seeded simplex noise, its glade held even and the stream's valley carved; she lowers and
-// raises it with one wide, soft brush (ADR-0040 D1), and the land settles to a natural slope after each tap.
+// natural heights from seeded simplex noise, its glade held even; one wide,
+// soft brush lowers and raises it (ADR-0040 D1; hers no more, ADR-0043 D1), and the land settles to a natural slope after each tap.
 
 const SIZE = 48;
 const half = SIZE / 2;
@@ -50,17 +46,12 @@ test("each new forest opens on its own natural heights: two seeds give different
 
 test("the natural land is gentle: hills and hollows within its relief, no slope steeper than the land settles to", () => {
   for (const seed of [1, 2, 3, 7, 11]) {
-    const height = naturalLand(seed, SIZE, streamIn(SIZE));
-    const bed = streamBed(SIZE, streamIn(SIZE));
-    // But for the hill its spring rises on, which stands over all of it (ADR-0040 D6).
-    const [springX, springY] = streamIn(SIZE).points as [number, number];
-    const land = [...height].filter((_, cell) => onLand(cell) && bed[cell] === 0 && Math.hypot((cell % SIZE) + 0.5 - springX, Math.floor(cell / SIZE) + 0.5 - springY) > 6);
+    const height = naturalLand(seed, SIZE);
+    const land = [...height].filter((_, cell) => onLand(cell));
     const [low, high] = [Math.min(...land), Math.max(...land)];
     assert.ok(high - low > RELIEF * 0.5, `seed ${seed}: it has hills and hollows (${low.toFixed(2)} to ${high.toFixed(2)})`);
-    assert.ok(high <= RELIEF + 1e-6 && low >= STREAM_SURFACE, `seed ${seed}: within its relief, above the stream`);
-    // Away from the stream's carved valley.
-    const away = (cell: number) => onLand(cell) && streamIn(SIZE).points.every((_, k, p) => k % 2 === 1 || Math.hypot(p[k]! - (cell % SIZE) - 0.5, p[k + 1]! - Math.floor(cell / SIZE) - 0.5) > 4);
-    assert.ok(steepest(height, away) <= TALUS, `seed ${seed}: gently, no cell more than a step above the next (${steepest(height, away).toFixed(3)})`);
+    assert.ok(high <= RELIEF + 1e-6 && low >= 0, `seed ${seed}: within its relief`);
+    assert.ok(steepest(height) <= TALUS, `seed ${seed}: gently, no cell more than a step above the next (${steepest(height).toFixed(3)})`);
   }
 });
 
@@ -76,9 +67,8 @@ test("the glade's middle where she starts is held nearly even, whatever the seed
 // Mick, 2026-12-21 (voice.note_31b90dc02517): "they naturally pick higher topology places to put their burrow"; the
 // fourth round's capture found the glade so even that the highest ground a rabbit reached read as level.
 test("each forest's glade has a gentle natural rise on its far side, away from where she starts", () => {
-  const stream = streamIn(SIZE);
   for (const seed of [1, 2, 3, 7, 8, 11]) {
-    const height = naturalLand(seed, SIZE, stream);
+    const height = naturalLand(seed, SIZE);
     const start = height[half * SIZE + half]!;
     let [top, topX, topY] = [-Infinity, 0, 0];
     for (let y = half - 5; y < half + 4; y += 1) {
@@ -87,28 +77,6 @@ test("each forest's glade has a gentle natural rise on its far side, away from w
     assert.ok(top - start >= 0.35, `seed ${seed}: a rise ${(top - start).toFixed(2)} above where she starts`);
     assert.ok(Math.hypot(topX - half, topY - half) >= 3, `seed ${seed}: its top away from her start (${topX}, ${topY})`);
     assert.ok(topX + topY < 2 * half, `seed ${seed}: on the glade's far side (${topX}, ${topY})`);
-  }
-});
-
-test("the stream runs in a carved valley: its bed is the lowest ground, and every cell beside it stands above its water", () => {
-  const stream = streamIn(SIZE);
-  const height = naturalLand(4, SIZE, stream);
-  const bed = streamBed(SIZE, stream);
-  const beds = [...bed.keys()].filter((cell) => bed[cell] === 1);
-  // How high its water stands at each cell: level all along but where it runs down its spring's hill.
-  const level = new Float32Array(SIZE * SIZE).fill(STREAM_SURFACE);
-  courseDistance(SIZE, stream, 1, level);
-  assert.ok(beds.length > 20, `a bed along its course (${beds.length} cells)`);
-  for (let cell = 0; cell < height.length; cell += 1) {
-    if (bed[cell] === 1) {
-      assert.ok(height[cell]! < level[cell]!, "its bed lies under its water");
-      for (const step of [1, -1, SIZE, -SIZE]) if (height[cell + step] !== undefined && bed[cell + step] === 0) assert.ok(height[cell + step]! > level[cell]!, "its banks stand over it, so it never spills");
-    } else assert.ok(height[cell]! > STREAM_SURFACE, "nothing else lies under the stream's water in its valley");
-  }
-  // The bed's cells run on from one to the next, across or down, so water runs along it.
-  for (const cell of beds) {
-    const joined = [1, -1, SIZE, -SIZE].some((step) => bed[cell + step] === 1);
-    assert.ok(joined, "each bed cell joins the next");
   }
 });
 
@@ -168,18 +136,4 @@ test("a raise makes a round hill, highest where she tapped, and only so high", (
   for (let tap = 0; tap < 10; tap += 1) raise(height, natural, SIZE, 18.5, 26.5);
   assert.ok(height[cell]! - natural[cell]! <= HIGHEST + 1e-6, "only so high");
   assert.ok(steepest(height) <= TALUS + 1e-6, `its sides settle to a natural slope (${steepest(height).toFixed(3)})`);
-});
-
-test("the stream's bed is never lowered or raised, nor settled into", () => {
-  const stream = streamIn(SIZE);
-  const natural = naturalLand(8, SIZE, stream);
-  const bed = streamBed(SIZE, stream);
-  const height = natural.slice();
-  const first = [...bed.keys()].find((cell) => bed[cell] === 1 && onLand(cell))!;
-  const [x, y] = [(first % SIZE) + 0.5, Math.floor(first / SIZE) + 0.5];
-  assert.equal(lower(height, natural, SIZE, x, y, bed), false, "no lowering the stream");
-  assert.equal(raise(height, natural, SIZE, x, y, bed), false, "no hill in it either");
-  lower(height, natural, SIZE, x + 1, y, bed);
-  lower(height, natural, SIZE, x + 1, y, bed);
-  for (let cell = 0; cell < height.length; cell += 1) if (bed[cell] === 1) assert.equal(height[cell], natural[cell], "its bed stays as it is");
 });

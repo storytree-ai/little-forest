@@ -1,5 +1,4 @@
 import { type Area, glade, type Footprint, MEADOW_SIZE } from "@little-forest/meadow/meadow";
-import { PLANT_CLEAR, streamIn, waterDistance } from "@little-forest/meadow/water";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
@@ -148,8 +147,7 @@ export function sceneryPieces(size: number): SceneryPiece[] {
 }
 
 // Whether a piece can stand here: on the island clear of its rim, this far clear of the glade, out from under the
-// emblem tree, and its footprint, at the most its size can be, clear of the stream (as the water keeps clear of a
-// plant) and of what already stands.
+// emblem tree, and its footprint, at the most its size can be, clear of what already stands.
 function fits(size: number, x: number, y: number, clear: number, pieces: readonly SceneryPiece[], kind: SceneryKind): boolean {
   const { min, max } = glade(size);
   const half = size / 2;
@@ -157,7 +155,6 @@ function fits(size: number, x: number, y: number, clear: number, pieces: readonl
   if (x > min - clear && x < max + clear && y > min - clear && y < max + clear) return false;
   if (Math.hypot(x - EMBLEM_AT.x, y - EMBLEM_AT.y) < CROWN_RADIUS + 0.9) return false;
   const radius = FOOTPRINT[kind] * MOST_SCALE;
-  if (waterDistance([streamIn(size)], x, y) < radius + PLANT_CLEAR) return false;
   return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + radius);
 }
 
@@ -185,16 +182,12 @@ const START_DOWN = 11.7;
 export function sceneryRound(size: number, seed: number): (area: Area) => SceneryPiece[] {
   const start = sceneryPieces(size);
   if (size <= MEADOW_SIZE) return () => start;
-  const { points, radius } = streamIn(size);
   const woods = new Map<number, SceneryPiece[]>();
   const side = Math.ceil(size / WOOD);
 
   function wood(column: number, row: number): SceneryPiece[] {
     const random = mulberry32(seed ^ Math.imul(column + 1, 0x27d4eb2f) ^ Math.imul(row + 1, 0x165667b1));
     const [left, top] = [column * WOOD, row * WOOD];
-    // What of the stream runs near here.
-    const course: number[] = [];
-    for (let k = 0; k < points.length; k += 2) if (points[k]! > left - 3 && points[k]! < left + WOOD + 3 && points[k + 1]! > top - 3 && points[k + 1]! < top + WOOD + 3) course.push(points[k]!, points[k + 1]!);
     const pieces: SceneryPiece[] = [];
     const pick = (kind: SceneryKind): string => PIECES[kind][Math.floor(random() * PIECES[kind].length)]!;
     const free = (x: number, y: number, kind: SceneryKind): boolean => {
@@ -202,7 +195,6 @@ export function sceneryRound(size: number, seed: number): (area: Area) => Scener
       const [u, v] = [x - size / 2, y - size / 2];
       if (Math.abs(u - v) * Math.SQRT1_2 < START_ACROSS && Math.abs(u + v) * Math.SQRT1_2 < START_DOWN) return false;
       const wide = FOOTPRINT[kind] * MOST_SCALE;
-      if (course.length > 0 && waterDistance([{ points: course, radius }], x, y) < wide + PLANT_CLEAR) return false;
       return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + wide);
     };
     const [fewest, most] = random() < OPEN_SHARE ? OPEN : THICK;

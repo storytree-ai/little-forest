@@ -20,7 +20,7 @@ function housed(many: number): { meadow: Meadow; rabbits: Rabbits } {
   assert.ok(meadow.lower(min + 2, min + 2) && meadow.lower(min + 2, min + 2), "dug");
   meadow.rain(min + 2, min + 2);
   for (let tick = 0; tick < 30 * SECOND; tick += 1) meadow.tick();
-  assert.ok(meadow.allWater.length > 0, "a pond");
+  assert.ok(meadow.pools.length > 0, "a pond");
   assert.ok(meadow.dig(min + 6.5, min + 6.5), "a burrow");
   const rabbits = createRabbits(meadow, { seed: 3 });
   for (let k = 0; k < many; k += 1) rabbits.home[rabbits.crowdIn(min + 5 + k * 0.7, min + 5)] = 0;
@@ -109,7 +109,7 @@ test("ADR-0040 D8 with no water near, none are born", () => {
     rabbits.thirst.fill(0);
     assert.equal(rabbits.count, 2);
   });
-  assert.equal(meadow.allWater.length, 0);
+  assert.equal(meadow.pools.length, 0);
 });
 
 test("ADR-0040 D8 never a horde: litters are a good while apart, and never past the most", () => {
