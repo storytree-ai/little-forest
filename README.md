@@ -154,6 +154,10 @@ where the animal arrays put it.
 `node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
 shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.
 
+`node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a sleepy rabbit home from before its burrow
+and from behind it, at 1280x800 and at her tablet's size, and lays out every tick of it going in at the mouth, and coming
+out, as strips to be looked at.
+
 `node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
 minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it
 collapses and dusk falls, and then taps the seed in a hand. Each picture's emblem tree, set against the same frozen

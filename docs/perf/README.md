@@ -16,6 +16,18 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With rabbits going in at the burrow's mouth (2026-12-24, the same box, loaded by other work)
+
+Measured for increment_f6f65fa3f386, this branch and main in turn, at 4x with 50:300. What is new is one more mesh, drawn
+only while a rabbit goes in or out, and each rabbit's way round its burrow, worked out each frame.
+
+| fps, p95 ms, work mean ms | load average | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| 1, this branch | 8 | 60.0, 16.8, 5.8 | 58.8, 16.8, 8.2 | 59.6, 16.7, 8.3 |
+| 1, main | 30 | 59.1, 16.8, 11.1 | 50.7, 33.4, 14.6 | 51.6, 33.4, 15.0 |
+| 2, this branch | 21 | 60.0, 16.8, 6.4 | 59.0, 16.7, 8.0 | 55.4, 33.3, 11.8 |
+| 2, main | 8 | 60.0, 16.7, 5.0 | 57.3, 16.8, 9.6 | 53.3, 33.3, 12.4 |
+
 ## With fewer flowers, which droop (2026-12-24, the same box, loaded by other work)
 
 Measured for increment_201affa27b94 (ADR-0043 D5), one whole run each, at 4x with 50:300. The crowd is the harness's own, so
