@@ -37,14 +37,14 @@ test("4.1 as the forest wobbles its light cools, dims and mutes the meadow's gre
   assert.equal(moodLevel(0.2), 0);
 });
 
-test("4.2 dusk falls gently over a collapsed meadow: dimmer and bluer than any wobble, quiet rather than alarming", () => {
+test("4.2 a hush falls gently over a collapsed meadow: dimmer than any wobble, and ashen, quiet rather than alarming", () => {
   const wobbling = forestMood(0, 0);
-  const dusk = forestMood(0, 1);
-  assert.ok(dusk.skyIntensity < wobbling.skyIntensity * 0.75 && dusk.sunIntensity < wobbling.sunIntensity * 0.5, "dim");
-  assert.ok(dusk.sky.b > dusk.sky.r, "blue");
-  assert.ok(dusk.skyIntensity > 0.3, "never dark: she can still see her meadow");
+  const hush = forestMood(0, 1);
+  assert.ok(hush.skyIntensity < wobbling.skyIntensity * 0.75 && hush.sunIntensity < wobbling.sunIntensity * 0.5, "dim");
+  assert.ok(Math.max(hush.sky.r, hush.sky.g, hush.sky.b) < 1.2 * Math.min(hush.sky.r, hush.sky.g, hush.sky.b), "with next to no colour in it");
+  assert.ok(hush.skyIntensity > 0.3, "never dark: she can still see her meadow");
   const half = forestMood(0, 0.5);
-  assert.ok(half.skyIntensity < wobbling.skyIntensity && half.skyIntensity > dusk.skyIntensity, "it falls by degrees");
+  assert.ok(half.skyIntensity < wobbling.skyIntensity && half.skyIntensity > hush.skyIntensity, "it falls by degrees");
 });
 
 test("4.1 applying a mood sets the stage's lights", () => {

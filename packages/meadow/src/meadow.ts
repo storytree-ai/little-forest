@@ -1,4 +1,5 @@
 import { TICK_SECONDS } from "./clock.ts";
+import { type TimeOfDay, timeOfDay } from "./day.ts";
 import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 import { createFlow, FLOW_STEP } from "./flow.ts";
@@ -403,6 +404,8 @@ export interface Meadow {
   // Where she starts: cells from min to max on both axes.
   readonly glade: { min: number; max: number };
   readonly ticks: number;
+  // The time of day (day.ts): morning as it opens, then on by its ticks.
+  readonly time: TimeOfDay;
   tick(): void;
   // Starts over: a fresh meadow from this seed, as createMeadow makes one, with nothing she planted left.
   reset(seed: number): void;
@@ -1194,6 +1197,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     },
     get ticks() {
       return ticks;
+    },
+    get time() {
+      return timeOfDay(ticks);
     },
     get weather() {
       return skies.at(-1)!.weather;
