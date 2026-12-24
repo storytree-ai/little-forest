@@ -10,7 +10,7 @@ import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, SINK, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
+import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -174,7 +174,7 @@ test("drinking, digging and resting at home are told by what the rabbit does", a
   const down = new Vector3(1, 0, 0).applyEuler(digging.turn);
   assert.ok(down.y < -0.2, `digging, head down (${down.toArray()})`);
   const resting = placed(drawn.grazing, 4);
-  assert.ok(Math.abs(resting.position.x - 0.5) < 0.01 && Math.abs(resting.position.z + 1.5) < 0.01, "at its burrow");
+  assert.ok(Math.hypot(resting.position.x - 0.5, resting.position.z + 1.5) < 0.8, "at its burrow, before the mouth (burrow-trip.test.ts)");
   assert.ok(Math.abs(resting.position.y) < 0.01, "not yet gone down, it stands on the ground: never sunk in sitting on top");
 });
 
@@ -194,12 +194,11 @@ test("ADR-0039 D5 a rabbit goes down into its burrow out of sight, and comes bac
   const resting = 7;
   rabbits.under[resting] = 0.5;
   drawn.place(rabbits, 1, 0.3, meadow.burrows);
-  assert.equal(drawn.grazing.count, 5);
-  const half = placed(drawn.grazing, 4);
-  assert.ok(half.position.y < -0.25, `half way down its burrow, its head and ears still showing (${half.position.y})`);
-  assert.ok(half.position.y > -SINK, "but not yet gone");
+  assert.equal(drawn.grazing.count, 4);
+  assert.equal(drawn.going.count, 1, "half way in at its burrow's mouth (burrow-trip.test.ts)");
   rabbits.under[resting] = 1;
   drawn.place(rabbits, 1, 0.3, meadow.burrows);
+  assert.equal(drawn.going.count, 0);
   assert.equal(drawn.grazing.count, 4, "down in it, out of sight: not drawn");
   assert.equal(drawn.shadows.count, rabbits.count - 1, "nor its shadow");
   assert.equal(drawn.burrows.count, 2, "its burrow still there");

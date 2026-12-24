@@ -18,18 +18,19 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
+import { buildGoingRabbits, doorAt, GOING_REACH, goingPose, MOUTH_DOWN, MOUTH_LEAN, MOUTH_RADIUS, MOUTH_X, OUT_REACH, roundToMouth } from "./burrow-trip.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import { coloured } from "./shapes.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
 // rabbit while there is none. A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
 // down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
-// resting or asleep, it goes down into its burrow, sinking through the hole till it is out of sight, not drawn at all,
-// and comes back up out of it (ADR-0039 D5); and with no burrow yet it naps curled up low where it is. A hungry or thirsty rabbit (and one on its way out, which
+// resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
+// and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
 // only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
@@ -59,9 +60,7 @@ const DIG = -0.5;
 const DIG_BOB = 0.15;
 const DIG_SPEED = 18;
 const DIG_LIFT = 0.03;
-// How far down a rabbit sinks into its burrow as it goes out of sight: below its ears' tips. Napping in the open, it
-// curls up this low.
-export const SINK = 0.7;
+// Napping in the open, it curls up this low.
 const CURLED = 0.75;
 // How big a newborn is beside a grown rabbit.
 export const BABY_SIZE = 0.45;
@@ -78,17 +77,46 @@ export const THOUGHT_HEIGHT = 1.2;
 const EARS = 0.67;
 const THOUGHT_BOB = 0.04;
 
+// Within AT_DOOR cells of its burrow's middle, a rabbit is at its mouth. Which way one coming round faces is read LOOK
+// along its way. One whose way changes by a burrow moves over in MOVES_OVER seconds.
+const AT_DOOR = 0.02;
+const LOOK = 0.02;
+const MOVES_OVER = 0.3;
+
+// How a rabbit by a burrow was last drawn: the burrow and the reach it is brought round it from; how far round from its
+// mouth it is; how far from where the meadow has it it is drawn; and what it moves over from, since when.
+interface Trip {
+  x: number;
+  y: number;
+  reach: number;
+  turned: number;
+  offX: number;
+  offY: number;
+  fromX: number;
+  fromY: number;
+  since: number;
+}
+
+// Where a rabbit is drawn, in meadow cells, and which way it faces.
+interface Spot {
+  x: number;
+  y: number;
+  faces: number;
+}
+
 export interface DrawnRabbits {
   readonly group: Group;
   readonly grazing: InstancedMesh;
   readonly hungry: InstancedMesh;
+  // Those on their way into a burrow or out of one.
+  readonly going: InstancedMesh;
   readonly thoughts: InstancedMesh;
   readonly thirsts: InstancedMesh;
   readonly shadows: InstancedMesh;
   readonly burrows: InstancedMesh;
   // Draws the rabbits as they are, alpha of the way from their last tick to this one, at this many seconds of real time,
-  // and the burrows they dug.
-  place(rabbits: Rabbits, alpha: number, seconds: number, burrows?: readonly Footprint[]): void;
+  // and the burrows they dug: those to draw, and every one, as the rabbits' homes number them.
+  place(rabbits: Rabbits, alpha: number, seconds: number, burrows?: readonly Footprint[], homes?: readonly Footprint[]): void;
 }
 
 // Room for the game's most rabbits, or for `most` (the performance harness's crowd); each stands on the land at the height
@@ -96,6 +124,8 @@ export interface DrawnRabbits {
 export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = RABBITS_MOST, ground: (x: number, y: number) => number = () => 0): DrawnRabbits {
   const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
   const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
+  const inAndOut = buildGoingRabbits(grazing, most);
+  const going = inAndOut.mesh;
   const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
   const thirsts = kinds.draw(THIRST_KIND, "default", most, thirstGeometry, ramp);
   const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_DRAWN, burrowGeometry, ramp);
@@ -104,12 +134,12 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
     most,
   );
-  for (const mesh of [grazing, hungry, thoughts, thirsts, shadows, burrows]) {
+  for (const mesh of [grazing, hungry, going, thoughts, thirsts, shadows, burrows]) {
     mesh.count = 0;
     mesh.frustumCulled = false;
   }
   const group = new Group();
-  group.add(burrows, shadows, grazing, hungry, thoughts, thirsts);
+  group.add(burrows, shadows, grazing, hungry, going, thoughts, thirsts);
 
   const half = meadowSize / 2;
   const matrix = new Matrix4();
@@ -119,19 +149,93 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const size = new Vector3();
   const flat = new Vector3(1, 1, 1);
   const camera = towardCamera();
+  // How each rabbit by a burrow was last drawn, by its id.
+  const trips = new Map<number, Trip>();
 
-  function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = []): void {
+  // Which way the mouth of a burrow at (x, y) faces, turned down the hill, or on even ground toward the camera; and how
+  // steep the hill is there.
+  function mouthOf(x: number, y: number): { facing: number; steep: number } {
+    const [slopeX, slopeY] = [(ground(x + SLOPE_STEP, y) - ground(x - SLOPE_STEP, y)) / (2 * SLOPE_STEP), (ground(x, y + SLOPE_STEP) - ground(x, y - SLOPE_STEP)) / (2 * SLOPE_STEP)];
+    const steep = Math.hypot(slopeX, slopeY);
+    return { facing: steep < EVEN ? Math.atan2(-camera.z, camera.x) : Math.atan2(slopeY, -slopeX), steep };
+  }
+
+  // Where a rabbit at (x, y) in meadow cells is drawn, and which way it faces: just there, but by the burrow it goes to
+  // or comes from, or digs, brought round the bank to its mouth.
+  function byBurrow(rabbits: Rabbits, rabbit: number, x: number, y: number, seconds: number, homes: readonly Footprint[]): Spot {
+    const state = rabbits.state[rabbit];
+    const id = rabbits.id[rabbit]!;
+    const heading = rabbits.heading[rabbit]!;
+    const inward = state === RESTING || state === SLEEPING || state === DIGGING;
+    const at = state === DIGGING ? { x: rabbits.spotX[rabbit]!, y: rabbits.spotY[rabbit]! } : homes[rabbits.home[rabbit]!];
+    const reach = inward ? GOING_REACH : OUT_REACH;
+    let trip = trips.get(id);
+    const known = trip !== undefined;
+    if (trip === undefined) trips.set(id, (trip = { x: Infinity, y: Infinity, reach, turned: 0, offX: 0, offY: 0, fromX: 0, fromY: 0, since: -Infinity }));
+    const [burrowX, burrowY] = at === undefined ? [Infinity, Infinity] : [at.x, at.y];
+    const away = at === undefined ? Infinity : Math.hypot(x - burrowX, y - burrowY);
+    // Its way changed while it was by a burrow: it moves over from how it was drawn, never in a jump. At the burrow's
+    // middle both ways are the same.
+    if (known && (trip.x !== burrowX || trip.y !== burrowY || trip.reach !== reach) && away > AT_DOOR) [trip.fromX, trip.fromY, trip.since] = [trip.offX, trip.offY, seconds];
+    [trip.x, trip.y, trip.reach] = [burrowX, burrowY, reach];
+    let [offX, offY, faces] = [0, 0, heading];
+    if (away < reach) {
+      const { facing } = mouthOf(burrowX, burrowY);
+      const door = doorAt(BABY_SIZE + (1 - BABY_SIZE) * rabbits.grown[rabbit]!);
+      const [outX, outY] = [Math.cos(facing), -Math.sin(facing)];
+      const last = trip.turned;
+      // Turned from the mouth's way by the nearest turn to its last, so it keeps on round the side it was going.
+      const turnedAt = (px: number, py: number, near: number): number => {
+        const turned = Math.atan2(py * outX - px * outY, px * outX + py * outY);
+        return turned + Math.PI * 2 * Math.round((near - turned) / (Math.PI * 2));
+      };
+      const drawnAt = (px: number, py: number, turned: number): [number, number] => {
+        const to = roundToMouth(Math.hypot(px, py), turned, door, reach);
+        return [to.x * outX - to.z * outY, to.x * outY + to.z * outX];
+      };
+      const [px, py] = [x - burrowX, y - burrowY];
+      // At the mouth it has come all the way round: it goes off from there by the nearer side.
+      trip.turned = away <= AT_DOOR ? 0 : turnedAt(px, py, last);
+      const [drawnX, drawnY] = drawnAt(px, py, trip.turned);
+      [offX, offY] = [drawnX - px, drawnY - py];
+      const [hx, hy] = [Math.cos(heading), Math.sin(heading)];
+      if (away <= AT_DOOR) {
+        // At the door: facing in as it goes, and out as it comes.
+        const into = inward && rabbits.under[rabbit]! >= rabbits.lastUnder[rabbit]!;
+        faces = into ? Math.atan2(-outY, -outX) : Math.atan2(outY, outX);
+      } else {
+        // The way its own way there takes it: looked at a little back along it as it comes nearer, a little on as it goes off.
+        const step = px * hx + py * hy < 0 ? -LOOK : LOOK;
+        const [nextX, nextY] = drawnAt(px + hx * step, py + hy * step, turnedAt(px + hx * step, py + hy * step, trip.turned));
+        faces = Math.atan2((nextY - drawnY) / step, (nextX - drawnX) / step);
+      }
+    } else trip.turned = 0;
+    const over = Math.min(1, (seconds - trip.since) / MOVES_OVER);
+    if (over < 1) [offX, offY] = [trip.fromX + (offX - trip.fromX) * over, trip.fromY + (offY - trip.fromY) * over];
+    [trip.offX, trip.offY] = [offX, offY];
+    return { x: x + offX, y: y + offY, faces };
+  }
+
+  function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = [], homes: readonly Footprint[] = dug): void {
     let well = 0;
     let sad = 0;
     let bowls = 0;
     let drops = 0;
     let shadowed = 0;
+    let inOut = 0;
+    // The rabbits long gone are forgotten.
+    if (trips.size > 2 * rabbits.count + 8) {
+      const here = new Set(rabbits.id.subarray(0, rabbits.count));
+      for (const id of trips.keys()) if (!here.has(id)) trips.delete(id);
+    }
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
       // Down in its burrow, out of sight.
-      const under = rabbits.under[rabbit]!;
+      const under = rabbits.lastUnder[rabbit]! + (rabbits.under[rabbit]! - rabbits.lastUnder[rabbit]!) * alpha;
       if (under >= 1) continue;
-      const x = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha - half;
-      const z = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha - half;
+      const atX = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha;
+      const atY = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha;
+      const seen = byBurrow(rabbits, rabbit, atX, atY, seconds, homes);
+      const [x, z] = [seen.x - half, seen.y - half];
       const phase = rabbits.id[rabbit]! * 1.7;
       const floor = ground(x + half, z + half);
       const state = rabbits.state[rabbit];
@@ -140,9 +244,30 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const hop = rabbits.hop[rabbit]!;
       const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
       const big = BABY_SIZE + (1 - BABY_SIZE) * rabbits.grown[rabbit]!;
-      // A hungry or thirsty rabbit's hops are half as high; at home it sinks into its burrow.
+      if (under > 0) {
+        // In at its burrow's mouth, or out of it: along the way in, which tips with the slope, onto which it ducks.
+        const home = homes[rabbits.home[rabbit]!] ?? { x: atX, y: atY };
+        const { facing, steep } = mouthOf(home.x, home.y);
+        const inward = rabbits.under[rabbit]! >= rabbits.lastUnder[rabbit]!;
+        const pose = goingPose(under, big);
+        const [long, high] = [pose.long * big, pose.high * big];
+        const tip = Math.atan(steep);
+        const [outX, outZ, along] = [Math.cos(facing), -Math.sin(facing), pose.x * Math.cos(tip)];
+        const [px, pz] = [home.x - half + outX * along, home.y - half + outZ * along];
+        const stands = ground(px + half, pz + half);
+        const slides = ground(home.x, home.y) - pose.x * Math.sin(tip);
+        turn.setFromEuler(euler.set(0, inward ? facing + Math.PI : facing, (inward ? tip : -tip) * pose.ducked));
+        going.setMatrixAt(inOut, matrix.compose(at.set(px, stands + (slides - stands) * pose.ducked, pz), turn, size.set(long, high, long)));
+        inAndOut.pose(inOut, inward, pose.x, long, high, pose.ducked);
+        inOut += 1;
+        // Its soft shadow goes in with it.
+        const left = 1 - pose.gone;
+        if (left > 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(px, stands + 0.02, pz), turn.identity(), size.setScalar(long * left)));
+        continue;
+      }
+      // A hungry or thirsty rabbit's hops are half as high.
       const napping = state === SLEEPING && rabbits.home[rabbit]! < 0;
-      const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0) - under * SINK);
+      const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0));
       const nose = low
         ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
         : rabbits.munching[rabbit] === 1
@@ -152,7 +277,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
             : digging
               ? DIG + DIG_BOB * Math.sin(seconds * DIG_SPEED + phase)
               : 0;
-      turn.setFromEuler(euler.set(0, -rabbits.heading[rabbit]!, nose));
+      turn.setFromEuler(euler.set(0, -seen.faces, nose));
       // Stretched a little long in the air, as a hop does.
       const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
       matrix.compose(at.set(x, floor + lift, z), turn, (low ? size.set(stretch, SAGS, THIN) : size.set(stretch, napping ? CURLED : 1, 1)).multiplyScalar(big));
@@ -167,29 +292,28 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         grazing.setMatrixAt(well, matrix);
         well += 1;
       }
-      if (under === 0) shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
+      shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
     }
     const shown = Math.min(dug.length, BURROWS_DRAWN);
     for (let burrow = 0; burrow < shown; burrow += 1) {
       const { x, y } = dug[burrow]!;
       // Its mouth turned down the hill and tipped with the slope; on even ground, toward the camera.
-      const [slopeX, slopeY] = [(ground(x + SLOPE_STEP, y) - ground(x - SLOPE_STEP, y)) / (2 * SLOPE_STEP), (ground(x, y + SLOPE_STEP) - ground(x, y - SLOPE_STEP)) / (2 * SLOPE_STEP)];
-      const steep = Math.hypot(slopeX, slopeY);
-      const facing = steep < EVEN ? Math.atan2(-camera.z, camera.x) : Math.atan2(slopeY, -slopeX);
+      const { facing, steep } = mouthOf(x, y);
       turn.setFromEuler(euler.set(0, facing, -Math.atan(steep)));
       burrows.setMatrixAt(burrow, matrix.compose(at.set(x - half, ground(x, y), y - half), turn, flat));
     }
     grazing.count = well;
     hungry.count = sad;
+    going.count = inOut;
     thoughts.count = bowls;
     thirsts.count = drops;
     shadows.count = shadowed;
     burrows.count = shown;
-    for (const mesh of [grazing, hungry, thoughts, thirsts, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [grazing, hungry, going, thoughts, thirsts, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
     if (hungry.instanceColor) hungry.instanceColor.needsUpdate = true;
   }
 
-  return { group, grazing, hungry, thoughts, thirsts, shadows, burrows, place };
+  return { group, grazing, hungry, going, thoughts, thirsts, shadows, burrows, place };
 }
 
 // A round little rabbit, three quarters of a cell long, its feet at the origin and its face at +X: a fawn body and
@@ -244,8 +368,8 @@ export function thirstGeometry(): BufferGeometry {
 export const BURROW_HOLE = "#20160f";
 export function burrowGeometry(): BufferGeometry {
   // The mouth leans back a little, so from the camera high over the forest she sees into it.
-  const [mouth, lean, front] = [0.19, 0.55, 0.24];
-  const inFace = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).rotateZ(lean).translate(front, -0.02, 0);
+  const [mouth, lean, front] = [MOUTH_RADIUS, MOUTH_LEAN, MOUTH_X];
+  const inFace = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).rotateZ(lean).translate(front, -MOUTH_DOWN, 0);
   return mergeGeometries([
     coloured(new SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1.15).translate(-0.1, -0.03, 0), "#9a7048"),
     coloured(inFace(new CircleGeometry(mouth, 16, 0, Math.PI)), BURROW_HOLE),

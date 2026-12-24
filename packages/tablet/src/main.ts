@@ -281,7 +281,7 @@ if (still !== undefined) {
       drawn() {
         return {
           bees: flying.flying.count + flying.hungry.count + flying.butterflies.count + flying.hungryButterflies.count,
-          rabbits: hopping.grazing.count + hopping.hungry.count,
+          rabbits: hopping.grazing.count + hopping.hungry.count + hopping.going.count,
           flowers: plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0),
         };
       },
@@ -357,7 +357,7 @@ function draw(alpha = 1): void {
   figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.dance, spirit.dancing);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
-  hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear());
+  hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear(), meadow.burrows);
   kinds.tick(now);
   weather.update(now, meadow.weather === "rain", { x: follow.x - half, z: follow.y - half });
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));

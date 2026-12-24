@@ -195,9 +195,13 @@ export interface Rabbits {
   readonly digging: Uint8Array;
   readonly home: Int32Array;
   // Its sleep need: seconds since it last slept; how far down into its burrow it is, 0 up on the ground to 1 out of
-  // sight in it.
+  // sight in it, and how far it was a tick ago.
   readonly awake: Float32Array;
   readonly under: Float32Array;
+  readonly lastUnder: Float32Array;
+  // Where it makes for, to munch, drink, dig or rest: a digging rabbit's burrow will be there.
+  readonly spotX: Float32Array;
+  readonly spotY: Float32Array;
   // How far grown it is: 0 newborn, 1 grown, as every rabbit that comes in from the forest is.
   readonly grown: Float32Array;
   // 1 while it runs from a flood, or leaves the forest because of one.
@@ -247,6 +251,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const home = new Int32Array(most);
   const awake = new Float32Array(most);
   const under = new Float32Array(most);
+  const lastUnder = new Float32Array(most);
   const grown = new Float32Array(most);
   const flooded = new Uint8Array(most);
   // How long it can stay awake before it is sleepy, its own rhythm; where it rests or sleeps (ON_ITS_WAY, IN_BURROW or
@@ -273,7 +278,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // The place each lives in; and, one leaving, the edge's move it set off by.
   const living: Place[] = Array.from({ length: most }, () => meadow.place);
   const wentBy = new Int32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, grown, flooded, sleepyAfter, restingAt, content, drank, slept, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, wentBy];
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, awake, under, lastUnder, grown, flooded, sleepyAfter, restingAt, content, drank, slept, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, wentBy];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -444,7 +449,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     home[rabbit] = -1;
     sleepyAfter[rabbit] = SLEEPY_AFTER * (1 - RHYTHM_SPREAD + 2 * RHYTHM_SPREAD * random());
     awake[rabbit] = random() * 0.5 * sleepyAfter[rabbit]!;
-    under[rabbit] = 0;
+    under[rabbit] = lastUnder[rabbit] = 0;
     grown[rabbit] = 1;
     flooded[rabbit] = 0;
     restingAt[rabbit] = ON_ITS_WAY;
@@ -590,7 +595,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       home[born] = home[rabbit]!;
       grown[born] = 0;
       awake[born] = 0;
-      under[born] = 1;
+      under[born] = lastUnder[born] = 1;
       restingAt[born] = IN_BURROW;
       timer[born] = REST_SECONDS - (1 + baby) * DOWN_SECONDS;
       staying.by.set(at, here);
@@ -741,6 +746,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     for (let rabbit = count - 1; rabbit >= 0; rabbit -= 1) {
       lastX[rabbit] = x[rabbit]!;
       lastY[rabbit] = y[rabbit]!;
+      lastUnder[rabbit] = under[rabbit]!;
       picked[rabbit] = 0;
       if (!lives(x[rabbit]!, y[rabbit]!)) {
         // Far from her, it keeps still with the forest there; one on its way out is gone.
@@ -963,6 +969,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     home,
     awake,
     under,
+    lastUnder,
+    spotX,
+    spotY,
     grown,
     flooded,
     get near() {
