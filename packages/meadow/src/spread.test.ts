@@ -117,11 +117,9 @@ test("rain kept up is enough water: blooms on dry ground spread once it has rain
   const meadow = blooming(6, 0.5, false);
   run(meadow, 3 * MINUTE, 1);
   assert.equal(flowers(meadow), 4, "dry, none");
-  // Six spells: kept up much longer, the rain floods the land (ADR-0039), and seeds take on no open water.
-  for (let spell = 0; spell < 6; spell += 1) {
-    meadow.rainNear(8, 8);
-    run(meadow, 8 * TICK_HZ, 1);
-  }
+  meadow.switchTo("rain");
+  run(meadow, MINUTE, 1);
+  meadow.switchTo("clear");
   run(meadow, 3 * MINUTE, 1);
   assert.ok(flowers(meadow) > 8, `after the rain they spread (${flowers(meadow)} flowers)`);
 });

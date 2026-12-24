@@ -31,7 +31,7 @@ import { createAim } from "@little-forest/hands/aim";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { BLOOM, createMeadow, MEADOW_SIZE, SPELL_SECONDS, SPELL_WATER, WILTING } from "@little-forest/meadow/meadow";
+import { BLOOM, createMeadow, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
 
 import { FRAME_BUDGET_MS, type FrameReading } from "./src/frame-stats.ts";
 import { createForest } from "./src/forest.ts";
@@ -95,7 +95,7 @@ const atEdge = (at: Point, within: number): boolean => {
   const near = edge.nearest(at.x, at.y);
   return Math.hypot(near.x - at.x, near.y - at.y) < within;
 };
-const [rainButton, walkButton] = createTray()
+const [weatherButton, walkButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -229,7 +229,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
     const controls = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("button, input, select, a, [data-weather], [data-action]"), (el) => el.dataset.weather ?? el.dataset.action ?? el.tagName).sort().join(" "));
-    check(1, controls === "green rain walk", `nothing on the page to steer by: the only controls are the rain, walk and green pictures (${controls})`);
+    check(1, controls === "clear green walk", `nothing on the page to steer by: the only controls are the weather's switch, walk and green pictures (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
@@ -457,11 +457,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   };
 
-  // ---- 2. Her rain dance, raining near her and nowhere else, kept up until the ground is soaked, then left to dry.
+  // ---- 2. The rain switched on, over the whole map, left on for ten minutes, then switched off and the land left to dry.
   const rained = async (): Promise<void> => {
     const { page, cdp } = await open("seed=7&ticks=60");
     const tap = tapper(page, cdp);
-    const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.weather);
+    const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-weather]")?.dataset.weather);
     // The water in the cell a tap lands on.
     const water = (at: Point): Promise<number> => {
       const cell = aim(at.x, at.y, WIDTH, HEIGHT)!;
@@ -477,30 +477,28 @@ async function session(profile: Profile, record: boolean): Promise<void> {
         harms: Array.from({ length: g.meadow.flowerCount }, (_, k) => g.meadow.harm(k)),
         flowers: g.meadow.flowerCount,
       }));
-    // A spell of weather, the held meadow moved on through it.
-    const spell = (): Promise<void> => page.evaluate(`window.littleForest.advance(${SPELL_SECONDS * TICK_HZ})`) as Promise<void>;
+    const minutes = (many: number): Promise<void> => page.evaluate(`window.littleForest.advance(${many * 60 * TICK_HZ})`) as Promise<void>;
     const NEAR = { x: 420, y: 360 };
     const FAR = { x: 1100, y: 650 };
     await tap(NEAR);
     await tap(FAR);
     await tap(NEAR, 2600);
     const wetBefore = [await water(NEAR), await water(FAR)];
-    await tap(rainButton!, 2600);
+    await tap(weatherButton!, 2600);
     const rainChosen = await chosen();
     await shoot(page, "02-rain");
-    await spell();
+    await minutes(1);
     const wetAfter = [await water(NEAR), await water(FAR)];
-    check(2, rainChosen === "rain" && wetAfter[0]! > wetBefore[0]! + SPELL_WATER / 2 && wetAfter[1]! < wetBefore[1]! + SPELL_WATER / 10, `she danced for rain and it rained near her, not far off: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
-    // Rain kept up, spell after spell, soaks it; left alone in the sun, it dries.
-    for (let k = 0; k < 12; k += 1) {
-      await tap(rainButton!, 2600);
-      await spell();
-    }
+    check(2, rainChosen === "rain" && wetAfter.every((wet, k) => wet > wetBefore[k]! + 0.05), `she switched it to rain and it rained near her and far off: water ${wetBefore.map((w) => w.toFixed(2))} to ${wetAfter.map((w) => w.toFixed(2))}`);
+    // Left on, it pools and puddles; switched to sun, the land dries.
+    await minutes(9);
     await page.waitForTimeout(600);
     await shoot(page, "02-flood");
     const flood = await harmed();
     check(2, flood.puddles > 0, `too much rain: ${flood.puddles} puddle cells`);
-    await game(page, (g) => g.advance(3000));
+    await tap(weatherButton!, 800);
+    check(2, (await chosen()) === "clear", "the switch shows the sun again");
+    await minutes(5);
     await page.waitForTimeout(600);
     await shoot(page, "02-after");
     const after = await harmed();

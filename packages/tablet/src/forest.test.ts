@@ -39,10 +39,10 @@ for (const seed of [1, 2, 7]) {
   test(`4.1 a balanced seeded run she keeps reads stable throughout (seed ${seed})`, () => {
     const forest = createForest(seed);
     keep(forest);
-    const middle = (forest.meadow.glade.min + forest.meadow.glade.max) / 2;
-    // She keeps it: a spell of rain on it every couple of minutes, so its ground stays green (ADR-0032).
+    // She keeps it: half a minute's rain every couple of minutes, so its ground stays green (ADR-0032).
     run(forest, 15 * MINUTE, (tick) => {
-      if (tick % (2 * MINUTE) === 0) forest.meadow.rainNear(middle, middle);
+      if (tick % (2 * MINUTE) === 0) forest.meadow.switchTo("rain");
+      if (tick % (2 * MINUTE) === 30 * SECOND) forest.meadow.switchTo("clear");
       assert.equal(forest.health.wobbling, false, `wobbling at ${tick / SECOND} s (${forest.health.health})`);
     });
     assert.ok(forest.bees.count > 0 && forest.rabbits.count > 0, "bees and rabbits came");

@@ -28,7 +28,7 @@ import { forestEdge } from "@little-forest/animals/edges";
 import { createTray } from "@little-forest/hands/tray";
 import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
 import { buildMeadowStage, shadowOnGround } from "@little-forest/look-and-sound/meadow-stage";
-import { CRACK_AFTER, DRY_AFTER, GREEN_GROUND, MEADOW_SIZE, SPREAD_WATER, SPROUT_GREEN } from "@little-forest/meadow/meadow";
+import { CRACK_AFTER, GREEN_GROUND, MEADOW_SIZE, SPREAD_WATER, SPROUT_GREEN } from "@little-forest/meadow/meadow";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 
 import { pixelsOf } from "./pixels.ts";
@@ -235,15 +235,13 @@ await page.evaluate((wet) => {
   meadow.water.fill(wet);
   meadow.restWater.fill(wet);
 }, SPREAD_WATER + 0.05);
-// Eight minutes of it, kept from going dry (DRY_AFTER) by a dance now and then all over the land: each shower gives way
-// to the next, and the last falls off the land, so no rain wets it.
-for (let left = 480; left > 0; left -= DRY_AFTER / 2) {
-  await page.evaluate(() => {
-    const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
-    for (let y = 6; y < meadow.size; y += 12) for (let x = 6; x < meadow.size; x += 12) meadow.rainNear(x, y);
-    meadow.rainNear(-50, -50);
-  });
-  await advance(Math.min(left, DRY_AFTER / 2) * 10);
+// Eight minutes of it, kept from drying by a moment's rain every 50 seconds (nothing dries for DRY_HOLDS after any), far too
+// little to green anything itself.
+for (let left = 4800; left > 0; left -= 500) {
+  await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.switchTo("rain"));
+  await advance(1);
+  await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.switchTo("clear"));
+  await advance(Math.min(left, 500) - 1);
 }
 await shoot("spread");
 const [amongAfter, awayAfter, flowersAfter] = [await groundOf(patches.among), await groundOf(patches.away), await page.evaluate(() => (window as unknown as { littleForest: Game }).littleForest.meadow.flowerCount)];

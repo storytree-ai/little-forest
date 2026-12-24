@@ -66,6 +66,10 @@ const PAINT_LUMA = 0.2872;
 // grazed or dried nearly bare reads as straw.
 const LUSH_CURVE = 2.5;
 
+// How much of its green the grass of ground gone dry has lost by the time the warning comes (ADR-0043 D4): the drying she
+// sees first, from a minute or so without rain.
+export const DRY_PALES = 0.6;
+
 // The ground's colours, from Mick's two pictures: grass grazed or dried to straw, bare dirt, the pale sand at the
 // island's rim, water standing in a puddle, ground baked and cracked by drought, and the warm sand of a desert. The art factory's palette holds the
 // same (palette.json's "meadow"), kept equal by a test.
@@ -127,8 +131,9 @@ export interface MeadowStage {
   over(land: Pick<Land, "size" | "live">): void;
   // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
-  // has browned (all green, given no ground), and as sand as far as it has turned to desert.
-  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>): void;
+  // has browned (all green, given no ground), and as sand as far as it has turned to desert; its grass paled toward straw as
+  // far as it has dried.
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>): void;
   // Shapes the ground to the land's heights: its hollows and hills, their steep sides earthy.
   shapeLand(land: Land): void;
   // Lays the standing water over the land, from how deep it stands on each cell.
@@ -303,14 +308,14 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     if (shown || !unfilled) paths.needsUpdate = true;
   }
 
-  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>): void {
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>, dry?: ArrayLike<number>): void {
     if (grass.length !== size * size) throw new RangeError(`the meadow has ${grass.length} cells, the ground is over one of ${size ** 2}`);
     const data = field.image.data as Uint8Array;
     const sand = desert.image.data as Uint8Array;
     for (let y = area.minY; y < area.maxY; y += 1) {
       for (let x = area.minX; x < area.maxX; x += 1) {
         const [cell, texel] = [y * size + x, (slot(y) * GROUND_CELLS + slot(x)) * 4];
-        data[texel] = Math.round(greening(grass[cell]!) * 255);
+        data[texel] = Math.round(greening(grass[cell]!) * (1 - DRY_PALES * (dry?.[cell] ?? 0)) * 255);
         data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;
         data[texel + 2] = cracked?.[cell] === 1 ? 255 : 0;
         data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);

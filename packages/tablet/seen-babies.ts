@@ -57,7 +57,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   const keep = (minutes: number, until: string): Promise<number> =>
     game<number>(`const m = g.meadow, r = g.rabbits, min = m.glade.min;
       for (let t = 0; t < ${minutes * 600} && !(${until}); t += 1) {
-        if (m.ticks % 100 === 0) { const k = m.ticks / 100; if (k % 9 === 8) m.rainNear(min + 5, min + 5); else m.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5)); }
+        if (m.ticks % 100 === 0) { const k = m.ticks / 100; if (k % 18 === 8) m.switchTo("rain"); else if (k % 18 === 12) m.switchTo("clear"); else m.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5)); }
         g.advance(1);
       }
       return m.ticks / 600;`);

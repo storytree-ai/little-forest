@@ -1,19 +1,19 @@
 # Land left without water turns to desert, seen
 
 Written by `node packages/tablet/seen-desert.ts docs/seen/desert`, at 1280x800 and at her tablet's size (`-tablet`), on
-seed 7 (ADR-0040 D3, ADR-0041 D5). She stands eight cells off the end of the stream; the land round her is set green for
-the picture, then left. Times are from her last dance there, and drier ground goes sooner than wetter.
+seed 7 (ADR-0040 D3, ADR-0041 D5). The land round her is set green for
+the picture, then left. It has not rained. Times are from her last greening, and drier ground goes sooner than wetter.
 
 | picture | what it shows |
 |---|---|
 | `desert-1-green` | tended land, grown lush by itself |
-| `desert-2-warning` | about nine minutes on: the grass pales and brown spreads; the driest corners crack |
-| `desert-3-cracked` | the ground cracks and its plants wilt, but where she danced for one shower at the warning |
-| `desert-4-desert` | sand all round; her rained land, a hollow holding water, and the stream's banks stay green |
+| `desert-2-warning` | about eight minutes on: the grass pales and brown spreads; the driest corners crack |
+| `desert-3-cracked` | the ground cracks and its plants wilt |
+| `desert-4-desert` | sand all round |
 | `desert-5-in-the-desert` | she walks out into it |
-| `desert-6-rained` | one shower turns the sand back to bare earth |
+| `desert-6-rained` | a minute of rain, over the whole map, turns the sand back to bare earth |
 | `desert-7-brought-back` | greened by her taps, it is lush again |
-| `desert-8-left-alone` | left another eighteen minutes: desert, but by the stream and round a pond that has only now dried |
+| `desert-8-left-alone` | left another eighteen minutes: desert, but round a pond that has only now dried |
 
 The pines, bushes and ferns dry to straw as the ground under each goes to desert, and are green again as it comes back
 (`desert-4-desert`, `desert-7-brought-back`). Trunks, logs and stones stay as they are.

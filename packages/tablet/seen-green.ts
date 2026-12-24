@@ -22,7 +22,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, SPELL_SECONDS, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
+import { DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 
@@ -134,15 +134,17 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   await tap(screen(px, py));
   await page.waitForTimeout(300);
   await settled();
-  await tap(middleOf("rain"));
+  await tap(middleOf("weather"));
   await page.waitForTimeout(300);
   await settled();
-  await advance((SPELL_SECONDS + 2) * TICK_HZ);
+  await advance(90 * TICK_HZ);
+  await tap(middleOf("weather"));
   check((await game<number>(`g.meadow.open[${Math.floor(py) * MEADOW_SIZE + Math.floor(px)}]`)) === 1, `rain fills it: the hole holds water${name}`);
   await tap(middleOf("green"));
   await page.waitForTimeout(300);
   check((await game<string>("g.play.action")) === "green", `the green picture chooses green${name}`);
   check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=green]")?.dataset.chosen)) === "true", `and it is lit${name}`);
+  const plantsBefore = await game<number>("g.meadow.flowerCount");
   const taps = around.map(([dx, dy]) => [px + dx!, py + dy!] as const);
   for (const [x, y] of taps) {
     await tap(screen(x, y));
@@ -150,7 +152,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.dancing >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her greening dance${name}`);
     await settled();
   }
-  check((await game<number>("g.meadow.flowerCount")) === 0, `greening plants nothing${name}`);
+  check((await game<number>("g.meadow.flowerCount")) === plantsBefore, `greening plants nothing${name}`);
   const before = await ground();
   const greenCells = (cells: number[]) => cells.filter((value) => value >= GREEN_GROUND).length;
   check(taps.every(([x, y]) => groundAt(before, x, y) === 1), `each spot she greened is green${name}`);

@@ -2,12 +2,12 @@
 // on a desktop (1280x800, a mouse) and at her tablet's size (1280x800 CSS at a 1.5 device pixel ratio, touch), and
 // plays it through Chrome's input. It shoots the right-hand panel with walk and green alone on it; sets a wide,
 // soft hollow in open ground near the middle of the screen, its floor well down, and a round hill further off (no control
-// of hers shapes the land: ADR-0043 D1); walks her to the hollow; taps rain in the top-left corner and moves the
-// meadow on three spells (window.littleForest.advance), and the rain, which falls only near her (ADR-0040 D2), runs into
-// the hole and the low ground and pools; keeps the rain up in one place, spell after spell, and the pools widen but the
-// land does not flood (ADR-0040 D3); and opens a second game on another seed, on other natural heights. It checks the
+// of hers shapes the land: ADR-0043 D1); walks her to the hollow; switches on the rain
+// in the top-left corner and moves the meadow on a minute and a half (window.littleForest.advance), and it runs into the
+// hole and the low ground and pools; leaves it on for ten minutes more, and the pools widen but the land is not flooded away
+// (ADR-0040 D3, ADR-0043 D4); and opens a second game on another seed, on other natural heights. It checks the
 // meadow (the hole's floor lower and the land round it higher, the hill higher; the hole wet after rain, the
-// pools in the low ground; more water after the rain kept up, but none deep outside the hole and most of the land dry;
+// pools in the low ground; more water after the rain kept up, but hardly any deep outside the hole and most of the land dry;
 // the two lands different)
 // and the pictures (the hole and the widened pools blue on screen).
 //
@@ -27,17 +27,16 @@ import { CONTROLS, createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
+import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 import { FLOODED } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 const SEED = 7;
-const SPELL = SPELL_SECONDS * TICK_HZ;
 // As land.test.ts holds the land to: the share of the pools that lie in the lower half of the land, and the most of the
-// land a dozen dances in one place may cover.
+// land ten minutes of rain may cover.
 const LOW_SHARE = 0.9;
-const MOSTLY_DRY = 0.15;
+const MOSTLY_DRY = 0.35;
 // The hole reaches this far from its middle, in cells: water may stand deep in it.
 const HOLE_REACH = 4;
 const flag = (name: string, fallback: string): string => {
@@ -163,8 +162,8 @@ async function session(profile: Profile): Promise<void> {
   };
   const clipAt = (p: Point, width = 440, height = 280) => ({ x: Math.max(0, p.x - width / 2), y: Math.max(0, p.y - height / 2), width, height });
 
-  // 1. The panel: rain, and walk and green, with nothing to dig or raise the land.
-  check(CONTROLS.join(" ") === "rain walk green", `the panel's controls: ${CONTROLS.join(", ")}`);
+  // 1. The panel: the weather's switch, and walk and green, with nothing to dig or raise the land.
+  check(CONTROLS.join(" ") === "weather walk green", `the panel's controls: ${CONTROLS.join(", ")}`);
   const fresh = await shot("01-panel");
   await shot("01-panel-close", { x: WIDTH - 200, y: 0, width: 200, height: HEIGHT });
   const ring = (p: Point, away: number) => [[away, 0], [-away, 0], [0, away], [0, -away]].map(([dx, dy]) => cellOf({ x: p.x + dx!, y: p.y + dy! }));
@@ -191,15 +190,15 @@ async function session(profile: Profile): Promise<void> {
   await shot("03-hill", clipAt(screen(hill.x, hill.y)));
   await shot("04-hollow-and-hill");
 
-  // She walks to the hollow, so her rain falls round it.
+  // She walks to the hollow.
   await tap(screen(hole.x, hole.y), 800);
 
-  // 4. Rain near her, a few spells: it runs downhill into the hole and the low ground, and pools.
-  // One spell of it, danced for and rained out. (Each dance is let end: a tap for rain while she dances
-  // for it does nothing.)
-  const rainSpell = async (): Promise<void> => {
-    await tap(middleOf("rain"), 600);
-    await game("g.advance(a)", SPELL);
+  // 4. A minute and a half of rain, over the whole map, till she switches it back to sun: it runs downhill into the hole and
+  // the low ground, and pools.
+  const rainFor = async (seconds: number): Promise<void> => {
+    await tap(middleOf("weather"), 600);
+    await game("g.advance(a)", seconds * TICK_HZ);
+    await tap(middleOf("weather"), 1500);
   };
   // The cells of open water; how many of them lie in the lower half of the land; and how many are
   // flooded outside the hole.
@@ -214,9 +213,9 @@ async function session(profile: Profile): Promise<void> {
       flooded: wet.filter(({ cell, depth }) => depth > FLOODED && fromHole(cell) > HOLE_REACH).length,
     };
   };
-  for (let spell = 0; spell < 3; spell += 1) await rainSpell();
+  await rainFor(90);
   await page.waitForTimeout(600);
-  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a few spells of rain the hole holds water");
+  check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a minute and a half of rain the hole holds water");
   const pooled = await pools();
   check(pooled.cells > 0 && pooled.low >= LOW_SHARE * pooled.cells, `and the rain pooled in the low ground (${pooled.low} of ${pooled.cells} cells in the land's lower half)`);
   const holeAt = screen(hole.x, hole.y);
@@ -224,15 +223,15 @@ async function session(profile: Profile): Promise<void> {
   check(blue(rained, holeAt, 5) > blue(fresh, holeAt, 5) + 0.04, `the filled hole shows blue (${blue(fresh, holeAt, 5).toFixed(3)} → ${blue(rained, holeAt, 5).toFixed(3)} blue's share)`);
   await shot("05-rained-hole", clipAt(holeAt));
 
-  // 5. Rain kept up in one place, spell after spell: the pools widen, and the land does not flood.
-  for (let spell = 0; spell < 12; spell += 1) await rainSpell();
+  // 5. Rain left on for ten minutes: the pools widen, and the land is not flooded away (ADR-0043 D4).
+  await rainFor(600);
   await page.waitForTimeout(800);
   const widened = await pools();
-  check(widened.cells > 2 * pooled.cells, `rain kept up widens the pools (${pooled.cells} → ${widened.cells} cells)`);
-  // A deep natural hollow filled to its brim may be deep at its very bottom: a cell or two.
+  check(widened.cells > 1.3 * pooled.cells, `rain kept up widens the pools (${pooled.cells} → ${widened.cells} cells)`);
+  // The deepest of the natural hollows may be deep at their very bottoms.
   check(
-    widened.cells < MOSTLY_DRY * MEADOW_SIZE * MEADOW_SIZE && widened.flooded <= 2,
-    `and floods nothing (${widened.cells} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water, ${widened.flooded} of them deep outside the hole)`,
+    widened.cells < MOSTLY_DRY * MEADOW_SIZE * MEADOW_SIZE && widened.flooded < 0.05 * MEADOW_SIZE * MEADOW_SIZE,
+    `and does not flood the land away (${widened.cells} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water, ${widened.flooded} of them deep outside the hole)`,
   );
   const wide = await shot("06-rain-kept-up");
   const middle = { x: WIDTH / 2, y: HEIGHT / 2 };

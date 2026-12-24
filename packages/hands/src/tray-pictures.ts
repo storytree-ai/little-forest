@@ -1,9 +1,17 @@
-import type { Control } from "./tray.ts";
+import type { Weather } from "@little-forest/meadow/meadow";
 
-// The controls' pictures, in the meadow's flat banded colours: a cloud with raindrops; and her actions,
+import type { Action } from "./tray.ts";
+
+// The controls' pictures, in the meadow's flat banded colours: the weather's switch, showing the weather it is, a round
+// sun with its rays or a cloud with raindrops; and her actions,
 // two little footprints walking (in the spirit's dusky violet) and a tuft of new grass on a mound of brown soil.
 // Pictures only: nothing on them is ever read.
-const PICTURES: Record<Control, string> = {
+export type Picture = Weather | Action;
+const PICTURES: Record<Picture, string> = {
+  clear: [
+    ...Array.from({ length: 10 }, (_, k) => `<path d="M43 20 L50 4 L57 20 Z" fill="#ffb02e" transform="rotate(${k * 36} 50 50)"/>`),
+    `<circle cx="50" cy="50" r="25" fill="#ffd23f" stroke="#ffb02e" stroke-width="3"/>`,
+  ].join(""),
   rain: [
     `<path d="M24 52 C12 52 12 34 26 34 C28 20 48 16 54 28 C60 20 78 24 76 38 C88 38 88 52 76 52 Z" fill="#f4f7fb" stroke="#c9d6e3" stroke-width="3"/>`,
     ...[
@@ -32,8 +40,8 @@ const PICTURES: Record<Control, string> = {
   ].join(""),
 };
 
-export function trayPicture(control: Control): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">${PICTURES[control]}</svg>`;
+export function trayPicture(picture: Picture): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">${PICTURES[picture]}</svg>`;
 }
 
 // A little bare footprint at (x, y), turned by degrees: its sole and five toes.

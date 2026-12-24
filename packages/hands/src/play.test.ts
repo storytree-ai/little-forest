@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { Vector3 } from "three";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { createMeadow, FLOWER, MEADOW_SIZE, SHOWER_REACH, SHRUB, TREE } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, MEADOW_SIZE, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
 import { REACH_PX, createAim } from "./aim.ts";
 import { BANK_RADIUS, createPlay } from "./play.ts";
 import { createSpirit, DANCE_SECONDS } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
-import { ACTIONS, createTray, isAction, trayFirst, type Action, type Choice } from "./tray.ts";
+import { ACTIONS, createTray, isAction, trayFirst, type Action, type Control } from "./tray.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -18,7 +18,7 @@ const HEIGHT = 800;
 // Her hands end to end, as the game wires them: the tap reader, aimed through the game's own camera, driving the
 // spirit, which walks or walks and greens where it lands, as her chosen action says (no tap
 // plants anything: flowers open by themselves in lush grass, ADR-0039); the action panel on the right-hand edge, which
-// chooses it; and the rain control, which has her dance for rain where she is. Given an action, she has chosen it on
+// chooses it; and the weather's switch. Given an action, she has chosen it on
 // the panel first.
 function hands(action?: Action) {
   const meadow = createMeadow({ seed: 3 });
@@ -27,7 +27,7 @@ function hands(action?: Action) {
   stage.camera.updateMatrixWorld();
   const spirit = createSpirit(MEADOW_SIZE / 2, MEADOW_SIZE / 2);
   const reacted: number[] = [];
-  const weather: Choice[] = [];
+  const switched: Control[] = [];
   const aim = createAim(stage.camera, meadow);
   const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
   const tray = createTray();
@@ -37,8 +37,8 @@ function hands(action?: Action) {
       tray,
       (chosen) => {
         if (isAction(chosen)) return play.choose(chosen);
-        weather.push(chosen);
-        play.rain();
+        switched.push(chosen);
+        play.switchWeather();
       },
       (x, y) => {
         const target = aim(x, y, WIDTH, HEIGHT);
@@ -53,7 +53,7 @@ function hands(action?: Action) {
     meadow,
     spirit,
     reacted,
-    weather,
+    switched,
     play,
     tray,
     aim,
@@ -274,58 +274,39 @@ test("a tap on a flower by the water, with walk chosen, leaves the spirit on the
   assert.deepEqual(reacted, [flower]);
 });
 
-// Whether it rains within a spell of ticks, and on which cells: those wetter than a minute of sun would leave them.
-function rainedOn(h: ReturnType<typeof hands>): Set<number> {
-  const before = h.meadow.water.slice();
-  for (let t = 0; t < 30; t += 1) h.meadow.tick();
-  return new Set([...before.keys()].filter((cell) => h.meadow.water[cell]! > before[cell]! + 0.01));
-}
-
-test("ADR-0040 D2 a tap on rain has her dance her rain dance where she stands, and it rains near her and nowhere else", () => {
+// ADR-0043 D3: one switch for the whole map's weather, and the sky never waits on her.
+test("ADR-0043 D3 a tap on the weather's switch turns the sun to rain at once and she dances for it where she stands; the next turns it back", () => {
   const h = hands();
   h.tap(500, 480);
   const at = { x: h.spirit.x, y: h.spirit.y };
-  const [rain] = h.tray.layout(WIDTH, HEIGHT);
-  h.meadow.water.fill(0.5);
-  h.meadow.restWater.fill(0.5);
-  h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2, { settle: 0 });
-  assert.deepEqual(h.weather, ["rain"]);
-  h.spirit.step(1 / 60);
-  h.spirit.step(DANCE_SECONDS / 100);
-  assert.equal(h.spirit.dance, "rain", "she begins at once");
-  assert.equal(h.meadow.shower, undefined, "and the rain comes of her dance, not of the button");
-  let rainedAt = -1;
-  while (h.spirit.dance === "rain") {
-    if (h.meadow.shower !== undefined && rainedAt < 0) rainedAt = h.spirit.dancing;
-    h.spirit.step(1 / 60);
-  }
-  assert.ok(rainedAt > 0.1 && rainedAt < 0.6, `it comes while she is dancing (${rainedAt.toFixed(2)} through)`);
-  assert.deepEqual(h.meadow.shower, at, "round where she danced");
-  assert.ok(Math.hypot(h.spirit.x - at.x, h.spirit.y - at.y) < 1e-6, "and she has gone nowhere");
-  const wetter = rainedOn(h);
-  assert.ok(wetter.has(Math.floor(at.y) * MEADOW_SIZE + Math.floor(at.x)), "the ground by her is wetter");
-  for (const cell of wetter) {
-    const away = Math.hypot((cell % MEADOW_SIZE) + 0.5 - at.x, Math.floor(cell / MEADOW_SIZE) + 0.5 - at.y);
-    const fedByWater = h.meadow.fed[cell]! > 0;
-    assert.ok(away < SHOWER_REACH || fedByWater, `no rain ${away.toFixed(1)} cells from her`);
-  }
+  const [button] = h.tray.layout(WIDTH, HEIGHT);
+  const tap = (settle: number): void => h.tap(button!.x + button!.width / 2, button!.y + button!.height / 2, { settle });
+  assert.equal(h.meadow.weather, "clear", "a forest starts sunny");
+  tap(0);
+  assert.deepEqual(h.switched, ["weather"]);
+  assert.equal(h.meadow.weather, "rain", "before she has taken a step of her dance");
+  assert.equal(h.spirit.dance, "rain");
+  for (let frame = 0; frame < DANCE_SECONDS * 60 + 2; frame += 1) h.spirit.step(1 / 60);
+  assert.equal(h.spirit.dance, undefined);
+  assert.equal(h.meadow.weather, "rain", "and it rains on once she has danced");
+  assert.ok(Math.hypot(h.spirit.x - at.x, h.spirit.y - at.y) < 1e-6, "she has gone nowhere");
+  tap(0);
+  assert.equal(h.meadow.weather, "clear", "at once");
+  assert.equal(h.spirit.dance, undefined, "with no dance for the sun");
   assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
 });
 
-test("ADR-0040 D2 rain tapped on her way stops her there to dance for it; tapped again and again, it never starts her dance over", () => {
+test("ADR-0043 D3 mashing the switch leaves the sky as the last tap set it, and never in between; nor does it call her from where she is going", () => {
   const h = hands("green");
   h.tap(1000, 200, { settle: 0.4 });
   assert.ok(h.spirit.travelling);
-  const at = { x: h.spirit.x, y: h.spirit.y };
-  h.play.rain();
-  for (let k = 0; k < 40 && h.meadow.weather === "clear"; k += 1) {
+  for (let taps = 1; taps <= 9; taps += 1) {
+    h.play.switchWeather();
+    assert.equal(h.meadow.weather, taps % 2 === 1 ? "rain" : "clear", `${taps} taps`);
     for (let frame = 0; frame < 6; frame += 1) h.spirit.step(1 / 60);
-    h.play.rain();
   }
-  assert.equal(h.meadow.weather, "rain", "mashing the button still brings the rain");
-  assert.ok(Math.hypot(h.meadow.shower!.x - at.x, h.meadow.shower!.y - at.y) < 1e-6, "where she was");
-  for (let frame = 0; frame < 4 * 60; frame += 1) h.spirit.step(1 / 60);
-  assert.equal(h.meadow.greened, 0, "only her newest tap acts");
+  for (let frame = 0; frame < 6 * 60; frame += 1) h.spirit.step(1 / 60);
+  assert.equal(h.meadow.greened, 1, "she still greened where she was sent (ADR-0013)");
   assert.equal(h.play.action, "green", "and what her taps on the forest do has not changed");
 });
 
@@ -335,7 +316,7 @@ test("with green chosen, a tap greens, whatever the weather", () => {
   h.tap(rain!.x + rain!.width / 2, rain!.y + rain!.height / 2);
   h.tap(640, 400);
   assert.equal(h.meadow.greened, 1, "greened in the rain");
-  while (h.meadow.weather === "rain") h.meadow.tick();
+  h.play.switchWeather();
   h.tap(900, 300);
   assert.equal(h.meadow.greened, 2, "and in the sun");
   assert.equal(h.meadow.flowerCount, 0, "and nothing planted");

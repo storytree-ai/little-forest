@@ -33,7 +33,7 @@ import { forestEdge } from "@little-forest/animals/edges";
 import { ARRIVE_AFTER, DRINKING, LEAVING, RABBIT_GREENINGS, RESTING, SECOND_AFTER, SLEEPING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { glade, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
+import { glade, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -180,8 +180,8 @@ async function watch(name: string, scale: number): Promise<void> {
           steps.at(-1).down = down.id;
           break;
         }
-        // Asleep down its burrow with no other rabbit by it (two may share a burrow), so nothing should show there.
-        if (stop === "asleep" && now.rabbits.some((r) => r.state === ${SLEEPING} && r.under === 1 && now.rabbits.every((o) => o === r || o.under === 1 || Math.hypot(o.x - r.x, o.y - r.y) > 1.5))) break;
+        // Asleep down its burrow with no other rabbit by it, but one asleep there too (two may share a burrow), so nothing should show there.
+        if (stop === "asleep" && now.rabbits.some((r) => r.state === ${SLEEPING} && r.under === 1 && now.rabbits.every((o) => o === r || (o.state === ${SLEEPING} && o.under === 1) || Math.hypot(o.x - r.x, o.y - r.y) > 1.5))) break;
         if (stop === "back-up" && now.rabbits.some((r) => r.id === cell && r.under === 0 && r.state !== ${SLEEPING})) break;
         if (stop === "leaving" && now.rabbits.some((r) => r.state === ${LEAVING})) break;
         if (stop === "gone" && now.rabbits.length === 0) break;
@@ -266,18 +266,15 @@ async function watch(name: string, scale: number): Promise<void> {
   await shoot("none-at-start");
 
   // 2. A small hole is dug just off the glade, in sight, where there is room clear of the forest's things, so its water
-  // greens little of the glade, and she taps rain: spells of it fill the hole. She chooses green and taps once in the
+  // greens little of the glade, and she switches on the rain till it fills the hole. She chooses green and taps once in the
   // glade, and the spirit greens there.
   const dugAt = await game<Point | undefined>("for (const at of a) if (g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y)) return at;", holes);
   check(dugAt !== undefined, `a small hole by the glade (${JSON.stringify(dugAt)})`);
   const holeCell = dugAt === undefined ? -1 : Math.floor(dugAt.y) * MEADOW_SIZE + Math.floor(dugAt.x);
-  // A few spells, for one alone may not run enough into it.
-  for (let spell = 0; spell < 4 && (await game<number>("return g.meadow.open[a]", holeCell)) !== 1; spell += 1) {
-    await tap(middleOf("rain"), 300);
-    // The rain comes on a beat of her dance, which runs in real time.
-    await page.waitForFunction(() => (window as unknown as { littleForest: { meadow: { shower?: unknown } } }).littleForest.meadow.shower !== undefined, null, { timeout: 15_000 }).catch(() => undefined);
-    await advance((SPELL_SECONDS + 2) * TICK_HZ);
-  }
+  // It rains till the hole holds water, a few minutes at most.
+  await tap(middleOf("weather"), 300);
+  for (let left = 12; left > 0 && (await game<number>("return g.meadow.open[a]", holeCell)) !== 1; left -= 1) await advance(15 * TICK_HZ);
+  await tap(middleOf("weather"), 300);
   check((await game<number>("return g.meadow.open[a]", holeCell)) === 1 && (await now()).rabbits.length === 0, "rain fills it, and still no rabbit");
   await tap(middleOf("green"), 300);
   await green(screen(min + 4, max - 3));
@@ -380,7 +377,7 @@ async function watch(name: string, scale: number): Promise<void> {
   if (goingDown !== undefined) await shoot("going-down", goingDown, await seenAt(goingDown));
   await advance(3600, "asleep");
   const asleep = await now();
-  const sleeper = asleep.rabbits.find((r) => r.state === SLEEPING && r.under === 1 && asleep.rabbits.every((o) => o === r || o.under === 1 || Math.hypot(o.x - r.x, o.y - r.y) > 1.5));
+  const sleeper = asleep.rabbits.find((r) => r.state === SLEEPING && r.under === 1 && asleep.rabbits.every((o) => o === r || (o.state === SLEEPING && o.under === 1) || Math.hypot(o.x - r.x, o.y - r.y) > 1.5));
   check(sleeper !== undefined, "a rabbit sleeps down in its burrow");
   if (sleeper !== undefined) {
     // A second on into its sleep.

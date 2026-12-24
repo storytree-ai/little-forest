@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SHOWER_REACH } from "@little-forest/meadow/meadow";
 
 import { createCues, createRustles, createSoundscape, heardAnimals, heardRain, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
 
@@ -250,15 +249,7 @@ test("3.4 a rabbit thumps as it comes in, and as it goes hungry; not again while
   assert.deepEqual(cues(1, [9], [1]), [], "one leaving is no thump");
 });
 
-test("ADR-0040 D2 rain is heard from where it falls: fullest under it, softer from further off, silent when it stops", () => {
-  const view = (x: number) => ({ x: (x - 24) / 11, y: 0 });
-  const shower = { x: 30, y: 24 };
-  const under = heardRain(shower, view, 30, 24);
-  assert.equal(under.gain, 1);
-  assert.ok(under.pan > 0, "from its side of the screen");
-  assert.equal(heardRain(shower, view, 30 + SHOWER_REACH - 0.1, 24).gain, 1, "anywhere under it");
-  const beyond = heardRain(shower, view, 20, 24).gain;
-  const far = heardRain(shower, view, 5, 24).gain;
-  assert.ok(beyond < 1 && far < beyond && far > 0, `softer further off (${beyond.toFixed(2)}, ${far.toFixed(2)})`);
-  assert.deepEqual(heardRain(undefined, view, 30, 24), { gain: 0, pan: 0 });
+test("ADR-0043 D3 rain is heard all round her while it rains over the map, and is silent when it stops", () => {
+  assert.deepEqual(heardRain(true), { gain: 1, pan: 0 });
+  assert.deepEqual(heardRain(false), { gain: 0, pan: 0 });
 });

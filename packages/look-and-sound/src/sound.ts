@@ -9,7 +9,6 @@
 // release is), suspended while the page is hidden. The whole mix is kept low and runs through a soft limiter, for a
 // child's ears.
 
-import { SHOWER_REACH } from "@little-forest/meadow/meadow";
 
 /** Each part of the soundscape, and the file it plays (in packages/look-and-sound/sounds/). */
 export const SOUNDS = {
@@ -44,9 +43,6 @@ const VOICE_SECONDS = 0.4;
 const RAIN_SECONDS = 1.5;
 // A rabbit running through grass rustles at most this often (seconds), and only through grass this long or longer.
 export const RUSTLE_GAP = 1.8;
-// The rain is heard softer over this many cells beyond its edge, down to its least.
-const RAIN_HEARD = 20;
-const RAIN_LEAST = 0.2;
 export const RUSTLE_GRASS = 0.3;
 // Each rustle a little lower than the recording, and never quite the same, so it is slow and soft and no patter.
 const RUSTLE_RATES = [0.92, 0.86, 0.97, 0.89, 0.95];
@@ -82,12 +78,9 @@ export function heardAnimals(count: number, xs: ArrayLike<number>, ys: ArrayLike
   return { gain: sum <= 1 ? 0.6 * sum : Math.min(1, 0.6 + 0.1 * (sum - 1)), pan: 0.7 * Math.max(-1, Math.min(1, side / sum)) };
 }
 
-/** How her rain sounds from where she is, (x, y): full anywhere under it, softer the further off she goes, never quite gone
- * while it falls, from the side of the screen it falls on (ADR-0040 D2). */
-export function heardRain(shower: { readonly x: number; readonly y: number } | undefined, view: (x: number, y: number) => { x: number; y: number }, x: number, y: number): Voice {
-  if (shower === undefined) return { gain: 0, pan: 0 };
-  const beyond = Math.max(0, Math.hypot(shower.x - x, shower.y - y) - SHOWER_REACH);
-  return { gain: Math.max(RAIN_LEAST, 1 - beyond / RAIN_HEARD), pan: 0.5 * Math.max(-1, Math.min(1, view(shower.x, shower.y).x)) };
+/** How the rain sounds: all round her, for it falls over the whole map (ADR-0043 D3), or not at all. */
+export function heardRain(raining: boolean): Voice {
+  return { gain: raining ? 1 : 0, pan: 0 };
 }
 
 /** Of the animals now (first count of ids and states), which have just come (an id not heard before) or just gone into

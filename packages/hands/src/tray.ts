@@ -1,8 +1,8 @@
 import { TAP_SLOP_PX } from "./taps.ts";
 
 // The controls, picture buttons along the screen's edges (never the bottom, where her wrists rest). The weather is
-// one button, rain, flush into the top-left corner: a tap on it has her dance for rain, near where she is (ADR-0040 D2); it is
-// sunny wherever it is not raining, with no button for that (ADR-0041 D4). Her actions, walk and green, stand one above the next flush against the right-hand edge,
+// one button, flush into the top-left corner: a switch between sun and rain over the whole map (ADR-0043 D3), its picture the
+// weather it is. Her actions, walk and green, stand one above the next flush against the right-hand edge,
 // about halfway down it (ADR-0038 D2): a tap on one chooses what her taps on the forest have the spirit do, and it
 // stays chosen until she picks another, so she can tap again and again. Walk is chosen at the start. There is no
 // digging or raising of the land (ADR-0043 D1), nor any
@@ -10,12 +10,11 @@ import { TAP_SLOP_PX } from "./taps.ts";
 // near miss into the gutter still hits (children miss targets set in from the edge twice as often, nearly all into the
 // gutter: Anthony et al.). Nothing on them is ever read: they are all pictures, drawn by look-and-sound.
 
-export type Choice = "rain";
-export const WEATHERS: readonly Choice[] = ["rain"];
+export type Switch = "weather";
 export type Action = "walk" | "green";
 export const ACTIONS: readonly Action[] = ["walk", "green"];
-export type Control = Choice | Action;
-export const CONTROLS: readonly Control[] = [...WEATHERS, ...ACTIONS];
+export type Control = Switch | Action;
+export const CONTROLS: readonly Control[] = ["weather", ...ACTIONS];
 
 export function isAction(control: Control): control is Action {
   return (ACTIONS as readonly Control[]).includes(control);
@@ -58,10 +57,10 @@ export function createTray(): Tray {
 
   return {
     layout(width, height) {
-      const weather = WEATHERS.map((control, k) => ({ control, x: k * BUTTON_PX, y: 0, width: BUTTON_PX, height: BUTTON_PX }));
+      const weather: TrayButton = { control: "weather", x: 0, y: 0, width: BUTTON_PX, height: BUTTON_PX };
       const top = Math.round(height / 2 - (ACTIONS.length * BUTTON_PX) / 2);
       const actions = ACTIONS.map((control, k) => ({ control, x: width - BUTTON_PX, y: top + k * BUTTON_PX, width: BUTTON_PX, height: BUTTON_PX }));
-      buttons = [...weather, ...actions];
+      buttons = [weather, ...actions];
       return buttons.map((button) => ({ ...button }));
     },
     hit(x, y) {

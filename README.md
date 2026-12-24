@@ -15,11 +15,13 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   Rain runs down the land's heights and pools in its hollows (`water.ts`, `flow.ts`): the pools keep the ground round them
   wet and green out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the
   meadow holds the nearest shore for the rabbits to drink at.
-  There is no river, stream or spring (ADR-0043 D2): the only water is what her rain leaves in the land's hollows, and a
+  There is no river, stream or spring (ADR-0043 D2): the only water is what the rain leaves in the land's hollows, and a
   thirsty rabbit waits two minutes, showing its thirst, for her to make it rain before it wanders off.
-  It is sunny unless she makes it rain (ADR-0041): one spell of rain makes small pools in the hollows, only many spells
-  kept up flood the land, and whenever it is not raining standing water dries, a flood drawing back within a minute and
-  one spell's pools lasting about a quarter of an hour. Each cell's soil water soaks slowly back to its own level.
+  One switch turns the whole map's weather, sun or rain, till she taps it again (ADR-0043 D3), and the land answers slowly
+  (D4): rain soaks it over a minute or so and pools in the hollows, and ten minutes of it still leave most of the land dry
+  underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
+  warning, and by about twelve it is desert, unless it rains or she greens it. Land that comes into sight as she walks has
+  had the same weather as the rest.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
   only once the water is well back, so nothing flickers) if it rains, or the rain stops, in time. A bloom sets seed and new
@@ -62,10 +64,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that runs to the tap and does there what she has chosen; a tap on a
-  plant does the same, and the plant wiggles as well (ADR-0043 D5). A picture-only rain control sits flush into the top-left corner (a button about
-  2.5 cm). Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the rain control has it
-  sway for rain where it stands, and a spell of rain falls near there, on a bit of the map; it is sunny wherever it is
-  not raining. Her actions, walk and green, are a column of pictures flush against the right-hand edge
+  plant does the same, and the plant wiggles as well (ADR-0043 D5). A picture-only weather switch sits flush into the top-left corner (a button about
+  2.5 cm). Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the switch turns
+  the weather of the whole map at once, sun to rain or rain to sun, and it shows which it is; turning to rain, the spirit
+  sways for it if it has nothing else to do, and the sky never waits for the dance. Her actions, walk and green, are a column of pictures flush against the right-hand edge
   (ADR-0038 D2): a tap on one chooses what her taps on the forest do, and it stays chosen until she picks another. Walk
   is chosen at the start, so a tap with nothing chosen only moves the spirit there. With green chosen it twirls and the
   ground there greens. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or

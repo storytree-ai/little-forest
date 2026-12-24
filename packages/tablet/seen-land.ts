@@ -21,7 +21,7 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { GREEN_GROUND, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
+import { GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -54,7 +54,7 @@ const screen = (x: number, y: number): Point => {
 };
 const inView = (at: Point, margin = 20) => at.x > margin && at.y > margin && at.x < WIDTH - margin && at.y < HEIGHT - margin;
 const tray = createTray().layout(WIDTH, HEIGHT);
-const rainButton = tray.find((button) => button.control === "rain")!;
+const rainButton = tray.find((button) => button.control === "weather")!;
 const rain: Point = { x: rainButton.x + rainButton.width / 2, y: rainButton.y + rainButton.height / 2 };
 
 type Game = { follow: Point; meadow: import("@little-forest/meadow/meadow").Meadow; spirit: import("@little-forest/hands/spirit").Spirit; advance(ticks: number): void };
@@ -115,8 +115,7 @@ async function play(name: string, tablet: boolean): Promise<void> {
   check((await game<number>("g.meadow.pools.length")) === 0 && (await game<boolean>("g.meadow.depth.every((depth) => depth === 0)")), "and no water, standing or running, anywhere");
   const fresh = await shot("1-fresh");
 
-  // Rain falls near her (ADR-0040 D2): she walks to the lowest ground in sight and dances for it
-  // there three times, a spell after a spell, and the sky clears.
+  // She walks to the lowest ground in sight, switches on the rain for a minute and a half, and the sun again.
   const low = await game<[number, number][]>("(() => { const m = g.meadow, found = []; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5, y = Math.floor(c / m.size) + 0.5; if (m.fits(x, y, 0.4)) found.push([m.height[c], x, y]); } return found.sort((a, b) => a[0] - b[0]).map(([, x, y]) => [x, y]); })()");
   const hollow = low.map(([x, y]) => screen(x, y)).find((at) => at.x > 250 && at.x < WIDTH - 250 && at.y > 200 && at.y < HEIGHT - 200)!;
   const settled = async (): Promise<void> => {
@@ -127,11 +126,11 @@ async function play(name: string, tablet: boolean): Promise<void> {
   };
   await tap(hollow);
   await settled();
-  for (let dance = 0; dance < 3; dance += 1) {
-    await tap(rain);
-    await settled();
-    await advance((SPELL_SECONDS + 1) * SECOND);
-  }
+  await tap(rain);
+  await settled();
+  await advance(90 * SECOND);
+  await tap(rain);
+  await settled();
   check((await game<string>("g.meadow.weather")) === "clear", "the rain has stopped");
   const pools = await poolsInView();
   const pooled = await game<number>("g.meadow.pools.length");
@@ -145,11 +144,11 @@ async function play(name: string, tablet: boolean): Promise<void> {
   const pool = pools[0]!;
   check(blue(rained, pool, 5) > blue(fresh, pool, 5) + 0.05, `a pool shows blue where there was ground (${blue(fresh, pool, 5).toFixed(3)} → ${blue(rained, pool, 5).toFixed(3)})`);
 
-  // A few minutes with no rain: the pools dry very slowly, smaller but still there.
-  await advance(3 * MINUTE);
+  // A few minutes more with no rain: the pools dry very slowly, smaller but still there.
+  await advance(5 * MINUTE);
   const later = await game<number>("g.meadow.pools.length");
-  check(later > 0 && later < pooled, `three minutes on, the pools are smaller but still there (${pooled} → ${later} cells)`);
-  await shot("3-three-minutes-later");
+  check(later > 0 && later < pooled, `five minutes on, the pools are smaller but still there (${pooled} → ${later} cells)`);
+  await shot("3-five-minutes-later");
   const close = { x: Math.max(0, Math.min(WIDTH - 480, pool.x - 240)), y: Math.max(0, Math.min(HEIGHT - 300, pool.y - 150)), width: 480, height: 300 };
   await page.screenshot({ path: path.join(out, `land-4-pool-close${name}.png`), clip: close });
 

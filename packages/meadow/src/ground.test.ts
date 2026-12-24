@@ -94,10 +94,8 @@ test("ADR-0008 without rain or water the ground fades to brown very, very slowly
 test("ADR-0008 rain keeps the ground green: kept up, it greens what the dry had browned", () => {
   const meadow = evenGround(0.35, 0.5);
   const dry = evenGround(0.35, 0.5);
-  for (let spell = 0; spell < 30; spell += 1) {
-    if (meadow.weather === "clear") meadow.rainNear(0.5, 0.5);
-    run(meadow, 8 * TICK_HZ);
-  }
+  meadow.switchTo("rain");
+  run(meadow, 4 * MINUTE);
   run(dry, 4 * MINUTE);
   assert.ok(meadow.ground[0]! > 0.5, `four minutes of rain and the ground is greener (${meadow.ground[0]!.toFixed(2)})`);
   assert.ok(dry.ground[0]! < 0.5, `while left dry it browns (${dry.ground[0]!.toFixed(2)})`);

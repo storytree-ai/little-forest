@@ -63,6 +63,9 @@ function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(
   return meadow;
 }
 
+// How long she lets it rain at a time, in ticks.
+const RAINS = 45 * SECOND;
+
 // Her water holes in each meadow, for the showers that keep them full.
 const holesOf = new WeakMap<Meadow, [number, number][]>();
 
@@ -211,17 +214,18 @@ test("ADR-0038 D4 the second rabbit wants her effort: a glade lush and watered b
 });
 
 // The third round's play (increment_ab6418b4bcf6, capture-round-three.ts; Mick, voice.note_cddf0e712b5a): the game's
-// own forest, seed 7, its hollows; three greenings off to one side, one small hole dug and one tap of rain.
-test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit, and no second within five minutes", () => {
+// own forest, seed 7, its hollows; three greenings off to one side, one small hole dug and one short rain.
+test("ADR-0038 D4 three greenings, one hole and one short rain bring one rabbit, and no second within five minutes", () => {
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
   assert.ok(meadow.lower(25.5, 22.5), "dug");
-  meadow.rainNear(23, 24);
+  meadow.switchTo("rain");
   const came = new Map<number, number>();
   const tick = (ticks: number) => {
     const watch = watchArrivals(rabbits, came);
     for (let t = 0; t < ticks; t += 1) {
+      if (t === RAINS) meadow.switchTo("clear");
       meadow.tick();
       rabbits.tick();
       watch(meadow.ticks);
@@ -232,7 +236,7 @@ test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit
   // She greens much more of the glade and makes it rain again: a second comes.
   const { min } = meadow.glade;
   for (let k = 0; k < RABBIT_GREENINGS[1]; k += 1) meadow.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5));
-  meadow.rainNear(23, 24);
+  meadow.switchTo("rain");
   tick(3 * MINUTE);
   assert.ok(came.size >= 2, `once she greened and watered much more, a second came (${came.size})`);
 });
@@ -367,16 +371,17 @@ test("3.2 ADR-0038 D4 a rabbit hops to the best grass nearby and munches it down
 });
 
 test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt before it moves on, wet green round it or not", () => {
-  // The capture's forest (seed 7): three greenings off to one side, a hole and a tap of rain bring one rabbit, alone.
+  // The capture's forest (seed 7): three greenings off to one side, a hole and a short rain bring one rabbit, alone.
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
   assert.ok(meadow.lower(25.5, 22.5), "dug");
-  meadow.rainNear(23, 24);
+  meadow.switchTo("rain");
   const lush = new Set<number>();
   const left: number[] = [];
   const munched = new Int32Array(RABBITS_MOST).fill(-1);
   for (let t = 0; t < 5 * MINUTE; t += 1) {
+    if (t === RAINS) meadow.switchTo("clear");
     meadow.tick();
     rabbits.tick();
     assert.ok(rabbits.count <= 1, "alone");
@@ -970,8 +975,8 @@ test("ADR-0039 D5 on her own forest, no hill raised, a happy rabbit digs its bur
   }
 });
 
-// ADR-0043 D2: with no stream, the only water is what her rain leaves. However late in an ordinary game she first dances
-// for it, no rabbit is driven off by thirst.
+// ADR-0043 D2: with no stream, the only water is what her rain leaves. However late in an ordinary game she first
+// switches it on, no rabbit is driven off by thirst.
 test("ADR-0043 D2 with no stream: a first rabbit comes in good time, waits for her first rain, and drinks at its pools, and more come and breed", () => {
   for (const seed of [1, 7, 9]) {
     const meadow = createMeadow({ seed, size: FOREST_SIZE });
@@ -985,7 +990,8 @@ test("ADR-0043 D2 with no stream: a first rabbit comes in good time, waits for h
         meadow.green(min + 1.2 + ((greenings * 3.7) % 7.5), min + 1.2 + ((greenings * 2.3) % 7.5));
         greenings += 1;
       }
-      if (seconds >= 150 && (seconds - 150) % 120 === 0) meadow.rainNear(min + 5, min + 5);
+      if (seconds >= 150 && (seconds - 150) % 120 === 0) meadow.switchTo("rain");
+      if (seconds >= 150 && (seconds - 150) % 120 === 45) meadow.switchTo("clear");
       meadow.tick();
       rabbits.tick();
       for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {

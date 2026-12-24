@@ -275,6 +275,19 @@ test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by ce
   assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
 });
 
+test("ADR-0043 D4 grass on ground gone dry is drawn paler toward straw, as far as it has dried", () => {
+  const meadow = createMeadow({ seed: 5 });
+  meadow.grass.fill(0.8);
+  meadow.dry[30 * GROUND_CELLS + 4] = 0.3;
+  meadow.dry[30 * GROUND_CELLS + 5] = 1;
+  const stage = buildMeadowStage();
+  stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry);
+  const field = stage.field.image.data as Uint8Array;
+  const [moist, some, dry] = [3, 4, 5].map((x) => field[(30 * GROUND_CELLS + x) * 4]! / 255) as [number, number, number];
+  assert.ok(Math.abs(moist - greening(0.8)) < 0.01, "moist, as green as its grass");
+  assert.ok(some < moist - 0.1 && dry < some - 0.2 && dry > 0.2, `paler and paler, and not yet dead (${moist.toFixed(2)}, ${some.toFixed(2)}, ${dry.toFixed(2)})`);
+});
+
 test("3.5 a desert shows as warm sand, cell by cell, coming in over the ground in ragged blobs, nothing like its dirt", () => {
   const meadow = createMeadow({ seed: 5 });
   meadow.desert[30 * GROUND_CELLS + 4] = 1;
