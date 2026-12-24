@@ -2,7 +2,7 @@
 // ADR-0038 D4, his of 2026-12-19): builds the game, opens it at 1280x800 on a fixed seed with the meadow held still,
 // by touch, once at 1x and once at her tablet's 1.5 device pixel ratio, and moves the meadow on through the game's own
 // state (window.littleForest.advance). A fresh forest, mostly dirt as it
-// opens, draws no rabbit for a minute; a small hole is dug just off the glade, in sight, and she taps rain, which fills it; she
+// opens, draws no rabbit for a minute; a small hole is dug just off the glade, in sight, and she switches on the rain till it fills it; she
 // chooses green on the right-hand panel and taps once through Chrome's touch input, and the spirit greens there. One rabbit walks in from the forest's edge within
 // seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
@@ -68,8 +68,8 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const onScreen = (p: Point) => p.x > 30 && p.y > 30 && p.x < WIDTH - 30 && p.y < HEIGHT - 30;
-// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks. Rain,
-// top left, has her dance for rain near where she is.
+// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks. The
+// weather's switch, top left, turns the whole map's weather to rain and back.
 const tray = createTray().layout(WIDTH, HEIGHT);
 const middleOf = (control: string): Point => {
   const button = tray.find((each) => each.control === control)!;

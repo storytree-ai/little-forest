@@ -2,7 +2,7 @@
 // meadow held still, once in a desktop browser and once tablet-emulated (1.5 device pixel ratio, touch). It shoots the
 // fresh forest, with no river, stream or spring in it (ADR-0043 D2), and on the bigger map the land where the stream's
 // spring and valley were; walks her to
-// low ground in sight, has her dance for rain there three times and lets it fall (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
+// low ground in sight, switches on the rain, over the whole map, for a minute and a half (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
 // (no water till it rains and some green from the start, pools in view after the rain, fewer pooled cells later
 // but not yet gone, the water lower than the land left dry and most of the land dry, ADR-0039) and the pictures (blue at a pool).
 //

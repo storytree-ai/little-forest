@@ -6,9 +6,9 @@
 // forest on its own natural heights and the panel (walk and green, no flowers); green chosen
 // and a patch greened near the glade's middle; a minute of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
-// burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then rain kept up
-// spell after spell, the land flooding and the rabbits running from the rising water. (Its session of her sun drying the
-// grass to dirt went with her sun power: ADR-0041 D4.)
+// burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then the rain
+// left on for over five minutes, the pools widening but most of the land staying dry (ADR-0043 D4), and the rabbits
+// running from the rising water. (Its session of her sun drying the grass to dirt went with her sun power: ADR-0041 D4.)
 //
 //   node packages/tablet/capture-round-four.ts [out dir] [chrome path] [--profiles desktop,tablet]
 //
@@ -23,19 +23,24 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { BUTTERFLY } from "@little-forest/animals/bees";
-import { BURROW_REACH, FLEEING, NEAR_SIDE, SLEEPING } from "@little-forest/animals/rabbits";
+import { BURROW_REACH, DIGGING, FLEEING, NEAR_SIDE, SLEEPING } from "@little-forest/animals/rabbits";
 import { ACTIONS, createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { BURROW_RADIUS, createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 const SEED = 7;
 const MINUTE = 60 * TICK_HZ;
 const SPELL = 8 * TICK_HZ;
+// As seen-water.ts holds the land to: the most of it a long rain may cover.
+const MOSTLY_DRY = 0.35;
+// As the meadow's higherGround chooses: ground a cell further off must be this much higher, and any within BROW of the best will do.
+const HIGHER_FOR = 0.03;
+const BROW = 0.1;
 const flag = (name: string, fallback: string): string => {
   const at = process.argv.indexOf(`--${name}`);
   return at > 0 ? process.argv[at + 1]! : fallback;
@@ -193,8 +198,22 @@ async function lived(profile: Profile): Promise<void> {
   // 5 and 7. The forest moved on, tick by tick, keeping a tally: when flowers open by themselves, when bees and
   // butterflies come, when each rabbit comes, digs, and goes down into its burrow out of sight and comes back up.
   const tally = `
-    const t = g.__tally ??= { came: [], downs: {}, ups: {}, under: {}, burrows: 0, firstFlower: -1, firstBee: -1, firstButterfly: -1, ids: {} };
+    const t = g.__tally ??= { came: [], downs: {}, ups: {}, under: {}, burrows: 0, firstFlower: -1, firstBee: -1, firstButterfly: -1, ids: {}, digs: [], digging: {} };
     const r = g.rabbits;
+    // As a rabbit sets off to dig: the best of the free ground it could have, higher for being nearer.
+    for (let k = 0; k < r.count; k += 1) {
+      const id = r.id[k];
+      if (r.state[k] !== ${DIGGING}) { t.digging[id] = 0; continue; }
+      if (t.digging[id]) continue;
+      t.digging[id] = 1;
+      const [lo, hi] = [g.meadow.glade.min + 0.5, g.meadow.glade.max - ${NEAR_SIDE} - 0.6];
+      let best = -Infinity;
+      for (let y = lo; y <= hi; y += 0.3) for (let x = lo; x <= hi; x += 0.3) {
+        const away = Math.hypot(x - r.x[k], y - r.y[k]);
+        if (away <= ${BURROW_REACH} && g.meadow.fits(x, y, ${BURROW_RADIUS} + 0.1)) best = Math.max(best, g.meadow.heightAt(x, y) - ${HIGHER_FOR} * away);
+      }
+      t.digs.push({ x: r.x[k], y: r.y[k], best });
+    }
     for (let k = 0; k < r.count; k += 1) {
       const id = r.id[k];
       if (!t.ids[id]) { t.ids[id] = 1; t.came.push([id, g.meadow.ticks]); }
@@ -232,17 +251,17 @@ async function lived(profile: Profile): Promise<void> {
   await living(12 * MINUTE, "return g.meadow.burrows.length > 0;");
   const burrows = await game<Point[]>("return g.meadow.burrows.map((b) => ({ x: b.x, y: b.y }))");
   check(burrows.length > 0, `a rabbit dug a burrow (${burrows.length} by ${Math.round((await game<number>("return g.meadow.ticks")) / TICK_HZ)} s)`);
-  // A rabbit looks for its burrow within BURROW_REACH, inside the glade it grazes: the highest ground it could have had
-  // there, against where it dug, and the glade's own span of heights.
-  const reach = await game<{ x: number; y: number; h: number; best: number; span: [number, number] }[]>(
-    `const [lo, hi] = [g.meadow.glade.min + 0.5, g.meadow.glade.max - ${NEAR_SIDE} - 0.6]; let [a0, a1] = [Infinity, -Infinity];
-     for (let y = lo; y <= hi; y += 0.3) for (let x = lo; x <= hi; x += 0.3) { const h = g.meadow.heightAt(x, y); a0 = Math.min(a0, h); a1 = Math.max(a1, h); }
-     return g.meadow.burrows.map((b) => { let best = -Infinity; for (let y = lo; y <= hi; y += 0.3) for (let x = lo; x <= hi; x += 0.3) if (Math.hypot(x - b.x, y - b.y) <= ${BURROW_REACH}) best = Math.max(best, g.meadow.heightAt(x, y)); return { x: b.x, y: b.y, h: g.meadow.heightAt(b.x, b.y), best, span: [a0, a1] }; });`,
-  );
-  for (const b of reach) {
-    check(b.h >= b.best - 0.1, `the burrow at (${b.x.toFixed(1)}, ${b.y.toFixed(1)}) is dug on the highest ground it could reach: ${b.h.toFixed(2)}, the highest within ${BURROW_REACH} cells in the glade ${b.best.toFixed(2)}`);
-    console.log(`  [${profile.name}] the glade the rabbits keep to spans heights ${b.span[0].toFixed(2)} to ${b.span[1].toFixed(2)} (the whole land ${span.toFixed(2)})`);
-  }
+  // A rabbit digs on the highest free ground within BURROW_REACH of where it was, inside the glade it grazes.
+  const digs = await game<(Point & { best: number })[]>("return g.__tally.digs");
+  const dug = await game<number[]>("return a.map((b) => g.meadow.heightAt(b.x, b.y))", burrows);
+  check(digs.length >= burrows.length, `each burrow's digger was seen setting off (${digs.length} for ${burrows.length})`);
+  burrows.forEach((b, k) => {
+    const dig = digs[k];
+    if (dig === undefined) return;
+    const score = dug[k]! - HIGHER_FOR * from(dig)(b);
+    // A little less will do: the points tried here are not quite the ones it tried.
+    check(score >= dig.best - BROW - 0.03, `the burrow at (${b.x.toFixed(1)}, ${b.y.toFixed(1)}) is dug on the highest free ground near its rabbit: ${dug[k]!.toFixed(2)} high, ${from(dig)(b).toFixed(1)} cells off (${score.toFixed(2)} less its distance, the best there ${dig.best.toFixed(2)})`);
+  });
   if (burrows[0] !== undefined) await shot("burrow-close", screen(burrows[0].x, burrows[0].y), 420, 280);
 
   // 7. A rabbit goes down into its burrow out of sight to sleep, and comes back up.
@@ -271,9 +290,9 @@ async function lived(profile: Profile): Promise<void> {
   const asSeconds = (list: number[] = []) => list.map((t) => Math.round(t / TICK_HZ));
   for (const [id, came] of rhythm.came) console.log(`  [${profile.name}] rabbit ${id} came at ${Math.round(came / TICK_HZ)} s; down to sleep at ${JSON.stringify(asSeconds(rhythm.downs[id]))} s, up at ${JSON.stringify(asSeconds(rhythm.ups[id]))} s`);
   check(Object.values(rhythm.downs).some((list) => list.length >= 2), "a rabbit sleeps again after waking: a rhythm, not once");
-  await shot("before-flood");
+  await shot("before-long-rain");
 
-  // 3. Rain kept up, spell after spell: the land floods, and the rabbits run from the rising water.
+  // 3. The rain left on: the pools widen, the land is not flooded away, and the rabbits run from the rising water.
   const before = await game<{ count: number; ids: number[] }>("return { count: g.rabbits.count, ids: Array.from(g.rabbits.id.slice(0, g.rabbits.count)) }");
   const flight = `const f = g.__flight ??= { fled: {}, at: -1 }; for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1 || g.rabbits.state[k] === ${FLEEING}) { f.fled[g.rabbits.id[k]] = 1; if (f.at < 0) f.at = g.meadow.ticks; }`;
   let fleeingShot = false;
@@ -288,13 +307,14 @@ async function lived(profile: Profile): Promise<void> {
     }
     if (spell === 15) await shot("rain-kept-up");
   }
-  const flooded = await wet();
-  check(flooded > 0.6 * MEADOW_SIZE * MEADOW_SIZE, `rain kept up floods the land (${flooded} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water)`);
+  const widened = await wet();
+  check(widened > 1.3 * pooled.wet, `rain left on widens the pools (${pooled.wet} → ${widened} cells)`);
+  check(widened < MOSTLY_DRY * MEADOW_SIZE * MEADOW_SIZE, `and does not flood the land away (${widened} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water)`);
   const fled = await game<{ fled: number; at: number; left: number }>(
     "return { fled: Object.keys(g.__flight.fled).length, at: g.__flight.at, left: g.rabbits.count };",
   );
   check(before.count === 0 || fled.fled > 0, `the rabbits run from the rising water (${fled.fled} of ${before.count} ran, the first at ${Math.round(fled.at / TICK_HZ)} s; ${fled.left} still in the forest)`);
-  await shot("flooded");
+  await shot("rain-left-on");
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
   await close();
 }

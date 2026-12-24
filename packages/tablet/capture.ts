@@ -10,7 +10,7 @@
 // forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
 // (9); the sun goes so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
 // edge (6); the stable reading before and the wobbling one after are shot side by side (10).
-// Then, each on its own page: her rain dance, raining near her and nowhere else, and kept up until its ground is soaked (2); the live game hidden and
+// Then, each on its own page: the rain switched on, over the whole map, left on for ten minutes, then off and the land left to dry (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
 //
 //   node packages/tablet/capture.ts [out dir] [chrome path] [--profiles desktop,tablet-4x,tablet-6x]
