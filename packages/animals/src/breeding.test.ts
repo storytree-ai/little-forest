@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, FOREST_SIZE, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
 
-import { BREED_AFTER, BREED_GRASS, createRabbits, GRAZING, GROW_SECONDS, LITTER, NEAR_SIDE, RABBITS_MOST, type Rabbits, SLEEPY_AFTER } from "./rabbits.ts";
+import { BREED_AFTER, BREED_GRASS, createRabbits, GRAZING, GROW_SECONDS, LITTER, NEAR_SIDE, RABBITS_MOST, type Rabbits, RESTING, SLEEPING } from "./rabbits.ts";
 
 const SECOND = TICK_HZ;
 const MINUTE = 60 * SECOND;
@@ -40,9 +40,9 @@ function run(meadow: Meadow, rabbits: Rabbits, ticks: number, green: number, wat
   }
 }
 
-test("ADR-0040 D8 two happy, housed rabbits have babies, once they have drunk and slept; they come up out of the burrow small, and grow", () => {
+test("ADR-0040 D8 two happy, housed rabbits have babies, once they have drunk and rested at home; they come up out of the burrow small, and grow", () => {
   const { meadow, rabbits } = housed(2);
-  const slept = new Set<number>();
+  const rested = new Set<number>();
   const under = new Map<number, number>();
   const born = new Map<number, number>();
   let [bornAt, tick, cameUp] = [-1, 0, 0];
@@ -52,12 +52,12 @@ test("ADR-0040 D8 two happy, housed rabbits have babies, once they have drunk an
       const id = rabbits.id[k]!;
       if (id <= 2) {
         assert.equal(rabbits.grown[k], 1, "one that came in from the forest is grown");
-        if (rabbits.awake[k] === 0) slept.add(id);
+        if (rabbits.state[k] === RESTING && rabbits.under[k] === 1) rested.add(id);
         continue;
       }
       if (!born.has(id)) {
         if (bornAt < 0) bornAt = tick;
-        assert.equal(slept.size, 2, "only once both have slept");
+        assert.equal(rested.size, 2, "only once both have rested");
         const burrow = meadow.burrows[rabbits.home[k]!]!;
         assert.ok(Math.hypot(rabbits.x[k]! - burrow.x, rabbits.y[k]! - burrow.y) < 0.01, "in the burrow, its home");
         assert.equal(rabbits.under[k], 1, "down in it, out of sight");
@@ -79,8 +79,12 @@ test("ADR-0040 D8 two happy, housed rabbits have babies, once they have drunk an
 
 test("ADR-0040 D8 one rabbit alone has no babies, however happy; nor do two with no burrow yet", () => {
   const { meadow, rabbits } = housed(1);
-  run(meadow, rabbits, 6 * MINUTE, 80, () => assert.equal(rabbits.count, 1));
-  assert.ok(rabbits.awake[0]! < SLEEPY_AFTER * 1.3, "it slept");
+  let slept = false;
+  run(meadow, rabbits, 10.5 * MINUTE, 80, () => {
+    assert.equal(rabbits.count, 1);
+    slept ||= rabbits.state[0] === SLEEPING && rabbits.under[0] === 1;
+  });
+  assert.ok(slept, "it slept");
   const two = housed(2);
   run(two.meadow, two.rabbits, 6 * MINUTE, 80, () => {
     two.rabbits.home[0] = two.rabbits.home[1] = -1;
@@ -100,8 +104,8 @@ test("ADR-0040 D8 they breed only as far as the grass feeds them, and stop when 
 
 test("ADR-0040 D8 with no water near, none are born", () => {
   const { meadow, rabbits } = housed(2);
-  // Kept awake till both have drunk; then the pond is gone, or, in the same forest, stays.
-  run(meadow, rabbits, 90 * SECOND, 80, () => rabbits.awake.fill(0));
+  // Not grown till both have drunk; then the pond is gone, or, in the same forest, stays.
+  run(meadow, rabbits, 90 * SECOND, 80, () => rabbits.grown.fill(0.99));
   assert.ok(rabbits.count === 2 && rabbits.thirst[0]! < 60 && rabbits.thirst[1]! < 60, "both drank");
   run(meadow, rabbits, 6 * MINUTE, 80, () => {
     meadow.depth.fill(0);

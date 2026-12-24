@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
+import { DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
 import { createMeadow, FOREST_SIZE, type Footprint, GRASS_FLOOR, type Meadow } from "@little-forest/meadow/meadow";
 
 import {
@@ -18,7 +19,6 @@ import {
   type Rabbits,
   SHELTERING,
   SIT_APART,
-  SLEEP_SECONDS,
   SLEEPING,
   THIRSTY,
 } from "./rabbits.ts";
@@ -101,26 +101,24 @@ test("3.5 with no shelter anywhere, a rabbit sits tight where it is", () => {
   assert.deepEqual([rabbits.state[0], rabbits.tucked[0], rabbits.x[0], rabbits.y[0]], [SHELTERING, 1, min + 4, min + 4]);
 });
 
-test("3.5 ADR-0044 D5 hunger, thirst and sleepiness hold while it shelters, and one already wanting bolts too and is not lost", () => {
+test("3.5 ADR-0044 D5 hunger and thirst hold while it shelters, and one already wanting bolts too and is not lost", () => {
   const { meadow, rabbits, min } = gladeOf();
   meadow.grass.fill(GRASS_FLOOR);
   for (const state of [GRAZING, HUNGRY, THIRSTY, LEAVING, DIGGING]) {
     const k = rabbits.crowdIn(min + 3 + rabbits.count * 0.5, min + 3);
     [rabbits.home[k], rabbits.state[k], rabbits.thirst[k]] = [0, state, 50];
   }
-  const awake = [...rabbits.awake.subarray(0, 5)];
   meadow.switchTo("rain");
   run(meadow, rabbits, 10 * MINUTE, () => meadow.grass.fill(GRASS_FLOOR));
   assert.equal(rabbits.count, 5, "none lost");
   assert.equal(rabbits.hungry, 0);
-  for (const k of all(rabbits)) assert.deepEqual([rabbits.under[k], rabbits.thirst[k], rabbits.awake[k]], [1, 50, awake[k]]);
+  for (const k of all(rabbits)) assert.deepEqual([rabbits.under[k], rabbits.thirst[k]], [1, 50]);
 });
 
 test("3.5 the switch mashed: a rabbit goes all the way into its burrow and all the way out, never turning about in its mouth, and none is stuck", () => {
   for (const every of [1, 3, 7, 11, 16, 25, 40]) {
     const { meadow, rabbits, min } = gladeOf([{ x: min0() + 2, y: min0() + 5, radius: 0.5, shelter: true }]);
     for (let k = 0; k < 4; k += 1) rabbits.home[rabbits.crowdIn(min + 2 + 1.5 * k, min + 3)] = k === 3 ? -1 : 0;
-    rabbits.awake.fill(500, 0, 1);
     const going = new Map<number, number>();
     const watch = (): void =>
       all(rabbits).forEach((k) => {
@@ -134,7 +132,7 @@ test("3.5 the switch mashed: a rabbit goes all the way into its burrow and all t
       run(meadow, rabbits, every, watch);
     }
     meadow.switchTo("rain");
-    run(meadow, rabbits, (SLEEP_SECONDS + 6) * SECOND, watch);
+    run(meadow, rabbits, 26 * SECOND, watch);
     for (const k of all(rabbits)) assert.ok(rabbits.state[k] === SHELTERING && rabbits.under[k]! + rabbits.tucked[k]! === 1, `every ${every}: left raining, sheltered`);
     meadow.switchTo("clear");
     run(meadow, rabbits, ALL_OUT, watch);
@@ -149,8 +147,8 @@ function min0(): number {
 
 test("3.5 a rabbit asleep in its burrow as rain starts sleeps on, and stays down when it wakes till the sun is out", () => {
   const { meadow, rabbits, min } = gladeOf();
+  while (meadow.ticks < (DAY_SECONDS + DUSK_SECONDS) * SECOND) meadow.tick();
   rabbits.home[rabbits.crowdIn(min + 6, min + 6)] = 0;
-  rabbits.awake[0] = 500;
   run(meadow, rabbits, 5 * SECOND);
   assert.deepEqual([rabbits.state[0], rabbits.under[0]], [SLEEPING, 1]);
   meadow.switchTo("rain");
@@ -161,22 +159,27 @@ test("3.5 a rabbit asleep in its burrow as rain starts sleeps on, and stays down
   assert.equal(rabbits.under[0], 0);
 });
 
-test("3.5 sheltering is no sleep: rain brings no babies, and rabbits kept awake but for the rain have none", () => {
+test("3.5 sheltering is no rest: rain brings no babies, and rabbits kept from their rest but for the rain have none", () => {
   const { meadow, rabbits, min } = gladeOf();
   meadow.lower(min + 2, min + 2);
   meadow.lower(min + 2, min + 2);
   meadow.rain(min + 2, min + 2);
   for (let k = 0; k < 2; k += 1) rabbits.home[rabbits.crowdIn(min + 5 + k, min + 5)] = 0;
-  for (let round = 0; round < 6; round += 1) {
+  const lush = (): void => {
+    for (let y = min; y < min + 9; y += 1) for (let x = min; x < min + 9; x += 1) meadow.grass[y * meadow.size + x] = 0.9;
+  };
+  // Not grown till both have drunk and rested at home; then ready, but kept from another rest.
+  run(meadow, rabbits, 100 * SECOND, () => (lush(), rabbits.grown.fill(0.99)));
+  assert.ok(rabbits.thirst[0]! < 60 && rabbits.thirst[1]! < 60, "both drank");
+  for (let round = 0; round < 3; round += 1) {
     meadow.switchTo("rain");
-    run(meadow, rabbits, 2 * MINUTE);
+    run(meadow, rabbits, MINUTE, lush);
     meadow.switchTo("clear");
-    run(meadow, rabbits, 20 * SECOND, () => {
-      rabbits.awake.fill(0);
-      rabbits.thirst[0] = Math.max(60, rabbits.thirst[0]!);
-    });
+    run(meadow, rabbits, 20 * SECOND, () => (lush(), rabbits.thirst.fill(0)));
   }
   assert.equal(rabbits.count, 2);
+  run(meadow, rabbits, 90 * SECOND, lush);
+  assert.ok(rabbits.count > 2, "a rest brings them");
 });
 
 test("3.5 ADR-0039 a flood moves a sheltering rabbit first, and it sits tight on the dry ground it ran to", () => {
