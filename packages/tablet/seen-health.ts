@@ -35,6 +35,8 @@ import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
+import { pixelsOf } from "./pixels.ts";
+
 const WIDTH = 1280;
 const HEIGHT = 800;
 const out = process.argv[2] ?? ".";
@@ -135,14 +137,7 @@ const reading = (): Promise<Reading> =>
     };
   });
 
-const decode = (png: Buffer) =>
-  page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(bitmap, 0, 0);
-    return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
-  }, png.toString("base64"));
+const decode = (png: Buffer) => pixelsOf(page, png);
 const game = async (call: string, on: boolean): Promise<void> => {
   await page.evaluate(([name, value]) => ((window as unknown as { littleForest: Record<string, (on: boolean) => void> }).littleForest[name]!)(value), [call, on] as const);
   await page.waitForTimeout(150);
@@ -169,12 +164,23 @@ interface TreeSeen {
   yellow: number;
   light: Color;
 }
-const bushes = sceneryPieces(MEADOW_SIZE)
-  .filter((piece) => piece.kind === "bush")
-  .map((piece) => screen(piece.x, 0.35, piece.y))
-  .filter((p) => p.x > 20 && p.y > 20 && p.x < WIDTH - 140 && p.y < HEIGHT - 20);
+// Each bush stands on the land, which rises and falls, so it is looked for at the land's height there as the game holds it.
+const bushPieces = sceneryPieces(MEADOW_SIZE).filter((piece) => piece.kind === "bush");
+async function bushesSeen(): Promise<Point[]> {
+  const heights = await page.evaluate(
+    (at) => {
+      const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+      return at.map(([x, y]) => meadow.heightAt(x, y));
+    },
+    bushPieces.map((piece) => [piece.x, piece.y] as const),
+  );
+  return bushPieces
+    .map((piece, k) => screen(piece.x, heights[k]! + 0.35, piece.y))
+    .filter((p) => p.x > 20 && p.y > 20 && p.x < WIDTH - 140 && p.y < HEIGHT - 20);
+}
 async function shoot(name: string): Promise<{ reading: Reading; tree: TreeSeen }> {
   const now = await reading();
+  const bushes = await bushesSeen();
   await game("freeze", true);
   const shown = await page.screenshot();
   writeFileSync(path.join(out, `health-${name}.png`), shown);

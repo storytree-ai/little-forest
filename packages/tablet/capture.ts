@@ -6,9 +6,9 @@
 // with walk chosen and the spirit runs to each tap, and as no tap plants anything (ADR-0039) a flower is sown in each
 // of those cells through the game's own state (1); a barrage of stray taps lands on those plants (7); the meadow grows
 // (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against
-// the same meadow grown headlessly without bees (4); with a pond made for them to drink at, rabbits walk in from the
+// the same meadow grown headlessly without bees (4); with the glade greened and a pond made for them to drink at, as she would, rabbits walk in from the
 // forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
-// (9); the sun weakens so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
+// (9); the sun goes so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
 // edge (6); the stable reading before and the wobbling one after are shot side by side (10).
 // Then, each on its own page: her rain dance, raining near her and nowhere else, and kept up until its ground is soaked (2); the live game hidden and
 // shown, against its tick counter (8); and the research record's target and headroom crowds, measured (11).
@@ -16,8 +16,8 @@
 //   node packages/tablet/capture.ts [out dir] [chrome path] [--profiles desktop,tablet-4x,tablet-6x]
 //
 // Writes <profile>-*.png, <profile>-session.webm (desktop and 4x) and capture-results.json, prints every check, and exits non-zero if
-// one fails.
-import { mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+// one fails. About two minutes a profile; its last readings (11) want a box not busy with much else.
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,6 +88,13 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const edge = forestEdge(MEADOW_SIZE);
+// Whether a point is at the forest's edge: within a flight's tick of it for a bee; for a rabbit within a cell, for it comes
+// and goes at the open ground nearest the edge, round whatever stands on it (as seen-rabbits.ts).
+const [BEE_OFF, RABBIT_OFF] = [0.3, 1];
+const atEdge = (at: Point, within: number): boolean => {
+  const near = edge.nearest(at.x, at.y);
+  return Math.hypot(near.x - at.x, near.y - at.y) < within;
+};
 const [rainButton, walkButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
@@ -102,6 +109,12 @@ type Game = {
   advance(ticks: number): void;
   freeze(held: boolean): void;
 };
+// Keeps the glade as she would: greens it, and digs a water hole in it and rains on it. Run in the page and headlessly.
+function keep({ meadow }: Pick<Game, "meadow">): void {
+  const { min, max } = meadow.glade;
+  for (let y = min + 1; y < max; y += 2.5) for (let x = min + 1; x < max; x += 2.5) meadow.green(x, y);
+  if (meadow.lower(min + 3.5, max - 2.5) && meadow.lower(min + 3.5, max - 2.5)) meadow.rain(min + 3.5, max - 2.5);
+}
 // What the animal arrays held of each animal, by its id, over every tick the session moved on: where it was first and
 // last seen, whether it was ever hungry, and whether it is gone.
 type Seen = { first: Point & { tick: number }; last: Point & { state: number; tick: number }; hungry: boolean; gone: boolean };
@@ -161,8 +174,10 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     page.evaluate(`(${read.toString()})(window.littleForest)`) as Promise<T>;
 
   // ---- The session: points 1, 7, 3, 4, 5, 9, 6 and 10 on one held meadow.
-  {
+  let filmed: Page | undefined;
+  const lived = async (): Promise<void> => {
     const { page, cdp } = await open("seed=7&ticks=0");
+    filmed = page;
     const tap = tapper(page, cdp);
     await shoot(page, "00-open");
     check(9, (await game(page, (g) => g.sound.state)) === "locked", "no sound before her first tap");
@@ -176,8 +191,16 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await tap(walkButton!, 500);
     const startAt = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     await tap(taps[0]!, 0);
-    await page.waitForTimeout(300 * profile.throttle ** 0.5);
-    const midway = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y, flowers: g.meadow.flowerCount }));
+    // Read in the page the moment it is seen to have set off, however slow the frames.
+    const setOff = await page.waitForFunction(
+      ([x, y]) => {
+        const { spirit, meadow } = (window as unknown as { littleForest: Game }).littleForest;
+        return Math.hypot(spirit.x - x, spirit.y - y) > 0.3 && { x: spirit.x, y: spirit.y, flowers: meadow.flowerCount };
+      },
+      [startAt.x, startAt.y] as const,
+      { timeout: 10_000 },
+    );
+    const midway = (await setOff.jsonValue()) as Point & { flowers: number };
     await shoot(page, "01-running");
     const target = aim(taps[0]!.x, taps[0]!.y, WIDTH, HEIGHT)!;
     const whole = Math.hypot(target.x - startAt.x, target.y - startAt.y);
@@ -205,7 +228,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
     const controls = await page.evaluate(() => document.querySelectorAll("button, input, select, a, [data-weather], [data-action]").length);
-    check(1, controls === 5, `nothing on the page to steer by: the only controls are the two weather pictures and her three actions (${controls})`);
+    check(1, controls === 5, `nothing on the page to steer by: the only controls are the rain picture and her four actions (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
@@ -259,7 +282,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
                 const id = herd.id[k]!;
                 here.add(id);
                 const at = { x: herd.x[k]!, y: herd.y[k]!, tick: g.meadow.ticks };
-                const seen = (track[kind][id] ??= { first: at, last: { ...at, state: herd.state[k]! }, hungry: false, gone: false });
+                // It came from where it was a tick before it was first held.
+                const seen = (track[kind][id] ??= { first: { x: herd.lastX[k]!, y: herd.lastY[k]!, tick: at.tick }, last: { ...at, state: herd.state[k]! }, hungry: false, gone: false });
                 seen.last = { ...at, state: herd.state[k]! };
                 seen.hungry ||= herd.state[k] === 2;
               }
@@ -308,24 +332,20 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const firstBee = Object.values((await tracked()).bees)[0];
     check(4, firstBee !== undefined, `a bee came, ${((450 + toBee) / 10).toFixed(1)} s in`);
     if (firstBee !== undefined) {
-      const near = edge.nearest(firstBee.first.x, firstBee.first.y);
-      check(4, Math.hypot(near.x - firstBee.first.x, near.y - firstBee.first.y) < 0.3, `it flew in from the forest's edge (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
+      check(4, atEdge(firstBee.first, BEE_OFF), `it flew in from the forest's edge (${firstBee.first.x.toFixed(2)}, ${firstBee.first.y.toFixed(2)})`);
     }
 
-    // 5. With its plants grown and a water hole dug in the glade and rained on for them to drink at, rabbits walk in from
-    // the forest's edge once the meadow is lush, and graze.
-    await game(page, (g) => {
-      const at = g.meadow.glade.min + 2.5;
-      if (g.meadow.lower(at, at) && g.meadow.lower(at, at)) g.meadow.rain(at, at);
-    });
+    // 5. With the glade greened (none comes till she has: ADR-0038 D4) and a water hole dug in it and rained on for them
+    // to drink at, rabbits walk in from the forest's edge once the meadow is lush, and graze.
+    const keptAt = await game(page, (g) => g.meadow.ticks);
+    await game(page, keep);
     await step(1500, "rabbit");
     await step(15, "");
     await snapshot("05-rabbit-arriving");
     const firstRabbit = Object.values((await tracked()).rabbits)[0];
     check(5, firstRabbit !== undefined, "a rabbit came");
     if (firstRabbit !== undefined) {
-      const near = edge.nearest(firstRabbit.first.x, firstRabbit.first.y);
-      check(5, Math.hypot(near.x - firstRabbit.first.x, near.y - firstRabbit.first.y) < 0.3, `it walked in from the forest's edge (${firstRabbit.first.x.toFixed(2)}, ${firstRabbit.first.y.toFixed(2)})`);
+      check(5, atEdge(firstRabbit.first, RABBIT_OFF), `it walked in from the forest's edge (${firstRabbit.first.x.toFixed(2)}, ${firstRabbit.first.y.toFixed(2)})`);
     }
     const settledAt = 3000;
     const now = await game(page, (g) => g.meadow.ticks);
@@ -343,13 +363,17 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await game(page, (g) => g.freeze(true));
     const stable = await shoot(page, "05-grazing");
     await game(page, (g) => g.freeze(false));
-    // The same meadow grown headlessly from the same plants: with its bees and rabbits, without bees, without rabbits.
+    // The same meadow grown headlessly: as big, the same still things standing on it, the same plants, and kept at the
+    // same moment: with its bees and rabbits, without bees, without rabbits.
+    const still = await game(page, (g) => g.meadow.still.map((thing) => ({ ...thing })));
     const twin = (sizes: { bees?: number; rabbits?: number }) => {
-      const forest = createForest(7, sizes);
+      const forest = createForest(7, { size: MEADOW_SIZE, ...sizes });
+      forest.meadow.standStill(still);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
-      const at = forest.meadow.glade.min + 2.5;
-      if (forest.meadow.lower(at, at) && forest.meadow.lower(at, at)) forest.meadow.rain(at, at);
-      for (let t = 0; t < settled.ticks; t += 1) forest.tick();
+      for (let t = 0; t < settled.ticks; t += 1) {
+        if (t === keptAt) keep(forest);
+        forest.tick();
+      }
       return forest;
     };
     const [same, noBees, noRabbits] = [twin({}), twin({ bees: 0 }), twin({ rabbits: 0 })];
@@ -373,8 +397,9 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(9, heard.levels.bees.gain > 0 && heard.levels.munching.gain > 0, `the animals are heard: bees ${heard.levels.bees.gain.toFixed(2)}, munching ${heard.levels.munching.gain.toFixed(2)}`);
     result.readings.sound = heard;
 
-    // 6. The sun weakens (as deep shade would): the rabbits are too many, one goes hungry and wanders off.
-    await game(page, (g) => g.meadow.sun.fill(0.15));
+    // 6. The sun goes (as deep shade would; the glade she greened holds its own under a merely weak one, as
+    // forest.test.ts's overgrazed run says): the rabbits are too many, one goes hungry and wanders off.
+    await game(page, (g) => g.meadow.sun.fill(0));
     await step(4000, "hungry");
     await step(30, "");
     await snapshot("06-hungry");
@@ -386,19 +411,15 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const track = await tracked();
     const left = [...Object.entries(track.rabbits).map(([id, s]) => ["rabbit", id, s] as const), ...Object.entries(track.bees).map(([id, s]) => ["bee", id, s] as const)].filter(([, , s]) => s.gone);
     check(6, left.length > 0 && left.every(([, , s]) => s.hungry), `${left.length} left, each hungry first`);
-    const outAt = (s: Seen): boolean => {
-      const near = edge.nearest(s.last.x, s.last.y);
-      return Math.hypot(near.x - s.last.x, near.y - s.last.y) < 0.3;
-    };
-    check(6, left.length > 0 && left.every(([, , s]) => outAt(s)), `each went out by the forest's edge (${left.map(([kind, id, s]) => `${kind} ${id} at ${s.last.x.toFixed(2)}, ${s.last.y.toFixed(2)}`).join("; ")})`);
+    check(6, left.length > 0 && left.every(([kind, , s]) => atEdge(s.last, kind === "bee" ? BEE_OFF : RABBIT_OFF)), `each went out by the forest's edge (${left.map(([kind, id, s]) => `${kind} ${id} at ${s.last.x.toFixed(2)}, ${s.last.y.toFixed(2)}`).join("; ")})`);
 
-    // 10. Stable beside wobbling: the settled meadow, and the same one under the weak sun, side by side.
+    // 10. Stable beside wobbling: the settled meadow, and the same one with the sun gone, side by side.
     const wobbling = await game(page, (g) => ({ wobbling: g.health.wobbling, health: g.health.health }));
     await game(page, (g) => g.freeze(true));
     const unsteady = await shoot(page, "10-wobbling");
     await game(page, (g) => g.freeze(false));
     check(10, !settled.wobbling && settled.health >= 0.65, `the settled meadow reads stable (health ${settled.health.toFixed(2)})`);
-    check(10, wobbly.wobbling || wobbling.wobbling, `under the weak sun it reads wobbling (health ${wobbly.health.toFixed(2)} hungry, ${wobbling.health.toFixed(2)} after)`);
+    check(10, wobbly.wobbling || wobbling.wobbling, `with the sun gone it reads wobbling (health ${wobbly.health.toFixed(2)} hungry, ${wobbling.health.toFixed(2)} after)`);
     const side = await page.evaluate(
       async ([a, b]) => {
         const load = async (data: string) => createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
@@ -432,10 +453,10 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.waitForTimeout(800);
     check(8, (await game(page, (g) => g.sound.state)) === "running", "shown again, it runs");
     await page.close();
-  }
+  };
 
   // ---- 2. Her rain dance, raining near her and nowhere else, kept up until the ground is soaked, then left to dry.
-  {
+  const rained = async (): Promise<void> => {
     const { page, cdp } = await open("seed=7&ticks=60");
     const tap = tapper(page, cdp);
     const chosen = () => page.evaluate(() => document.querySelector<HTMLElement>("[data-chosen=true]")?.dataset.weather);
@@ -484,7 +505,9 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(2, after.puddles < flood.puddles / 4 && after.cracked === 0, `left alone in the sun it dries, and nothing cracks (${flood.puddles} puddle cells to ${after.puddles})`);
     result.readings.weather = { rainChosen, wetBefore, wetAfter, flood, after };
     await page.close();
-  }
+  };
+  // Those two at once, each on its own page; the live game and the crowds after them, alone, for they are timed.
+  await Promise.all([lived(), rained()]);
 
   // ---- 8. The live game, hidden and shown, against its tick counter.
   {
@@ -531,10 +554,9 @@ async function session(profile: Profile, record: boolean): Promise<void> {
 
   await context.close();
   if (record) {
-    // The session's own page was opened first; its video is the earliest file.
-    const files = readdirSync(videos).filter((file) => file.endsWith(".webm")).sort();
-    if (files.length > 0) {
-      renameSync(path.join(videos, files[0]!), path.join(out, `${profile.name}-session.webm`));
+    const video = await filmed?.video()?.path();
+    if (video !== undefined) {
+      renameSync(video, path.join(out, `${profile.name}-session.webm`));
       result.shots.push(`${profile.name}-session.webm`);
     }
   }
