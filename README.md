@@ -112,11 +112,9 @@ again; and a flower tapped with green chosen, the ground there greening, and wit
 ground checks below read each cell's green between the same frame painted all lush and all bare (`ground-seen.ts`,
 through the game's `paintAll`), since the painted ground wears no one exact colour.
 
-`node packages/tablet/seen-dances.ts docs/seen/dances` shows her dances and her rain on the same fixed meadow: the
-spirit sent to one side of the screen dances for rain, and the rain is seen falling round it and nowhere else, against
-the clear sky's picture and in the cells it wets; one dance floods nothing, and fills a dip in the land; and each of the
-two dances is held and stepped through, a strip of pictures each, the ground greening as she dances.
-Run it with `/usr/bin/google-chrome rain` and `... dances` after the folder to run its halves side by side.
+`node packages/tablet/seen-dances.ts docs/seen/dances` holds and steps through each of her two dances on the same fixed
+meadow, a strip of pictures each: the ground greens as she dances, and it rains already as she begins to dance for rain.
+`node packages/tablet/seen-weather.ts docs/seen/weather-switch` shows the weather's switch turning the whole map's weather.
 
 `node packages/tablet/seen-walk.ts docs/seen/walk` walks her several screens off one way by tapping, back, and off the
 other way, and checks the land reaches every edge of each picture, on the way and at rest; that a tap held while the view
@@ -129,11 +127,11 @@ the meadow on with no rain and checks the driest green that no water feeds holds
 by minute, in both.
 
 `node packages/tablet/seen-land.ts docs/seen/land` shows a fresh forest on the same fixed meadow, with some green and no stream;
-then she walks to low ground, dances for rain there, and it pools there, blue on screen, and has shrunk but not gone
-three minutes later. Last, on the bigger map, it shoots the land where the stream's valley and spring were.
+then she walks to low ground and switches on the rain, and it pools there, blue on screen, and has shrunk but not gone
+five minutes later. Last, on the bigger map, it shoots the land where the stream's valley and spring were.
 
 `node packages/tablet/seen-water.ts docs/seen/water` lowers a hollow and raises a hill on the same fixed meadow, then
-dances for rain: it runs down and pools in the hollow and the low ground, and kept up in one place it widens
+she switches on the rain: it runs down and pools in the hollow and the low ground, and left on it widens
 those pools and leaves the land mostly dry, checked in the game's state and shown blue on screen. Two new games open on
 different heights. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
@@ -145,7 +143,7 @@ hungry). From the game's state it checks no bee came before the blooms held, and
 
 `node packages/tablet/seen-rabbits.ts docs/seen/rabbits` runs the same fixed meadow from its first tick, by touch at
 1280x800 and at her tablet's 1.5 pixel ratio: a fresh forest draws no rabbit; a small hole dug off the glade is filled
-by a tap of rain; she greens once and one rabbit comes in from the edge and grazes, the grass it eats going back to
+by rain she switches on; she greens once and one rabbit comes in from the edge and grazes, the grass it eats going back to
 dirt; it stays alone for minutes, until she greens much more and a second comes; a rabbit drinks at the water's edge,
 and one digs a burrow and rests in it; then the forest is held dry and they go hungry and wander off by the nearest
 edge, the burrow staying. Each picture with rabbits is set against the same frozen frame without them, each rabbit
@@ -175,8 +173,12 @@ CPU throttled 4x and 6x), recorded. She taps eight times and the spirit runs to 
 them; the glade is greened and given a pond; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
 headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun goes and
 a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then her
-rain dance, raining near her, kept up until it is soaked and left to dry, the live game hidden and shown against its tick counter, and the target and headroom
+rain switched on over the whole map, left on for ten minutes, then off and the land left to dry, the live game hidden and shown against its tick counter, and the target and headroom
 crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
+
+`node packages/tablet/capture-round-four.ts <out>` plays one seeded session of the living forest at both sizes: her green,
+a minute of rain, flowers, bees, a rabbit's burrow and sleep, then rain left on, which widens the pools and leaves the land
+mostly dry. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
