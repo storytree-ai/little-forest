@@ -131,6 +131,11 @@ the meadow on with no rain and checks the driest corner in sight browns, minute 
 then she walks to low ground, dances for rain there, and it pools there, blue on screen, and has shrunk but not gone
 three minutes later.
 
+`node packages/tablet/seen-water.ts docs/seen/water` lowers a hollow and raises a hill on the same fixed meadow, then
+dances for rain: it runs down and pools in the hollow and the low ground, and kept up in one place it widens
+those pools and leaves the land mostly dry, checked in the game's state and shown blue on screen. Two new games open on
+different heights. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
+
 `node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left
 one hungry, and when all have gone. Each picture with bees is set against the same frozen frame without them: what
@@ -158,10 +163,11 @@ starting over gave a fresh, calm meadow.
 
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
-time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
+time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest has only its
+stream's soft trickle, louder beside it and gone far from it;
 greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
-once each every couple of seconds; rain is heard while it falls and not after; a drought's emptied forest is silent
-again; and the audio context is suspended while the page is hidden.
+once each every couple of seconds; rain is heard while it falls and not after; a forest emptied by a drought, on land without its stream, is
+silent; and the audio context is suspended while the page is hidden.
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
 end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated one (1280x800 CSS at 1.5x, touch, the

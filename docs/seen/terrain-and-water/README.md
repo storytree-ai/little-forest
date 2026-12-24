@@ -37,8 +37,7 @@ How it works:
 - **Frame budget** (`node packages/tablet/perf.ts`, ADR-0024): at 50 animals and 300 plants under 4x CPU throttle, 60
   fps, p95 16.7 ms; at 100 and 600, p95 at or under 33.4 ms; every picture check passed.
 
-## Retired, 2026-12-24
+## Since, 2026-12-24
 
-She no longer digs or raises the land (ADR-0043 D1, increment_8cba30363f91), so `packages/tablet/seen-water.ts`, which
-made these, is retired, last at `5072b1f`. Rain pooling is checked by `seen-land.ts`, and each forest's
-own heights by `packages/meadow/src/land.test.ts`.
+She no longer digs or raises the land (ADR-0043 D1, increment_8cba30363f91); its natural heights stay. `seen-water.ts` now
+sets its hollow and hill in the land itself, to see where her rain runs.
