@@ -141,13 +141,15 @@ export const TREES_MOST = 12;
 // Flowers open by themselves where the grass grows lush (ADR-0039; Mick, voice.note_b2eac94ffebe: "flowers should happen
 // ... whenever the grass grows and that space becomes lush"): once a cell has been lush for FLOWER_AFTER seconds and its
 // grass stands at FLOWER_GRASS or more, a flower opens somewhere in it at FLOWER_RATE a second, never within
-// FLOWER_SPACING cells of another flower, so a lush green comes into flower within a minute (ADR-0040 D4; Mick,
-// voice.note_6fbe70dc89b8: "they can come out relatively quickly"), before its bushes, and draws the bees and
-// butterflies (animals' bees.ts). They count among the wild flowers (WILD_MOST). Drawn from a stream of their own.
+// FLOWER_SPACING cells of another flower. So they are few and stand apart (ADR-0043 D5; Mick, voice.note_6bff9137f4b4: "The
+// flowers are too frequent and annoying"), about half of what they were, yet a glade she greens has the six blooms that
+// draw the first bee (animals' bees.ts) within two minutes; and the bees' seeds come up between them (SEEDLING_SPACING), so
+// bees still make a third more of them. They count among the wild flowers (WILD_MOST). Drawn from
+// a stream of their own.
 export const FLOWER_AFTER = 15;
 export const FLOWER_GRASS = 0.6;
-export const FLOWER_RATE = 1 / 60;
-export const FLOWER_SPACING = 1.8;
+export const FLOWER_RATE = 1 / 120;
+export const FLOWER_SPACING = 2.4;
 // Where her tap lands on something, the plant goes to the nearest free ground up to this far off, in cells, looking
 // every ROOM_STEP outward.
 export const ROOM_REACH = 4;
@@ -194,6 +196,11 @@ export const CRACK_AFTER = 6;
 // at none (about half a minute after the warning shows). Out of harm it regains health three times as fast.
 export const HEALTH_LOSS = 1 / 30;
 export const HEALTH_GAIN = 1 / 10;
+// A flower wilts sooner (ADR-0043 D5; Mick, voice.note_6bff9137f4b4: "they also don't die easily so you sometimes get a
+// flower in the middle of a dessert"): once its ground has gone without water past DRY_AFTER, as the grass turns to straw,
+// it droops, losing health at THIRST a second, so it is gone in a little over a minute, before the ground cracks. Any rain
+// stops that at once, and nothing thirsts till DRY_HOLDS after it; and on desert no flower lives at all.
+export const THIRST = 1 / 75;
 
 // Land left long without water turns to desert (ADR-0040 D3, ADR-0041 D5; Mick, voice.note_c6f5f5ae92fa: "dry out uh, the
 // land as well as uh, kill the plants and turn the area into more of a desert"). Each cell counts the seconds it has gone
@@ -201,7 +208,7 @@ export const HEALTH_GAIN = 1 / 10;
 // voice.note_0832dc6e17eb: "you have to not rain for a good minute or so before you notice a drying effect"); from there to
 // DRY_AFTER its grass is drawn paler and paler (dry, 0 to 1); then its soil stands nearly dry, at WARNING_WATER, and by the
 // rules above its grass goes to straw and its ground browns, the warning; from CRACKS_FROM the last of its water goes, so
-// it cracks, and its plants wilt and die; and from DESERT_AFTER to DESERT_SECONDS sand comes in over it. Naturally drier ground goes a little sooner and wetter a little
+// it cracks, and its bushes and trees wilt and die, its flowers long gone (THIRST); and from DESERT_AFTER to DESERT_SECONDS sand comes in over it. Naturally drier ground goes a little sooner and wetter a little
 // later, so it comes in patches. Land the water feeds never comes to the warning while the water stands: beside it, it does not
 // even pale, further off it pales the more (by FED_PALES times how far it is of the water's reach), and what had gone without
 // longer than that makes up FED_MENDS seconds each second.
@@ -241,24 +248,26 @@ export const GLADE_HALF = 5;
 // visit it: the
 // benefit saturates with its recent visits, 1 + b*V/(V + h) (Holland and DeAngelis), so the loop climbs then levels.
 // A visit counts 1, fading at POLLEN_FADE a second.
-export const SEED_RATE = 1 / 150;
+export const SEED_RATE = 1 / 200;
 export const POLLINATION_MOST = 3;
 export const POLLINATION_HALF = 0.5;
 export const POLLEN_FADE = 1 / 30;
 // A set seed lands SPROUT_NEAR to SPROUT_FAR cells from its flower, and takes only on the land, on comfortable ground
-// with no flower within SPROUT_SPACING.
+// with no plant within SPROUT_SPACING and no flower within SEEDLING_SPACING, so no patch fills with them (ADR-0043 D5).
 export const SPROUT_NEAR = 0.8;
-export const SPROUT_FAR = 2;
+export const SPROUT_FAR = 2.5;
 export const SPROUT_SPACING = 1.1;
+export const SEEDLING_SPACING = 1.4;
 // The forest greens itself (ADR-0032; Mick, voice.note_4b6c49323dac: "with enough water, the map should just green
 // with flowers and stuff by itself"): a seed takes only on ground with at least SPREAD_WATER of water, wetter than a dry
 // forest's middle and short of a puddle, which rain kept up, its pools and the wet hollows give. Where one
-// takes, it greens the ground in a disc SPROUT_GREEN cells round it, lush at its middle, so a dirt patch among her
+// takes, it greens the ground in a disc SPROUT_GREEN cells round it, lush at its middle and wide enough for how far apart
+// the flowers stand, so a dirt patch among her
 // watered blooms greens as they spread into it. The room on wet ground holds the spread, and never more than WILD_MOST
 // wild flowers stand at once, so the forest stays a forest and the pool keeps room for what she plants.
 export const SPREAD_WATER = 0.6;
-export const SPROUT_GREEN = 1.4;
-export const WILD_MOST = 160;
+export const SPROUT_GREEN = 2;
+export const WILD_MOST = 100;
 
 // How much faster a bloom with this many recent visits sets seed.
 export function pollinationBoost(visits: number): number {
@@ -718,7 +727,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       const pooled = !rains || fallen >= POOLS_AFTER;
       for (const cell of come) for (const near of [cell, cell - 1, cell + 1, cell - size, cell + size]) before[near] = ground[near]!;
       for (const cell of come) if (livedAt[cell]! < to) age(cell, seconds, rained, sunny, pooled ? fed[cell]! : 0, before);
-      for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds);
+      for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds, rained < 1 && sunny >= DRY_HOLDS);
     }
   }
 
@@ -881,14 +890,19 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + seconds : 0;
   }
 
-  // A plant's growth and health for this many seconds, by the cell it stands on.
-  function grew(flower: number, seconds: number): void {
+  // A plant's growth and health for this many seconds, by the cell it stands on, and whether the sun was drying the land.
+  function grew(flower: number, seconds: number, dries: boolean): void {
     const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
     if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
       flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + seconds / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
     }
     const harmed = cracked[cell] === 1 ? WILTING : puddle[cell] === 1 && stage(flower) === SEEDLING ? DROWNING : HEALTHY;
-    if (harmed !== HEALTHY) {
+    const thirsty = flowerKind[flower] === FLOWER && dries && without[cell]! > DRY_AFTER;
+    if (flowerKind[flower] === FLOWER && desert[cell]! > 0) flowerHealth[flower] = 0;
+    else if (harmed === HEALTHY && thirsty) {
+      flowerHarm[flower] = WILTING;
+      flowerHealth[flower] = Math.max(0, flowerHealth[flower]! - THIRST * seconds);
+    } else if (harmed !== HEALTHY) {
       flowerHarm[flower] = harmed;
       flowerHealth[flower] = Math.max(0, flowerHealth[flower]! - HEALTH_LOSS * seconds);
     } else if (flowerHealth[flower]! > 0 && flowerHealth[flower]! < 1) {
@@ -908,7 +922,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
-    for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!)) grew(flower, TICK_SECONDS);
+    for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!)) grew(flower, TICK_SECONDS, dries);
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
     const blooms = flowerCount;
     [wild, grown, trees] = [0, 0, 0];
@@ -990,7 +1004,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // On a cell whose grass has grown lush, a flower opens somewhere in it, if there is room.
   function blossomAt(cell: number): void {
     const [where, there] = [blossom(), blossom()];
-    if (lushFor[cell]! < FLOWER_AFTER || grass[cell]! < FLOWER_GRASS || wild >= WILD_MOST) return;
+    if (lushFor[cell]! < FLOWER_AFTER || without[cell]! > DRY_AFTER || grass[cell]! < FLOWER_GRASS || wild >= WILD_MOST) return;
     const [x, y] = [(cell % size) + 0.2 + where * 0.6, Math.floor(cell / size) + 0.2 + there * 0.6];
     if (!onLand(x, y)) return;
     let crowded = false;
@@ -1029,9 +1043,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function sprout(x: number, y: number): void {
     if (wild >= WILD_MOST || !onLand(x, y)) return;
     const cell = cellAt(x, y);
-    if (ground[cell]! < GREEN_GROUND || water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1) return;
+    if (ground[cell]! < GREEN_GROUND || water[cell]! < SPREAD_WATER || !within(water[cell]!, FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND) || puddle[cell] === 1 || cracked[cell] === 1 || open[cell] === 1 || without[cell]! > DRY_AFTER) return;
     let crowded = false;
-    flowers.query(x, y, SPROUT_SPACING, () => (crowded = true));
+    flowers.query(x, y, SEEDLING_SPACING, (plant) => {
+      if (flowerKind[plant] === FLOWER || Math.hypot(flowerX[plant]! - x, flowerY[plant]! - y) < SPROUT_SPACING) crowded = true;
+    });
     if (crowded || !fits(x, y, PLANT_SPREAD[FLOWER]) || add(x, y, 0, FLOWER) < 0) return;
     wild += 1;
     disc(x, y, SPROUT_GREEN, (near, share) => {

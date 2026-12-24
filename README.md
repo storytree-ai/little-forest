@@ -24,7 +24,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   had the same weather as the rest.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
-  only once the water is well back, so nothing flickers) if it rains, or the rain stops, in time. A bloom sets seed and new
+  only once the water is well back, so nothing flickers) if it rains, or the rain stops, in time. A flower goes sooner:
+  as its ground's grass turns to straw it droops, and dies a little over a minute later unless it rains, so none ever
+  stands in desert (ADR-0043 D5). Flowers are few, and keep apart. A bloom sets seed and new
   flowers sprout on free, comfortable ground nearby in the glade (the middle of the meadow, ringed by the forest
   edge): slowly on their own, up to four times faster for the bees' visits, the benefit levelling off with more visits,
   and the glade's room finally holding the spread. Its health (`health.ts`) is read from all of it each tick (the
@@ -48,7 +50,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
-  mounds of soil that droop violet in a puddle and wilt autumn brown in drought, the rain clouds and the sun that comes out after them, and the
+  mounds of soil that droop violet in a puddle, and in drought keel over, brown and hang their heads, the rain clouds and the sun that comes out after them, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
   over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
   emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,

@@ -12,8 +12,8 @@ const KINDS = [FLOWER, SHRUB, TREE] as const;
 
 // A meadow whose every cell suits a plant: water and sun in its comfortable band, its ground green. Its lush grass
 // is left unflowered, so every flower is one sown here or its seeds'.
-function comfortable(seed = 1, maxFlowers = 256): Meadow {
-  const meadow = createMeadow({ seed, size: 24, maxFlowers, landWater: false, flowering: false });
+function comfortable(seed = 1, maxFlowers = 256, drying = true): Meadow {
+  const meadow = createMeadow({ drying, seed, size: 24, maxFlowers, landWater: false, flowering: false });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -39,8 +39,8 @@ test("ADR-0032 D3 planting never shifts where the meadow's own seed falls", () =
 });
 
 test("ADR-0032 D3 what a flower seeds itself is always a flower", () => {
-  const meadow = comfortable(2);
-  // Wet enough for its seed to take.
+  // Wet enough for its seed to take, and staying so.
+  const meadow = comfortable(2, 256, false);
   meadow.water.fill(0.65);
   meadow.restWater.fill(0.65);
   const bloom = meadow.plant(12.5, 12.5, FLOWER);

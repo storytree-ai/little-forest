@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
-import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Area, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, WILTING, type Area, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
@@ -17,7 +17,7 @@ import { bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stag
 // reached, so it never jumps. One sown (no tap sows any more, ADR-0039: only a test or a harness) stands in a little
 // mound of dug soil; the forest's own stand in the grass alone. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
-// straightens again as it recovers. Cracked ground shows its cracks, till the sand of a desert buries them. One instanced mesh per
+// straightens again as it recovers; a flower in bloom that wilts on hangs its head, faded (ADR-0043 D5). Cracked ground shows its cracks, till the sand of a desert buries them. One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
 // living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
 
@@ -48,12 +48,15 @@ const SPROUT_LEAST = 0.2;
 // How far each kind leans when in trouble, of a flower's lean: a shrub stiffer, a tree hardly at all.
 const DROOP: Record<PlantKind, number> = { [FLOWER]: 1, [SHRUB]: 0.6, [TREE]: 0.25, [LONG_GRASS]: 0.8 };
 // Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
-export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#a0402a")] as const;
+export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#8a6238")] as const;
 // A plant in trouble leans this far at once, and up to DROOP_MOST as its health runs out; it wears its harm's colour
 // fully by FADED health lost.
 const DROOP_FIRST = 0.25;
 const DROOP_MOST = 1.2;
 const FADED = 0.25;
+// A bloom in drought that has lost this much health is drawn as the flower asset's wilted state, its head hung.
+const WILTED = "wilt";
+const WILTED_AT = 0.35;
 // A plant she taps wiggles: a quick sway from its root that dies away, in seconds, and how far it leans at first.
 const WIGGLE_SECONDS = 0.8;
 const WIGGLE_LEAN = 0.35;
@@ -115,7 +118,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const heights = {} as Record<PlantKind, [number, number, number]>;
   for (const kind of PLANT_KINDS) {
     const art = PLANT_ART[kind];
-    const states = kind === FLOWER ? [...PLANT_STATES[kind], ...BLOOMS.slice(1)] : PLANT_STATES[kind];
+    const states = kind === FLOWER ? [...PLANT_STATES[kind], ...BLOOMS.slice(1), WILTED] : PLANT_STATES[kind];
     for (const [stage, state] of states.entries()) {
       const mesh = kinds.draw(art, state, pool, () => placeholder(kind, Math.min(stage, BLOOM)), ramp);
       mesh.name = `${art}/${state}`;
@@ -182,6 +185,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const still = new Quaternion();
   const lean = new Quaternion();
   const sideways = new Vector3(1, 0, -1).normalize();
+  // A plant in trouble leans across her view, not toward it, which from so high above would hardly show.
+  const acrossView = new Vector3(-1, 0, -1).normalize();
   const wiggledAt = new Float32Array(meadow.flowerX.length).fill(-Infinity);
   let lastWiggle = -Infinity;
   const matrix = new Matrix4();
@@ -232,7 +237,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       if (state.flowerX[flower]! < minX || state.flowerY[flower]! < minY || state.flowerX[flower]! >= maxX || state.flowerY[flower]! >= maxY) continue;
       const kind = state.flowerKind[flower] as PlantKind;
       const stage = state.stage(flower);
-      const which = meshOf(flower, kind, stage);
+      const harm = state.harm(flower);
+      const lost = 1 - state.flowerHealth[flower]!;
+      const wilted = kind === FLOWER && stage === BLOOM && harm === WILTING && lost >= WILTED_AT;
+      const which = wilted ? stageMesh.get(`${PLANT_ART[FLOWER]}/${WILTED}`)! : meshOf(flower, kind, stage);
       const mesh = meshes[which]!;
       const index = mesh.count;
       if (index === pool) continue;
@@ -244,11 +252,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       at.set(state.flowerX[flower]! - size / 2, state.heightAt(state.flowerX[flower]!, state.flowerY[flower]!), state.flowerY[flower]! - size / 2);
       const since = seconds - wiggledAt[flower]!;
       const turn = since >= 0 && since < WIGGLE_SECONDS ? lean.setFromAxisAngle(sideways, WIGGLE_LEAN * (1 - since / WIGGLE_SECONDS) * Math.sin(since * WIGGLE_SPEED)) : still;
-      const harm = state.harm(flower);
-      const lost = 1 - state.flowerHealth[flower]!;
       tint.setRGB(1, 1, 1);
-      if (harm !== HEALTHY) {
-        droop.setFromAxisAngle(sideways, DROOP[kind] * (DROOP_FIRST * Math.min(1, lost * 20) + (DROOP_MOST - DROOP_FIRST) * lost)).multiply(turn);
+      if (wilted) droop.copy(turn);
+      else if (harm !== HEALTHY) {
+        droop.setFromAxisAngle(acrossView, DROOP[kind] * (DROOP_FIRST * Math.min(1, lost * 20) + (DROOP_MOST - DROOP_FIRST) * lost)).multiply(turn);
         tint.lerp(HARM_TINT[harm]!, Math.min(1, lost / FADED));
       }
       // Long grass is drawn in code, so each clump is given its own turn and a little of its own width and height.

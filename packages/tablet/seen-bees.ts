@@ -192,7 +192,11 @@ async function shoot(name: string): Promise<Bee[]> {
 // Twelve flowers in bloom on a loose grid across the middle of the glade.
 await page.evaluate(() => {
   const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
-  for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2, 0 /* a flower */)] = 1;
+  // In two rings round the green she starts on, leaving it room for their seeds.
+  for (let k = 0; k < 12; k += 1) {
+    const [away, turn] = [k < 6 ? 3.4 : 5.4, ((k % 6) + (k < 6 ? 0 : 0.5)) * (Math.PI / 3)];
+    meadow.flowerGrowth[meadow.plant(24 + away * Math.cos(turn), 24 + away * Math.sin(turn), 0 /* a flower */)] = 1;
+  }
 });
 await advance(Math.round(ARRIVE_AFTER * 10) - 5);
 check((await bees()).length === 0, `no bee before the blooms have held ${ARRIVE_AFTER} s`);
@@ -259,7 +263,7 @@ const newlyGreen = await page.evaluate(
   },
   [patches.among, amongWas, GREEN_GROUND, SPROUT_GREEN] as const,
 );
-check(newlyGreen.turned >= 10 && amongAfter > amongBefore, `${newlyGreen.turned} cells of dirt among them went green (its green ${amongBefore.toFixed(2)} to ${amongAfter.toFixed(2)})`);
+check(newlyGreen.turned >= 5 && amongAfter > amongBefore, `${newlyGreen.turned} cells of dirt among them went green (its green ${amongBefore.toFixed(2)} to ${amongAfter.toFixed(2)})`);
 check(newlyGreen.byFlower === newlyGreen.turned, `every one of them round a flower (${newlyGreen.byFlower})`);
 check(Math.abs(awayAfter - awayBefore) < 0.02, `the one away from any flower stayed as it was (${awayBefore.toFixed(2)} to ${awayAfter.toFixed(2)})`);
 
