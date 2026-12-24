@@ -1,10 +1,10 @@
 // The sound, as heard: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, in a Chrome
 // whose autoplay policy wants a user gesture (as a tablet's does). It checks no audio runs before her first touch, nor
-// on its press, and that it runs from its release. Then it listens: a fresh forest has no bed and no music, only its
-// stream trickling softly from the left, louder as she walks to it and gone as she walks far from it; greened and grown
+// on its press, and that it runs from its release. Then it listens: a fresh forest is silent, with no bed, no
+// music and no stream (ADR-0043 D2); greened and grown
 // a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum softly, the
 // munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
-// while it rains and stops with it; and once a drought, on land without its own stream, has emptied the forest, nothing
+// while it rains and stops with it; and once a drought, on land without rain's pools, has emptied the forest, nothing
 // is heard. Each time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it
 // plays. Last, the page is hidden: the audio context suspends, and resumes on return.
 //
@@ -41,7 +41,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 
-const LAYERS = ["bees", "munch", "rain", "trickle"] as const;
+const LAYERS = ["bees", "munch", "rain"] as const;
 // The layers that come from what lives in the forest, and the weather: none plays in a fresh or emptied forest.
 const LIVING = ["bees", "munch", "rain"] as const;
 type Layer = (typeof LAYERS)[number];
@@ -164,7 +164,7 @@ async function play(seconds: number): Promise<void> {
 
 // Opens a fresh game, greens the glade where she plants (a fresh forest opens mostly dirt, flowers go only on green, and
 // a rabbit comes only once she has greened), plants eight flowers there and grows it three minutes (or until a rabbit
-// has come). On dry land, there is no stream.
+// has come). On dry land, rain leaves no pools.
 async function settledRun(until = "", land = ""): Promise<void> {
   await open(false, land);
   await page.evaluate(() => {
@@ -223,29 +223,12 @@ const quietForest = (name: string, heard: Heard) => {
   for (const layer of LIVING) check(heard.levels[layer] < SILENT, `${name}: no ${layer} plays`);
   check(heard.levels.mix < SOFT, `${name}: the whole mix is soft`);
 };
-// Sends her to (x, y) and waits for her to get there.
-async function walk(x: number, y: number): Promise<void> {
-  await page.evaluate(([to, down]) => (window as unknown as Window).littleForest.spirit.goTo(to, down, () => {}), [x, y] as const);
-  await page.waitForTimeout(2500);
-}
-
-// Fresh: nothing lives in the forest yet, so nothing of it is heard; no bed, no music. Only its stream trickles, softly,
-// from the left where it flows in: louder beside it, gone far from it.
+// Fresh: nothing lives in the forest yet, so nothing of it is heard; no bed, no music, no stream.
 await open(true);
 const fresh = await listen("fresh", 6);
 check(fresh.bees + fresh.rabbits === 0, "a fresh forest holds no animals");
 quietForest("a fresh forest", fresh);
-check(fresh.levels.trickle > HEARD, "a fresh forest: its stream is heard trickling");
-check(fresh.levels.trickle < 10 ** (-24 / 20), "a fresh forest: softly");
-const streamEnd = await page.evaluate(() => (window as unknown as Window).littleForest.meadow.stream!.points.slice(-2));
-await walk(streamEnd[0]! + 1, streamEnd[1]! + 1);
-const beside = await listen("beside-stream", 4);
-check(beside.levels.trickle > fresh.levels.trickle, "beside the stream, its trickle is louder");
-check(beside.levels.mix < SOFT, "beside the stream, still soft");
-await walk(44, 34);
-await page.waitForTimeout(2000);
-const far = await listen("far-from-stream", 4);
-check(far.levels.trickle < SILENT, "far from the stream, its trickle fades away");
+check(fresh.levels.mix < SILENT, "a fresh forest: silent");
 
 // Stable: bees hum softly where they are, and the munching rabbits are heard.
 await settledRun();
@@ -271,8 +254,8 @@ await page.waitForTimeout(8000);
 const after = await listen("after-rain", 3);
 check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
-// Drought, on to collapse and dusk, on land without its own water, as seen-health's: the stream keeps the flowers and the
-// animals by it through any drought (the forest is forgiving), so only land without it can empty.
+// Drought, on to collapse and dusk, on land without its own water, as seen-health's: a pool keeps the flowers and the
+// animals by it through a drought (the forest is forgiving), so only land without one can empty.
 await settledRun("", "dry");
 const before = await page.evaluate(() => (window as unknown as Window).littleForest.bees.count);
 check(before > 0, `before the drought, bees live there (${before})`);
@@ -286,7 +269,6 @@ await page.waitForTimeout(3000);
 const collapsed = await listen("collapsed", 4);
 check(collapsed.bees + collapsed.rabbits === 0, "the drought has emptied the forest of animals");
 quietForest("an empty forest", collapsed);
-check(collapsed.levels.trickle < SILENT, "an empty forest: with no stream, no trickle plays");
 
 // Hidden: the audio context suspends with the meadow, and resumes on return.
 const setHidden = (hidden: boolean) =>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
-import { createMeadow, FLOWER, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, FOREST_SIZE, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
 import {
@@ -211,7 +211,7 @@ test("ADR-0038 D4 the second rabbit wants her effort: a glade lush and watered b
 });
 
 // The third round's play (increment_ab6418b4bcf6, capture-round-three.ts; Mick, voice.note_cddf0e712b5a): the game's
-// own forest, seed 7, its stream and hollows; three greenings by the stream, one small hole dug and one tap of rain.
+// own forest, seed 7, its hollows; three greenings off to one side, one small hole dug and one tap of rain.
 test("ADR-0038 D4 three greenings, one hole and one tap of rain bring one rabbit, and no second within five minutes", () => {
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
@@ -367,7 +367,7 @@ test("3.2 ADR-0038 D4 a rabbit hops to the best grass nearby and munches it down
 });
 
 test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt before it moves on, wet green round it or not", () => {
-  // The capture's forest (seed 7): three greenings by the stream, a hole and a tap of rain bring one rabbit, alone.
+  // The capture's forest (seed 7): three greenings off to one side, a hole and a tap of rain bring one rabbit, alone.
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
   for (const [x, y] of [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const) meadow.green(x, y);
@@ -634,7 +634,7 @@ test("thirst: with no water to drink, a rabbit shows it slowly, wanders off by t
   run(
     meadow,
     rabbits,
-    4 * MINUTE,
+    5 * MINUTE,
     (tick) => {
       for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
         const id = rabbits.id[rabbit]!;
@@ -669,13 +669,13 @@ test("thirst: with no water to drink, a rabbit shows it slowly, wanders off by t
     assert.ok(trail.indexOf(THIRSTY) >= 0);
   }
   assert.equal(rabbits.count, 0, "with no water, none stays");
-  assert.ok(lastLeft >= 0 && 4 * MINUTE - lastLeft > MINUTE, "and, gone, none came back while there was none");
+  assert.ok(lastLeft >= 0 && 5 * MINUTE - lastLeft > MINUTE, "and, gone, none came back while there was none");
   // She digs a water hole and it rains on it: rabbits come again.
   waterHole(meadow, meadow.glade.min + 2, meadow.glade.min + 2);
   run(meadow, rabbits, (ARRIVE_AFTER + 2) * SECOND, () => {}, 0.9);
   assert.ok(rabbits.count > 0, "with water, rabbits come again");
-  // ...and a thirsty rabbit's wait is short enough to see: it leaves within its spell of thirst.
-  assert.ok(THIRSTY_SECONDS >= 4 && THIRSTY_SECONDS <= 20);
+  // ...and a thirsty rabbit's wait is a slow warning (ADR-0008), long enough for her to see it and dance for rain.
+  assert.ok(THIRSTY_SECONDS >= 60 && THIRSTY_SECONDS <= 150);
 });
 
 test("the burrow: a rabbit well fed and watered for a while digs one, which stays its home", () => {
@@ -859,7 +859,7 @@ test("the flood: water rising beside a rabbit sends it hopping away from it, gen
     wet = shore !== undefined && shore.distance < 0 ? wet + 1 : 0;
     assert.ok(wet <= 2 * SECOND, "never left standing in the water");
   }, 0.9);
-  assert.ok(meadow.allWater.length > 0, "the water rose");
+  assert.ok(meadow.pools.length > 0, "the water rose");
   assert.ok(fled > 0, "it ran from the rising water");
   assert.ok(settledAt !== undefined, "and stopped once out of its way");
   const [x, y] = settledAt;
@@ -929,7 +929,7 @@ test("the flood: still water is no flood: a rabbit grazes beside a settled pool 
   const rabbits = createRabbits(meadow, { seed: 17 });
   waterHole(meadow, 22.5, 24.5);
   run(meadow, rabbits, 30 * SECOND);
-  assert.ok(meadow.allWater.length > 0, "a pool");
+  assert.ok(meadow.pools.length > 0, "a pool");
   rabbits.crowdIn(24.3, 24.5);
   run(meadow, rabbits, 30 * SECOND, () => {
     rabbits.thirst[0] = rabbits.awake[0] = 0;
@@ -967,5 +967,38 @@ test("ADR-0039 D5 on her own forest, no hill raised, a happy rabbit digs its bur
       const at = meadow.heightAt(burrow.x, burrow.y);
       assert.ok(at >= median + 0.25, `seed ${seed}: the burrow at (${burrow.x.toFixed(1)}, ${burrow.y.toFixed(1)}) is on the rise (${at.toFixed(2)} against the glade's middling ${median.toFixed(2)})`);
     }
+  }
+});
+
+// ADR-0043 D2: with no stream, the only water is what her rain leaves. However late in an ordinary game she first dances
+// for it, no rabbit is driven off by thirst.
+test("ADR-0043 D2 with no stream: a first rabbit comes in good time, waits for her first rain, and drinks at its pools, and more come and breed", () => {
+  for (const seed of [1, 7, 9]) {
+    const meadow = createMeadow({ seed, size: FOREST_SIZE });
+    const rabbits = createRabbits(meadow, { seed });
+    const { min } = meadow.glade;
+    const seen = new Set<number>();
+    let [first, greenings, waited, drank, born] = [-1, 0, 0, 0, 0];
+    for (let tick = 0; tick < 8 * MINUTE; tick += 1) {
+      const seconds = tick / SECOND;
+      if (seconds >= 5 + greenings * 20) {
+        meadow.green(min + 1.2 + ((greenings * 3.7) % 7.5), min + 1.2 + ((greenings * 2.3) % 7.5));
+        greenings += 1;
+      }
+      if (seconds >= 150 && (seconds - 150) % 120 === 0) meadow.rainNear(min + 5, min + 5);
+      meadow.tick();
+      rabbits.tick();
+      for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
+        if (first < 0) first = seconds;
+        if (!seen.has(rabbits.id[rabbit]!) && rabbits.grown[rabbit]! < 1) born += 1;
+        seen.add(rabbits.id[rabbit]!);
+        assert.notEqual(rabbits.state[rabbit], LEAVING, `seed ${seed}: none wanders off (rabbit ${rabbits.id[rabbit]} at ${seconds} s)`);
+        if (rabbits.state[rabbit] === THIRSTY) waited += 1;
+        if (rabbits.state[rabbit] === DRINKING) drank += 1;
+      }
+    }
+    assert.ok(first >= 0 && first < 30, `seed ${seed}: the first comes soon after she first greens (${first} s)`);
+    assert.ok(waited > 0 && drank > 0, `seed ${seed}: it waits thirsty for the rain, then drinks`);
+    assert.ok(born > 0, `seed ${seed}: and they have babies`);
   }
 });

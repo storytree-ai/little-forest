@@ -288,7 +288,7 @@ test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the gr
     if (islandEdge(position.x, position.z) > -1) continue;
     const bare = bareAt(position.x, position.z);
     if (bare > 0.5) (onDirt += 1), assert.equal(scale.y, 0, `no tuft on the dirt at ${position.x.toFixed(1)}, ${position.z.toFixed(1)}`);
-    const dry = waterDistance(meadow.allWater, position.x + meadow.size / 2, position.z + meadow.size / 2) > 0.05;
+    const dry = waterDistance(meadow.pools, position.x + meadow.size / 2, position.z + meadow.size / 2) > 0.05;
     if (bare < 0.05 && dry && meadow.ground[cell]! >= 0.85) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the green ground, out of the water");
   }
   assert.ok(onDirt > 20 && onGrass > 500, `dirt (${onDirt}) and grass (${onGrass}) both`);
@@ -367,7 +367,7 @@ test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; 
   let [inWater, onBank] = [0, 0];
   for (let cell = 0; cell < meadow.grass.length; cell += 1) {
     const { position, scale } = placed(plants.tufts, cell);
-    const away = waterDistance(meadow.allWater, position.x + half, position.z + half);
+    const away = waterDistance(meadow.pools, position.x + half, position.z + half);
     if (away < 0) {
       inWater += 1;
       assert.ok(scale.y < 0.02, `no tuft stands in the water (cell ${cell})`);

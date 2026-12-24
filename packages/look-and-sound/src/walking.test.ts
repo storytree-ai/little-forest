@@ -6,7 +6,6 @@ import { DirectionalLight, InstancedMesh, Matrix4, Texture, Vector3 } from "thre
 
 import { FOREST_SIZE, createMeadow, MEADOW_SIZE, type Meadow } from "@little-forest/meadow/meadow";
 import { dirtAt } from "@little-forest/meadow/dirt";
-import { PLANT_CLEAR, waterDistance } from "@little-forest/meadow/water";
 
 import type { Flattened } from "../art/flatten/checks.ts";
 import { loadArtKinds } from "./art-kinds.ts";
@@ -14,7 +13,7 @@ import { loadProxies, type FlatSources } from "./flattened.ts";
 import { createFollow } from "./follow.ts";
 import { LAND_REACH, LAND_VERTICES } from "./island.ts";
 import { buildMeadowPlants } from "./meadow-plants.ts";
-import { buildMeadowStage, greening, GROUND_CELLS, waterDistanceDrawn } from "./meadow-stage.ts";
+import { buildMeadowStage, greening, GROUND_CELLS } from "./meadow-stage.ts";
 import { buildScenery, footprint, type SceneryPiece, sceneryRound } from "./scenery.ts";
 
 // What she sees as she walks the bigger map (ADR-0040 D5): the camera goes with her, its angle and size its own, over
@@ -77,7 +76,6 @@ test("ADR-0040 D5 the camera keeps its angle and size wherever it goes, with the
 test("ADR-0040 D5 the ground is drawn wherever she is, at its own heights and in its own colours, past every edge of her screen", () => {
   const meadow = createMeadow({ seed: 5, size: FOREST_SIZE });
   const stage = buildMeadowStage();
-  stage.showStream(meadow.stream, FOREST_SIZE);
   const half = FOREST_SIZE / 2;
   const side = Math.round(2 * LAND_REACH * LAND_VERTICES) + 1;
   for (const [x, y] of [[MIDDLE, MIDDLE], [MIDDLE + 61, MIDDLE - 33], [MIDDLE - 70, MIDDLE + 64]] as const) {
@@ -94,8 +92,6 @@ test("ADR-0040 D5 the ground is drawn wherever she is, at its own heights and in
     for (let vertex = 0; vertex < position.count; vertex += 7) {
       at.fromBufferAttribute(position, vertex).applyMatrix4(stage.ground.matrixWorld);
       [low, high] = [Math.min(low, at.x + half), Math.max(high, at.x + half)];
-      // Beside the stream the bed is drawn raised under its ribbon, and the ground a cell or two off curves with it.
-      if (waterDistance([meadow.stream!], at.x + half, at.z + half) < 3) continue;
       assert.ok(Math.abs(at.y - meadow.heightAt(at.x + half, at.z + half)) < 1e-4, `the ground at (${at.x + half}, ${at.z + half})`);
     }
     assert.equal(position.count, side * side);
@@ -121,8 +117,6 @@ test("ADR-0040 D5 the ground is drawn wherever she is, at its own heights and in
         const cell = Math.floor(py) * FOREST_SIZE + Math.floor(px);
         assert.ok(Math.abs(texel(stage.field.image.data as Uint8Array, GROUND_CELLS, px, py, 0) / 255 - greening(meadow.grass[cell]!)) < 0.01, "its grass");
         assert.ok(Math.abs(texel(paths, stage.paths.image.width, px, py, 1) / 255 - dirtAt(px - half, py - half)) < 0.01, "its dirt patches");
-        const off = waterDistance([meadow.stream!], px, py);
-        if (off < 1.9) assert.ok(Math.abs(waterDistanceDrawn(texel(paths, stage.paths.image.width, px, py, 3)) - off) < 0.05, "and the stream's banks");
       }
     }
   }
@@ -151,9 +145,8 @@ test("ADR-0040 D5 grass and plants are drawn round where she is, and only there"
   assert.ok(near >= 5, `her green has its grass (${near} tufts)`);
 });
 
-test("ADR-0040 D5 the forest's trees, rocks and bushes run on over the map, from its seed: thick here, open there, none in another or the stream", () => {
+test("ADR-0040 D5 the forest's trees, rocks and bushes run on over the map, from its seed: thick here, open there, none in another", () => {
   const round = sceneryRound(FOREST_SIZE, 7);
-  const stream = createMeadow({ seed: 7, size: FOREST_SIZE }).stream!;
   const found = new Map<string, SceneryPiece>();
   const key = (piece: SceneryPiece): string => `${piece.x} ${piece.y}`;
   const pines: number[] = [];
@@ -168,7 +161,6 @@ test("ADR-0040 D5 the forest's trees, rocks and bushes run on over the map, from
   assert.ok(Math.max(...pines) > 2 * Math.min(...pines), `thick and open (${Math.min(...pines)} to ${Math.max(...pines)} pines)`);
   const all = [...found.values()];
   for (const [k, a] of all.entries()) {
-    assert.ok(waterDistance([stream], a.x, a.y) >= footprint(a).radius + PLANT_CLEAR - 0.05, "clear of the stream");
     for (const b of all.slice(k + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= footprint(a).radius + footprint(b).radius, `${a.id} and ${b.id} at (${a.x.toFixed(1)}, ${a.y.toFixed(1)})`);
   }
   const area = { minX: 30, minY: 170, maxX: 78, maxY: 218 };

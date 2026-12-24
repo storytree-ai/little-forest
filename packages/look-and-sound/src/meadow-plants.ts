@@ -1,7 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
 import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, type Area, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
-import { waterDistance } from "@little-forest/meadow/water";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
@@ -192,7 +191,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const clump = new Quaternion();
   const tint = new Color();
 
-  // Which tufts stand in the water (the stream, or a cell of standing water), worked out again only when it changes; and
+  // Which tufts stand in the water, worked out again only when it changes; and
   // how high the land stands under each, again only when the land changes.
   const drowned = new Uint8Array(cells);
   const tuftY = new Float32Array(cells);
@@ -203,10 +202,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     if (state.live !== live) plantTufts(state.live);
     if (state.waterChanges !== watered) {
       watered = state.waterChanges;
-      const stream = state.stream === undefined ? [] : state.allWater.filter((body) => !state.pools.includes(body));
-      for (let tuft = 0; tuft < cells; tuft += 1) {
-        drowned[tuft] = state.open[tuftCell[tuft]!] === 1 || (state.fed[tuftCell[tuft]!]! > 0 && waterDistance(stream, tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2) < 0.05) ? 1 : 0;
-      }
+      for (let tuft = 0; tuft < cells; tuft += 1) drowned[tuft] = state.open[tuftCell[tuft]!]!;
     }
     if (state.landChanges !== shaped) {
       shaped = state.landChanges;

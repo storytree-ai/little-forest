@@ -19,7 +19,7 @@ export interface Forest {
 
 // How big the map is, the whole forest she walks (ADR-0040 D5) unless a test or a picture check asks for the one-screen
 // meadow; how big the pools are: the game's own sizes unless the performance harness asks for a crowd; and whether the land's
-// own water comes (the stream and the rain's pools), always in the game, which a test of something else may leave out.
+// own water comes (the rain's pools), always in the game, which a test of something else may leave out.
 export interface ForestSizes {
   size?: number;
   maxFlowers?: number;

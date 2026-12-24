@@ -2,7 +2,7 @@
 // keeps the glade through the game's own state as she would (greens it, plants eight flowers in it, digs a water hole
 // and makes it rain there) and moves it on three minutes (window.littleForest.advance), so bees and a rabbit have come
 // and settled: a stable run. Then two wobbling runs: from the same start the sun goes so the rabbits are too many
-// for the grass (overgrazed); and on land without its own stream and pools (?land=dry), greened and planted but with
+// for the grass (overgrazed); and on land without rain's pools (?land=dry), greened and planted but with
 // no hole dug, the ground dries out (drought). The drought goes on until the meadow has stayed bare and empty,
 // collapses and dusk falls; a touch on the seed-in-a-hand picture starts over.
 // It screenshots each.

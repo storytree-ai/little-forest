@@ -16,6 +16,23 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the stream removed (2026-12-24, the same box, loaded by other work)
+
+Measured for increment_77f047d896be (ADR-0043 D2), this branch and main in turn, three times each, at 4x with 50:300:
+
+| run | load average | standing: fps, p95 ms, work mean ms | walking: fps, p95 ms, work mean ms |
+|---|---|---|---|
+| 1, this branch | 16 | 60.0, 16.7, 7.0 | 58.4, 16.8, 8.7 |
+| 1, main | 7 | 60.0, 16.7, 6.4 | 58.0, 16.8, 8.3 |
+| 2, this branch | 6 | 60.0, 16.7, 6.1 | 59.3, 16.8, 7.2 |
+| 2, main | 5 | 60.0, 16.8, 7.0 | 58.6, 16.8, 7.9 |
+| 3, this branch | 13 | 59.0, 16.7, 11.0 | 50.8, 33.4, 14.0 |
+| 3, main | 23 | 56.6, 33.2, 12.1 | 53.4, 33.3, 12.7 |
+
+- p95 stayed at or under 33.4 ms in all six, and the two cost the same within the box's noise.
+- One earlier run of 1x and 4x at both counts, at a load average near 25, missed once: 50:300 standing at 4x had a p95 of
+  50.0 ms, while 100:600 in the same run held 33.3 ms. The six runs above did not repeat it.
+
 ## Walking the bigger map (2026-12-24, the same box, loaded by other work: load average 15 to 23)
 
 Measured with the map 240 cells a side and the camera following her (ADR-0040 D5, increment_e4b813d66e31): water, plants

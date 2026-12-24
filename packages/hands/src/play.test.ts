@@ -306,8 +306,8 @@ test("ADR-0040 D2 a tap on rain has her dance her rain dance where she stands, a
   assert.ok(wetter.has(Math.floor(at.y) * MEADOW_SIZE + Math.floor(at.x)), "the ground by her is wetter");
   for (const cell of wetter) {
     const away = Math.hypot((cell % MEADOW_SIZE) + 0.5 - at.x, Math.floor(cell / MEADOW_SIZE) + 0.5 - at.y);
-    const fromStream = h.meadow.fed[cell]! > 0;
-    assert.ok(away < SHOWER_REACH || fromStream, `no rain ${away.toFixed(1)} cells from her`);
+    const fedByWater = h.meadow.fed[cell]! > 0;
+    assert.ok(away < SHOWER_REACH || fedByWater, `no rain ${away.toFixed(1)} cells from her`);
   }
   assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
 });

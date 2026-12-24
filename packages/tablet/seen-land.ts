@@ -1,9 +1,10 @@
 // Light water and terrain, as seen (ADR-0038 D5): builds the game and opens it at 1280x800 on a fixed seed with the
 // meadow held still, once in a desktop browser and once tablet-emulated (1.5 device pixel ratio, touch). It shoots the
-// fresh forest, the thin stream flowing in from the left of her screen with green round it; walks her to
+// fresh forest, with no river, stream or spring in it (ADR-0043 D2), and on the bigger map the land where the stream's
+// spring and valley were; walks her to
 // low ground in sight, has her dance for rain there three times and lets it fall (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
-// (the stream open water from the start with green round it, pools in view after the rain, fewer pooled cells later
-// but not yet gone, the water lower than the land left dry and most of the land dry, ADR-0039) and the pictures (blue at the stream and at a pool).
+// (no water till it rains and some green from the start, pools in view after the rain, fewer pooled cells later
+// but not yet gone, the water lower than the land left dry and most of the land dry, ADR-0039) and the pictures (blue at a pool).
 //
 //   node packages/tablet/seen-land.ts [out dir] [chrome path]
 //
@@ -56,7 +57,7 @@ const tray = createTray().layout(WIDTH, HEIGHT);
 const rainButton = tray.find((button) => button.control === "rain")!;
 const rain: Point = { x: rainButton.x + rainButton.width / 2, y: rainButton.y + rainButton.height / 2 };
 
-type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; spirit: import("@little-forest/hands/spirit").Spirit; advance(ticks: number): void };
+type Game = { follow: Point; meadow: import("@little-forest/meadow/meadow").Meadow; spirit: import("@little-forest/hands/spirit").Spirit; advance(ticks: number): void };
 
 async function play(name: string, tablet: boolean): Promise<void> {
   const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
@@ -106,23 +107,17 @@ async function play(name: string, tablet: boolean): Promise<void> {
   };
   // The pooled cells in view, as discs' middles.
   const poolsInView = async (): Promise<Point[]> =>
-    (await game<[number, number][]>("g.meadow.pools.map((pool) => [pool.points[0], pool.points[1]])")).map(([x, y]) => screen(x, y)).filter((at) => inView(at, 40));
+    (await game<[number, number][]>("g.meadow.pools.map((pool) => [pool.x, pool.y])")).map(([x, y]) => screen(x, y)).filter((at) => inView(at, 40));
 
-  // A fresh forest: the stream in from the left of her screen, green round it.
-  const stream = (await game<number[]>("g.meadow.stream.points")).flatMap((_, k, points) => (k % 2 === 0 ? [screen(points[k]!, points[k + 1]!)] : []));
-  const streamInView = stream.filter((at) => inView(at, 30));
-  check(streamInView.length >= 8, `${name || "desktop"}: the stream runs into view (${streamInView.length} of its points)`);
-  check(stream[0]!.x < 0, "from past the left edge of her screen");
-  const greenRound = await game<number>(`(() => { let [green, near] = [0, 0]; const m = g.meadow; for (let c = 0; c < m.size * m.size; c += 1) { if (m.open[c]) continue; const x = c % m.size + 0.5, y = Math.floor(c / m.size) + 0.5; let d = Infinity; const p = m.stream.points; for (let k = 0; k < p.length; k += 2) d = Math.min(d, Math.hypot(p[k] - x, p[k + 1] - y)); if (d < 2) { near += 1; if (m.ground[c] >= ${GREEN_GROUND}) green += 1; } } return green / near; })()`);
-  check(greenRound > 0.8, `green round the stream (${(greenRound * 100).toFixed(0)}% of the ground beside it)`);
-  check((await game<number>("g.meadow.pools.length")) === 0, "no pools yet");
+  // A fresh forest: some green in sight, and no water anywhere.
+  const greenSeen = (await game<[number, number][]>(`Array.from(g.meadow.ground.keys()).filter((c) => g.meadow.ground[c] >= ${GREEN_GROUND}).map((c) => [(c % g.meadow.size) + 0.5, Math.floor(c / g.meadow.size) + 0.5])`)).map(([x, y]) => screen(x, y)).filter((at) => inView(at));
+  check(greenSeen.length >= 15, `${name || "desktop"}: some green in sight to begin with (${greenSeen.length} cells)`);
+  check((await game<number>("g.meadow.pools.length")) === 0 && (await game<boolean>("g.meadow.depth.every((depth) => depth === 0)")), "and no water, standing or running, anywhere");
   const fresh = await shot("1-fresh");
-  const streamMiddle = streamInView[Math.floor(streamInView.length / 2)]!;
-  check(blue(fresh, streamMiddle, 4) > 0.4, `the stream shows blue on screen (${blue(fresh, streamMiddle, 4).toFixed(3)} blue's share)`);
 
-  // Rain falls near her (ADR-0040 D2): she walks to the lowest ground in sight, well off the stream, and dances for it
+  // Rain falls near her (ADR-0040 D2): she walks to the lowest ground in sight and dances for it
   // there three times, a spell after a spell, and the sky clears.
-  const low = await game<[number, number][]>(`(() => { const m = g.meadow, p = m.stream.points, found = []; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5, y = Math.floor(c / m.size) + 0.5; let d = Infinity; for (let k = 0; k < p.length; k += 2) d = Math.min(d, Math.hypot(p[k] - x, p[k + 1] - y)); if (d > 5 && m.fits(x, y, 0.4)) found.push([m.height[c], x, y]); } return found.sort((a, b) => a[0] - b[0]).map(([, x, y]) => [x, y]); })()`);
+  const low = await game<[number, number][]>("(() => { const m = g.meadow, found = []; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5, y = Math.floor(c / m.size) + 0.5; if (m.fits(x, y, 0.4)) found.push([m.height[c], x, y]); } return found.sort((a, b) => a[0] - b[0]).map(([, x, y]) => [x, y]); })()");
   const hollow = low.map(([x, y]) => screen(x, y)).find((at) => at.x > 250 && at.x < WIDTH - 250 && at.y > 200 && at.y < HEIGHT - 200)!;
   const settled = async (): Promise<void> => {
     await page.waitForFunction(() => {
@@ -157,11 +152,26 @@ async function play(name: string, tablet: boolean): Promise<void> {
   await shot("3-three-minutes-later");
   const close = { x: Math.max(0, Math.min(WIDTH - 480, pool.x - 240)), y: Math.max(0, Math.min(HEIGHT - 300, pool.y - 150)), width: 480, height: 300 };
   await page.screenshot({ path: path.join(out, `land-4-pool-close${name}.png`), clip: close });
+
+  // The bigger map, where the stream rose on its hill (26 cells across her screen to the left of where she starts, 5 up
+  // it) and half way down its valley: only the forest's own land.
+  await page.goto(`${url}?seed=${SEED}&ticks=60`);
+  await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+  for (const [picture, u, v] of [["5-where-the-valley-was", -15, -4.5], ["6-where-the-spring-was", -26, -5]] as const) {
+    const at = await game<Point>(`(() => { const at = g.meadow.room(g.meadow.size / 2 + ${(u + v) * Math.SQRT1_2}, g.meadow.size / 2 + ${(v - u) * Math.SQRT1_2}, 0.3); g.spirit.goTo(at.x, at.y, () => {}); return at; })()`);
+    await page.waitForFunction(([x, y]) => {
+      const { follow } = (window as unknown as { littleForest: Game }).littleForest;
+      return Math.hypot(follow.x - x, follow.y - y) < 0.5;
+    }, [at.x, at.y] as const, { timeout: 40_000 });
+    await page.waitForTimeout(600);
+    await shot(picture);
+    const spread = await game<number>(`(() => { const m = g.meadow; let most = 0; for (let y = Math.floor(${at.y}) - 6; y < ${at.y} + 6; y += 1) for (let x = Math.floor(${at.x}) - 6; x < ${at.x} + 6; x += 1) most = Math.max(most, Math.abs(m.height[y * m.size + x] - m.height[y * m.size + x + 1])); return most; })()`);
+    check(spread < 0.35, `${picture}: no bank or hill of the stream's stands there (its steepest step ${spread.toFixed(2)})`);
+  }
   await browser.close();
 }
 
-await play("", false);
-await play("-tablet", true);
+await Promise.all([play("", false), play("-tablet", true)]);
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
 if (failures.length > 0) {

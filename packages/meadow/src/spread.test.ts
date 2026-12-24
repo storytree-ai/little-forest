@@ -89,32 +89,27 @@ test("and no water, no spread without flowers: wet ground with no bloom sprouts 
   assert.equal(flowers(meadow), 0);
 });
 
-test("the water she digs is enough water: on dry ground, blooms by a channel she dug from the stream spread and blooms far from it do not", () => {
+test("a pool is enough water: on dry ground, blooms by one spread and blooms far from it do not", () => {
   const meadow = createMeadow({ drying: false, flowering: false, seed: 4 });
   meadow.water.fill(0.45);
   meadow.restWater.fill(0.45);
   meadow.sun.fill(0.6);
   meadow.ground.fill(1);
-  // A short channel dug on from the stream's end, toward the blooms by it.
-  const stream = meadow.stream!;
-  const [ex, ey] = [stream.points.at(-2)!, stream.points.at(-1)!];
-  const [px, py] = [stream.points.at(-4)!, stream.points.at(-3)!];
-  const along = Math.hypot(ex - px, ey - py);
-  let dug = 0;
-  for (let k = 1; k <= 3; k += 1) for (let tap = 0; tap < 3; tap += 1) if (meadow.lower(ex + ((ex - px) / along) * k, ey + ((ey - py) / along) * k)) dug += 1;
-  assert.ok(dug >= 6, "a channel dug");
+  // A pool rained into a hollow by some of the blooms.
+  for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.lower(16.5, 24.5), "a hollow");
+  for (let shower = 0; shower < 3; shower += 1) meadow.rain(16.5, 24.5);
   const near = [[18.6, 23], [18.6, 25], [19.6, 24]] as const;
   const far = [[31, 23], [31, 25], [32, 24]] as const;
   for (const [x, y] of [...near, ...far]) meadow.flowerGrowth[meadow.plant(x, y, FLOWER)] = 1;
   run(meadow, 6 * MINUTE, 1);
-  let byChannel = 0;
+  let byPool = 0;
   for (let flower = 6; flower < meadow.flowerCount; flower += 1) {
     if (meadow.flowerKind[flower] !== FLOWER) continue;
     const x = meadow.flowerX[flower]!;
-    assert.ok(x < 24, `a sprout comes up by the channel, never out by the dry blooms (${x.toFixed(2)}, ${meadow.flowerY[flower]!.toFixed(2)})`);
-    byChannel += 1;
+    assert.ok(x < 24, `a sprout comes up by the pool, never out by the dry blooms (${x.toFixed(2)}, ${meadow.flowerY[flower]!.toFixed(2)})`);
+    byPool += 1;
   }
-  assert.ok(byChannel >= 4, `the blooms by the channel spread (${byChannel} sprouts)`);
+  assert.ok(byPool >= 4, `the blooms by the pool spread (${byPool} sprouts)`);
 });
 
 test("rain kept up is enough water: blooms on dry ground spread once it has rained a while", () => {

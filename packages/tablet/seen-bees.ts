@@ -1,5 +1,5 @@
 // Bees and butterflies as seen: builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, on
-// land without its own stream (?land=dry), whose banks would keep blooms through any drought, and
+// land without rain's pools (?land=dry), whose banks would keep blooms through any drought, and
 // grows twelve flowers to bloom in the glade through the game's own state (planting by her touch is seen-hands'
 // check). It moves the meadow on (window.littleForest.advance) and screenshots it before any bee could come, as the
 // first bee flies in from the forest's edge, once the bees and butterflies have come, as a wet spell lets the flowers

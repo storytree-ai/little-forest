@@ -3,7 +3,7 @@
 // thread CPU-throttled 4x as the research record's stand-in for a Galaxy Tab A9+), and shoots each moment.
 //
 // The lived session, on a held forest (?seed=7&ticks=1, moved on through window.littleForest.advance): the fresh
-// forest on its own natural heights, the thin stream and the panel (walk and green, no flowers); green chosen
+// forest on its own natural heights and the panel (walk and green, no flowers); green chosen
 // and a patch greened near the glade's middle; one spell of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then rain kept up
@@ -30,7 +30,6 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
-import { streamIn } from "@little-forest/meadow/water";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -89,8 +88,6 @@ const inSight = (p: Point) => {
   const at = screen(p.x, p.y);
   return at.x > 200 && at.x < panelLeft - 80 && at.y > 160 && at.y < HEIGHT - 110;
 };
-const stream = streamIn(MEADOW_SIZE);
-const end = { x: stream.points.at(-2)!, y: stream.points.at(-1)! };
 const from = (p: Point) => (q: Point) => Math.hypot(q.x - p.x, q.y - p.y);
 const cellOf = (p: Point) => Math.floor(p.y) * MEADOW_SIZE + Math.floor(p.x);
 const middleCell = (cell: number): Point => ({ x: (cell % MEADOW_SIZE) + 0.5, y: Math.floor(cell / MEADOW_SIZE) + 0.5 });
@@ -101,7 +98,7 @@ for (let y = Math.floor(min); y < Math.ceil(max); y += 1) for (let x = Math.floo
 // Her patch: open dirt in sight near the glade's middle, spots 2 cells apart.
 const patch: Point[] = [];
 for (let y = 4.5; y < MEADOW_SIZE - 4; y += 1)
-  for (let x = 4.5; x < MEADOW_SIZE - 4; x += 1) if (open({ x, y }, 1.6) && inSight({ x, y }) && from(end)({ x, y }) > 6) patch.push({ x, y });
+  for (let x = 4.5; x < MEADOW_SIZE - 4; x += 1) if (open({ x, y }, 1.6) && inSight({ x, y })) patch.push({ x, y });
 patch.sort((a, b) => from(gladeMiddle)(a) - from(gladeMiddle)(b));
 const greenSpots = patch.reduce<Point[]>((chosen, p) => (chosen.length < 5 && chosen.every((q) => from(q)(p) > 2) ? [...chosen, p] : chosen), []);
 
@@ -162,7 +159,7 @@ async function lived(profile: Profile): Promise<void> {
   const { page, cdp, errors, close } = await open_(profile, SEED);
   const { check, game, shot, tap, advance, wet } = player(profile, page, cdp, "");
 
-  // 2 and 4. The fresh forest on its own natural heights, the thin stream, and her panel.
+  // 2 and 4. The fresh forest on its own natural heights, and her panel.
   const natural = await game<number[]>("return Array.from(g.meadow.natural)");
   const span = Math.max(...natural) - Math.min(...natural);
   const gladeSpan = Math.max(...gladeCells.map((c) => natural[c]!)) - Math.min(...gladeCells.map((c) => natural[c]!));
@@ -170,11 +167,9 @@ async function lived(profile: Profile): Promise<void> {
   check(ACTIONS.join(" ") === "walk green", `the panel's actions: ${ACTIONS.join(", ")}; no digging, raising or flowers picture`);
   check((await game<string>("return g.play.action")) === "walk", "walk is chosen at the start");
   const freshWet = await wet();
-  check(freshWet < 0.03 * natural.length, `the stream is a thin part of the land (${freshWet} open-water cells of ${natural.length})`);
+  check(freshWet === 0, `no water stands or runs in it till it rains (${freshWet} open-water cells)`);
   await shot("open");
   await shot("panel-close", { x: WIDTH - 90, y: HEIGHT / 2 }, 180, 520);
-  const streamSeen = stream.points.length >= 4 ? { x: stream.points.at(-4)!, y: stream.points.at(-3)! } : end;
-  await shot("stream-close", screen((streamSeen.x + end.x) / 2, (streamSeen.y + end.y) / 2), 420, 280);
 
   // 5. Green chosen, and a patch greened near the glade's middle.
   await tap(middleOf("green"), 400, false);
@@ -189,9 +184,9 @@ async function lived(profile: Profile): Promise<void> {
   await tap(middleOf("rain"), 600, false);
   await advance(2 * SPELL);
   const pooled = await game<{ wet: number; wetHeight: number; dryHeight: number }>(
-    "let [w, wh, dh] = [0, 0, 0]; for (let c = 0; c < g.meadow.height.length; c += 1) { if (g.meadow.bed[c] === 1) continue; if (g.meadow.open[c] === 1) { w += 1; wh += g.meadow.height[c]; } else dh += g.meadow.height[c]; } return { wet: w, wetHeight: wh / Math.max(1, w), dryHeight: dh / (g.meadow.height.length - w) };",
+    "let [w, wh, dh] = [0, 0, 0]; for (let c = 0; c < g.meadow.height.length; c += 1) { if (g.meadow.open[c] === 1) { w += 1; wh += g.meadow.height[c]; } else dh += g.meadow.height[c]; } return { wet: w, wetHeight: wh / Math.max(1, w), dryHeight: dh / (g.meadow.height.length - w) };",
   );
-  check(pooled.wet > 0 && pooled.wetHeight < pooled.dryHeight, `rain ran down and pooled in the low ground (${pooled.wet} cells off the stream, their land at ${pooled.wetHeight.toFixed(2)} against the dry land's ${pooled.dryHeight.toFixed(2)})`);
+  check(pooled.wet > 0 && pooled.wetHeight < pooled.dryHeight, `rain ran down and pooled in the low ground (${pooled.wet} cells, their land at ${pooled.wetHeight.toFixed(2)} against the dry land's ${pooled.dryHeight.toFixed(2)})`);
   await shot("rain-pooled");
 
   // 5 and 7. The forest moved on, tick by tick, keeping a tally: when flowers open by themselves, when bees and

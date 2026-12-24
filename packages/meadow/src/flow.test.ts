@@ -34,7 +34,7 @@ test("water poured on a slope runs down it and ends in the hollow below", () => 
   assert.equal(deepest, hollow, "the hollow is the deepest water");
 });
 
-test("water is kept: none made or lost as it runs, but for rain, drying and the stream", () => {
+test("water is kept: none made or lost as it runs, but for rain and drying", () => {
   const height = slope();
   const flow = createFlow(SIZE);
   for (let cell = 0; cell < flow.depth.length; cell += 7) flow.depth[cell] = 0.2;
@@ -80,37 +80,6 @@ test("water on flat ground stays still, and a filled hollow spills over its lowe
   assert.ok(flow.depth[3 * SIZE + 8]! < 1e-3, "not over its high sides");
   const surface = height[8 * SIZE + 8]! + flow.depth[8 * SIZE + 8]!;
   assert.ok(surface < 0.36, `the bowl's water falls to about its lip (${surface.toFixed(3)})`);
-});
-
-test("held cells keep their water at its surface: a source and a sink, so a hollow dug beside them fills from them", () => {
-  const height = new Float32Array(SIZE * SIZE).fill(0.5);
-  const held = new Uint8Array(SIZE * SIZE);
-  for (let y = 0; y < SIZE; y += 1) [held[y * SIZE + 2], height[y * SIZE + 2]] = [1, 0];
-  const flow = createFlow(SIZE);
-  flow.hold(held, 0.1);
-  height[8 * SIZE + 3] = -0.2;
-  for (let step = 0; step < seconds(20); step += 1) flow.step(height, 0, 0);
-  assert.ok(Math.abs(height[8 * SIZE + 3]! + flow.depth[8 * SIZE + 3]! - 0.1) < 0.02, "the hollow beside fills to the held water's surface");
-  for (let y = 0; y < SIZE; y += 1) assert.ok(Math.abs(flow.depth[y * SIZE + 2]! - 0.1) < 1e-6, "the held water stays as it is");
-  // Water running into it is taken away.
-  for (let x = 3; x < SIZE; x += 1) height[4 * SIZE + x] = 0.2 + 0.02 * x;
-  for (let x = 3; x < SIZE; x += 1) flow.depth[4 * SIZE + x] = 0.05;
-  for (let step = 0; step < seconds(40); step += 1) flow.step(height, 0, 0);
-  assert.ok(flow.depth[4 * SIZE + 10]! < 0.01, "what ran down to it is gone into it");
-});
-
-test("held cells carry away only so much a second: more than that rising in them, they overflow", () => {
-  const height = new Float32Array(SIZE * SIZE).fill(0.5);
-  const held = new Uint8Array(SIZE * SIZE);
-  for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) height[y * SIZE + x] = 0.2 + 0.01 * x;
-  for (let y = 0; y < SIZE; y += 1) [held[y * SIZE], height[y * SIZE]] = [1, 0];
-  const flow = createFlow(SIZE);
-  flow.hold(held, 0.1, 0.05);
-  for (let step = 0; step < seconds(60); step += 1) flow.step(height, 0.02, 0);
-  assert.ok(flow.depth[8 * SIZE]! > 0.2, `heavy rain overfills them (${flow.depth[8 * SIZE]!.toFixed(3)})`);
-  assert.ok(flow.depth[8 * SIZE + 1]! > 0.06, "and they spill onto their banks");
-  for (let step = 0; step < seconds(600); step += 1) flow.step(height, 0, 0);
-  assert.ok(Math.abs(flow.depth[8 * SIZE]! - 0.1) < 1e-3, "and with the rain over they fall back to their surface");
 });
 
 test("ADR-0040 D2 rain told where it falls adds water only there, and the sun dries only where it does not fall", () => {

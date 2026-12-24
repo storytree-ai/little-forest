@@ -168,7 +168,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   await shoot("3-spread");
 
   // 4. The lush green grows long grass and small bushes by itself; a tree only much later. Looked at just before a tree
-  // could come anywhere: the stream's green is lush from the start, so its trees come from TREE_AFTER on.
+  // could come anywhere: the wet hollows' green is lush from the start, so its trees come from TREE_AFTER on.
   await advance(Math.max(0, (TREE_AFTER - 10) * TICK_HZ - (await game<number>("g.meadow.ticks"))));
   const early = await kinds();
   const count = (list: number[], kind: number) => list.filter((each) => each === kind).length;
