@@ -15,7 +15,9 @@
 // The contracts: p95 at or under 33.4 ms at both counts, and as she walks, under 4x throttling; 60 fps unthrottled; about 10 ticks a
 // second in every run, whatever the frame rate.
 //
-//   node packages/tablet/perf.ts [out dir] [chrome path] [--counts 50:300,100:600] [--throttle 1,4,6] [--measure 8] [--gpu egl|swiftshader]
+//   node packages/tablet/perf.ts [out dir] [chrome path] [--counts 50:300,100:600] [--throttle 1,4,6] [--measure 8] [--gpu egl|swiftshader] [--at 565]
+//
+// --at lights every measured run as at that many seconds after the morning began (565 is full night, its moon and stars out).
 //
 // Writes perf-results.json, perf-target.png and perf-overlay.png, prints a table, and exits non-zero if a check fails.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -48,6 +50,7 @@ const counts = flag("counts", "50:300,100:600").split(",").map((count) => count.
 const throttles = flag("throttle", "1,4,6").split(",").map(Number);
 const measure = Number(flag("measure", "8"));
 const WARMUP = 2;
+const litAt = flag("at", "");
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const dist = mkdtempSync(path.join(tmpdir(), "little-forest-perf-"));
@@ -98,6 +101,7 @@ for (const throttle of throttles) {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
     await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&perf&fps=0`);
     await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
+    if (litAt !== "") await page.evaluate((seconds) => (window as unknown as { littleForestPerf: { lightAt(seconds: number): void } }).littleForestPerf.lightAt(seconds), Number(litAt));
     await page.waitForTimeout(WARMUP * 1000);
     const before = await page.evaluate(() => {
       const perf = (window as unknown as { littleForestPerf: { reset(): void; counts(): unknown } }).littleForestPerf;
@@ -139,6 +143,7 @@ for (const throttle of throttles) for (const weather of ["sun", "rain"] as const
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
   await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&perf&fps=0`);
   await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
+  if (litAt !== "") await page.evaluate((seconds) => (window as unknown as { littleForestPerf: { lightAt(seconds: number): void } }).littleForestPerf.lightAt(seconds), Number(litAt));
   if (weather === "rain") await page.mouse.click(40, 40);
   await page.waitForTimeout(WARMUP * 1000);
   type Perf = { littleForestPerf: { reset(): void; reading(): FrameReading; at(): { x: number; y: number } } };

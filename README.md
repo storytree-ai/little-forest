@@ -17,6 +17,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   meadow holds the nearest shore for the rabbits to drink at.
   There is no river, stream or spring (ADR-0043 D2): the only water is what the rain leaves in the land's hollows, and a
   thirsty rabbit waits two minutes, showing its thirst, for her to make it rain before it wanders off.
+  Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), ten minutes in all: a forest opens in
+  the morning, its day turns to three minutes of golden dusk, then full night for ten seconds, dawn, and day again.
   One switch turns the whole map's weather, sun or rain, till she taps it again (ADR-0043 D3), and the land answers slowly
   (D4): rain soaks it over a minute or so and pools in the hollows, and ten minutes of it still leave most of the land dry
   underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
@@ -51,8 +53,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth, grass tufts, flowers in their
   mounds of soil that droop violet in a puddle, and in drought keel over, brown and hang their heads, the rain clouds and the sun that comes out after them, and the
-  forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, warm and bright
-  over a balanced forest, cooler, dimmer and muting the greens as it wobbles, and dusk over a collapsed one; and the
+  forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
+  the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
+  night, rosy at dawn), goes grey and dim at any hour as it wobbles, and is ashen over a collapsed one; and the
   emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,
   drooping and dropping its leaves as it wobbles); its sound (`sound.ts`: quiet, like a real forest, every sound
   from something in it and no bed or music; bees humming softly and rabbits munching while they are in view, panned
@@ -73,7 +76,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   (ADR-0038 D2): a tap on one chooses what her taps on the forest do, and it stays chosen until she picks another. Walk
   is chosen at the start, so a tap with nothing chosen only moves the spirit there. With green chosen it twirls and the
   ground there greens. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
-  replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
+  replaces anything. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
   of a worn way in with nothing over it (ADR-0036 D3). Bees come
@@ -165,11 +168,16 @@ and lays out their bolt, tick by tick, as strips, then taps back to the sun and 
 
 `node packages/tablet/seen-health.ts docs/seen/health` plants eight flowers on the same fixed meadow and grows it three
 minutes (stable), then from the same start weakens the sun so the rabbits overgraze it, and dries it out until it
-collapses and dusk falls, and then taps the seed in a hand. Each picture's emblem tree, set against the same frozen
+collapses and the hush falls, and then taps the seed in a hand. Each picture's emblem tree, set against the same frozen
 frame without it, is as green or yellow as its pose for the health reading says, and thinner when wobbling; the light,
 read off the scenery's bushes, is as warm and bright as the mood for each reading says, in order. From the game's
 state it checks the stable run never wobbled, the others did, the collapse came only after 20 s bare and empty, and
 starting over gave a fresh, calm meadow.
+
+`node packages/tablet/seen-day.ts docs/seen/day` shoots the same place in the morning, at noon, dusk, night and dawn, dry and
+raining, well, wobbling and collapsed, at both sizes: a healthy dusk must be golden and night blue and still bright, a
+collapsed forest ashen at every hour, and one cycle of the meadow's ticks must hold ten seconds of night. The other picture
+checks are lit as at noon.
 
 `node packages/tablet/seen-emblem.ts docs/seen/emblem` sets her down at two places far apart, the emblem tree out of
 sight, and shoots each forest stable and then wobbling, at 1280x800 and at her tablet's size: the tree in the corner's

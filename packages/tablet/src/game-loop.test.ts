@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import { createClock, TICK_HZ } from "@little-forest/meadow/clock";
 
+import { DAY_SECONDS } from "@little-forest/meadow/day";
+import { createMeadow } from "@little-forest/meadow/meadow";
+
 import { startGameLoop, type FramePage } from "./game-loop.ts";
 
 // A page whose animation frames the test runs by hand, and whose visibility it flips.
@@ -79,6 +82,23 @@ test("2.1 a hidden page stops ticking, and on return resumes without catching up
   assert.equal(draws, drawsBefore + 1, "but it does draw");
   page.runFrames(1);
   assert.ok(Math.abs(ticks - before - TICK_HZ) <= 1, `a second back gives a second of ticks (${ticks - before})`);
+});
+
+test("2.1 the time of day stops while the page is hidden, and goes on from there", () => {
+  const page = fakePage();
+  const meadow = createMeadow({ seed: 1, size: 16 });
+  startGameLoop(page, createClock(() => meadow.tick()), () => {});
+  page.runFrames(2);
+  const before = meadow.time;
+  assert.ok(before.seconds > 1.5);
+
+  page.hide();
+  page.runFrames(DAY_SECONDS + 60, 10);
+  page.show();
+  page.runFrames(1 / 60);
+  assert.deepEqual(meadow.time, before, "hidden past the whole day, it is still the same moment of the morning");
+  page.runFrames(1);
+  assert.ok(Math.abs(meadow.time.seconds - before.seconds - 1) <= 0.11);
 });
 
 test("a page that starts hidden waits to be shown, and hiding twice is harmless", () => {

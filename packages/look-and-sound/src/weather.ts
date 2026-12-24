@@ -52,8 +52,8 @@ export interface Weather {
   // How far the rainy sky has drawn over, 0 clear to 1: how grey the light is.
   readonly overcast: number;
   // Draws the weather at this many seconds of real time, raining or clear, over what the camera looks at (in cells from the
-  // map's middle, which it is unless told).
-  update(seconds: number, raining: boolean, looking?: { readonly x: number; readonly z: number }): void;
+  // map's middle, which it is unless told). By night (how far fallen, 0 to 1) no sun comes out after the rain.
+  update(seconds: number, raining: boolean, looking?: { readonly x: number; readonly z: number }, night?: number): void;
   // Whether anything is showing, so the drawing must go on between the meadow's ticks.
   busy(): boolean;
 }
@@ -118,14 +118,14 @@ export function buildWeather(): Weather {
   let sunLeft = 0;
   let last: number | undefined;
 
-  function update(seconds: number, raining: boolean, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }): void {
+  function update(seconds: number, raining: boolean, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }, night = 0): void {
     sun.position.set(looking.x + SUN_RIGHT, SUN_HEIGHT, looking.z + SUN_BACK);
     clouds.position.set(looking.x, 0, looking.z);
     const passed = last === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     const step = passed / GATHER_SECONDS;
     last = seconds;
     overcast = Math.min(1, Math.max(0, overcast + (raining ? step : -step)));
-    shining = Math.min(1, Math.max(0, shining + (!raining && sunLeft > 0 ? step : -step)));
+    shining = Math.min(1, Math.max(0, shining + (!raining && sunLeft > 0 && night === 0 ? step : -step)));
     // Rain just come shows at once, thin, and gathers from there.
     if (raining && overcast === 0) overcast = 0.01;
     sunLeft = raining ? SUN_OUT_SECONDS : Math.max(0, sunLeft - passed);

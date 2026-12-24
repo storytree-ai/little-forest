@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./clock": "./src/clock.ts",
+    "./day": "./src/day.ts",
     "./meadow": "./src/meadow.ts",
     "./dirt": "./src/dirt.ts",
     "./health": "./src/health.ts",

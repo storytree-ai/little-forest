@@ -15,17 +15,19 @@ import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
 import { buildEmblemBadge, emblemAway } from "@little-forest/look-and-sound/emblem-badge";
 import { buildEmblemTree, CROWN_HEIGHT, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
-import { applyMood, forestMood } from "@little-forest/look-and-sound/forest-mood";
+import { applyMood, forestMood, nightfall, NOON } from "@little-forest/look-and-sound/forest-mood";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { createFollow } from "@little-forest/look-and-sound/follow";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
+import { buildNightSky } from "@little-forest/look-and-sound/night-sky";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, footprint } from "@little-forest/look-and-sound/scenery";
 import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
-import { createClock, TICK_SECONDS } from "@little-forest/meadow/clock";
+import { createClock, TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
+import { type TimeOfDay, timeOfDay } from "@little-forest/meadow/day";
 import { type Area, type Footprint, FOREST_SIZE } from "@little-forest/meadow/meadow";
 
 import { crowdForest, readCrowd } from "./crowd.ts";
@@ -118,7 +120,7 @@ function setOut(): void {
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
 const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
-// leaves as it wobbles; and the light over everything, warm or muted, or dusk once the meadow has collapsed.
+// leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size);
 // And once she has walked out of sight of it, the same tree in a small round picture in the corner.
 const badge = buildEmblemBadge();
@@ -126,7 +128,15 @@ const crown = new Vector3();
 let badged = !bare;
 if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
 const weather = buildWeather();
-stage.scene.add(weather.group);
+const nightSky = buildNightSky();
+stage.scene.add(weather.group, nightSky.group);
+// The forest is lit by its own time of day; but a held one, for the picture checks, is lit as at noon unless they ask for
+// another time, so two pictures minutes apart differ only in what the meadow did.
+let litAt: TimeOfDay | undefined = still === undefined ? undefined : NOON;
+// Lights it as at this many seconds after the morning began, or by its own time again, given none.
+const lightAt = (seconds?: number): void => {
+  litAt = seconds === undefined ? undefined : timeOfDay(Math.round(seconds * TICK_HZ));
+};
 // On a weak tablet GPU the pixels drawn cost more than the things in the scene, so draw at pixel ratio 1 without MSAA.
 const renderer = new WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(1);
@@ -246,6 +256,7 @@ if (still !== undefined) {
       tray,
       play,
       sound,
+      lightAt,
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
       },
@@ -331,6 +342,7 @@ if (perf) {
       },
       counts: () => ({ bees: bees.count, rabbits: rabbits.count, plants: meadow.flowerCount, ticks: meadow.ticks }),
       at: () => ({ x: follow.x, y: follow.y }),
+      lightAt,
       cap,
     },
   });
@@ -359,11 +371,14 @@ function draw(alpha = 1): void {
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear(), meadow.burrows);
   kinds.tick(now);
-  weather.update(now, meadow.weather === "rain", { x: follow.x - half, z: follow.y - half });
+  const time = litAt ?? meadow.time;
+  const looking = { x: follow.x - half, z: follow.y - half };
+  weather.update(now, meadow.weather === "rain", looking, nightfall(time));
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
-  const dusk = Math.max(health.dusk, 1 - dawn);
-  applyMood(stage.scene, forestMood(shown, dusk, weather.overcast));
+  const hush = Math.max(health.dusk, 1 - dawn);
+  applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time));
+  nightSky.update(now, time, shown, weather.overcast, looking);
   emblem.update(shown, now);
   crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);
   badge.update(badged ? emblemAway(crown, stage.camera) : 0, shown, now);
