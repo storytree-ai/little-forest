@@ -125,7 +125,8 @@ The other checks here open the one-screen meadow (`?map=48`), whose view never m
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
-the meadow on with no rain and checks the driest corner in sight browns, minute by minute, in both.
+the meadow on with no rain and checks the driest green that no water feeds holds for four minutes and then browns, minute
+by minute, in both.
 
 `node packages/tablet/seen-land.ts docs/seen/land` shows the stream on the same fixed meadow, blue with green round it;
 then she walks to low ground, dances for rain there, and it pools there, blue on screen, and has shrunk but not gone
@@ -136,7 +137,7 @@ dances for rain: it runs down and pools in the hollow and the low ground, and ke
 those pools and leaves the land mostly dry, checked in the game's state and shown blue on screen. Two new games open on
 different heights. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
-`node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
+`node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow without its stream, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left
 one hungry, and when all have gone. Each picture with bees is set against the same frozen frame without them: what
 differs must be the bees, each where the animal arrays put it, at the height its state says (high when well, low when
@@ -171,9 +172,9 @@ silent; and the audio context is suspended while the page is hidden.
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
 end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated one (1280x800 CSS at 1.5x, touch, the
-CPU throttled 4x and 6x), recorded. She taps eight times and the spirit floats to each and plants; stray taps rain on
-what she planted; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
-headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun weakens and
+CPU throttled 4x and 6x), recorded. She taps eight times and the spirit runs to each, a flower sown there through the game's state; stray taps rain on
+them; the glade is greened and given a pond; the meadow grows; bees and then rabbits come through the gap, set against the same meadow grown
+headlessly without them (more flowers with the bees, less grass with the rabbits); the sound plays; the sun goes and
 a hungry rabbit hops out by the gap; the stable and wobbling readings are shot side by side; then her
 rain dance, raining near her, kept up until it is soaked and left to dry, the live game hidden and shown against its tick counter, and the target and headroom
 crowds measured. `docs/captures/<date>/README.md` judges each point from it and the harnesses above.
