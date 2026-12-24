@@ -6,7 +6,7 @@ import { BLOOM, createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { createRabbits } from "./rabbits.ts";
 
-// An ordinary game, on the game's own forest: she greens every 20 seconds, three times by the stream and then about the
+// An ordinary game, on the game's own forest: she greens every 20 seconds, three times off to one side and then about the
 // glade, lowers the land once and makes it rain now and then. Before ADR-0040 D4 its first flower opened at 46 s and
 // bloomed at 71 s, and its second rabbit came at 210 s.
 test("ADR-0040 D4 an ordinary game reaches its first flowers and its second rabbit clearly sooner, and no horde", () => {
@@ -14,13 +14,13 @@ test("ADR-0040 D4 an ordinary game reaches its first flowers and its second rabb
     const meadow = createMeadow({ seed });
     const rabbits = createRabbits(meadow, { seed });
     const { min } = meadow.glade;
-    const byStream = [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const;
+    const aside = [[19.5, 24.5], [19.5, 28.5], [20.5, 26.5]] as const;
     const came = new Map<number, number>();
     let [opened, bloomed, greenings] = [Infinity, Infinity, 0];
     for (let tick = 0; tick < 240 * TICK_HZ; tick += 1) {
       const seconds = tick / TICK_HZ;
       if (seconds >= 10 + greenings * 20) {
-        const [x, y] = byStream[greenings] ?? [min + 1.2 + ((greenings * 3.7) % 7.5), min + 1.2 + ((greenings * 2.3) % 7.5)];
+        const [x, y] = aside[greenings] ?? [min + 1.2 + ((greenings * 3.7) % 7.5), min + 1.2 + ((greenings * 2.3) % 7.5)];
         meadow.green(x, y);
         greenings += 1;
       }

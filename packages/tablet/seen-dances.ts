@@ -129,7 +129,7 @@ check((await game<string>("return g.meadow.weather")) === "clear", "then the sky
 await page.waitForTimeout(1200);
 check((await lit()) !== "true", "and the rain picture goes back to rest");
 await shot("sun-after-rain");
-const flooded = await game<number>(`return Array.from(g.meadow.depth).filter((d, cell) => g.meadow.bed[cell] === 0 && d > ${FLOODED}).length`);
+const flooded = await game<number>(`return Array.from(g.meadow.depth).filter((d) => d > ${FLOODED}).length`);
 check(flooded === 0, "and one dance floods nothing");
 
 // 2. A dip in the land, and rain danced for beside it, fills.

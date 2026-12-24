@@ -7,7 +7,6 @@ import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
 import {
-  BANK_WIDTH,
   buildMeadowStage,
   CELLS_ACROSS,
   CRACKED_COLOUR,
@@ -24,7 +23,6 @@ import {
   RABBIT_CELLS,
   sandiness,
   SUN_ELEVATION_DEGREES,
-  waterDistanceDrawn,
 } from "./meadow-stage.ts";
 import { ISLAND_HALF, islandEdge, LAND_REACH, LAND_VERTICES, RIM_CELLS } from "./island.ts";
 
@@ -59,10 +57,10 @@ test("1.1 the app module builds a scene with the natural ground under the fixed 
   assert.equal(stage.field.image.height, GROUND_CELLS);
   // Her patch is a section of a wider forest (ADR-0032 D1): no stone sides frame it as a garden.
   assert.equal("sides" in stage, false, "no stone sides");
-  // The ground, the standing water over it and the stream are the only meshes the stage draws. (Compared by identity:
+  // The ground and the standing water over it are the only meshes the stage draws. (Compared by identity:
   // a deep comparison of three.js meshes walks their whole geometry.)
   const meshes = stage.scene.children.filter((child) => child instanceof Mesh);
-  assert.ok(meshes.length === 3 && [stage.ground, stage.water, stage.stream].every((mesh) => meshes.includes(mesh)), "the ground, the water and the stream are the only meshes the stage draws");
+  assert.ok(meshes.length === 2 && [stage.ground, stage.water].every((mesh) => meshes.includes(mesh)), "the ground and the water are the only meshes the stage draws");
 });
 
 test("1.2 the camera is orthographic at about 50 degrees elevation and a fixed azimuth", () => {
@@ -385,33 +383,4 @@ test("ADR-0039 the standing water lies in its own sheet at the water's surface w
   const dry = 10 * GROUND_CELLS + 34;
   assert.equal(meadow.open[dry], 0);
   assert.ok(sheet.getY(dry) < meadow.height[dry]!, "and sunk under the dry ground");
-});
-
-test("ADR-0039 the stream is drawn thin and clean: a narrow ribbon along its course, a thin bank of mud and then grass, no wide halo", () => {
-  const meadow = createMeadow({ seed: 5 });
-  const stage = buildMeadowStage();
-  const shoreAt = (x: number, y: number): number => {
-    const data = stage.paths.image.data as Uint8Array;
-    const side = stage.paths.image.width;
-    return data[(Math.floor(y * 8) * side + Math.floor(x * 8)) * 4 + 3]!;
-  };
-  stage.showStream(undefined);
-  assert.equal(shoreAt(10.5, 10.5), 0, "with no stream, none is drawn");
-  const stream = meadow.stream!;
-  stage.showStream(stream);
-  const at = (x: number, y: number) => waterDistanceDrawn(shoreAt(x, y));
-  const mid = stream.points.length / 2 - ((stream.points.length / 2) % 2);
-  const [mx, my] = [stream.points[mid]!, stream.points[mid + 1]!];
-  assert.ok(at(mx, my) < 0, "the stream is drawn along its course");
-  assert.ok(Math.abs(at(mx, my) + stream.radius) < 0.1, "its edge held to an eighth of a cell, smoothly");
-  assert.ok(at(30, 10) > 1.9, "and the ground away from the water is dry land");
-  // The ribbon: as wide as the stream, its two edges either side of its course.
-  const ribbon = stage.stream.geometry.getAttribute("position");
-  assert.equal(ribbon.count, stream.points.length);
-  for (let k = 0; k < ribbon.count; k += 2) {
-    const across = Math.hypot(ribbon.getX(k) - ribbon.getX(k + 1), ribbon.getZ(k) - ribbon.getZ(k + 1));
-    assert.ok(Math.abs(across - 2 * stream.radius) < 1e-4, "a ribbon its own width all along");
-  }
-  assert.ok(2 * stream.radius <= 0.5, "half a cell wide or less");
-  assert.ok(BANK_WIDTH <= 0.2, "its banks a thin line, not a halo");
 });

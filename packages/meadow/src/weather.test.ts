@@ -176,7 +176,7 @@ test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass n
   assert.ok(dry.grass[cell(dry, 8, 8)]! > 0.6, "and watered and greened, it grows lush again");
 });
 
-test("ADR-0041 D4 a new forest left alone in the default sun does not wither for minutes, and its green by the stream never does", () => {
+test("ADR-0041 D4 a new forest left alone in the default sun does not wither for minutes", () => {
   for (const seed of [1, 7]) {
     const meadow = createMeadow({ seed });
     const green = () => meadow.ground.reduce((sum, ground) => sum + ground, 0);
@@ -184,8 +184,6 @@ test("ADR-0041 D4 a new forest left alone in the default sun does not wither for
     run(meadow, 4 * 60 * SECOND);
     assert.ok(meadow.cracked.every((cracked) => cracked === 0), "nothing cracks");
     assert.ok(green() >= before, `seed ${seed}: as green as it opened, or greener (${before.toFixed(0)} then ${green().toFixed(0)})`);
-    run(meadow, 6 * 60 * SECOND);
-    assert.ok(meadow.cracked.every((cracked, at) => cracked === 0 || meadow.fed[at] === 0), "and by the stream nothing cracks however long it is left (ADR-0041 D5)");
     assert.equal(meadow.weather, "clear", "and it stays sunny until she makes it rain");
   }
 });

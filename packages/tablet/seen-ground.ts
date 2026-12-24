@@ -1,8 +1,7 @@
 // The living ground as seen (ADR-0032): builds the game, opens it at 1280x800 on a fixed seed with the meadow held
 // still, and plays it through Chrome's touch input. It shoots the fresh forest, its dirt patches among the grass; taps a
 // dirt patch with green chosen and shoots the spirit having greened it, nothing planted (ADR-0039); then moves the meadow
-// on with no rain (window.littleForest.advance) and shoots the driest green in sight that no water feeds (the stream's own
-// green never dries): still green while land goes without unseen, then browning, minute by minute (ADR-0041 D5). It checks
+// on with no rain (window.littleForest.advance) and shoots the driest green in sight that no water feeds: still green while land goes without unseen, then browning, minute by minute (ADR-0041 D5). It checks
 // the meadow's ground where she tapped and there, and the pictures: the tapped patch greener on screen than before, the dry
 // green as it was at first and then browner at each step.
 //

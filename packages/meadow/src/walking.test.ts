@@ -71,7 +71,7 @@ test("ADR-0040 D5 the ground is there before she reaches it, everywhere she can 
         for (let i = live.minX; i < live.maxX; i += 1) {
           const cell = j * FOREST_SIZE + i;
           if (!(forest.sun[cell]! > 0)) assert.fail(`(${i}, ${j}) is not made yet`);
-          if (i > live.minX && forest.bed[cell] === 0 && forest.bed[cell - 1] === 0 && Math.abs(forest.height[cell]! - forest.height[cell - 1]!) > 0.35) assert.fail(`a step in the land at (${i}, ${j})`);
+          if (i > live.minX && Math.abs(forest.height[cell]! - forest.height[cell - 1]!) > 0.35) assert.fail(`a step in the land at (${i}, ${j})`);
         }
       }
     }
@@ -175,14 +175,4 @@ test("ADR-0040 D5 the bare place she stands in is no collapse while something st
   assert.equal(health.collapsed, false, "two rabbits live on, off in the forest");
   bare(0);
   assert.equal(health.collapsed, true, "with nothing left anywhere, it has collapsed");
-});
-
-test("ADR-0041 D2 the big map has the one stream, from its one spring, the same as by where she starts, all within her walk", () => {
-  const forest = createMeadow({ seed: 5, size: FOREST_SIZE });
-  const small = createMeadow({ seed: 5 }).stream!.points;
-  const { points } = forest.stream!;
-  assert.equal(points.length, small.length, "it starts at its spring there, and nowhere further off");
-  for (let k = 0; k < small.length; k += 1) assert.ok(Math.abs(points[k]! - OFF - small[k]!) < 1e-9, "the same course");
-  const { min, max } = forest.reach;
-  assert.ok(points[0]! > min && points[1]! < max, "she can walk up it to where it rises");
 });

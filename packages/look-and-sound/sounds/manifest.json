@@ -45,15 +45,6 @@
       "licence": "CC0-1.0",
       "preview": "https://cdn.freesound.org/previews/501/501243_8644110-hq.mp3",
       "edit": { "start": 20, "length": 8, "loop": true, "filter": "highpass=f=100,lowpass=f=9000" }
-    },
-    {
-      "file": "stream-trickle.mp3",
-      "title": "water stream small trickle.flac",
-      "source": "https://freesound.org/people/kyles/sounds/637977/",
-      "author": "kyles",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/637/637977_612689-hq.mp3",
-      "edit": { "start": 20, "length": 14, "loop": true, "filter": "highpass=f=150,lowpass=f=6000" }
     }
   ]
 }

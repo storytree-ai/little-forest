@@ -321,7 +321,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const grown = await game(page, (g) => ({ growth: Array.from(g.meadow.flowerGrowth.slice(0, 8)), blooms: Array.from({ length: 8 }, (_, k) => g.meadow.stage(k)) }));
     const grassAfter = await grassMean();
     await snapshot("03-grown");
-    check(3, grassAfter > grassBefore + 0.1, `the glade's grass grew in 45 s (mean ${grassBefore.toFixed(2)} to ${grassAfter.toFixed(2)})`);
+    // Mostly dirt she has not greened, and no stream greens it any more (ADR-0043 D2).
+    check(3, grassAfter > grassBefore + 0.07, `the glade's grass grew in 45 s (mean ${grassBefore.toFixed(2)} to ${grassAfter.toFixed(2)})`);
     check(3, grown.growth.every((g) => g > 0.5), `every flower sown grew (${grown.growth.map((g) => g.toFixed(2)).join(", ")})`);
     check(3, grown.blooms.filter((s) => s === BLOOM).length >= 6, `${grown.blooms.filter((s) => s === BLOOM).length} of them are in bloom`);
     result.readings.growth = { grassBefore, grassAfter, ...grown };

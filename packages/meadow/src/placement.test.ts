@@ -7,7 +7,7 @@ import { waterDistance } from "./water.ts";
 
 // Placement (Mick's voice note, 2026-12-17: "flowers sometimes growing in the middle of other items"): everything in
 // the meadow has a footprint, a disc round where it stands, and nothing is placed or grows inside another's: not a
-// plant she plants, not a flower spread from another's seed, not a pond or river she makes. Where her tap lands on
+// plant she plants, not a flower spread from another's seed, not a pond. Where her tap lands on
 // something, the plant goes to the nearest free ground.
 
 function comfortable(seed = 1): Meadow {
@@ -90,7 +90,7 @@ test("a plant never goes in on open water: it goes to the shore", () => {
   assert.equal(meadow.open[24 * meadow.size + 24], 1, "water stands in the hole");
   const plant = meadow.plant(24.5, 24.5, SHRUB);
   assert.ok(plant >= 0);
-  assert.ok(waterDistance(meadow.allWater, meadow.flowerX[plant]!, meadow.flowerY[plant]!) >= PLANT_SPREAD[SHRUB] - 1e-4, "on dry ground by the water");
+  assert.ok(waterDistance(meadow.pools, meadow.flowerX[plant]!, meadow.flowerY[plant]!) >= PLANT_SPREAD[SHRUB] - 1e-4, "on dry ground by the water");
   assert.deepEqual(overlaps(meadow), []);
 });
 

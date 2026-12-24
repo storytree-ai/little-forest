@@ -19,8 +19,8 @@ function keep(forest: Forest, watered = true): void {
   if (watered && forest.meadow.lower(min + 3.5, max - 2.5) && forest.meadow.lower(min + 3.5, max - 2.5)) forest.meadow.rain(min + 3.5, max - 2.5);
 }
 
-// A forest she has kept so, grown three minutes: bees and rabbits have come (with no water hole, and without the land's own
-// stream and pools either, the rabbits came and went again, thirsty).
+// A forest she has kept so, grown three minutes: bees and rabbits have come (with no water hole, and without rain's
+// pools either, the rabbits came and went again, thirsty).
 function settled(seed: number, watered = true): Forest {
   const forest = createForest(seed, { landWater: watered });
   keep(forest, watered);
