@@ -17,6 +17,7 @@
     "./island": "./src/island.ts",
     "./forest-mood": "./src/forest-mood.ts",
     "./emblem-tree": "./src/emblem-tree.ts",
+    "./emblem-badge": "./src/emblem-badge.ts",
     "./sound": "./src/sound.ts"
   },
   "dependencies": {
