@@ -1,5 +1,8 @@
 # Every power is a dance, and rain falls only near her, 2026-12-23
 
+The rain near her was replaced by one switch for the whole map (`docs/seen/weather-switch`), and she no longer digs or raises;
+`seen-dances.ts` now draws only `dances-frames.png`, taken again then. The other pictures are as it was.
+
 increment_8bde55b19cc0 (ADR-0040 D2, ADR-0041 D4), from `node packages/tablet/seen-dances.ts docs/seen/dances`: a forest
 on a fixed seed at 1280x800, played by touch in headless Chrome on the box. Every check passed. It replaces
 `seen-weather.ts`, whose rain fell on the whole forest (its pictures stay in `docs/seen/weather`).

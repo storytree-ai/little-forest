@@ -4,7 +4,7 @@
 //
 // The lived session, on a held forest (?seed=7&ticks=1, moved on through window.littleForest.advance): the fresh
 // forest on its own natural heights and the panel (walk and green, no flowers); green chosen
-// and a patch greened near the glade's middle; one spell of rain, running down into the low ground; the patch grown
+// and a patch greened near the glade's middle; a minute of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then rain kept up
 // spell after spell, the land flooding and the rabbits running from the rising water. (Its session of her sun drying the
@@ -29,13 +29,13 @@ import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE, SPELL_SECONDS } from "@little-forest/meadow/meadow";
+import { createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
 const SEED = 7;
 const MINUTE = 60 * TICK_HZ;
-const SPELL = SPELL_SECONDS * TICK_HZ;
+const SPELL = 8 * TICK_HZ;
 const flag = (name: string, fallback: string): string => {
   const at = process.argv.indexOf(`--${name}`);
   return at > 0 ? process.argv[at + 1]! : fallback;
@@ -180,9 +180,10 @@ async function lived(profile: Profile): Promise<void> {
   check((await game<number>("return g.meadow.flowerCount")) === 0, "greening plants nothing");
   await shot("greened");
 
-  // 3. One spell of rain: it runs downhill and pools in the low ground.
-  await tap(middleOf("rain"), 600, false);
-  await advance(2 * SPELL);
+  // 3. A minute of rain: it runs downhill and pools in the low ground.
+  await tap(middleOf("weather"), 600, false);
+  await advance(60 * TICK_HZ);
+  await tap(middleOf("weather"), 600, false);
   const pooled = await game<{ wet: number; wetHeight: number; dryHeight: number }>(
     "let [w, wh, dh] = [0, 0, 0]; for (let c = 0; c < g.meadow.height.length; c += 1) { if (g.meadow.open[c] === 1) { w += 1; wh += g.meadow.height[c]; } else dh += g.meadow.height[c]; } return { wet: w, wetHeight: wh / Math.max(1, w), dryHeight: dh / (g.meadow.height.length - w) };",
   );
@@ -276,8 +277,8 @@ async function lived(profile: Profile): Promise<void> {
   const before = await game<{ count: number; ids: number[] }>("return { count: g.rabbits.count, ids: Array.from(g.rabbits.id.slice(0, g.rabbits.count)) }");
   const flight = `const f = g.__flight ??= { fled: {}, at: -1 }; for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1 || g.rabbits.state[k] === ${FLEEING}) { f.fled[g.rabbits.id[k]] = 1; if (f.at < 0) f.at = g.meadow.ticks; }`;
   let fleeingShot = false;
+  await tap(middleOf("weather"), 600, false);
   for (let spell = 0; spell < 40; spell += 1) {
-    await tap(middleOf("rain"), 600, false);
     await advance(SPELL, `${flight} return false;`);
     if (!fleeingShot && (await game<number>("return g.__flight.at")) >= 0) {
       fleeingShot = true;

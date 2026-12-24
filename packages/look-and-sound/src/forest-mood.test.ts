@@ -54,3 +54,11 @@ test("4.1 applying a mood sets the stage's lights", () => {
   assert.equal(sky.color.getHex(), forestMood(0, 1).sky.getHex());
   assert.equal(sky.intensity, forestMood(0, 1).skyIntensity);
 });
+
+test("ADR-0043 D3 rain greys the light over the whole forest at once, cooler and dimmer than the sun's but never dark", () => {
+  const [sunny, rainy] = [forestMood(1, 0, 0), forestMood(1, 0, 1)];
+  assert.deepEqual(sunny, forestMood(1, 0));
+  assert.ok(warmth(rainy) < 0 && warmth(sunny) > 0, "cool under the rain, warm in the sun");
+  assert.ok(rainy.sunIntensity < 0.6 * sunny.sunIntensity, "the sun behind the clouds");
+  assert.ok(rainy.skyIntensity > 0.7 * sunny.skyIntensity, "but light enough to play by");
+});

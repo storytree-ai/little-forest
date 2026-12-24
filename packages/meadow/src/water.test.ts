@@ -114,7 +114,7 @@ test("water greens browned ground back round it, and feeds the plants there: the
   const flower = meadow.plant(8.5 + POOL_CELL + 1.3, 8.5);
   const thirsty = meadow.plant(26.5, 26.5);
   waterHole(meadow, 8.5, 8.5);
-  run(meadow, 3 * MINUTE);
+  run(meadow, 6 * MINUTE);
   const beside = cellOf(meadow, 8.5 + POOL_CELL + 1.3, 8.5);
   assert.ok(meadow.ground[beside]! > 0.6, `brown ground beside the hole greens again (${meadow.ground[beside]!.toFixed(2)})`);
   assert.equal(meadow.flowerGrowth[flower], 1, "a plant by the water grows to bloom");
@@ -126,7 +126,8 @@ test("open water grows no grass, never puddles or cracks, and starting over leve
   const cell = cellOf(meadow, 10.5, 10.5);
   const height = meadow.height[cell];
   waterHole(meadow, 10.5, 10.5);
-  for (let t = 0; t < 4; t += 1) meadow.rainNear(10.5, 10.5), run(meadow, 8 * TICK_HZ);
+  meadow.switchTo("rain");
+  run(meadow, 32 * TICK_HZ);
   assert.equal(meadow.grass[cell], GRASS_FLOOR, "no grass grows in the water, so the rabbits graze round it");
   assert.equal(meadow.puddle[cell], 0);
   assert.equal(meadow.cracked[cell], 0);

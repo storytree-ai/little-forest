@@ -26,6 +26,12 @@ const DUSK_SKY_INTENSITY = 0.85;
 const DUSK_SUN = new Color("#ffc29a");
 const DUSK_SUN_INTENSITY = 0.3;
 
+// Under rain (ADR-0043 D3): the whole forest at once in a soft blue-grey light, whatever its mood, its sun behind the clouds.
+const RAIN_SKY = new Color("#c3d3e6");
+const RAIN_SKY_DIMS = 0.85;
+const RAIN_SUN = new Color("#cfdcec");
+const RAIN_SUN_DIMS = 0.45;
+
 export interface Mood {
   readonly sky: Color;
   readonly skyIntensity: number;
@@ -38,15 +44,16 @@ export function moodLevel(health: number): number {
   return t * t * (3 - 2 * t);
 }
 
-// The light for a forest of this health, with dusk fallen this far (0 to 1) over a collapsed meadow.
-export function forestMood(health: number, dusk: number): Mood {
+// The light for a forest of this health, with dusk fallen this far (0 to 1) over a collapsed meadow, under this much of a
+// rainy sky (0 to 1).
+export function forestMood(health: number, dusk: number, overcast = 0): Mood {
   const level = moodLevel(health);
   const mix = (muted: number, warm: number, night: number): number => (warm * level + muted * (1 - level)) * (1 - dusk) + night * dusk;
   return {
-    sky: MUTED_SKY.clone().lerp(WARM_SKY, level).lerp(DUSK_SKY, dusk),
-    skyIntensity: mix(MUTED_SKY_INTENSITY, WARM_SKY_INTENSITY, DUSK_SKY_INTENSITY),
-    sun: MUTED_SUN.clone().lerp(WARM_SUN, level).lerp(DUSK_SUN, dusk),
-    sunIntensity: mix(MUTED_SUN_INTENSITY, WARM_SUN_INTENSITY, DUSK_SUN_INTENSITY),
+    sky: MUTED_SKY.clone().lerp(WARM_SKY, level).lerp(DUSK_SKY, dusk).lerp(RAIN_SKY, overcast * (1 - dusk)),
+    skyIntensity: mix(MUTED_SKY_INTENSITY, WARM_SKY_INTENSITY, DUSK_SKY_INTENSITY) * (1 - (1 - RAIN_SKY_DIMS) * overcast),
+    sun: MUTED_SUN.clone().lerp(WARM_SUN, level).lerp(DUSK_SUN, dusk).lerp(RAIN_SUN, overcast * (1 - dusk)),
+    sunIntensity: mix(MUTED_SUN_INTENSITY, WARM_SUN_INTENSITY, DUSK_SUN_INTENSITY) * (1 - (1 - RAIN_SUN_DIMS) * overcast),
   };
 }
 

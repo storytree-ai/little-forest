@@ -10,7 +10,7 @@
 // counts; and the live crowd with the ?perf overlay in its corner.
 //
 // And the walk (ADR-0040 D5): the target crowd, and she taps on and on toward one side, so new land is made, shaped and
-// drawn all the while, at each throttling.
+// drawn all the while, at each throttling, in the sun and with the rain switched on (ADR-0043 D3).
 //
 // The contracts: p95 at or under 33.4 ms at both counts, and as she walks, under 4x throttling; 60 fps unthrottled; about 10 ticks a
 // second in every run, whatever the frame rate.
@@ -125,12 +125,13 @@ for (const throttle of throttles) {
 // The walk: a tap toward the screen's right every so often, each before the last is done, so she never stands still.
 interface Walk {
   throttle: number;
+  weather: "sun" | "rain";
   cells: number;
   reading: FrameReading;
 }
 const walks: Walk[] = [];
 const TAP_EVERY_MS = 1600;
-for (const throttle of throttles) {
+for (const throttle of throttles) for (const weather of ["sun", "rain"] as const) {
   const [animals, plants] = counts[0]!;
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1.5 });
   const page = await context.newPage();
@@ -138,6 +139,7 @@ for (const throttle of throttles) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
   await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&perf&fps=0`);
   await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
+  if (weather === "rain") await page.mouse.click(40, 40);
   await page.waitForTimeout(WARMUP * 1000);
   type Perf = { littleForestPerf: { reset(): void; reading(): FrameReading; at(): { x: number; y: number } } };
   const from = await page.evaluate(() => ((window as unknown as Perf).littleForestPerf.reset(), (window as unknown as Perf).littleForestPerf.at()));
@@ -146,7 +148,7 @@ for (const throttle of throttles) {
     await page.waitForTimeout(TAP_EVERY_MS);
   }
   const { reading, at } = await page.evaluate(() => ({ reading: (window as unknown as Perf).littleForestPerf.reading(), at: (window as unknown as Perf).littleForestPerf.at() }));
-  walks.push({ throttle, cells: Math.hypot(at.x - from.x, at.y - from.y), reading });
+  walks.push({ throttle, weather, cells: Math.hypot(at.x - from.x, at.y - from.y), reading });
   await context.close();
 }
 
@@ -158,10 +160,10 @@ for (const { animals, plants, throttle, reading: r, after } of runs) {
     `| ${animals}:${plants} | ${throttle}x | ${fixed(r.fps)} | ${fixed(r.p50)} / ${fixed(r.p95)} / ${fixed(r.p99)} | ${r.over} of ${r.frames} | ${fixed(r.workMean)} / ${fixed(r.workP95)} | ${fixed(r.ticksPerSecond)} | ${after.bees + after.rabbits}:${after.plants} |`,
   );
 }
-console.log("\n| walking, CPU throttle | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |");
+console.log("\n| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |");
 console.log("|---|---|---|---|---|---|---|");
-for (const { throttle, cells, reading: r } of walks) {
-  console.log(`| ${throttle}x | ${fixed(cells)} | ${fixed(r.fps)} | ${fixed(r.p50)} / ${fixed(r.p95)} / ${fixed(r.p99)} | ${r.over} of ${r.frames} | ${fixed(r.workMean)} / ${fixed(r.workP95)} | ${fixed(r.ticksPerSecond)} |`);
+for (const { throttle, weather, cells, reading: r } of walks) {
+  console.log(`| ${throttle}x, ${weather} | ${fixed(cells)} | ${fixed(r.fps)} | ${fixed(r.p50)} / ${fixed(r.p95)} / ${fixed(r.p99)} | ${r.over} of ${r.frames} | ${fixed(r.workMean)} / ${fixed(r.workP95)} | ${fixed(r.ticksPerSecond)} |`);
 }
 console.log(`\nDrawn by ${runs[0]?.renderer} into a ${runs[0]?.pixels.join("x")} buffer.\n`);
 
@@ -174,8 +176,8 @@ for (const { animals, plants, throttle, before, after, reading } of runs) {
   if (throttle === 1) check(reading.fps >= 59, `${name}: ${fixed(reading.fps)} fps unthrottled, 60 on the box`);
 }
 
-for (const { throttle, cells, reading } of walks) {
-  const name = `walking at ${throttle}x`;
+for (const { throttle, weather, cells, reading } of walks) {
+  const name = `walking in the ${weather} at ${throttle}x`;
   check(cells > 22, `${name}: she walked ${fixed(cells)} cells, past a whole screen of new land`);
   check(Math.abs(reading.ticksPerSecond - TICK_HZ) <= 0.5, `${name}: the meadow ticked ${fixed(reading.ticksPerSecond)} times a second`);
   if (throttle === 4) check(reading.p95 <= FRAME_BUDGET_MS, `${name}: p95 frame ${fixed(reading.p95)} ms, at or under ${FRAME_BUDGET_MS}`);

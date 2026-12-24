@@ -21,9 +21,9 @@ import {
 // flowers they seed, and the long grass, shrubs and saplings that grow into trees which lush green grows by itself
 // (ADR-0038 D3), each with its kind, its health and whether it was sown (only a test or the harness sows). Green spreads from green where there is water. A flower's bloom sets seed,
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
-// enough water, greening the ground round it. It is sunny but where she has danced for rain, on the ground near her,
-// which wets it; too much or too little water, held for a while, makes a puddle or cracks the ground, and the
-// plants there droop or wilt, then die; and land left long without water turns to desert. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
+// enough water, greening the ground round it. It is sunny over the whole map till she switches it to rain, and rains, which
+// wets it all, till she switches it to sun; too much or too little water, held for a while, makes a puddle or cracks the
+// ground, and the plants there droop or wilt, then die; and land left long without water turns to desert. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
 // How many cells a side of the meadow lives at once, round where she is: one per ground cell of the stage. A meadow is
@@ -88,13 +88,14 @@ const SPREAD_WETTER = 0.1;
 
 // The water (water.ts) feeds the ground round it: out to FEED_REACH cells from its edge, each cell's water is
 // drawn up toward FED_WATER at its edge, falling to GROUND_DRY at the reach (so the fade stops all round it), at
-// FEED_RATE of the gap a second; and its ground greens at up to WATER_GREENING a second, most at the water's edge. The
+// FEED_RATE of the gap a second; and its ground greens at up to WATER_GREENING a second, most at the water's edge: slowly, for
+// rain pools all over the map (ADR-0043 D4). The
 // open water itself grows no grass and never puddles or cracks. FED_WATER is in the flowers' comfortable band and
 // under the puddle line, so the plants beside it grow and none drowns.
 export const FEED_REACH = 5;
 export const FED_WATER = 0.8;
 export const FEED_RATE = 1 / 6;
-export const WATER_GREENING = 1 / 60;
+export const WATER_GREENING = 1 / 600;
 
 // What water and sun suit grass best, and how far either way they still help.
 const WATER_IDEAL = 0.55;
@@ -167,18 +168,16 @@ const BUD_AT = 0.5;
 // Rain wets a disc of cells this wide (radius, in cells): this much at its middle, half that at its edge.
 export const RAIN_RADIUS = 2;
 export const RAIN_WATER = 0.15;
-// Her rain dance brings rain near her, on a bit of the map (ADR-0040 D2; Mick, voice.note_8e55628e823e: "it rains. in her
-// vicinity"): a spell this long over the ground round where she danced, wetting it by this much over the spell: all of
-// it out to SHOWER_FULL cells, less and less out to SHOWER_REACH, where it ends. That is under half her screen across,
-// so the edge of the rain is in her sight. Dancing for it again keeps it going, or brings it where she is now: there is
-// one shower at a time. One spell is gentle, and only rain kept up spell after spell soaks the ground, slowly enough to
-// see coming and undo. Everywhere else, and whenever it does not rain, it is sunny: the sun is the default weather, not
-// a power of hers (ADR-0041 D4).
+// One switch turns the whole map's weather (ADR-0043 D3; Mick, voice.note_6bff9137f4b4: "a toggle so it keeps raining until
+// you switch it to sun"): it is sunny, as a forest starts, till she switches it to rain, and rains till she switches it
+// back. The sky changes at once and the land answers slowly (D4). Rain draws each cell's water up toward the level it soaks
+// to, RAIN_SOAK of the gap a second: RAIN_WET, inside the flowers' comfortable band and wet enough for green to spread,
+// where the ground is middling, and RAIN_LEAN more or less for each step it rests wetter or drier, so only the wettest
+// ground puddles, after some minutes of it. While it rains nothing dries.
 export type Weather = "clear" | "rain";
-export const SPELL_SECONDS = 8;
-export const SPELL_WATER = 0.06;
-export const SHOWER_FULL = 3.5;
-export const SHOWER_REACH = 5;
+export const RAIN_WET = 0.78;
+const RAIN_LEAN = 0.4;
+export const RAIN_SOAK = 1 / 60;
 // Left alone, each cell's water soaks back toward its own resting level, slowly (a share of the gap per second): a
 // puddle soaks away and dry ground draws water back in a few minutes.
 export const WATER_SETTLE = 1 / 120;
@@ -198,14 +197,19 @@ export const HEALTH_GAIN = 1 / 10;
 
 // Land left long without water turns to desert (ADR-0040 D3, ADR-0041 D5; Mick, voice.note_c6f5f5ae92fa: "dry out uh, the
 // land as well as uh, kill the plants and turn the area into more of a desert"). Each cell counts the seconds it has gone
-// without: up to DRY_AFTER nothing shows; then for some minutes its soil stands nearly dry, at WARNING_WATER, and by the
-// rules above its grass pales to straw and its ground browns, the warning; from CRACKS_FROM the last of its water goes, so
+// without: up to DRY_FROM, over a minute even for the driest ground, nothing shows (ADR-0043 D4; Mick,
+// voice.note_0832dc6e17eb: "you have to not rain for a good minute or so before you notice a drying effect"); from there to
+// DRY_AFTER its grass is drawn paler and paler (dry, 0 to 1); then its soil stands nearly dry, at WARNING_WATER, and by the
+// rules above its grass goes to straw and its ground browns, the warning; from CRACKS_FROM the last of its water goes, so
 // it cracks, and its plants wilt and die; and from DESERT_AFTER to DESERT_SECONDS sand comes in over it. Naturally drier ground goes a little sooner and wetter a little
-// later, so it comes in patches. No cell the water feeds goes without: FED_MENDS seconds are made up there each second.
-// Rain makes up RAIN_MENDS each second, and is drunk at once by ground gone dry, so one spell saves land at the warning
-// or brings a desert back to bare earth; and what she greens is watered at once. Any dance of hers keeps all the
-// land within TENDED_REACH (her whole screen) that does not show it yet from going dry, so a forest she tends never
-// slides back while she plays in it.
+// later, so it comes in patches. Land the water feeds never comes to the warning while the water stands: beside it, it does not
+// even pale, further off it pales the more (by FED_PALES times how far it is of the water's reach), and what had gone without
+// longer than that makes up FED_MENDS seconds each second.
+// Rain makes up RAIN_MENDS each second, so a minute or so of it saves land at the warning and a few minutes bring back
+// a desert, to bare earth first. And however dry the land already was, nothing dries further for DRY_HOLDS seconds after the rain
+// stops. What she greens is watered at once, and only that: the rest of the land in her sight dries unless it rains.
+export const DRY_FROM = 80;
+export const DRY_HOLDS = 60;
 export const DRY_AFTER = 300;
 export const CRACKS_FROM = 540;
 const WARNING_WATER = 0.17;
@@ -214,9 +218,21 @@ const DRIES_OVER = 60;
 const DRIES_AT = 1 / 30;
 export const DESERT_AFTER = 600;
 export const DESERT_SECONDS = 720;
-export const TENDED_REACH = 14;
-const RAIN_MENDS = 90;
+const RAIN_MENDS = 4;
 const FED_MENDS = 10;
+const FED_PALES = 1.6;
+// Only the land round her lives, but the weather is the whole map's (ADR-0043 D3): as she walks, each cell that comes to
+// live again, or for the first time, is brought on to what the weather since has made of it, by the same rules, in steps of
+// CATCH_STEP seconds over the last CATCH_MOST of them (before that hardly matters: in as long, sun makes a desert and rain
+// soaks one). The water rain left standing on it is laid in its hollows: as much, over the CATCH_ROUND cells round each
+// CATCH_TILE cells square, as stands on the land round her. They come to live well past what she sees, so CATCH_A_TIME of
+// them are brought on at a time, a frame or a tick each, and none is held up.
+const CATCH_A_TIME = 48;
+const CATCH_STEP = 10;
+const CATCH_MOST = 1200;
+const CATCH_TILE = 4;
+const POOLS_AFTER = 40;
+const CATCH_ROUND = 4;
 
 // The glade: the middle of the meadow, GLADE_HALF cells either side of its middle, where she starts and the rabbits
 // graze.
@@ -339,6 +355,8 @@ export interface Meadow {
   // 1 where the cell holds a puddle, or its ground is cracked dry.
   readonly puddle: Uint8Array;
   readonly cracked: Uint8Array;
+  // How far each cell has dried toward the warning, 0 to 1: how much paler its grass is drawn.
+  readonly dry: Float32Array;
   // How far each cell has turned to desert, 0 to 1.
   readonly desert: Float32Array;
   // 1 where the cell is open water, standing over its ground; and the water each cell is fed toward by the water (0 out
@@ -433,12 +451,11 @@ export interface Meadow {
   harm(flower: number): Harm;
   // A bee visits the flower.
   pollinate(flower: number): void;
-  // The weather now: clear, and sunny everywhere, or a shower of rain round (x, y), and sunny beyond SHOWER_REACH of it.
+  // The weather now, over the whole map: clear, and sunny, or rain.
   readonly weather: Weather;
-  readonly shower: { readonly x: number; readonly y: number } | undefined;
-  // Her rain dance at (x, y): a spell of rain near there.
-  rainNear(x: number, y: number): void;
-  // Rain falls on a disc around (x, y), wetting it and pouring water there.
+  // Switches it, at once; it stays so till it is switched again.
+  switchTo(weather: Weather): void;
+  // For tests and the harnesses only: one spot's shower. Rain falls on a disc around (x, y), wetting it and pouring water there.
   rain(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
@@ -452,6 +469,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const restWater = new Float32Array(cells);
   const puddle = new Uint8Array(cells);
   const cracked = new Uint8Array(cells);
+  const dry = new Float32Array(cells);
   const desert = new Float32Array(cells);
   // How long each cell has gone without water, in seconds, up to DESERT_SECONDS.
   const without = new Float32Array(cells);
@@ -508,10 +526,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   let blossoms = 0;
   let ticks = 0;
   let greened = 0;
-  // Her shower: where she danced for it, how much of it falls on each cell (0 to 1), and how long it has left.
-  let shower: { x: number; y: number } | undefined;
-  const falling = new Float32Array(cells);
-  let spellLeft = 0;
+  // The whole map's weather: each time it was switched, oldest first, the last of them the weather now; and the tick each
+  // cell last lived.
+  let skies: { from: number; weather: Weather }[] = [];
+  const livedAt = new Int32Array(cells);
+  // The cells come to live that are still to be brought on, and to which tick.
+  let behind: { cells: readonly number[]; to: number } = { cells: [], to: 0 };
 
   let random = mulberry32(seed);
   // What the green grows by itself is drawn from a stream of its own, so it never shifts where the meadow's seed falls.
@@ -525,10 +545,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // patches. Nothing grows in it yet: no plant, no puddle or cracked ground.
   function reset(fresh: number): void {
     seeded = fresh;
+    skies = [{ from: 0, weather: "clear" }];
+    ticks = 0;
+    behind = { cells: [], to: 0 };
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [puddle, cracked, desert, without, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [puddle, cracked, dry, desert, livedAt, without, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     heights = naturalHeights(fresh, size);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
@@ -539,6 +562,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     green(size / 2, size / 2);
     tries = 0;
     blossoms = 0;
+    flowerCount = 0;
     flow.clear();
     focus = { x: size / 2, y: size / 2 };
     place = placeRound(focus.x, focus.y);
@@ -547,11 +571,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     moveTo(liveRound(focus.x, focus.y));
     landChanges += 1;
     burrows.length = 0;
-    flowerCount = 0;
-    ticks = 0;
     greened = 0;
-    shower = undefined;
-    spellLeft = 0;
     flowers.rebuild(0, flowerX, flowerY);
     changes += 1;
   }
@@ -596,10 +616,110 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   }
 
   function moveTo(area: Area): void {
+    bringOn(Infinity);
+    const [was, stands] = [live, standing()];
+    for (let y = was.minY; y < was.maxY; y += 1) livedAt.fill(ticks, y * size + was.minX, y * size + was.maxX);
     live = area;
     makeNear(area);
     flow.within(area);
+    const come: number[] = [];
+    if (ticks > 0) for (let y = area.minY; y < area.maxY; y += 1) for (let x = area.minX; x < area.maxX; x += 1) if (livedAt[y * size + x]! < ticks) come.push(y * size + x);
+    if (come.length > 0) pour(come, stands);
     rewater();
+    behind = { cells: come, to: ticks };
+    // Come from afar at once, she sees all of it.
+    if (come.length > MEADOW_SIZE ** 2 / 2) bringOn(Infinity);
+  }
+
+  // Brings on the next `most` of the cells that have come to live and are still as they last lived.
+  function bringOn(most: number): void {
+    if (behind.cells.length === 0) return;
+    const { cells: come, to } = behind;
+    behind = { cells: come.slice(most), to };
+    catchUp(come.slice(0, most), to);
+  }
+
+  // How deep the rain has left water standing on the land that lives, all of it evened out.
+  function standing(): number {
+    let sum = 0;
+    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) sum += flow.depth[y * size + x]!;
+    return sum / ((live.maxX - live.minX) * (live.maxY - live.minY));
+  }
+
+  // The weather between two ticks: how many seconds of it rained, and how many the sun was drying the land's water.
+  function weathered(from: number, to: number): { rained: number; dried: number } {
+    let [rained, dried] = [0, 0];
+    for (let k = skies.length - 1; k >= 0; k -= 1) {
+      const sky = skies[k]!;
+      const [start, end] = [Math.max(from, sky.from), Math.min(to, skies[k + 1]?.from ?? to)];
+      if (end > start && sky.weather === "rain") rained += end - start;
+      // The first of the skies is no rain's end, but the sun the forest started in.
+      else if (end > start) dried += Math.max(0, end - Math.max(start, k === 0 ? 0 : sky.from + DRY_HOLDS / TICK_SECONDS));
+      if (sky.from <= from) break;
+    }
+    return { rained: rained * TICK_SECONDS, dried: dried * TICK_SECONDS };
+  }
+
+  // How long the sun has been out since it last rained, in seconds, at this tick: no end of it if it never has.
+  function sunFor(at = ticks): number {
+    const k = skies.findLastIndex((sky) => sky.from <= at);
+    return k <= 0 ? Infinity : skies[k]!.weather === "rain" ? 0 : (at - skies[k]!.from) * TICK_SECONDS;
+  }
+
+  // Leaves on these cells, just come to live, the water the weather since they last did would have: what stood there, dried,
+  // and where it has rained since as much as stands on the rest of the land, lying level in their hollows.
+  function pour(come: readonly number[], stands: number): void {
+    const { minX, minY, maxX, maxY } = live;
+    const levels = new Map<number, number>();
+    const level = (x: number, y: number): number => {
+      const [left, top] = [Math.floor(x / CATCH_TILE) * CATCH_TILE, Math.floor(y / CATCH_TILE) * CATCH_TILE];
+      const known = levels.get(top * size + left);
+      if (known !== undefined) return known;
+      const round: number[] = [];
+      for (let j = Math.max(minY, top - CATCH_ROUND); j < Math.min(maxY, top + CATCH_TILE + CATCH_ROUND); j += 1) {
+        for (let i = Math.max(minX, left - CATCH_ROUND); i < Math.min(maxX, left + CATCH_TILE + CATCH_ROUND); i += 1) round.push(height[j * size + i]!);
+      }
+      round.sort((a, b) => a - b);
+      // The lowest cells filled one after another till they hold it all.
+      let [under, sum] = [1, round[0]!];
+      const holds = stands * round.length;
+      while (under < round.length && round[under]! * under - sum < holds) sum += round[under++]!;
+      const found = (sum + holds) / under;
+      levels.set(top * size + left, found);
+      return found;
+    };
+    for (const cell of come) {
+      const { rained, dried } = weathered(livedAt[cell]!, ticks);
+      let deep = Math.max(0, flow.depth[cell]! - POOL_DRYING * dried);
+      if (deep > POOL_KEEPS) deep = POOL_KEEPS + (deep - POOL_KEEPS) * Math.exp(-FLOOD_SINKS * dried);
+      if (landWater && rained > 0 && stands > 0) deep = Math.max(deep, level(cell % size, Math.floor(cell / size)) - height[cell]!);
+      flow.depth[cell] = deep;
+      open[cell] = deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : open[cell]!;
+    }
+  }
+
+  // Brings these cells and the plants on them on from when they last lived to this tick.
+  function catchUp(come: readonly number[], now: number): void {
+    let first = now;
+    for (const cell of come) first = Math.min(first, livedAt[cell]!);
+    first = Math.max(first, now - CATCH_MOST / TICK_SECONDS);
+    const rains = weathered(first, now).rained > 0;
+    let fallen = 0;
+    const coming = new Set(come);
+    const plants: number[] = [];
+    for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!) && coming.has(cellAt(flowerX[flower]!, flowerY[flower]!))) plants.push(flower);
+    for (let to = now, from = first; from < now; from = to) {
+      to = Math.min(now, from + CATCH_STEP / TICK_SECONDS);
+      const seconds = (to - from) * TICK_SECONDS;
+      const rained = weathered(from, to).rained / seconds;
+      const sunny = sunFor((from + to) / 2);
+      // Water the rain left there since fed the land only once enough had fallen to pool.
+      fallen += rained * seconds;
+      const pooled = !rains || fallen >= POOLS_AFTER;
+      for (const cell of come) for (const near of [cell, cell - 1, cell + 1, cell - size, cell + size]) before[near] = ground[near]!;
+      for (const cell of come) if (livedAt[cell]! < to) age(cell, seconds, rained, sunny, pooled ? fed[cell]! : 0, before);
+      for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds);
+    }
   }
 
   function placeRound(x: number, y: number): Place & { greened: number } {
@@ -611,6 +731,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const keep = (at: number): number => Math.min(reach.max, Math.max(reach.min, at));
     focus = { x: keep(x), y: keep(y) };
     if (size <= MEADOW_SIZE) return;
+    bringOn(CATCH_A_TIME);
     const area = liveRound(focus.x, focus.y);
     if (area.minX !== live.minX || area.minY !== live.minY) moveTo(area);
     // A little of what she may come to next, so that it is ready.
@@ -634,15 +755,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       const away = (1 - share) * 2 * GREEN_RADIUS;
       ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
       water[cell] = Math.max(water[cell]!, restWater[cell]!);
-      without[cell] = desert[cell] = cracked[cell] = dryFor[cell] = 0;
+      without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = 0;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
-    });
-  }
-
-  // She has danced at (x, y): the land in her sight there that does not show the dry yet is kept from it.
-  function tend(x: number, y: number): void {
-    disc(x, y, TENDED_REACH, (cell) => {
-      if (without[cell]! <= DRY_AFTER) without[cell] = 0;
     });
   }
 
@@ -713,74 +827,88 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     return Math.floor(y) * size + Math.floor(x);
   }
 
-  function tick(): void {
-    const raining = shower === undefined ? 0 : (SPELL_WATER / SPELL_SECONDS) * TICK_SECONDS;
-    before.set(ground);
-    // The water runs: her rain falls near her, and wherever it is not raining the sun dries it (water.ts).
-    const pouring = landWater && shower !== undefined ? RAIN_RATE : 0;
-    const under = shower === undefined ? undefined : falling;
-    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, pouring, POOL_DRYING, FLOOD_SINKING, under);
-    if (ticks % WATER_LOOK === 0) lookAtWater();
-    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
-      const cell = y * size + x;
-      if (raining > 0 && falling[cell]! > 0) water[cell] = Math.min(1, water[cell]! + raining * falling[cell]!);
-      if (open[cell] === 1) {
-        water[cell] = FED_WATER;
-        ground[cell] = 1;
-        grass[cell] = GRASS_FLOOR;
-        puddle[cell] = cracked[cell] = 0;
-        wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = desert[cell] = 0;
-        continue;
-      }
-      const feeding = fed[cell]!;
-      const rained = raining > 0 ? falling[cell]! : 0;
-      const dry = without[cell]!;
-      const mended = Math.max(rained * RAIN_MENDS, feeding > 0 ? FED_MENDS : 0);
-      without[cell] = mended > 0 ? Math.max(0, dry - mended * TICK_SECONDS) : drying ? Math.min(DESERT_SECONDS, dry + (1.5 - restWater[cell]!) * TICK_SECONDS) : 0;
-      desert[cell] = Math.max(0, (without[cell]! - DESERT_AFTER) / (DESERT_SECONDS - DESERT_AFTER));
-      const rests = restsAt(restWater[cell]!, without[cell]!);
-      if (rained > 0 && dry > 0 && water[cell]! < rests) water[cell] = water[cell]! + (rests - water[cell]!) * rained * FEED_RATE * TICK_SECONDS;
-      if (feeding > 0) {
-        if (water[cell]! < feeding) water[cell] = water[cell]! + (feeding - water[cell]!) * FEED_RATE * TICK_SECONDS;
-        ground[cell] = Math.min(1, ground[cell]! + WATER_GREENING * ((feeding - GROUND_DRY) / (FED_WATER - GROUND_DRY)) * TICK_SECONDS);
-      }
-      const wet = water[cell]!;
-      water[cell] = wet + (rests - wet) * (rests < restWater[cell]! && wet > rests ? DRIES_AT : WATER_SETTLE) * TICK_SECONDS;
-      wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + TICK_SECONDS : 0;
-      dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + TICK_SECONDS : 0;
-      if (wet < GROUND_DRY) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * TICK_SECONDS);
-      else if (wet > GROUND_WET && ground[cell]! < 1) {
-        const near = (greenFrom(cell, -1, 0) + greenFrom(cell, 1, 0) + greenFrom(cell, 0, -1) + greenFrom(cell, 0, 1)) / 4;
-        const wetness = Math.min(1, (wet - GROUND_WET) / SPREAD_WETTER);
-        ground[cell] = Math.min(1, ground[cell]! + GROUND_SPREAD * wetness * near * (1 - ground[cell]!) * TICK_SECONDS);
-      }
-      if (wetFor[cell]! >= PUDDLE_AFTER) puddle[cell] = 1;
-      else if (wet < PUDDLE_GONE) puddle[cell] = 0;
-      if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
-      else if (wet > CRACK_GONE) cracked[cell] = 0;
+  // A cell's life for this many seconds, of which it rained this share (0 to 1), with the sun out for `sunny` seconds since it
+  // last rained; fed by water standing near it toward `feeding`; and greening from how green the ground round it was `from`.
+  function age(cell: number, seconds: number, rained: number, sunny: number, feeding: number, from: Float32Array): void {
+    if (open[cell] === 1) {
+      water[cell] = FED_WATER;
+      ground[cell] = 1;
+      grass[cell] = GRASS_FLOOR;
+      puddle[cell] = cracked[cell] = 0;
+      wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = 0;
+      return;
+    }
+    const toward = (share: number): number => (seconds > 1 ? 1 - Math.exp(-share * seconds) : share * seconds);
+    const rest = restWater[cell]!;
+    const soaked = RAIN_WET + (rest - 0.5) * RAIN_LEAN;
+    if (rained > 0 && water[cell]! < soaked) water[cell] = water[cell]! + (soaked - water[cell]!) * toward(RAIN_SOAK * rained);
+    // Nothing dries while it rains, nor till the sun has been out a while.
+    const drier = rained < 1 && sunny >= DRY_HOLDS;
+    const gone = without[cell]!;
+    // By the water it never goes without; further from it the sun pales it, but no more than that while the water feeds it.
+    const most = feeding > 0 ? DRY_AFTER * Math.min(1, (FED_PALES * (FED_WATER - feeding)) / (FED_WATER - GROUND_DRY)) : DESERT_SECONDS;
+    if (!drying) without[cell] = 0;
+    else if (rained > 0) without[cell] = Math.max(0, gone - rained * RAIN_MENDS * seconds);
+    else if (gone > most) without[cell] = Math.max(most, gone - FED_MENDS * seconds);
+    else if (drier || gone < DRY_FROM) without[cell] = Math.min(most, drier ? DESERT_SECONDS : DRY_FROM, gone + (1.5 - rest) * seconds);
+    dry[cell] = Math.min(1, Math.max(0, (without[cell]! - DRY_FROM) / (DRY_AFTER - DRY_FROM)));
+    desert[cell] = Math.max(0, (without[cell]! - DESERT_AFTER) / (DESERT_SECONDS - DESERT_AFTER));
+    const rests = restsAt(rest, without[cell]!);
+    if (feeding > 0) {
+      if (water[cell]! < feeding) water[cell] = water[cell]! + (feeding - water[cell]!) * toward(FEED_RATE);
+      ground[cell] = Math.min(1, ground[cell]! + WATER_GREENING * ((feeding - GROUND_DRY) / (FED_WATER - GROUND_DRY)) * seconds);
+    }
+    const wet = water[cell]!;
+    if (wet < rests || drier) water[cell] = wet + (rests - wet) * toward(rests < rest && wet > rests ? DRIES_AT : WATER_SETTLE);
+    wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + seconds : 0;
+    dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + seconds : 0;
+    if (wet < GROUND_DRY) {
+      if (drier) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * seconds);
+    } else if (wet > GROUND_WET && ground[cell]! < 1) {
+      const near = (greenFrom(from, cell, -1, 0) + greenFrom(from, cell, 1, 0) + greenFrom(from, cell, 0, -1) + greenFrom(from, cell, 0, 1)) / 4;
+      const wetness = Math.min(1, (wet - GROUND_WET) / SPREAD_WETTER);
+      ground[cell] = Math.min(1, ground[cell]! + (1 - ground[cell]!) * toward(GROUND_SPREAD * wetness * near));
+    }
+    if (wetFor[cell]! >= PUDDLE_AFTER) puddle[cell] = 1;
+    else if (wet < PUDDLE_GONE) puddle[cell] = 0;
+    if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
+    else if (wet > CRACK_GONE) cracked[cell] = 0;
 
-      const now = grass[cell]!;
-      const held = capacity(cell);
-      const next = now < held ? now + GRASS_GROWTH * TICK_SECONDS * now * (1 - now / held) : now - GRASS_DIEBACK * TICK_SECONDS * (now - held);
-      grass[cell] = Math.max(GRASS_FLOOR, next);
-      lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + TICK_SECONDS : 0;
+    const now = grass[cell]!;
+    const held = capacity(cell);
+    const next = now < held ? (seconds > 1 ? held / (1 + (held / now - 1) * Math.exp(-GRASS_GROWTH * seconds)) : now + GRASS_GROWTH * seconds * now * (1 - now / held)) : now - (now - held) * toward(GRASS_DIEBACK);
+    grass[cell] = Math.max(GRASS_FLOOR, next);
+    lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + seconds : 0;
+  }
+
+  // A plant's growth and health for this many seconds, by the cell it stands on.
+  function grew(flower: number, seconds: number): void {
+    const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
+    if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
+      flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + seconds / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
     }
-    for (let flower = 0; flower < flowerCount; flower += 1) {
-      if (!lives(flowerX[flower]!, flowerY[flower]!)) continue;
-      const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
-      if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
-        flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + TICK_SECONDS / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
-      }
-      const harmed = cracked[cell] === 1 ? WILTING : puddle[cell] === 1 && stage(flower) === SEEDLING ? DROWNING : HEALTHY;
-      if (harmed !== HEALTHY) {
-        flowerHarm[flower] = harmed;
-        flowerHealth[flower] = Math.max(0, flowerHealth[flower]! - HEALTH_LOSS * TICK_SECONDS);
-      } else if (flowerHealth[flower]! < 1) {
-        flowerHealth[flower] = Math.min(1, flowerHealth[flower]! + HEALTH_GAIN * TICK_SECONDS);
-        if (flowerHealth[flower] === 1) flowerHarm[flower] = HEALTHY;
-      }
-      flowerPollen[flower] = flowerPollen[flower]! * (1 - POLLEN_FADE * TICK_SECONDS);
+    const harmed = cracked[cell] === 1 ? WILTING : puddle[cell] === 1 && stage(flower) === SEEDLING ? DROWNING : HEALTHY;
+    if (harmed !== HEALTHY) {
+      flowerHarm[flower] = harmed;
+      flowerHealth[flower] = Math.max(0, flowerHealth[flower]! - HEALTH_LOSS * seconds);
+    } else if (flowerHealth[flower]! > 0 && flowerHealth[flower]! < 1) {
+      flowerHealth[flower] = Math.min(1, flowerHealth[flower]! + HEALTH_GAIN * seconds);
+      if (flowerHealth[flower] === 1) flowerHarm[flower] = HEALTHY;
     }
+    flowerPollen[flower] = flowerPollen[flower]! * Math.max(0, 1 - POLLEN_FADE * seconds);
+  }
+
+  function tick(): void {
+    bringOn(CATCH_A_TIME);
+    const raining = skies.at(-1)!.weather === "rain";
+    const sunny = sunFor();
+    before.set(ground);
+    // The water runs: the rain falls on it, and once the sun has been out a while dries it (water.ts).
+    const dries = !raining && sunny >= DRY_HOLDS;
+    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
+    if (ticks % WATER_LOOK === 0) lookAtWater();
+    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
+    for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!)) grew(flower, TICK_SECONDS);
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
     const blooms = flowerCount;
     [wild, grown, trees] = [0, 0, 0];
@@ -817,10 +945,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       flowers.rebuild(flowerCount, flowerX, flowerY);
       changes += 1;
     }
-    if (shower !== undefined) {
-      spellLeft -= TICK_SECONDS;
-      if (spellLeft <= 1e-9) shower = undefined;
-    }
     ticks += 1;
   }
 
@@ -835,11 +959,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     }
   }
 
-  // How green the ground at a step from the cell was before this tick, past SPREAD_FROM, 0 to 1: what it spreads from.
-  function greenFrom(cell: number, dx: number, dy: number): number {
+  // How green the ground at a step from the cell was then, past SPREAD_FROM, 0 to 1: what it spreads from.
+  function greenFrom(from: Float32Array, cell: number, dx: number, dy: number): number {
     const [x, y] = [(cell % size) + dx, Math.floor(cell / size) + dy];
-    if (x < 0 || y < 0 || x >= size || y >= size) return 0;
-    return Math.max(0, (before[y * size + x]! - SPREAD_FROM) / (1 - SPREAD_FROM));
+    // Water, though its bed is counted green, has no grass to spread.
+    if (x < 0 || y < 0 || x >= size || y >= size || open[y * size + x] === 1) return 0;
+    return Math.max(0, (from[y * size + x]! - SPREAD_FROM) / (1 - SPREAD_FROM));
   }
 
   // On a cell lush long enough, something comes up somewhere in it, if there is room: long grass or a shrub; or after
@@ -950,14 +1075,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     }
     if (!lower(height, natural, size, x, y)) return false;
     landChanges += 1;
-    tend(x, y);
     return true;
   }
 
   function raiseAt(x: number, y: number): boolean {
     if (!onMeadow(x, y) || !raise(height, natural, size, x, y)) return false;
     landChanges += 1;
-    tend(x, y);
     return true;
   }
 
@@ -1023,6 +1146,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     restWater,
     puddle,
     cracked,
+    dry,
     desert,
     open,
     fed,
@@ -1055,10 +1179,16 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       return ticks;
     },
     get weather() {
-      return shower === undefined ? "clear" : "rain";
+      return skies.at(-1)!.weather;
     },
-    get shower() {
-      return shower;
+    switchTo(weather) {
+      const now = skies.at(-1)!;
+      if (now.weather === weather) return;
+      // Switched back and forth within one tick, it never was the other.
+      if (now.from === ticks && skies.length > 1) skies.pop();
+      else skies.push({ from: ticks, weather });
+      // Skies longer past than any land is brought on from are forgotten, but for the last before: whether it ever rained.
+      while (skies.length > 3 && skies[2]!.from < ticks - CATCH_MOST / TICK_SECONDS) skies.splice(1, 1);
     },
     get still() {
       return still;
@@ -1076,16 +1206,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     fits,
     room,
     higherGround,
-    rainNear(x, y) {
-      shower = { x, y };
-      spellLeft = SPELL_SECONDS;
-      tend(x, y);
-      falling.fill(0);
-      disc(x, y, SHOWER_REACH, (cell) => {
-        const away = Math.hypot((cell % size) + 0.5 - x, Math.floor(cell / size) + 0.5 - y);
-        falling[cell] = smooth((SHOWER_REACH - away) / (SHOWER_REACH - SHOWER_FULL));
-      });
-    },
     tick,
     reset,
     capacity,
@@ -1099,7 +1219,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     },
     green(x, y) {
       green(x, y);
-      tend(x, y);
       greened += 1;
       // The first green she makes in a new place is its middle.
       if (!place.kept && place.greened === 0 && Math.max(Math.abs(x - focus.x), Math.abs(y - focus.y)) <= GLADE_HALF) {
@@ -1136,7 +1255,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     rain(x, y) {
       disc(x, y, RAIN_RADIUS, (cell, share) => {
         water[cell] = Math.min(1, water[cell]! + RAIN_WATER * share);
-        without[cell] = Math.min(without[cell]!, DRY_AFTER);
+        without[cell] = dry[cell] = 0;
         flow.depth[cell] = flow.depth[cell]! + RAIN_POUR * share;
       });
     },

@@ -80,7 +80,7 @@ test("ADR-0040 D5 the ground is there before she reaches it, everywhere she can 
   assert.deepEqual(forest.focus, { x: min, y: max }, "she never walks off the map");
 });
 
-test("ADR-0040 D5 what she changed is kept: she walks away and back and finds her hollow, its water and her plants, still as she left them while she was gone", () => {
+test("ADR-0040 D5 what she changed is kept: she walks away and back and finds her hollow, its water and her plants, no worse for a minute of sun, and none of it worked out while she was gone", () => {
   const forest = createMeadow({ seed: 5, size: FOREST_SIZE, growing: false, flowering: false });
   const [x, y] = [MIDDLE + 3, MIDDLE - 2];
   forest.green(x, y);
@@ -89,6 +89,7 @@ test("ADR-0040 D5 what she changed is kept: she walks away and back and finds he
   const plant = forest.plant(x + 4, y + 3);
   for (let tick = 0; tick < 3 * TICK_HZ; tick += 1) forest.tick();
   const left = around(forest, x, y, 6);
+  const grown = forest.flowerGrowth[plant]!;
   assert.ok(left.depth.some((depth) => depth > 0.05), "water stands in it");
   walk(forest, MIDDLE + 70, y);
   const gone = around(forest, x, y, 6);
@@ -97,11 +98,13 @@ test("ADR-0040 D5 what she changed is kept: she walks away and back and finds he
   assert.deepEqual(around(forest, x, y, 6), gone, "far off, nothing moves");
   assert.equal(forest.flowerCount, 1);
   walk(forest, x, y);
-  assert.deepEqual(around(forest, x, y, 6), gone, "and it is all there when she comes back");
-  const before = forest.flowerGrowth[plant]!;
+  const back = around(forest, x, y, 6);
+  assert.deepEqual(back.height, gone.height, "and it is all there when she comes back");
+  const total = (depths: number[]): number => depths.reduce((sum, depth) => sum + depth, 0);
+  assert.ok(total(back.depth) > 0.5 * total(gone.depth), `her water still in it, but for the thin of it, dried (${total(back.depth).toFixed(2)} of ${total(gone.depth).toFixed(2)})`);
   for (let tick = 0; tick < 3 * TICK_HZ; tick += 1) forest.tick();
-  assert.ok(forest.flowerGrowth[plant]! > before, "and lives on");
-  assert.notDeepEqual(around(forest, x, y, 6).depth, gone.depth, "its water moving again");
+  assert.ok(forest.flowerGrowth[plant]! > grown, "her plant has lived on");
+  assert.notDeepEqual(around(forest, x, y, 6).depth, back.depth, "its water moving again");
 });
 
 test("ADR-0040 D5 water runs wherever she is: rain far from where she started pools there, and it is open water there", () => {
@@ -109,8 +112,8 @@ test("ADR-0040 D5 water runs wherever she is: rain far from where she started po
   const [x, y] = [MIDDLE - 70, MIDDLE - 60];
   walk(forest, x, y);
   for (let tap = 0; tap < 3; tap += 1) assert.ok(forest.lower(x, y));
-  forest.rainNear(x, y);
-  for (let tick = 0; tick < 20 * TICK_HZ; tick += 1) forest.tick();
+  forest.switchTo("rain");
+  for (let tick = 0; tick < 60 * TICK_HZ; tick += 1) forest.tick();
   assert.equal(forest.open[Math.floor(y) * FOREST_SIZE + Math.floor(x)], 1);
   const near = forest.nearestWater(x + 2, y)!;
   assert.ok(near.distance < 3, `the nearest water is her pool (${near.distance.toFixed(1)} cells off)`);

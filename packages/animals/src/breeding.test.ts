@@ -129,8 +129,8 @@ test("ADR-0040 D8 never a horde: litters are a good while apart, and never past 
   for (let k = 1; k < births.length; k += 1) assert.ok(births[k]! - births[k - 1]! >= BREED_AFTER * SECOND, "a good while apart");
 });
 
-// An ordinary game on the game's own forest: she greens round about where she stands every so often and dances for rain
-// now and then, no more than one dance in ten seconds.
+// An ordinary game on the game's own forest: she greens round about where she stands every so often and lets it
+// rain a while now and then, no more than one tap in ten seconds.
 test("ADR-0040 D8 a well-kept forest reaches eight rabbits or more in an ordinary game", () => {
   for (const seed of [7, 8, 9]) {
     const meadow = createMeadow({ seed, size: FOREST_SIZE });
@@ -141,7 +141,8 @@ test("ADR-0040 D8 a well-kept forest reaches eight rabbits or more in an ordinar
     for (let tick = 0; tick < 20 * MINUTE && most < 8; tick += 1) {
       if (tick % (10 * SECOND) === 0) {
         const k = tick / (10 * SECOND);
-        if (k % 9 === 8) meadow.rainNear(min + 5, min + 5);
+        if (k % 18 === 8) meadow.switchTo("rain");
+        else if (k % 18 === 12) meadow.switchTo("clear");
         else meadow.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5));
       }
       meadow.tick();

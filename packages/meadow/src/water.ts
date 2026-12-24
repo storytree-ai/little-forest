@@ -30,20 +30,19 @@ export function nearestShore(waters: readonly WaterBody[], x: number, y: number)
   return found;
 }
 
-// Rain's water on the land (ADR-0039; flow.ts): her rain falls at RAIN_RATE cells of depth a second on the ground near
-// her (ADR-0040 D2; meadow.ts's shower), so one dance's worth (0.032) runs down and makes a few small pools in the
-// hollows by her and floods nothing, and dancing on and on in one place only widens them (Mick,
-// voice.note_2944851c59b1: "it flooded the area really, really quickly"): a flood takes rain kept up all over the land.
-// A cell is open water once it stands deeper than OPEN_ABOVE, and dry again below OPEN_BELOW, so its edge never
-// flickers; past FLOODED it is flooded.
+// Rain's water on the land (ADR-0039; flow.ts): while it rains, over the whole map (ADR-0043 D3), it falls at RAIN_RATE cells
+// of depth a second, slowly, and runs down into small pools in the hollows that widen for some minutes. Water standing
+// deeper than POOL_KEEPS sinks away as it rains too, FLOOD_SINKS of what is over it a second, so the pools come to hold all
+// that falls, and rain left on however long never floods the land away (ADR-0043 D4; Mick, voice.note_2944851c59b1: "it flooded the
+// area really, really quickly"). A cell is open water once it stands deeper than OPEN_ABOVE, and dry again below OPEN_BELOW,
+// so its edge never flickers; past FLOODED it is flooded.
 //
-// The sun is the default weather, not a power (ADR-0041 D4): wherever it is not raining, standing water dries. Every
-// cell there loses POOL_DRYING cells of depth a second, slowly enough that a few dances' pools last over ten minutes
-// (voice.note_07a3646ccda7: "make the drying up really really slow"); and water standing deeper than POOL_KEEPS, which
-// only a flood does widely, sinks away as well, FLOOD_SINKS of what is over it a second, so a flood is seen to draw back
-// within a minute of the rain stopping, and clears to pools in a few. Each open cell is a disc of water POOL_CELL wide
-// (radius) for what keeps clear of the water. A tap of rain on one spot pours RAIN_POUR deep at its middle.
-export const RAIN_RATE = 0.004;
+// Nothing dries for the first minute after the rain stops (meadow.ts's DRY_HOLDS). Then every cell loses POOL_DRYING cells
+// of depth a second, slowly enough that pools last over ten minutes (voice.note_07a3646ccda7: "make the drying up really
+// really slow"); and what stands deeper than POOL_KEEPS sinks away as well, so deep water is seen to draw back within a
+// couple of minutes, and clears to pools in a few. Each open cell is a disc of water POOL_CELL wide
+// (radius) for what keeps clear of the water. A tap of rain on one spot, for the tests, pours RAIN_POUR deep at its middle.
+export const RAIN_RATE = 0.0002;
 export const OPEN_ABOVE = 0.06;
 export const OPEN_BELOW = 0.04;
 export const FLOODED = 0.3;

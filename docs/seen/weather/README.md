@@ -1,5 +1,7 @@
 # Rain floods slowly, and the sun is the default weather, 2026-12-23
 
+How the rain was then; it is one switch for the whole map now: `docs/seen/weather-switch`.
+
 increment_2eae673d0cdb (ADR-0040, ADR-0041), from `node packages/tablet/seen-weather.ts docs/seen/weather`: a forest on
 a fixed seed at 1280x800, played by tapping the rain control, the only weather control there is.
 

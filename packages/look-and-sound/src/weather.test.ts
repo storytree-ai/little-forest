@@ -1,19 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { type BufferAttribute, Matrix4, type MeshBasicMaterial, Vector3 } from "three";
-
-import { SHOWER_REACH } from "@little-forest/meadow/meadow";
+import { Matrix4, Vector3 } from "three";
 
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildWeather, GATHER_SECONDS, SUN_OUT_SECONDS } from "./weather.ts";
+import { buildWeather, GATHER_SECONDS, RAIN_REACH, SUN_OUT_SECONDS } from "./weather.ts";
 
 type Weather = ReturnType<typeof buildWeather>;
-type Shower = { x: number; z: number };
+type Point = { x: number; z: number };
 
-// Runs the weather's drawing from `from` to `to` seconds, a frame at a time, raining round `shower` or clear.
-function play(weather: Weather, shower: Shower | undefined, from: number, to: number): void {
-  for (let t = from; t <= to + 1e-9; t += 1 / 30) weather.update(t, shower);
+// Runs the weather's drawing from `from` to `to` seconds, a frame at a time, raining or clear, looking at one place.
+function play(weather: Weather, raining: boolean, from: number, to: number, looking?: Point): void {
+  for (let t = from; t <= to + 1e-9; t += 1 / 30) weather.update(t, raining, looking);
 }
 
 // Where each drop now falls, over the ground.
@@ -26,86 +24,79 @@ function drops(weather: Weather): Vector3[] {
   });
 }
 
-// ADR-0040 D2: it rains near her, on a bit of the map, and is seen to rain only there.
-test("ADR-0040 D2 rain falls on the ground near where she danced and only there, clouds over it, then clears", () => {
-  const weather = buildWeather();
-  weather.update(0, undefined);
-  assert.equal(weather.clouds.visible, false, "a clear sky to begin with");
-  assert.equal(weather.busy(), false);
-  const shower = { x: -4, z: 3 };
-  play(weather, shower, 0, 1);
-  assert.ok(weather.clouds.visible && weather.drops.visible && weather.grey.visible, "clouds, raining");
-  assert.ok(weather.busy());
-  const falling = drops(weather);
-  const away = falling.map((at) => Math.hypot(at.x - shower.x, at.z - shower.z));
-  assert.ok(Math.max(...away) <= SHOWER_REACH, `no drop falls further off than the ground it wets (${Math.max(...away).toFixed(2)})`);
-  assert.ok(Math.max(...away) > SHOWER_REACH * 0.85, "but out to its edge");
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-    const quarter = falling.filter((at) => (at.x - shower.x) * sx > 0 && (at.z - shower.z) * sz > 0).length;
-    assert.ok(quarter > falling.length * 0.15, `all round her (${quarter} of ${falling.length})`);
+// ADR-0043 D3: it rains over the whole map, so all over her screen, wherever she is.
+test("ADR-0043 D3 rain falls all over what she sees, whatever her screen's shape and wherever she walks, clouds along its top, then clears", () => {
+  for (const looking of [{ x: 0, z: 0 }, { x: -61.3, z: 34.7 }]) {
+    const weather = buildWeather();
+    weather.update(0, false, looking);
+    assert.equal(weather.clouds.visible, false, "a clear sky to begin with");
+    assert.equal(weather.busy(), false);
+    play(weather, true, 0, 1, looking);
+    assert.ok(weather.clouds.visible && weather.drops.visible && weather.busy(), "clouds, raining");
+    assert.equal(weather.overcast, 1);
+    for (const [width, height] of [[1280, 800], [800, 1280]] as const) {
+      const stage = buildMeadowStage();
+      stage.resize(width, height);
+      stage.look(looking.x, looking.z);
+      stage.camera.updateMatrixWorld();
+      // Each sixth of the screen, both ways, has its share of the drops in it.
+      const seen = new Int32Array(36);
+      let shown = 0;
+      for (const drop of drops(weather)) {
+        const at = drop.project(stage.camera);
+        if (Math.abs(at.x) >= 1 || Math.abs(at.y) >= 1) continue;
+        seen[Math.floor((at.y + 1) * 3) * 6 + Math.floor((at.x + 1) * 3)]! += 1;
+        shown += 1;
+      }
+      assert.ok(Math.min(...seen) > (shown / 36) * 0.4, `${width}x${height}: all over the screen (${Math.min(...seen)} in the least of its parts, ${(shown / 36).toFixed(0)} on average)`);
+      if (width < height) continue;
+      for (const cloud of weather.clouds.children) assert.ok(cloud.getWorldPosition(new Vector3()).project(stage.camera).y > 0.6, "the clouds along the top, never in front of her");
+    }
+    play(weather, false, 1, 1 + GATHER_SECONDS + 0.2, looking);
+    assert.equal(weather.clouds.visible, false, "then it clears");
+    assert.equal(weather.overcast, 0);
   }
-  const stage = buildMeadowStage();
-  stage.resize(1280, 800);
-  stage.camera.updateMatrixWorld();
-  const middle = new Vector3(shower.x, 0, shower.z).project(stage.camera);
-  for (const cloud of weather.clouds.children) {
-    const at = cloud.getWorldPosition(new Vector3());
-    assert.ok(at.y > 1, "up in the sky");
-    const seen = at.clone().project(stage.camera);
-    assert.ok(seen.y > middle.y + 0.1, "over it on the screen, never in front of her");
-    assert.ok(Math.abs(seen.x - middle.x) < 0.5, "and no wider than the rain");
-  }
-  // The grey light under it fades out to nothing at its edge.
-  const colour = weather.grey.geometry.getAttribute("color") as BufferAttribute;
-  const position = weather.grey.geometry.getAttribute("position");
-  let edge = 0;
-  for (let k = 0; k < position.count; k += 1) {
-    const from = Math.hypot(position.getX(k), position.getZ(k));
-    assert.ok(from <= SHOWER_REACH + 1e-6);
-    if (from > SHOWER_REACH - 1e-6) [edge] = [edge + 1, assert.ok(colour.getW(k) < 1e-6)];
-  }
-  assert.ok(edge > 12);
-  assert.equal(weather.sun.visible, false);
-  play(weather, undefined, 1, 1 + GATHER_SECONDS + 0.2);
-  assert.equal(weather.clouds.visible, false, "then it clears");
 });
 
-test("ADR-0040 D2 dancing for rain somewhere else, the shower drifts there rather than jumping, and is soon over her", () => {
+test("ADR-0043 D3 the sky turns as she switches it, within a frame, and whole in under a second", () => {
   const weather = buildWeather();
-  play(weather, { x: -5, z: 0 }, 0, 1);
-  const middle = () => drops(weather).reduce((sum, at) => sum + at.x, 0) / weather.drops.count;
-  const before = middle();
-  weather.update(1 + 1 / 30, { x: 6, z: 0 });
-  assert.ok(Math.abs(middle() - before) < 1, "no jump");
-  play(weather, { x: 6, z: 0 }, 1 + 2 / 30, 3);
-  assert.ok(Math.abs(middle() - (before + 11)) < 0.5, `over her new place (${middle().toFixed(2)})`);
-  // Once it has cleared, the next shower starts where she danced for it.
-  play(weather, undefined, 3, 5);
-  weather.update(5 + 1 / 30, { x: -8, z: -2 });
-  assert.ok(drops(weather).every((at) => Math.hypot(at.x + 8, at.z + 2) <= SHOWER_REACH));
+  weather.update(0, false);
+  weather.update(1 / 30, true);
+  assert.ok(weather.drops.visible && weather.overcast > 0, "the very next frame");
+  play(weather, true, 1 / 30, 0.9);
+  assert.equal(weather.overcast, 1);
+  weather.update(0.95, false);
+  assert.ok(weather.overcast < 1);
+  assert.ok(GATHER_SECONDS < 1);
 });
 
-// The sun is the default weather, not a power (ADR-0041 D4): it is seen to come back out as the rain stops, over the
-// ground it rained on (it never left the rest), and then keeps out of the way of the forest.
-test("when the rain stops the sun comes out over where it rained for a while, then the sky is quiet; rain hides it", () => {
+test("as she walks in the rain each drop stays over the ground it falls on", () => {
   const weather = buildWeather();
-  const shower = { x: 2, z: 5 };
-  play(weather, undefined, 0, 1);
+  play(weather, true, 0, 1);
+  const before = drops(weather);
+  weather.update(1, true, { x: 0.5, z: -0.3 });
+  const after = drops(weather);
+  const kept = after.filter((drop, k) => Math.abs(drop.x - before[k]!.x) < 1e-3 && Math.abs(drop.z - before[k]!.z) < 1e-3).length;
+  assert.ok(kept > 0.95 * after.length, `all but those come in at the edges (${kept} of ${after.length})`);
+  assert.ok(after.every((drop) => Math.abs(drop.x - 0.5) <= RAIN_REACH + 1e-3 && Math.abs(drop.z + 0.3) <= RAIN_REACH + 1e-3));
+});
+
+// The sun is the weather a forest starts in: it is seen to come back out as the rain stops, and then keeps out of the way.
+test("when the rain stops the sun comes out for a while, then the sky is quiet; rain hides it", () => {
+  const weather = buildWeather();
+  play(weather, false, 0, 1);
   assert.equal(weather.sun.visible, false, "a forest that has had no rain has a quiet sky");
-  play(weather, shower, 1, 3);
+  play(weather, true, 1, 3);
   assert.equal(weather.sun.visible, false, "no sun in the rain");
-  play(weather, undefined, 3, 5);
-  assert.ok(weather.sun.visible && weather.glow.visible, "the rain over, out it comes");
+  play(weather, false, 3, 5);
+  assert.ok(weather.sun.visible, "the rain over, out it comes");
   assert.ok(weather.busy());
   assert.equal(weather.clouds.visible, false);
-  const glow = weather.glow.getWorldPosition(new Vector3());
-  assert.ok(Math.hypot(glow.x - shower.x, glow.z - shower.z) < 1e-6, "its warmth lies where it rained");
-  for (const light of [weather.glow, weather.grey]) assert.equal((light.material as MeshBasicMaterial).depthTest, false, "a light lies over hills and hollows alike, never only the low ground");
   assert.ok(weather.sun.getWorldPosition(new Vector3()).y > 2, "the sun is up in the sky");
-  play(weather, shower, 5, 5 + GATHER_SECONDS + 0.2);
+  play(weather, true, 5, 5 + GATHER_SECONDS + 0.2);
   assert.equal(weather.sun.visible, false, "rain hides it");
   assert.ok(weather.clouds.visible);
-  play(weather, undefined, 6, 6 + SUN_OUT_SECONDS + 2 * GATHER_SECONDS + 0.5);
+  play(weather, false, 6, 6 + SUN_OUT_SECONDS + 2 * GATHER_SECONDS + 0.5);
   assert.equal(weather.sun.visible, false, "and after a while it is out of the way again");
   assert.equal(weather.busy(), false);
 });

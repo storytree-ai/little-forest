@@ -1,31 +1,23 @@
 import {
-  type BufferGeometry,
   CircleGeometry,
   ConeGeometry,
-  Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
-  Quaternion,
-  RingGeometry,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { SHOWER_FULL, SHOWER_REACH } from "@little-forest/meadow/meadow";
+import { AZIMUTH_DEGREES, CELLS_ACROSS, ELEVATION_DEGREES } from "./meadow-stage.ts";
 
-import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
-
-// Her rain as seen (ADR-0040 D2): where she danced for it, puffy clouds gather and rain streaks fall on the ground near
-// there, just as far as it wets, in a soft pool of grey light; everywhere else the forest lies in its sun, so she sees
-// where it is raining and where it is not. The sun is the default weather (ADR-0041 D4), so a clear sky is simply the
-// forest in its low sun; but as the rain stops the sun is seen to come back out, a big warm sun with a warm light over
-// the ground it rained on, and then keeps out of the way. Each gathers in and clears away over a moment, so cause and
-// effect are plain; what lasts is in the meadow (wetter, greener, drier ground).
+// The weather as seen, over the whole map (ADR-0043 D3): while it rains, streaks fall all over what she sees, puffy clouds
+// hang along the top of her screen and the light greys (forest-mood.ts, by how overcast it is), wherever she walks. The sun
+// is the weather a forest starts in, so a clear sky is simply the forest in its low sun; but as the rain stops the sun is
+// seen to come back out, big and warm, and then keeps out of the way. The sky turns as she taps, in a moment, so cause and
+// effect are plain; what lasts is in the meadow, and comes slowly (wetter, greener, drier ground).
 
 // How long the weather takes to gather in, or to clear, in seconds.
 export const GATHER_SECONDS = 0.6;
@@ -36,51 +28,38 @@ const CLOUD_HEIGHT = 6;
 const SUN_HEIGHT = 7;
 // And where the sun hangs from what the camera looks at, in cells: high in the top-right of the screen.
 const [SUN_RIGHT, SUN_BACK] = [5.4, -4];
-const DROPS = 220;
+// The rain falls over this many cells round what the camera looks at, either way: past every edge of her screen, on a tall
+// one too.
+export const RAIN_REACH = CELLS_ACROSS / 2 + 5;
+const DROPS = 1100;
 const FALL_SPEED = 7;
-// How quickly the shower drifts to where she next dances for rain, a share of the way a second (eased).
-const DRIFT = 2.5;
-// Where the clouds float over the shower, in cells to the screen's right of its middle and away up it, and how big each
-// is: over the top of the rain on her screen, so they hide neither her nor much of the ground it falls on.
+// Where the clouds float, in cells to the screen's right of what the camera looks at and away up it, and how big each is:
+// along the top of her screen, so they hide neither her nor much of the ground.
 const CLOUDS: ReadonlyArray<readonly [number, number, number]> = [
-  [-3, -0.4, 1.2],
-  [-1.5, 0.8, 1.3],
-  [0.1, -0.3, 1.5],
-  [1.7, 0.9, 1.3],
-  [3.1, -0.3, 1.2],
+  [-6.2, 3.1, 1.3],
+  [-3.4, 3.7, 1.5],
+  [-0.6, 3.2, 1.3],
+  [2.2, 3.8, 1.6],
+  [5, 3.2, 1.3],
+  [7.8, 3.7, 1.5],
 ];
 
 export interface Weather {
   readonly group: Group;
   readonly clouds: Group;
   readonly drops: InstancedMesh;
-  readonly grey: Mesh;
   readonly sun: Group;
-  readonly glow: Mesh;
-  // Draws the weather at this many seconds of real time, raining round this point (from the meadow's middle), or clear;
-  // the sun in the sky over what the camera looks at (the middle, unless told).
-  update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined, looking?: { readonly x: number; readonly z: number }): void;
+  // How far the rainy sky has drawn over, 0 clear to 1: how grey the light is.
+  readonly overcast: number;
+  // Draws the weather at this many seconds of real time, raining or clear, over what the camera looks at (in cells from the
+  // map's middle, which it is unless told).
+  update(seconds: number, raining: boolean, looking?: { readonly x: number; readonly z: number }): void;
   // Whether anything is showing, so the drawing must go on between the meadow's ticks.
   busy(): boolean;
 }
 
-// A disc of light as wide as her rain, whole out to SHOWER_FULL and fading to nothing at SHOWER_REACH.
-function pool(): BufferGeometry {
-  const disc = new RingGeometry(0, SHOWER_REACH, 40, 10).rotateX(-Math.PI / 2);
-  const position = disc.getAttribute("position");
-  const colour: number[] = [];
-  for (let k = 0; k < position.count; k += 1) {
-    const t = Math.min(1, Math.max(0, (SHOWER_REACH - Math.hypot(position.getX(k), position.getZ(k))) / (SHOWER_REACH - SHOWER_FULL)));
-    colour.push(1, 1, 1, t * t * (3 - 2 * t));
-  }
-  return disc.setAttribute("color", new Float32BufferAttribute(colour, 4));
-}
-
 export function buildWeather(): Weather {
   const group = new Group();
-  // What lies where it rains: the clouds, the drops and the light on the ground.
-  const here = new Group();
-  group.add(here);
 
   const puffs = mergeGeometries(
     [
@@ -105,21 +84,17 @@ export function buildWeather(): Weather {
   }
   const drops = new InstancedMesh(new ConeGeometry(0.05, 0.42, 4).rotateX(Math.PI), new MeshBasicMaterial({ color: "#6fb6ef" }), DROPS);
   drops.frustumCulled = false;
-  // Where each drop falls, scattered evenly over the shower (a low-discrepancy spread, the same every time), and how far
-  // through its fall it starts.
-  const dropTurn = (k: number): number => 2 * Math.PI * ((k * 0.754877666) % 1);
-  const dropAway = (k: number): number => 0.98 * SHOWER_REACH * Math.sqrt((k * 0.569840291) % 1);
-  const dropX = Float32Array.from({ length: DROPS }, (_, k) => dropAway(k) * Math.cos(dropTurn(k)));
-  const dropZ = Float32Array.from({ length: DROPS }, (_, k) => dropAway(k) * Math.sin(dropTurn(k)));
+  // Where each drop falls, scattered evenly over a square of the ground (a low-discrepancy spread, the same every time) that
+  // repeats over the whole map, so as she walks the rain stays where it falls; and how far through its fall it starts.
+  const side = 2 * RAIN_REACH;
+  const dropX = Float32Array.from({ length: DROPS }, (_, k) => side * ((k * 0.754877666) % 1));
+  const dropZ = Float32Array.from({ length: DROPS }, (_, k) => side * ((k * 0.569840291) % 1));
   const dropPhase = Float32Array.from({ length: DROPS }, (_, k) => (k * 0.618034) % 1);
-  // Under the rain the light cools and dims: laid over everything there, hills and hollows alike (no depth test), and
-  // under the clouds.
-  const greyness = new MeshBasicMaterial({ color: "#56677a", vertexColors: true, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
-  const wide = pool();
-  const grey = new Mesh(wide, greyness);
-  grey.renderOrder = 1;
-  for (const cloud of clouds.children) cloud.renderOrder = 2;
-  here.add(clouds, drops, grey);
+  const matrices = drops.instanceMatrix.array as Float32Array;
+  for (let k = 0; k < DROPS; k += 1) for (let one = 0; one < 16; one += 5) matrices[k * 16 + one] = 1;
+  // The repeat of `at` nearest `middle`.
+  const near = (at: number, middle: number): number => at + side * Math.round((middle - at) / side);
+  group.add(clouds, drops);
 
   // The sun faces the fixed camera: a round yellow face with rays about it, high in the top-right of the screen.
   const sun = new Group();
@@ -135,72 +110,60 @@ export function buildWeather(): Weather {
   const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
   const toCamera = new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
   sun.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), toCamera);
-  const warmth = new MeshBasicMaterial({ color: "#ffe066", vertexColors: true, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
-  const glow = new Mesh(wide, warmth);
-  glow.renderOrder = 1;
   group.add(sun);
-  here.add(glow);
 
-  let raining = 0;
+  let overcast = 0;
   let shining = 0;
   // Seconds the sun has still to stay out: set by the rain, spent under a clear sky.
   let sunLeft = 0;
   let last: number | undefined;
-  const matrix = new Matrix4();
-  const at = new Vector3();
-  const upright = new Quaternion();
-  const one = new Vector3(1, 1, 1);
 
-  function update(seconds: number, shower: { readonly x: number; readonly z: number } | undefined, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }): void {
+  function update(seconds: number, raining: boolean, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }): void {
     sun.position.set(looking.x + SUN_RIGHT, SUN_HEIGHT, looking.z + SUN_BACK);
+    clouds.position.set(looking.x, 0, looking.z);
     const passed = last === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     const step = passed / GATHER_SECONDS;
     last = seconds;
-    if (shower !== undefined) {
-      // A new shower gathers where she danced; one still falling drifts over to there.
-      const drift = raining === 0 ? 1 : 1 - Math.exp(-DRIFT * passed);
-      here.position.x += (shower.x - here.position.x) * drift;
-      here.position.z += (shower.z - here.position.z) * drift;
-    }
-    raining = Math.min(1, Math.max(0, raining + (shower !== undefined ? step : -step)));
-    shining = Math.min(1, Math.max(0, shining + (shower === undefined && sunLeft > 0 ? step : -step)));
-    // Rain just come shows at once, small, and gathers from there.
-    if (shower !== undefined && raining === 0) raining = 0.01;
-    sunLeft = shower !== undefined ? SUN_OUT_SECONDS : Math.max(0, sunLeft - passed);
+    overcast = Math.min(1, Math.max(0, overcast + (raining ? step : -step)));
+    shining = Math.min(1, Math.max(0, shining + (!raining && sunLeft > 0 ? step : -step)));
+    // Rain just come shows at once, thin, and gathers from there.
+    if (raining && overcast === 0) overcast = 0.01;
+    sunLeft = raining ? SUN_OUT_SECONDS : Math.max(0, sunLeft - passed);
 
-    clouds.visible = drops.visible = grey.visible = raining > 0;
+    clouds.visible = drops.visible = overcast > 0;
     if (clouds.visible) {
-      greyness.opacity = 0.3 * raining;
       clouds.children.forEach((cloud, k) => {
-        cloud.scale.setScalar(cloudSize[k]! * (0.4 + 0.6 * raining));
+        cloud.scale.setScalar(cloudSize[k]! * (0.4 + 0.6 * overcast));
         cloud.position.x = cloudX[k]! + Math.sin(seconds * 0.15 + k) * 0.4;
       });
       // The rain thickens as the clouds gather: only some of the drops fall at first.
-      drops.count = Math.round(DROPS * raining);
+      drops.count = Math.round(DROPS * overcast);
       for (let k = 0; k < drops.count; k += 1) {
         const fall = (dropPhase[k]! + (seconds * FALL_SPEED) / CLOUD_HEIGHT) % 1;
-        drops.setMatrixAt(k, matrix.compose(at.set(dropX[k]!, (CLOUD_HEIGHT - 0.5) * (1 - fall), dropZ[k]!), upright, one));
+        matrices[k * 16 + 12] = near(dropX[k]!, looking.x);
+        matrices[k * 16 + 13] = (CLOUD_HEIGHT - 0.5) * (1 - fall);
+        matrices[k * 16 + 14] = near(dropZ[k]!, looking.z);
       }
       drops.instanceMatrix.needsUpdate = true;
     }
 
-    sun.visible = glow.visible = shining > 0;
+    sun.visible = shining > 0;
     if (sun.visible) {
       sun.scale.setScalar(0.4 + 0.6 * shining);
       halo.rotation.z = seconds * 0.4;
-      warmth.opacity = 0.2 * shining;
     }
   }
 
-  update(0, undefined);
+  update(0, false);
   return {
     group,
     clouds,
     drops,
-    grey,
     sun,
-    glow,
+    get overcast() {
+      return overcast;
+    },
     update,
-    busy: () => raining > 0 || shining > 0 || sunLeft > 0,
+    busy: () => overcast > 0 || shining > 0 || sunLeft > 0,
   };
 }

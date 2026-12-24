@@ -1,9 +1,8 @@
 // Land left without water, turning to desert and brought back, as seen (ADR-0040 D3, ADR-0041 D5): builds the game and
 // opens it on a fixed seed at 1280x800 on the desktop and at her tablet's size (1.5 device pixel ratio, touch). The
 // land where she starts is greened wide and grows its flowers and bushes; then it is left. It
-// shoots each stage: green, the warning (straw and browning), cracked with its plants wilting, and desert; with her rain
-// danced at the warning over one part of it, which is saved. Then she dances for rain in the desert and greens it, by her
-// own taps. And it shoots the whole land gone to desert, as a forest left alone goes.
+// shoots each stage: green, the warning (straw and browning), cracked with its plants wilting, and desert; and
+// she switches on the rain in the desert for a minute and greens it, by her own taps. And it shoots the whole land gone to desert, as a forest left alone goes.
 //
 //   node packages/tablet/seen-desert.ts [out dir] [chrome path]
 //
@@ -95,41 +94,33 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await advance(120);
   await game(`g.meadow.green(${at.x}, ${at.y})`);
   await advance(120);
-  await game(`g.meadow.green(${at.x}, ${at.y})`);
+  // Greened again all over, so all of it has gone without water from now.
+  await game(`(() => { for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) g.meadow.green(${at.x} + dx, ${at.y} + dy); })()`);
   await picture("1-green");
   const plants = await game<number>("g.meadow.flowerCount");
   check((await share(at, 8, "m.grass[c] > 0.5")) > 0.8, `tended, the land round her is lush, ${plants} plants in it`);
 
-  await advance(DRY_AFTER + 190);
+  await advance(DRY_AFTER + 160);
   await picture("2-warning");
   check((await share(at, 8, "m.ground[c] < 0.8")) > 0.6 && (await share(at, 8, "m.desert[c] > 0")) === 0, `left without water it browns (${((await share(at, 8, "m.ground[c] < 0.8")) * 100).toFixed(0)}%), and no sand yet (${((await share(at, 8, "m.desert[c] > 0")) * 100).toFixed(0)}%)`);
 
-  // Her rain, danced where she stands, by her own tap on its picture.
-  await choose("rain");
-  await settled();
-  await advance(12);
-  await advance(CRACKS_FROM - DRY_AFTER - 190 + 55);
+  await advance(CRACKS_FROM - DRY_AFTER - 160 + 65);
   await picture("3-cracked");
-  check((await share(at, 14, "m.cracked[c] === 1")) > 0.3, "beyond her rain the ground cracks and its plants wilt");
+  check((await share(at, 14, "m.cracked[c] === 1")) > 0.3, "the ground cracks and its plants wilt");
   await advance(DESERT_SECONDS - CRACKS_FROM + 60);
   await picture("4-desert");
-  check((await share(at, 2.5, "m.desert[c] > 0")) === 0, "her rain saved the land it fell on");
-  check((await game<number>(`(() => { const m = g.meadow; let [n, all] = [0, 0]; for (let c = 0; c < m.desert.length; c += 1) { const d = Math.hypot((c % m.size) + 0.5 - ${at.x}, Math.floor(c / m.size) + 0.5 - ${at.y}); if (m.fed[c] > 0 || d < 7 || d > 12) continue; all += 1; if (m.desert[c] > 0.9) n += 1; } return n / all; })()`)) > 0.9, "all round it is desert");
-  check((await game<number>("g.meadow.desert.reduce((most, d, c) => (g.meadow.fed[c] > 0 ? Math.max(most, d) : most), 0)")) === 0, "none by standing water");
+  check((await share(at, 12, "m.desert[c] > 0.9")) > 0.9, "all round her it is desert");
 
-  // She brings some of it back: walks out into it, dances for rain, greens it.
-  const sand = await game<Point>(`(() => { const m = g.meadow;
-    for (const room of [2, 1.6, 1.2, 0.8, 0.4]) { let best, most = -1;
-      for (const off of [7.5, 8.5, 9.5]) for (let turn = 0; turn < 64; turn += 1) { const x = ${at.x} + Math.cos(turn / 10.2) * off, y = ${at.y} + Math.sin(turn / 10.2) * off, away = m.nearestWater(x, y)?.distance ?? 99;
-        if (away > most && m.fits(x, y, room) && m.desert[Math.floor(y) * m.size + Math.floor(x)] === 1) [best, most] = [{ x, y }, away]; }
-      if (best) return best; } })()`);
+  // She brings it back: walks out into it, switches on the rain for a minute, greens it.
+  const sand = await game<Point>("g.meadow.room(g.spirit.x + 5, g.spirit.y - 5, 0.8)");
   await tapAt(sand);
   await picture("5-in-the-desert");
-  await choose("rain");
+  await choose("weather");
   await settled();
-  await advance(9);
+  await advance(60);
   await picture("6-rained");
-  check((await share(sand, 2.5, "m.desert[c] > 0")) === 0, "rain turns the sand to earth");
+  check((await share(at, 14, "m.desert[c] > 0")) === 0, "a minute of rain turns all the sand to earth");
+  await choose("weather");
   await choose("green");
   for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [-2, 0], [0, -2]] as const) await tapAt({ x: sand.x + dx, y: sand.y + dy });
   // At its best as it grows: the rabbits come and graze it down again.
@@ -144,7 +135,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   // Left to itself a long while: the look over the whole land.
   await advance(1.5 * DESERT_SECONDS);
   await picture("8-left-alone");
-  // A pond her rain left in a hollow keeps its own green till it dries.
+  // A pond the rain left in a hollow keeps its own green till it dries.
   const left = await share(at, 14, "m.desert[c] === 1");
   check(left > 0.7, `left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (${(left * 100).toFixed(0)}%)`);
   check(!(await game<boolean>("g.health.collapsed")), "and the forest has not ended: she can go on");

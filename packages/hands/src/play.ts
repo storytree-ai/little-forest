@@ -11,25 +11,25 @@ import type { Action } from "./tray.ts";
 // - Green: the spirit runs there, dances its greening dance and greens the ground (ADR-0038 D3): grass, and no plant.
 // A plant is never in the way (ADR-0043 D5): on one, her tap does just what it does on bare ground, where she tapped,
 // and the plant reacts as well (a wiggle).
-// Rain is a dance too (ADR-0040 D2), from its own control: the spirit dances it where it stands, stopping there if it
-// was on its way somewhere, and it rains near there. While it is dancing it, another tap on the control changes nothing,
-// so mashing never keeps the rain from coming.
+// The weather is one switch, over the whole map (ADR-0043 D3): a tap on its control turns the sun to rain, or the rain to
+// sun, at once, wherever she is and whatever she is doing, and it stays so till the next. As it turns to rain the spirit
+// dances for it where it stands, if it is doing nothing else: the sky never waits for the dance, nor does the switch call
+// her away from what she was sent to do.
 // No tap plants anything (ADR-0039): flowers open by themselves where her green grows lush, and long grass, shrubs and
 // trees come up there by themselves too (meadow.ts). No tap of hers removes or replaces anything: there is nothing here that can. The
 // system (grazing, drowning, drought) may still harm the plants.
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
 export const BANK_RADIUS = 0.3;
-// The beat of the dance the ground greens on, and the one the rain comes on: early enough to be seen to come of it.
+// The beat of the dance the ground greens on: early enough to be seen to come of it.
 const GREEN_BEAT = 1;
-const RAIN_BEAT = 1;
 
 export interface Play {
   tap(target: Aim): void;
   // Chooses what her taps do from now on.
   choose(action: Action): void;
-  // Her rain dance, where the spirit is.
-  rain(): void;
+  // Turns the weather, sun to rain or rain to sun.
+  switchWeather(): void;
   readonly action: Action;
 }
 
@@ -73,10 +73,10 @@ export function createPlay(
     choose(chosen) {
       action = chosen;
     },
-    rain() {
-      if (spirit.dance === "rain") return;
+    switchWeather() {
+      meadow.switchTo(meadow.weather === "rain" ? "clear" : "rain");
       const { x, y } = spirit;
-      spirit.goTo(x, y, () => ashore(x, y), { dance: "rain", beat: (k) => k === RAIN_BEAT && meadow.rainNear(x, y) });
+      if (meadow.weather === "rain" && !spirit.travelling && spirit.dance === undefined) spirit.goTo(x, y, () => ashore(x, y), { dance: "rain" });
     },
     tap({ x: tapX, y: tapY, flower }) {
       const [x, y] = [within(tapX), within(tapY)];
