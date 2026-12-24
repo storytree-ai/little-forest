@@ -3,7 +3,7 @@
 // thread CPU-throttled 4x as the research record's stand-in for a Galaxy Tab A9+), and shoots each moment.
 //
 // The lived session, on a held forest (?seed=7&ticks=1, moved on through window.littleForest.advance): the fresh
-// forest on its own natural heights, the thin stream and the panel (walk, green, dig, raise, no flowers); green chosen
+// forest on its own natural heights, the thin stream and the panel (walk and green, no flowers); green chosen
 // and a patch greened near the glade's middle; one spell of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then rain kept up
@@ -167,7 +167,7 @@ async function lived(profile: Profile): Promise<void> {
   const span = Math.max(...natural) - Math.min(...natural);
   const gladeSpan = Math.max(...gladeCells.map((c) => natural[c]!)) - Math.min(...gladeCells.map((c) => natural[c]!));
   check(span > 0.5 && gladeSpan < span, `the forest opens on natural heights (${span.toFixed(2)} cells from lowest to highest, ${gladeSpan.toFixed(2)} across the glade)`);
-  check(ACTIONS.join(" ") === "walk green dig raise", `the panel's actions: ${ACTIONS.join(", ")}; dig and raise, and no flowers picture`);
+  check(ACTIONS.join(" ") === "walk green", `the panel's actions: ${ACTIONS.join(", ")}; no digging, raising or flowers picture`);
   check((await game<string>("return g.play.action")) === "walk", "walk is chosen at the start");
   const freshWet = await wet();
   check(freshWet < 0.03 * natural.length, `the stream is a thin part of the land (${freshWet} open-water cells of ${natural.length})`);

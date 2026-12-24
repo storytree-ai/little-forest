@@ -1,7 +1,7 @@
 // Light water and terrain, as seen (ADR-0038 D5): builds the game and opens it at 1280x800 on a fixed seed with the
 // meadow held still, once in a desktop browser and once tablet-emulated (1.5 device pixel ratio, touch). It shoots the
-// fresh forest, the thin stream flowing in from the left of her screen with green round it; taps the rain control
-// twice and lets the rain fall (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
+// fresh forest, the thin stream flowing in from the left of her screen with green round it; walks her to
+// low ground in sight, has her dance for rain there three times and lets it fall (window.littleForest.advance), and shoots the rain pooled in the land's low ground; then moves the meadow on a few minutes with no rain and shoots the pools again, smaller. It checks the meadow
 // (the stream open water from the start with green round it, pools in view after the rain, fewer pooled cells later
 // but not yet gone, the water lower than the land left dry and most of the land dry, ADR-0039) and the pictures (blue at the stream and at a pool).
 //
@@ -56,7 +56,7 @@ const tray = createTray().layout(WIDTH, HEIGHT);
 const rainButton = tray.find((button) => button.control === "rain")!;
 const rain: Point = { x: rainButton.x + rainButton.width / 2, y: rainButton.y + rainButton.height / 2 };
 
-type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void };
+type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; spirit: import("@little-forest/hands/spirit").Spirit; advance(ticks: number): void };
 
 async function play(name: string, tablet: boolean): Promise<void> {
   const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
@@ -120,16 +120,28 @@ async function play(name: string, tablet: boolean): Promise<void> {
   const streamMiddle = streamInView[Math.floor(streamInView.length / 2)]!;
   check(blue(fresh, streamMiddle, 4) > 0.4, `the stream shows blue on screen (${blue(fresh, streamMiddle, 4).toFixed(3)} blue's share)`);
 
-  // Rain: two taps of the rain control, a spell and its keeping on, and the sky clears.
-  await tap(rain);
-  await advance((SPELL_SECONDS - 2) * SECOND);
-  await tap(rain);
-  await advance(SPELL_SECONDS * SECOND + 2 * SECOND);
+  // Rain falls near her (ADR-0040 D2): she walks to the lowest ground in sight, well off the stream, and dances for it
+  // there three times, a spell after a spell, and the sky clears.
+  const low = await game<[number, number][]>(`(() => { const m = g.meadow, p = m.stream.points, found = []; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5, y = Math.floor(c / m.size) + 0.5; let d = Infinity; for (let k = 0; k < p.length; k += 2) d = Math.min(d, Math.hypot(p[k] - x, p[k + 1] - y)); if (d > 5 && m.fits(x, y, 0.4)) found.push([m.height[c], x, y]); } return found.sort((a, b) => a[0] - b[0]).map(([, x, y]) => [x, y]); })()`);
+  const hollow = low.map(([x, y]) => screen(x, y)).find((at) => at.x > 250 && at.x < WIDTH - 250 && at.y > 200 && at.y < HEIGHT - 200)!;
+  const settled = async (): Promise<void> => {
+    await page.waitForFunction(() => {
+      const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
+      return !spirit.travelling && spirit.dancing < 0;
+    }, null, { timeout: 20_000 });
+  };
+  await tap(hollow);
+  await settled();
+  for (let dance = 0; dance < 3; dance += 1) {
+    await tap(rain);
+    await settled();
+    await advance((SPELL_SECONDS + 1) * SECOND);
+  }
   check((await game<string>("g.meadow.weather")) === "clear", "the rain has stopped");
   const pools = await poolsInView();
   const pooled = await game<number>("g.meadow.pools.length");
   check(pools.length >= 4, `rain pooled in the low ground in view (${pools.length} pooled cells in view, ${pooled} in all)`);
-  // The fourth round's water pools and floods (ADR-0039): two taps of rain gather in the low ground, lower on average
+  // The fourth round's water pools and floods (ADR-0039): her rain gathers in the low ground, lower on average
   // than the land left dry, and most of the land stays dry.
   const [land, wetHeight, dryHeight] = await game<[number, number, number]>(`(() => { const m = g.meadow; let [n, wet, wetSum, drySum] = [0, 0, 0, 0]; for (let c = 0; c < m.size * m.size; c += 1) { const x = c % m.size + 0.5 - m.size / 2, y = Math.floor(c / m.size) + 0.5 - m.size / 2; if (Math.abs(x) > 21 || Math.abs(y) > 21) continue; n += 1; wet += m.open[c]; if (m.open[c]) wetSum += m.height[c]; else drySum += m.height[c]; } return [wet / n, wetSum / wet, drySum / (n - wet)]; })()`);
   check(wetHeight < dryHeight, `the water lies in the low ground (its ground ${wetHeight.toFixed(3)} high on average, the dry land's ${dryHeight.toFixed(3)})`);

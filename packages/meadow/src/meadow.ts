@@ -407,12 +407,12 @@ export interface Meadow {
   greenedNear(reach: number): number;
   // Seconds each cell has been lush, toward what it grows by itself.
   readonly lushFor: Float32Array;
-  // Lowers the land at the cell she tapped (terrain.ts): a wide, soft patch, lower with each tap, that water runs into;
-  // whether it did (not in the stream, never under anything planted, a still thing or a burrow). Told a share, it goes
-  // that much of the way: one beat of her dance.
-  lower(x: number, y: number, share?: number): boolean;
-  // Raises the land at the cell she tapped: a round hill, higher with each tap; whether it did (not in the stream).
-  raise(x: number, y: number, share?: number): boolean;
+  // Lowers the land at the cell at (x, y) (terrain.ts): a wide, soft patch, lower each time, that water runs into;
+  // whether it did (not in the stream, never under a plant, a still thing or a burrow). No control of hers does this or
+  // raises it (ADR-0043 D1).
+  lower(x: number, y: number): boolean;
+  // Raises the land at the cell at (x, y): a round hill, higher each time; whether it did (not in the stream).
+  raise(x: number, y: number): boolean;
   // The forest's still things (its trees, rocks, logs, ferns and bushes), each with its footprint, for what she plants
   // and makes to keep clear of; kept through a start-over.
   standStill(things: readonly Footprint[]): void;
@@ -429,8 +429,9 @@ export interface Meadow {
   walkedBy(occupied: (x: number, y: number, radius: number) => boolean): void;
   // Whether a footprint this wide at (x, y) is free: on the meadow, out of the water and clear of every other footprint.
   fits(x: number, y: number, radius: number): boolean;
-  // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none.
-  room(x: number, y: number, radius: number): { x: number; y: number } | undefined;
+  // The nearest free ground to (x, y) for a footprint this wide, up to ROOM_REACH off; undefined with none. With
+  // `plants` false, ground a plant stands on is free too.
+  room(x: number, y: number, radius: number, plants?: boolean): { x: number; y: number } | undefined;
   // The free ground within `reach` of (x, y) for a footprint this wide that stands highest, going further only for
   // ground higher by HIGHER_FOR a cell, where `allowed` lets it go: of that, the nearest within BROW of the best, on
   // the rise's brow; undefined with none. Rabbits dig their burrows on higher ground (ADR-0039 D5, Mick: "they naturally pick higher topology places to put their burrow").
@@ -754,11 +755,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     });
   }
 
-  function fits(x: number, y: number, radius: number): boolean {
+  function fits(x: number, y: number, radius: number, plants = true): boolean {
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
     if (fromStreamAt(x, y) < radius || wetWithin(x, y, radius)) return false;
     for (const thing of still) if (Math.abs(thing.x - x) < thing.radius + radius && Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
     for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
+    if (!plants) return true;
     let free = true;
     flowers.query(x, y, radius + PLANT_SPREAD[TREE], (flower) => {
       if (Math.hypot(flowerX[flower]! - x, flowerY[flower]! - y) < radius + PLANT_SPREAD[flowerKind[flower] as PlantKind]) free = false;
@@ -767,14 +769,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   }
 
   // Rings outward from (x, y), nearest first, each point round a ring in turn: the first that fits.
-  function room(x: number, y: number, radius: number): { x: number; y: number } | undefined {
-    if (fits(x, y, radius)) return { x, y };
+  function room(x: number, y: number, radius: number, plants = true): { x: number; y: number } | undefined {
+    if (fits(x, y, radius, plants)) return { x, y };
     for (let away = ROOM_STEP; away <= ROOM_REACH + 1e-9; away += ROOM_STEP) {
       const around = Math.ceil((2 * Math.PI * away) / ROOM_STEP);
       for (let k = 0; k < around; k += 1) {
         const turn = (k / around) * 2 * Math.PI;
         const [px, py] = [x + Math.cos(turn) * away, y + Math.sin(turn) * away];
-        if (fits(px, py, radius)) return { x: px, y: py };
+        if (fits(px, py, radius, plants)) return { x: px, y: py };
       }
     }
     return undefined;
@@ -1059,8 +1061,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     return flower;
   }
 
-  // Her dig at the cell at (x, y), clear of every footprint by DIG_CLEAR (each plant's as it will be full grown).
-  function lowerAt(x: number, y: number, share = 1): boolean {
+  // Lowers the land at the cell at (x, y), clear of every footprint by DIG_CLEAR (each plant's as it will be full grown).
+  function lowerAt(x: number, y: number): boolean {
     if (!onMeadow(x, y)) return false;
     const [cx, cy] = [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
     if (inStream(cx, cy)) return false;
@@ -1068,15 +1070,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let flower = 0; flower < flowerCount; flower += 1) {
       if (Math.hypot(flowerX[flower]! - cx, flowerY[flower]! - cy) < DIG_CLEAR + PLANT_SPREAD[flowerKind[flower] as PlantKind]) return false;
     }
-    if (!lower(height, natural, size, x, y, bed, share, banks)) return false;
+    if (!lower(height, natural, size, x, y, bed, banks)) return false;
     landChanges += 1;
     tend(x, y);
     routeStream();
     return true;
   }
 
-  function raiseAt(x: number, y: number, share = 1): boolean {
-    if (!onMeadow(x, y) || inStream(Math.floor(x) + 0.5, Math.floor(y) + 0.5) || !raise(height, natural, size, x, y, bed, share, banks)) return false;
+  function raiseAt(x: number, y: number): boolean {
+    if (!onMeadow(x, y) || inStream(Math.floor(x) + 0.5, Math.floor(y) + 0.5) || !raise(height, natural, size, x, y, bed, banks)) return false;
     landChanges += 1;
     tend(x, y);
     routeStream();

@@ -2,7 +2,7 @@
 // one way by tapping toward the screen's edge, several screens, then back, then off another way. Checks that the camera
 // comes to rest on the spirit; that the ground is there in every picture, right to the screen's corners, on the way as
 // well as at rest; that a tap held while the view moves lands on what was under her finger as she touched; and that what
-// she dug far off, and greened where she started, is there when she comes back.
+// she greened where she started is there when she comes back.
 //
 //   node packages/tablet/seen-walk.ts [out dir] [chrome path]
 //
@@ -137,17 +137,6 @@ check(apart(before, after) > 1.5, `the view moved ${apart(before, after).toFixed
 // The view goes on moving for the frame or two between reading where it looked and her touch.
 check(Math.hypot(meant.x - under.x, meant.y - under.y) < 45, `and she went to what was under it as it touched (${Math.hypot(meant.x - under.x, meant.y - under.y).toFixed(0)} px off)`);
 
-// She digs there, and it is seen.
-await choose("dig");
-const at = await spirit();
-const hole = await screen({ x: at.x + 1.5, y: at.y - 3 }, at);
-await page.mouse.click(hole.x, hole.y);
-await settled();
-const holes = `Array.from(g.meadow.height).reduce((sum, height, cell) => sum + Math.max(0, g.meadow.natural[cell] - height), 0)`;
-const dug = await game<number>(holes);
-check(dug > 0.5, `she digs a hollow there (${dug.toFixed(2)} cells of ground moved)`);
-await game("g.advance(50)");
-await page.waitForTimeout(200);
 await picture("east");
 
 // Back to where she started, and on the other way.
@@ -164,7 +153,6 @@ const toward = async (to: Point, taps: number): Promise<void> => {
 await toward(start, 14);
 check(apart(await spirit(), start) < 1.5, "she finds her way back to where she started");
 check((await game<number>(`g.meadow.ground[${Math.floor(greened.y) * size + Math.floor(greened.x)}]`)) >= green - 0.05, "and her green is there");
-check((await game<number>(holes)) >= dug - 1e-3, "and her hollow is still there, far off");
 await picture("back");
 for (let tap = 0; tap < 6; tap += 1) {
   await page.mouse.click(WIDTH * 0.16, HEIGHT * 0.45);

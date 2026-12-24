@@ -16,3 +16,8 @@ passed at each size.
 | dig chosen, a tap: one cell's ground lowered, a small muddy dip, dry; the spirit steps clear of it | [dry](desktop-03-hole-dry.png) | [dry](tablet-03-hole-dry.png) |
 | rain from the top-left: the hole holds water | [filled](desktop-04-hole-filled.png), [whole](desktop-05-after-rain.jpg) | [filled](tablet-04-hole-filled.png), [whole](tablet-05-after-rain.jpg) |
 | four taps on out from the stream's end: each fills from the stream at once, a thin channel off it | [channel](desktop-06-channel.png), [whole](desktop-07-whole.jpg) | [channel](tablet-06-channel.png), [whole](tablet-07-whole.jpg) |
+
+## Retired, 2026-12-24
+
+She no longer digs or raises the land (ADR-0043 D1, increment_8cba30363f91), so `packages/tablet/seen-water.ts`, which
+made these, is retired. It is in the repository's history, last at `5072b1f`.

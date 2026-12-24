@@ -46,12 +46,12 @@ test("ADR-0040 D2 sent to use a power, the spirit dances its dance where it land
   const spirit = createSpirit(10, 10);
   const beats: number[] = [];
   let done = 0;
-  spirit.goTo(13, 12, () => (done += 1), { dance: "raise", beat: (k) => beats.push(k) });
+  spirit.goTo(13, 12, () => (done += 1), { dance: "green", beat: (k) => beats.push(k) });
   assert.equal(spirit.dance, undefined, "it runs there first");
   assert.equal(spirit.dancing, -1);
   while (spirit.travelling) spirit.step(1 / 60);
   assert.ok(Math.abs(spirit.x - 13) < 1e-9 && Math.abs(spirit.y - 12) < 1e-9);
-  assert.equal(spirit.dance, "raise");
+  assert.equal(spirit.dance, "green");
   assert.deepEqual(beats, [], "no beat before it has begun to dance");
   const progress: number[] = [];
   while (spirit.dancing >= 0) {
@@ -74,7 +74,7 @@ test("ADR-0040 D2 sent to use a power, the spirit dances its dance where it land
 test("ADR-0040 D2 a long frame skips no beat of the dance", () => {
   const spirit = createSpirit(10, 10);
   const beats: number[] = [];
-  spirit.goTo(10, 10, () => beats.push(-1), { dance: "dig", beat: (k) => beats.push(k) });
+  spirit.goTo(10, 10, () => beats.push(-1), { dance: "rain", beat: (k) => beats.push(k) });
   spirit.step(5);
   spirit.step(5);
   assert.deepEqual(beats, [...Array.from({ length: BEATS }, (_, k) => k), -1]);

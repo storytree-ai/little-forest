@@ -3,8 +3,7 @@
 // forest has no bed of wind, birds or insects, and no music: only its stream, trickling softly from its side, fainter
 // the further she is from it. Bees hum softly where they are and rabbits munch, each heard from its side of the screen
 // while it is in view; a rabbit running through grass makes a very soft rustle, now and then, never a steady patter; a
-// rabbit thumps as it comes in through the gap and when it goes hungry; rain is heard while it rains, and water she
-// makes washes in where it is made. Planting and the sun make no sound of their own. Every file is CC0, listed with its
+// rabbit thumps as it comes in through the gap and when it goes hungry; and rain is heard while it rains. Planting and the sun make no sound of their own. Every file is CC0, listed with its
 // source in sounds/manifest.json.
 //
 // One AudioContext, made and resumed only on the release of her first tap (a touch's press is no user activation, its
@@ -45,7 +44,6 @@ const LAYERS = ["bees", "munch", "rain", "trickle"] as const;
 // How gently a voice follows the animals, the trickle the stream, and the rain the weather, in seconds: slow, so nothing starts sharply.
 const VOICE_SECONDS = 0.4;
 const RAIN_SECONDS = 1.5;
-const WATER_SECONDS = 1.5;
 const STREAM_SECONDS = 1;
 // A rabbit running through grass rustles at most this often (seconds), and only through grass this long or longer.
 export const RUSTLE_GAP = 1.8;
@@ -181,8 +179,6 @@ export interface Soundscape {
   /** One-shots, each at its place across the screen (-1 to 1). */
   thump(pan?: number): void;
   rustle(pan?: number): void;
-  // Water she made: the rain's wash, lower and shorter, from where it was made.
-  water(pan?: number): void;
 }
 
 /** The soundscape, making its AudioContext with make on her first tap's release, and fetching each file's bytes with
@@ -269,14 +265,14 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
   // A one-shot at a place across the screen, at a rate (pitch), lasting its whole length or the seconds given. It is
   // called from inside the game's frame, so a sound the audio refuses is left out, never thrown: a sound fault must
   // never freeze her forest.
-  function once(part: SoundPart, pan = 0, rate = 1, level = 1, seconds?: number): void {
+  function once(part: SoundPart, pan = 0, rate = 1): void {
     try {
-      play(part, pan, rate, level, seconds);
+      play(part, pan, rate);
     } catch {
       // Left out; the game goes on.
     }
   }
-  function play(part: SoundPart, pan: number, rate: number, level: number, seconds?: number): void {
+  function play(part: SoundPart, pan: number, rate: number): void {
     if (context === undefined || bus === undefined || isHidden) return;
     const buffer = buffers.get(part);
     if (buffer === undefined) return;
@@ -287,18 +283,9 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     const gain = context.createGain();
     const panner = context.createStereoPanner();
     panner.pan.value = Math.max(-0.7, Math.min(0.7, pan * 0.7));
-    if (seconds === undefined) gain.gain.value = level * MIX[part];
-    else {
-      // Fades in, holds and fades out, so it never starts or stops sharply.
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.setTargetAtTime(level * MIX[part], now, 0.25);
-      gain.gain.setTargetAtTime(0, now + seconds - 0.4, 0.3);
-      source.loop = true;
-    }
+    gain.gain.value = MIX[part];
     source.connect(gain).connect(panner).connect(bus);
     source.start(now);
-    // Only once started: Web Audio refuses a stop before a start.
-    if (seconds !== undefined) source.stop?.(now + seconds + 1.5);
   }
 
   return {
@@ -344,9 +331,6 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     rustle(pan) {
       once("rustle", pan, RUSTLE_RATES[rustles % RUSTLE_RATES.length]);
       rustles += 1;
-    },
-    water(pan) {
-      once("rain", pan, 0.8, 1, WATER_SECONDS);
     },
   };
 }

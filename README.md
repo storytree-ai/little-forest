@@ -63,15 +63,14 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   and its entry, published to GitHub Pages).
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
-  what she planted, and the forest spirit that runs to the tap and does there what she has chosen, or makes what she
-  planted wiggle. A picture-only rain control sits flush into the top-left corner (a button about
+  what she planted, and the forest spirit that runs to the tap and does there what she has chosen; a tap on a
+  plant does the same, and the plant wiggles as well (ADR-0043 D5). A picture-only rain control sits flush into the top-left corner (a button about
   2.5 cm). Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the rain control has it
   sway for rain where it stands, and a spell of rain falls near there, on a bit of the map; it is sunny wherever it is
-  not raining. Her actions, walk, green, dig and raise, are a column of pictures flush against the right-hand edge
+  not raining. Her actions, walk and green, are a column of pictures flush against the right-hand edge
   (ADR-0038 D2): a tap on one chooses what her taps on the forest do, and it stays chosen until she picks another. Walk
   is chosen at the start, so a tap with nothing chosen only moves the spirit there. With green chosen it twirls and the
-  ground there greens; with dig it stamps and the land round it goes down as it dances, a wide, soft patch that water
-  runs into; with raise it leaps and the land rises. No tap ever removes or
+  ground there greens. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
   replaces anything. When the meadow has collapsed and dusk has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
@@ -104,9 +103,9 @@ cell shows the ground changed, and the spirit stands at the last tap.
 
 `node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
 tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit
-there and planting, greening and digging nothing; with green chosen, a tap on dirt held at frames of her greening
+there and planting and greening nothing; with green chosen, a tap on dirt held at frames of her greening
 dance, then the ground green and nothing planted, a flower opening there by itself later, and another tap greening
-again; and with dig chosen, a tap on dirt lowering the land there.
+again; and a flower tapped with green chosen, the ground there greening, and with walk, the spirit coming to it.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
 1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
@@ -115,22 +114,22 @@ through the game's `paintAll`), since the painted ground wears no one exact colo
 
 `node packages/tablet/seen-dances.ts docs/seen/dances` shows her dances and her rain on the same fixed meadow: the
 spirit sent to one side of the screen dances for rain, and the rain is seen falling round it and nowhere else, against
-the clear sky's picture and in the cells it wets; one dance floods nothing, and fills a dip she lowered; and each of the
-four dances is held and stepped through, a strip of pictures each, the land moving and the ground greening as it dances.
+the clear sky's picture and in the cells it wets; one dance floods nothing, and fills a dip in the land; and each of the
+two dances is held and stepped through, a strip of pictures each, the ground greening as she dances.
 Run it with `/usr/bin/google-chrome rain` and `... dances` after the folder to run its halves side by side.
 
 `node packages/tablet/seen-walk.ts docs/seen/walk` walks her several screens off one way by tapping, back, and off the
 other way, and checks the land reaches every edge of each picture, on the way and at rest; that a tap held while the view
-moves lands on what was under her finger as she touched; and that what she dug and greened is there when she comes back.
+moves lands on what was under her finger as she touched; and that what she greened is there when she comes back.
 The other checks here open the one-screen meadow (`?map=48`), whose view never moves.
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
 dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
 the meadow on with no rain and checks the driest corner in sight browns, minute by minute, in both.
 
-`node packages/tablet/seen-water.ts docs/seen/water` taps the water control and the forest on the same fixed meadow:
-a pond, then a river from it, each checked in the game's state and shown blue on screen; then it moves the meadow on
-eight minutes with no rain and checks the ground by the pond stays green while the driest corner in sight browns.
+`node packages/tablet/seen-land.ts docs/seen/land` shows the stream on the same fixed meadow, blue with green round it;
+then she walks to low ground, dances for rain there, and it pools there, blue on screen, and has shrunk but not gone
+three minutes later.
 
 `node packages/tablet/seen-bees.ts docs/seen/bees` grows twelve blooms on the same fixed meadow, moves it on, and
 screenshots it before any bee could come, as the first comes through the gap, with three bees, after a drought has left

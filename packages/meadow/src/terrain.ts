@@ -11,9 +11,10 @@ export { STREAM_SURFACE } from "./water.ts";
 // from the meadow's seed), a few octaves pushed down into wider lowland and smoothed once (Red Blob Games, "Making maps
 // with noise"), its glade held nearly even where she starts and the stream's valley carved along its course.
 //
-// She lowers and raises it with one wide, soft brush, the same shape up and down (ADR-0040 D1; Unreal's and Unity's raise
-// and lower, with a smoothstep falloff): a tap moves her cell a step and the cells round it less, to nothing by
-// BRUSH_REACH. After each tap the land round it settles (thermal erosion with a talus limit): no cell stands more than
+// No control of hers shapes it (ADR-0043 D1). One wide, soft brush still can, the same shape up and down (Unreal's and
+// Unity's raise and lower, with a smoothstep falloff), for what the stream does with low ground and for tests to make a
+// hollow or a hill; it goes with the stream. Each use moves a cell a step and the cells round it less, to nothing by
+// BRUSH_REACH. After each the land round it settles (thermal erosion with a talus limit): no cell stands more than
 // TALUS above the next, half the excess moving down each pass, so its sides are natural slopes.
 
 // How high the natural land runs, lowest hollow to highest hill, in cells.
@@ -192,16 +193,15 @@ export function landAt(height: ArrayLike<number>, size: number, x: number, y: nu
   return spline(row(j - 1), row(j), row(j + 1), row(j + 2), ty);
 }
 
-// Her lower at (x, y): her cell a step lower and the cells round it less, then the land round it settles; or a share of
-// that, for one beat of her dance. Never in the stream's bed, nor any of the firm cells below its natural height; whether
+// Lowers the land at (x, y): the cell there a step and the cells round it less, then the land round it settles. Never in the stream's bed, nor any of the firm cells below its natural height; whether
 // it moved.
-export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1, firm?: ArrayLike<number>): boolean {
-  return sculpt(height, natural, size, x, y, -share, bed, firm);
+export function lower(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, firm?: ArrayLike<number>): boolean {
+  return sculpt(height, natural, size, x, y, -1, bed, firm);
 }
 
-// Her raise at (x, y): the same, higher.
-export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, share = 1, firm?: ArrayLike<number>): boolean {
-  return sculpt(height, natural, size, x, y, share, bed, firm);
+// Raises it at (x, y): the same, higher.
+export function raise(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, bed?: ArrayLike<number>, firm?: ArrayLike<number>): boolean {
+  return sculpt(height, natural, size, x, y, 1, bed, firm);
 }
 
 function sculpt(height: Float32Array, natural: ArrayLike<number>, size: number, x: number, y: number, way: number, bed?: ArrayLike<number>, firm?: ArrayLike<number>): boolean {
