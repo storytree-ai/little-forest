@@ -13,7 +13,8 @@ import { coloured } from "./shapes.ts";
 // stands in the forest rather than in front of it.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
-// beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts.
+// beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts. Once
+// she has walked out of sight of it, it shows in the corner of her screen as well (emblem-badge.ts).
 export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
 export const emblemAt = (size: number): { x: number; y: number } => ({ x: EMBLEM_AT.x + (size - MEADOW_SIZE) / 2, y: EMBLEM_AT.y + (size - MEADOW_SIZE) / 2 });
 // The middle of its crown above the ground, and the crown's reach, in cells.
