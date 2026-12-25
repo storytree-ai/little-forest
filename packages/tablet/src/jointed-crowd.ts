@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Euler, type InstancedMesh, Quaternion } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { addParts, type ArtKinds, type MovingPart, posePart } from "@little-forest/look-and-sound/art-kinds";
 import { RABBIT_KIND } from "@little-forest/look-and-sound/rabbits";
 
 // The performance harness's jointed crowd (?crowd=100:600&joints=8), never her play: the same rabbits, their triangles
-// shared out among a body and that many moving parts, and every part of every rabbit turned about its joint each frame,
+// shared out afresh among a body and that many moving parts in place of their own, and every part of every rabbit turned about its joint each frame,
 // each rabbit in its own time. It costs what a jointed rabbit of the same size would, whatever its shape.
 export function readJoints(query: URLSearchParams): number {
   return query.has("crowd") ? Math.max(0, Math.floor(Number(query.get("joints")) || 0)) : 0;
@@ -26,10 +27,11 @@ export function jointedCrowd(kinds: ArtKinds, joints: number): JointedCrowd {
       ...kinds,
       draw(kind, state, count, placeholder, ramp, light) {
         if (kind !== RABBIT_KIND) return kinds.draw(kind, state, count, placeholder, ramp, light);
-        // A state with no asset of its own (a hungry rabbit) is the same whole rabbit.
-        const whole = kinds.has(kind, state) ? state : "default";
-        const herd = kinds.draw(kind, whole, count, placeholder, ramp, light);
-        const [body, ...parts] = shares(kinds.geometry(kind, whole, placeholder), joints + 1);
+        const herd = kinds.draw(kind, state, count, placeholder, ramp, light);
+        // The whole rabbit, its own parts taken off it and shared out with the rest.
+        const own = Object.values(herd.userData.parts as Record<string, InstancedMesh>);
+        herd.remove(...own);
+        const [body, ...parts] = shares(mergeGeometries([herd, ...own].map((mesh) => mesh.geometry))!, joints + 1);
         herd.geometry = body!;
         addParts(herd, Object.fromEntries(parts.map((geometry, k): [string, MovingPart] => [`part${k}`, { geometry, joint: { at: middle(geometry) } }])));
         herds.push(herd);

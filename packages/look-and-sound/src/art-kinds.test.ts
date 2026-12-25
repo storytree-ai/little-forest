@@ -45,7 +45,8 @@ test("either tool's version reaches the game through the same seam", async () =>
     const geometry = kinds.geometry("rabbit", "default", placeholder);
     assert.equal(geometry.getAttribute("position").count, record.versions[tool].triangles.default! * 3, tool);
     assert.equal(geometry.getAttribute("sway").count, geometry.getAttribute("position").count, `${tool}: a sway weight on every corner`);
-    const sway = geometry.getAttribute("sway").array as Float32Array;
+    const ear = (kinds.draw("rabbit", "default", 1, placeholder, ramp()).userData.parts as Record<string, InstancedMesh>).earl!;
+    const sway = ear.geometry.getAttribute("sway").array as Float32Array;
     assert.ok(sway.some((weight) => weight > 0.5), `${tool}: the ears sway`);
   }
 });

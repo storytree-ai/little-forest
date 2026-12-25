@@ -1,53 +1,78 @@
-# The rabbit: a soft, fluffy low-poly rabbit, the art factory's first asset and the first entry in the line-up.
-# Ported onto lf_art from the art head-to-head's Blender rabbit (increment_6f64174993cf), same parts; its coat and
-# belly retuned to the kit family of Mick's pictures of 0.2's pine-kit forest (increment_066265d42cd1, ADR-0030 D1),
-# the face keeping its dark eyes, white shines and small pinks.
-#   pnpm art make rabbit
+# The rabbit in Blender, remade on the 5.6 models (increment_8d7bf2a35748, ADR-0045): a pale, round rabbit with warm
+# brown ears and back, in nine pieces that meet at joints, so the game moves its head, ears, legs and tail by themselves.
+#   pnpm art make rabbit blender
+# The same parts, sizes and colours as make.sculta. The library fuses one soft skin a model and joins on only plain round
+# details, so each soft moving part is fused as a small model of its own here and handed over as a part's shape.
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blender"))
 import lf_art as lf  # noqa: E402
 
-rabbit = lf.Model("rabbit", category="animal", **lf.STYLE["sizes"]["rabbit"])
+import bpy  # noqa: E402
 
-# Facing +X, sitting on the ground, in modelling units about 0.8 long; the library fits it to 0.75 cells.
-rabbit.part("body", (-0.06, 0, 0.20), (0.27, 0.21, 0.21), "ground-dirt")
-rabbit.part("belly", (0.04, 0, 0.15), (0.17, 0.15, 0.14), "ground-sand")
-rabbit.part("haunch_l", (-0.13, 0.12, 0.13), (0.15, 0.09, 0.12), "ground-dirt")
-rabbit.part("haunch_r", (-0.13, -0.12, 0.13), (0.15, 0.09, 0.12), "ground-dirt")
-rabbit.part("head", (0.19, 0, 0.38), (0.17, 0.16, 0.15), "ground-dirt")
-rabbit.part("cheek_l", (0.25, 0.07, 0.34), (0.08, 0.07, 0.065), "ground-sand")
-rabbit.part("cheek_r", (0.25, -0.07, 0.34), (0.08, 0.07, 0.065), "ground-sand")
-rabbit.part("foot_l", (0.14, 0.07, 0.03), (0.08, 0.045, 0.04), "ground-sand")
-rabbit.part("foot_r", (0.14, -0.07, 0.03), (0.08, 0.045, 0.04), "ground-sand")
-rabbit.part("hind_l", (-0.06, 0.13, 0.03), (0.13, 0.055, 0.04), "ground-sand")
-rabbit.part("hind_r", (-0.06, -0.13, 0.03), (0.13, 0.055, 0.04), "ground-sand")
-rabbit.part("ear_l", (0.12, 0.065, 0.62), (0.05, 0.035, 0.17), "ground-dirt", rotation=lf.tilt((1, 0, 0), -14) @ lf.tilt((0, 1, 0), -18))
-rabbit.part("ear_r", (0.12, -0.065, 0.62), (0.05, 0.035, 0.17), "ground-dirt", rotation=lf.tilt((1, 0, 0), 14) @ lf.tilt((0, 1, 0), -18))
-rabbit.part("tail", (-0.33, 0, 0.24), (0.085, 0.085, 0.085), "ground-sand", kind="BALL", stiffness=3.0)
+SIZE = lf.STYLE["sizes"]["rabbit"]
+rabbit = lf.Model("rabbit", **SIZE)
+
+# Facing +X, sitting on its haunches, in modelling units about 0.8 long; the library fits it to 0.75 cells. The skin is
+# the pale chest and belly; the brown rump behind overlaps it, a shape of its own, so the line between is one clean curve.
+rabbit.part("chest", (0.020, 0, 0.175), (0.200, 0.152, 0.145), "cream")
+rabbit.part("neck", (0.140, 0, 0.260), (0.110, 0.105, 0.110), "cream")
 rabbit.fuse()
 
-# Fluffiest on the tail, cheeks and chest; decimating turns the roughness into a few soft tufts in the silhouette.
-rabbit.fur({"tail": 0.030, "cheek_l": 0.014, "cheek_r": 0.014, "belly": 0.012})
-rabbit.decimate()
 
-# Big dark eyes, each with a white shine, and a small pink nose.
+def soft(owner, name, faces, paint, blobs, turn=None, at=None):
+    """Blobs fused into one soft shape of this many faces, turned and moved, joined to a moving part, or (owner None) the body."""
+    model = lf.Model(f"{owner or 'body'}{name}", resolution=0.012, **SIZE)
+    for k, (centre, radii) in enumerate(blobs):
+        model.part(f"{name}{k}", centre, radii, paint)
+    model.fuse()
+    skin = model.skin
+    # Back in the script's own units, then to where the rabbit's skin was fitted.
+    skin.data.transform(model._transform().inverted())
+    if turn is not None:
+        skin.data.transform(turn.to_matrix().to_4x4())
+    if at is not None:
+        skin.data.transform(lf.Matrix.Translation(at))
+    skin.data.transform(rabbit._transform())
+    modifier = skin.modifiers.new("facets", "DECIMATE")
+    modifier.ratio = min(1.0, faces / sum(len(polygon.vertices) - 2 for polygon in skin.data.polygons))
+    lf.select_only(skin)
+    bpy.ops.object.modifier_apply(modifier="facets")
+    (rabbit.details if owner is None else rabbit.moving.setdefault(owner, [])).append((skin, paint))
+
+
+soft(None, "rump", 220, "fawn", [((-0.125, 0, 0.215), (0.212, 0.186, 0.190))])
+
+
+# The head: a round skull and soft cheeks, and a face of two lit eyes and a nose. Its joint is the neck.
+soft("head", "skull", 240, "cream", [((0.215, 0, 0.405), (0.150, 0.140, 0.134)), ((0.300, 0, 0.362), (0.082, 0.096, 0.068))])
 for side in (1, -1):
-    rabbit.detail("eye", (0.305, 0.085 * side, 0.415), (0.022, 0.03, 0.036), "eye-dark")
-    rabbit.detail("shine", (0.323, 0.088 * side, 0.43), (0.008, 0.009, 0.009), "shine", subdivisions=1)
-rabbit.detail("nose", (0.355, 0, 0.36), (0.02, 0.026, 0.018), "nose-pink", subdivisions=1)
+    rabbit.detail("eye", (0.294, 0.114 * side, 0.424), (0.024, 0.019, 0.034), "eye-dark", part="head")
+    rabbit.detail("shine", (0.303, 0.128 * side, 0.437), (0.010, 0.009, 0.012), "shine", subdivisions=1, part="head")
+rabbit.detail("nose", (0.386, 0, 0.378), (0.018, 0.024, 0.016), "nose-pink", subdivisions=1, part="head")
+
+for side, l_or_r in ((1, "l"), (-1, "r")):
+    # A tall leaf-shaped ear, pink inside.
+    lean = lf.tilt((1, 0, 0), -13 * side) @ lf.tilt((0, 1, 0), -14)
+    root = (0.170, 0.066 * side, 0.490)
+    soft(f"ear{l_or_r}", "leaf", 84, "fawn", [((0, 0, 0.10), (0.034, 0.050, 0.110)), ((0, 0, 0.19), (0.028, 0.041, 0.095))], lean, root)
+    soft(f"ear{l_or_r}", "pink", 24, "ear-pink", [((0.025, 0, 0.145), (0.016, 0.031, 0.105))], lean, root)
+    # A round brown haunch on a long pale foot; and a short front leg with a small paw.
+    soft(f"hind{l_or_r}", "haunch", 72, "fawn", [((-0.130, 0.138 * side, 0.130), (0.125, 0.062, 0.115))])
+    soft(f"hind{l_or_r}", "foot", 48, "cream", [((-0.040, 0.146 * side, 0.036), (0.120, 0.046, 0.036))])
+    soft(f"fore{l_or_r}", "leg", 64, "cream", [((0.155, 0.074 * side, 0.115), (0.046, 0.042, 0.095)), ((0.180, 0.074 * side, 0.034), (0.060, 0.043, 0.034))])
+
+# The tail, a puff held up behind.
+soft("tail", "puff", 72, "cream", [((-0.335, 0, 0.270), (0.082, 0.086, 0.086))])
+
+rabbit.decimate(room=100)
 
 
-# The front of each ear goes pink.
-def ear_front(part, centre, normal):
-    return "ear-pink" if part.name.startswith("ear") and normal.x > 0.35 and centre.z > 0.52 else None
-
-
-# The ears' tips sway a little; the body moves only by its instance transform.
+# The ears' tips give a little in the air: what stands higher than the head is ear.
 def ears(part, point):
-    return (point.z - 0.5) / 0.28 if part.name.startswith("ear") else 0.0
+    return (point.z - 0.62) / 0.24
 
 
-rabbit.paint(ear_front)
+rabbit.paint()
 lf.export(lf.out_path("rabbit.glb"), {"default": rabbit.finish(sway=ears)})

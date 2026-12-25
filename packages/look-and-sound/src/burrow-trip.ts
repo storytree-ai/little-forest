@@ -1,4 +1,7 @@
-import { InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, RGBADepthPacking, type BufferGeometry, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, RGBADepthPacking, type BufferGeometry, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+import { babyScale, legsShort, RABBIT_JOINTS, type RabbitPart } from "./rabbit-moves.ts";
 
 // A rabbit's trip into its burrow and out of it, as drawn (increment_f6f65fa3f386; Mick, voice.note_6bff9137f4b4: "the
 // rabbit going into its burrow looks buggy"). The meadow has a rabbit hop to its burrow's middle, wait there while it
@@ -65,20 +68,29 @@ export function goingPose(under: number, big: number): { x: number; long: number
   return { x: door + (deep - door) * gone, long, high: long * (1 - (1 - FLATTER) * ducked), ducked, gone };
 }
 
-// The rabbits on their way in or out, one instanced mesh of the same rabbit, its shader laying the ears back and keeping
-// all of it that is in past the mouth flat behind the mouth's dark: in the picture and in the shadow it casts alike.
+// The rabbits on their way in or out: one instanced mesh of the same whole rabbit, all its parts in one, its shader
+// turning each at its joint (the head ducked, the ears laid back, the legs creeping), and keeping all of it that is in
+// past the mouth flat behind the mouth's dark: in the picture and in the shadow it casts alike.
 export interface GoingRabbits {
   readonly mesh: InstancedMesh;
   // Sets rabbit `index`'s pose for the shader: whether it goes in (or comes out), where it is, its drawn length and
-  // height (as scales), and how far it has ducked.
-  pose(index: number, inward: boolean, x: number, long: number, high: number, ducked: number): void;
+  // height (as scales), how far it has ducked, and how young it is (1 newborn, 0 grown).
+  pose(index: number, inward: boolean, x: number, long: number, high: number, ducked: number, young: number): void;
 }
 
+// Ducked all the way, each part has turned this far about its joint (radians); and each leg swings this far as it creeps,
+// the front one and the hind one of a side by turns.
+const DUCKS: Partial<Record<RabbitPart, number>> = { head: -0.3, earl: 1.25, earr: 1.25, tail: 0.5 };
+const CREEPS: Partial<Record<RabbitPart, number>> = { forel: 0.55, hindr: 0.45, forer: -0.55, hindl: -0.45 };
+
 export function buildGoingRabbits(rabbit: InstancedMesh, most: number): GoingRabbits {
-  // The same rabbit's own arrays, with each instance's pose beside them.
-  const geometry: BufferGeometry = rabbit.geometry.clone();
+  // The same rabbit's own shapes, each corner told how its part turns, with each instance's pose beside them.
+  const parts = Object.entries((rabbit.userData.parts ?? {}) as Record<RabbitPart, InstancedMesh>) as [RabbitPart, InstancedMesh][];
+  const geometry = mergeGeometries([told(rabbit.geometry), ...parts.map(([name, mesh]) => told(mesh.geometry, name))])!;
   const trip = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+  const young = new InstancedBufferAttribute(new Float32Array(most), 1);
   geometry.setAttribute("trip", trip);
+  geometry.setAttribute("young", young);
   const drawnAs = rabbit.material as Material;
   const material = drawnAs.clone();
   material.onBeforeCompile = (shader, renderer) => {
@@ -93,26 +105,63 @@ export function buildGoingRabbits(rabbit: InstancedMesh, most: number): GoingRab
   mesh.customDepthMaterial = depth;
   return {
     mesh,
-    pose(index, inward, x, long, high, ducked) {
+    pose(index, inward, x, long, high, ducked, newborn) {
       const tilt = Math.tan(MOUTH_LEAN);
       // The mouth's plane in the rabbit's own frame: how far along its length, toward the burrow, it may be drawn at its
       // feet, and how much further for each bit higher.
       trip.setXYZW(index, inward ? 1 : -1, (x - (MOUTH_X - MOUTH_DOWN * tilt - BEHIND)) / long, (tilt * high) / long, ducked);
-      trip.needsUpdate = true;
+      young.setX(index, newborn);
+      trip.needsUpdate = young.needsUpdate = true;
     },
   };
 }
 
+// A part's shape with, at every corner, its joint, how far it turns and swings, and a newborn's scale of it; and the same
+// (a turn and one scale) for what it hangs on, as the ears hang on the head.
+function told(shape: BufferGeometry, name?: RabbitPart): BufferGeometry {
+  const geometry = shape.clone();
+  const corners = geometry.getAttribute("position").count;
+  // The body turns about nothing, nor does a part that is none of the rabbit's own (the performance harness's).
+  const own = name === undefined ? undefined : (RABBIT_JOINTS[name] as (typeof RABBIT_JOINTS)[RabbitPart] | undefined);
+  const on = own?.on as RabbitPart | undefined;
+  const each = (key: string, values: readonly number[]): void => {
+    geometry.setAttribute(key, new BufferAttribute(Float32Array.from({ length: corners * values.length }, (_, i) => values[i % values.length]!), values.length));
+  };
+  each("joint", own?.at ?? [0, 0, 0]);
+  each("turns", [DUCKS[name!] ?? 0, CREEPS[name!] ?? 0, DUCKS[on!] ?? 0]);
+  each("newborn", own === undefined ? [1, 1, 1] : babyScale(name!, 1));
+  each("hangs", on === undefined ? [0, 0, 0, 1] : [...RABBIT_JOINTS[on].at, babyScale(on, 1)[0]]);
+  return geometry;
+}
+
 function keptAtMouth(shader: WebGLProgramParametersWithUniforms): void {
-  shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 trip;").replace(
-    "#include <project_vertex>",
-    [
-      // Its head sinks between its shoulders and its ears lie back along it.
-      "float above = max(0.0, transformed.y - 0.34);",
-      "transformed.y -= above * 0.8 * trip.w;",
-      "transformed.x -= above * 0.9 * trip.w;",
-      "transformed.x = trip.x * min(trip.x * transformed.x, trip.y + trip.z * transformed.y);",
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      [
+        "#include <common>",
+        "attribute vec4 trip;",
+        "attribute float young;",
+        "attribute vec3 joint;",
+        "attribute vec3 turns;",
+        "attribute vec3 newborn;",
+        "attribute vec4 hangs;",
+        "vec3 tipped(vec3 v, float by) { return vec3(cos(by) * v.x - sin(by) * v.y, sin(by) * v.x + cos(by) * v.y, v.z); }",
+        // It creeps along as it goes: a step for each bit of the way.
+        "float ownTurn() { return trip.w * (turns.x + turns.y * sin(trip.y * 24.0)); }",
+      ].join("\n"),
+    )
+    .replace("#include <defaultnormal_vertex>", "objectNormal = tipped(objectNormal, ownTurn() + turns.z * trip.w);\n#include <defaultnormal_vertex>")
+    .replace(
       "#include <project_vertex>",
-    ].join("\n"),
-  );
+      [
+        "transformed = joint + tipped((transformed - joint) * mix(vec3(1.0), newborn, young), ownTurn());",
+        "transformed = hangs.xyz + tipped((transformed - hangs.xyz) * mix(1.0, hangs.w, young), turns.z * trip.w);",
+        `transformed.y -= ${legsShort(1).toFixed(4)} * young;`,
+        // Its head sinks between its shoulders.
+        "transformed.y -= max(0.0, transformed.y - 0.34) * 0.7 * trip.w;",
+        "transformed.x = trip.x * min(trip.x * transformed.x, trip.y + trip.z * transformed.y);",
+        "#include <project_vertex>",
+      ].join("\n"),
+    );
 }

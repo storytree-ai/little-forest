@@ -18,22 +18,24 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, DIGGING, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { buildGoingRabbits, doorAt, GOING_REACH, goingPose, MOUTH_DOWN, MOUTH_LEAN, MOUTH_RADIUS, MOUTH_X, OUT_REACH, roundToMouth } from "./burrow-trip.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
+import { type Does, legsShort, poseRabbit, rabbitMoves } from "./rabbit-moves.ts";
 import { coloured } from "./shapes.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
-// rabbit while there is none. A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
+// rabbit while there is none. Its head, ears, legs and tail move at their joints (rabbit-moves.ts). A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
 // down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
 // resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
 // and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). A hungry or thirsty rabbit (and one on its way out, which
-// left because it was) shows it without words: thin, nose down sniffing at the ground, its colours dulled to a sad
+// left because it was) shows it without words: thin, ears drooped, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
-// only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
+// only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, with a baby's big head and short ears, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
 // the ground when it hops, and each burrow an opening dug into the slope, facing down the hill.
 export const RABBIT_KIND = "rabbit";
 export const THOUGHT_KIND = "hunger-thought";
@@ -42,28 +44,11 @@ export const BURROW_KIND = "burrow";
 
 // A hop's top, in cells.
 export const HOP_HEIGHT = 0.22;
-// Nibbling: the nose dips this far (radians) and bobs this much, this fast.
-const NIBBLE = -0.3;
-const NIBBLE_BOB = 0.12;
-const NIBBLE_SPEED = 9;
-// Hungry: nose to the ground, a quick little sniff; narrower and a touch lower.
-const SNIFF = -0.45;
-const SNIFF_BOB = 0.05;
-const SNIFF_SPEED = 14;
-const THIN = 0.7;
-const SAGS = 0.9;
-// Drinking: the nose down to the water, lapping quickly. Digging: head down, scrabbling, the body bobbing.
-const LAP = -0.42;
-const LAP_BOB = 0.08;
-const LAP_SPEED = 12;
-const DIG = -0.5;
-const DIG_BOB = 0.15;
+// Digging, its body bobs this high, this fast.
+const DIG_LIFT = 0.02;
 const DIG_SPEED = 18;
-const DIG_LIFT = 0.03;
-// Napping in the open, or sat tight out of the rain, it curls up this low.
-const CURLED = 0.75;
 // How big a newborn is beside a grown rabbit.
-export const BABY_SIZE = 0.45;
+export const BABY_SIZE = 0.5;
 // A burrow's slope is read SLOPE_STEP either side of it; flatter than EVEN (the glade's own gentle unevenness), the
 // ground counts as even and its mouth faces the camera.
 const SLOPE_STEP = 0.3;
@@ -82,6 +67,11 @@ const THOUGHT_BOB = 0.04;
 const AT_DOOR = 0.02;
 const LOOK = 0.02;
 const MOVES_OVER = 0.3;
+
+// A rabbit tips about its hind feet, this far behind its middle, so they stay on the ground.
+const HIND_FEET = -0.08;
+// How far through a hop each tick takes it.
+const HOP_STEP = TICK_SECONDS / HOP_SECONDS;
 
 // How a rabbit by a burrow was last drawn: the burrow and the reach it is brought round it from; how far round from its
 // mouth it is; how far from where the meadow has it it is drawn; and what it moves over from, since when.
@@ -123,7 +113,8 @@ export interface DrawnRabbits {
 // `ground` gives at its (x, y) in meadow cells.
 export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number, most = RABBITS_MOST, ground: (x: number, y: number) => number = () => 0): DrawnRabbits {
   const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
-  const hungry = kinds.draw(RABBIT_KIND, "hungry", most, () => grazing.geometry, ramp);
+  // The same rabbit again, every part of it, for those that want something.
+  const hungry = kinds.draw(RABBIT_KIND, "default", most, () => grazing.geometry, ramp);
   const inAndOut = buildGoingRabbits(grazing, most);
   const going = inAndOut.mesh;
   const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
@@ -151,6 +142,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const camera = towardCamera();
   // How each rabbit by a burrow was last drawn, by its id.
   const trips = new Map<number, Trip>();
+  // And how each moves.
+  const moves = rabbitMoves();
 
   // Which way the mouth of a burrow at (x, y) faces, turned down the hill, or on even ground toward the camera; and how
   // steep the hill is there.
@@ -224,8 +217,9 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
     let shadowed = 0;
     let inOut = 0;
     // The rabbits long gone are forgotten.
-    if (trips.size > 2 * rabbits.count + 8) {
+    if (trips.size > 2 * rabbits.count + 8 || moves.known > 2 * rabbits.count + 8) {
       const here = new Set(rabbits.id.subarray(0, rabbits.count));
+      moves.keep(here);
       for (const id of trips.keys()) if (!here.has(id)) trips.delete(id);
     }
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
@@ -241,7 +235,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const state = rabbits.state[rabbit];
       // One run off by a flood goes as briskly as it came, showing no want.
       const low = (state === HUNGRY || state === THIRSTY || state === LEAVING) && rabbits.flooded[rabbit] === 0;
-      const hop = rabbits.hop[rabbit]!;
+      const hop = hopAt(rabbits, rabbit, alpha);
       const digging = state === DIGGING && rabbits.digging[rabbit] === 1;
       const big = BABY_SIZE + (1 - BABY_SIZE) * rabbits.grown[rabbit]!;
       if (under > 0) {
@@ -258,7 +252,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         const slides = ground(home.x, home.y) - pose.x * Math.sin(tip);
         turn.setFromEuler(euler.set(0, inward ? facing + Math.PI : facing, (inward ? tip : -tip) * pose.ducked));
         going.setMatrixAt(inOut, matrix.compose(at.set(px, stands + (slides - stands) * pose.ducked, pz), turn, size.set(long, high, long)));
-        inAndOut.pose(inOut, inward, pose.x, long, high, pose.ducked);
+        inAndOut.pose(inOut, inward, pose.x, long, high, pose.ducked, 1 - rabbits.grown[rabbit]!);
         inOut += 1;
         // Its soft shadow goes in with it.
         const left = 1 - pose.gone;
@@ -266,32 +260,27 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         continue;
       }
       // A hungry or thirsty rabbit's hops are half as high.
-      const napping = (state === SLEEPING && rabbits.home[rabbit]! < 0) || rabbits.tucked[rabbit] === 1;
-      const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * (low ? 0.5 : 1) + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0));
-      const nose = low
-        ? SNIFF + SNIFF_BOB * Math.sin(seconds * SNIFF_SPEED + phase)
-        : rabbits.munching[rabbit] === 1
-          ? NIBBLE + NIBBLE_BOB * Math.sin(seconds * NIBBLE_SPEED + phase)
-          : rabbits.drinking[rabbit] === 1
-            ? LAP + LAP_BOB * Math.sin(seconds * LAP_SPEED + phase)
-            : digging
-              ? DIG + DIG_BOB * Math.sin(seconds * DIG_SPEED + phase)
-              : 0;
-      turn.setFromEuler(euler.set(0, -seen.faces, nose));
+      const strength = low ? 0.5 : 1;
+      const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * strength + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0));
+      const { pose, faces } = moves.pose(rabbits.id[rabbit]!, doing(rabbits, rabbit, low, digging, hop), hop, strength, -seen.faces, seconds);
+      const young = 1 - rabbits.grown[rabbit]!;
       // Stretched a little long in the air, as a hop does.
-      const stretch = 1 + 0.12 * Math.sin(Math.PI * hop);
-      matrix.compose(at.set(x, floor + lift, z), turn, (low ? size.set(stretch, SAGS, THIN) : size.set(stretch, napping ? CURLED : 1, 1)).multiplyScalar(big));
+      const long = 1 + 0.1 * Math.sin(Math.PI * hop);
+      turn.setFromEuler(euler.set(0, faces, pose.pitch));
+      const feet = HIND_FEET * long * big;
+      const [fore, down] = [feet * (1 - Math.cos(pose.pitch)), feet * Math.sin(pose.pitch) + (pose.sunk + legsShort(young)) * big];
+      matrix.compose(at.set(x + Math.cos(faces) * fore, floor + lift - down, z - Math.sin(faces) * fore), turn, size.set(long, pose.high, pose.wide).multiplyScalar(big));
+      const herd = low ? hungry : grazing;
+      const instance = low ? sad : well;
+      herd.setMatrixAt(instance, matrix);
+      poseRabbit(herd, instance, pose, young);
       if (low) {
-        hungry.setMatrixAt(sad, matrix);
         hungry.setColorAt(sad, HUNGRY_TINT);
         const over = matrix.compose(at.set(x, floor + THOUGHT_HEIGHT - (1 - big) * EARS + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
         if (rabbits.thirsty[rabbit] === 1) thirsts.setMatrixAt(drops++, over);
         else thoughts.setMatrixAt(bowls++, over);
         sad += 1;
-      } else {
-        grazing.setMatrixAt(well, matrix);
-        well += 1;
-      }
+      } else well += 1;
       shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
     }
     const shown = Math.min(dug.length, BURROWS_DRAWN);
@@ -314,6 +303,25 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   }
 
   return { group, grazing, hungry, going, thoughts, thirsts, shadows, burrows, place };
+}
+
+// How far through its hop a rabbit is drawn, alpha of the way from its last tick to this one: it glides through the hop as
+// it does over the ground. On the tick it lands its hop reads 0.
+function hopAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
+  const hop = rabbits.hop[rabbit]!;
+  if (alpha >= 1 || (rabbits.x[rabbit] === rabbits.lastX[rabbit] && rabbits.y[rabbit] === rabbits.lastY[rabbit])) return hop;
+  return Math.max(0, (hop === 0 ? 1 : hop) - HOP_STEP * (1 - alpha));
+}
+
+// What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
+function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {
+  if (low) return "want";
+  if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";
+  if (rabbits.tucked[rabbit] === 1) return "tuck";
+  if (rabbits.munching[rabbit] === 1) return "nibble";
+  if (rabbits.drinking[rabbit] === 1) return "lap";
+  if (digging) return "dig";
+  return rabbits.state[rabbit] === GRAZING && hop === 0 ? "sit" : undefined;
 }
 
 // A round little rabbit, three quarters of a cell long, its feet at the origin and its face at +X: a fawn body and

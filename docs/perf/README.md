@@ -16,6 +16,19 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the rabbit remade in eight moving parts (2026-12-25, the same box, loaded by other work)
+
+Measured for increment_8d7bf2a35748 (ADR-0045 D1), one run each of 6 s, this branch then main, at 4x with 50:300. What is new
+is each rabbit's head, ears, legs and tail, their own instanced meshes, posed every frame.
+
+| fps, p95 ms, work mean ms | load average | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 14 | 60.0, 16.8, 6.6 | 58.6, 16.8, 9.1 | 59.4, 16.8, 9.1 |
+| main | 9 | 60.0, 16.7, 7.1 | 58.5, 16.8, 8.4 | 59.2, 16.8, 7.9 |
+
+An earlier run of this branch, with the whole test suite running beside it (load average 20), had a p95 of 16.8 ms standing
+and 33.4 ms walking, a hair over the budget in the sun.
+
 ## A jointed crowd: eight parts to a rabbit (2026-12-25, the same box, loaded by other work)
 
 Measured for increment_f282414f54b8 (ADR-0045 D1). `--joints N` (`?crowd&joints=N`) shares each rabbit's own triangles out

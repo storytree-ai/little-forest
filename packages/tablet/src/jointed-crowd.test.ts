@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { InstancedMesh, Matrix4, Texture } from "three";
 
-import { loadArtKinds } from "@little-forest/look-and-sound/art-kinds";
+import { addParts, loadArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { RABBIT_KIND, rabbitGeometry } from "@little-forest/look-and-sound/rabbits";
 
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
@@ -36,4 +36,20 @@ test("4.2 a jointed crowd's rabbits are the same triangles in that many parts, e
   }
   const bees = crowd.kinds.draw("bee", "default", 2, rabbitGeometry, new Texture());
   assert.deepEqual(bees.userData.parts, {}, "nothing else is changed");
+});
+
+test("4.2 a rabbit already made of parts has them shared out afresh, none drawn twice", async () => {
+  const kinds = await loadArtKinds([]);
+  const parted: typeof kinds = {
+    ...kinds,
+    draw(...asked) {
+      const herd = kinds.draw(...asked);
+      addParts(herd, { head: { geometry: rabbitGeometry() } });
+      return herd;
+    },
+  };
+  const herd = jointedCrowd(parted, 4).kinds.draw(RABBIT_KIND, "default", 1, rabbitGeometry, new Texture());
+  assert.equal(herd.children.length, 4);
+  const corners = [herd, ...(herd.children as InstancedMesh[])].reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0);
+  assert.equal(corners, 2 * rabbitGeometry().getAttribute("position").count);
 });
