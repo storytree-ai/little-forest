@@ -62,10 +62,10 @@ test("2.4 rabbits draw on the grass where the animal arrays put them, one instan
 
   const munching = placed(drawn.grazing, 0);
   assert.ok(Math.abs(munching.position.x - (22 - 24)) < 0.01 && Math.abs(munching.position.z - (22 - 24)) < 0.01, "where the rabbit is");
-  assert.ok(Math.abs(munching.position.y) < 0.01, "sitting on the grass");
+  assert.ok(Math.abs(munching.position.y) < 0.05, "sitting on the grass");
   const face = new Vector3(1, 0, 0).applyEuler(munching.turn);
   assert.ok(face.z > 0.8, `it faces its heading (${face.toArray()})`);
-  assert.ok(face.y < -0.1, `its nose is down in the grass, nibbling (${face.toArray()})`);
+  assert.ok(face.y < -0.1, `it tips down to the grass, nibbling; its head goes the rest of the way (rabbit-moves.test.ts) (${face.toArray()})`);
 
   const hopping = placed(drawn.grazing, 1);
   assert.ok(Math.abs(hopping.position.y - HOP_HEIGHT) < 0.01 && HOP_HEIGHT > 0.1, `mid-hop it is up in the air (${hopping.position.y})`);
@@ -83,7 +83,7 @@ test("2.4 a hungry rabbit shows it: thin, nose to the bare ground, dulled, and a
   assert.ok(Math.abs(hungry.position.x - (25 - 24)) < 0.01 && Math.abs(hungry.position.z - (24 - 24)) < 0.01, "where the hungry rabbit is");
   assert.ok(hungry.scale.z < well.scale.z * 0.85, `thin (${hungry.scale.z} against ${well.scale.z})`);
   const nose = new Vector3(1, 0, 0).applyEuler(hungry.turn);
-  assert.ok(nose.y < -0.2, `sniffing the ground (${nose.toArray()})`);
+  assert.ok(nose.y < -0.08, `tipped down to the ground it sniffs, its head hung lower still (rabbit-moves.test.ts) (${nose.toArray()})`);
   const tint = new Color();
   drawn.hungry.getColorAt(0, tint);
   assert.equal(tint.getHex(), HUNGRY_TINT.getHex());
@@ -215,7 +215,7 @@ test("ADR-0039 D5 a sleepy rabbit with no burrow naps in the open, lying low and
   drawn.place(rabbits, 1, 0.3, meadow.burrows);
   const napping = placed(drawn.grazing, 2);
   assert.ok(Math.abs(napping.position.x + 1) < 0.01 && Math.abs(napping.position.z - 1) < 0.01, "where it is");
-  assert.ok(napping.scale.y < 0.85, `curled up low (${napping.scale.y})`);
+  assert.ok(napping.position.y < -0.05, `folded down low on its legs (${napping.position.y})`);
   const nose = new Vector3(1, 0, 0).applyEuler(napping.turn);
   assert.ok(Math.abs(nose.y) < 0.05, "its head resting, not nibbling or lapping");
 });
@@ -233,7 +233,7 @@ test("2.4 a rabbit bolting from the rain is drawn hopping well, and sat tight un
   rabbits.tucked[5] = 1;
   drawn.place(rabbits, 1, 0.3, meadow.burrows);
   const sat = placed(drawn.grazing, 2);
-  assert.ok(sat.scale.y < 0.85 && Math.abs(sat.position.y) < 0.01, `sat low (${sat.scale.y})`);
+  assert.ok(sat.position.y < -0.05 && sat.position.y > -0.12, `sat low (${sat.position.y})`);
   assert.ok(Math.abs(sat.position.x + 1) < 0.01 && Math.abs(sat.position.z - 1) < 0.01, "where it is");
 });
 

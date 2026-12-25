@@ -5,45 +5,132 @@
   "states": [
     "default"
   ],
+  "parts": [
+    "head",
+    "earl",
+    "earr",
+    "forel",
+    "forer",
+    "hindl",
+    "hindr",
+    "tail"
+  ],
+  "joints": {
+    "default-head": {
+      "at": [
+        0.165,
+        0.306,
+        0
+      ]
+    },
+    "default-earl": {
+      "at": [
+        0.179,
+        0.472,
+        -0.057
+      ],
+      "on": "head"
+    },
+    "default-earr": {
+      "at": [
+        0.179,
+        0.472,
+        0.057
+      ],
+      "on": "head"
+    },
+    "default-forel": {
+      "at": [
+        0.142,
+        0.199,
+        -0.063
+      ]
+    },
+    "default-forer": {
+      "at": [
+        0.142,
+        0.199,
+        0.063
+      ]
+    },
+    "default-hindl": {
+      "at": [
+        -0.122,
+        0.157,
+        -0.111
+      ]
+    },
+    "default-hindr": {
+      "at": [
+        -0.122,
+        0.157,
+        0.111
+      ]
+    },
+    "default-tail": {
+      "at": [
+        -0.247,
+        0.255,
+        0
+      ]
+    }
+  },
   "size": {
     "cells": 0.75,
     "along": "length"
   },
   "drawn": "sculta",
+  "surface": "smooth",
   "light": "smooth",
   "versions": {
     "blender": {
       "make": "make.py",
       "glb": {
         "file": "rabbit-blender.glb",
-        "sha256": "072f2db6f988e4c802320a77d3081b83bb1f35b87c64168bdb3db16eb6b13e14"
+        "sha256": "62c48f1cb54a8d13535f9fc82e729bf0b2c99e1bcc76ed30ee54ad2ec806e339"
       },
       "triangles": {
-        "default": 1284
+        "default": 314,
+        "default-earl": 108,
+        "default-earr": 108,
+        "default-forel": 64,
+        "default-forer": 64,
+        "default-head": 460,
+        "default-hindl": 120,
+        "default-hindr": 120,
+        "default-tail": 72
       },
       "note": {
-        "well": "Metaballs fuse every part into one soft skin with no seams, and the fur noise breaks the outline into small tufts. Faces sized by area land at 1,284 triangles, with room under the animal ceiling.",
-        "badly": "It reads blockier than Sculta's (Mick saw hexagon-like facets across the coat), the pale belly hardly shows because each face takes its nearest part's colour and the coat wins most of them, and the tail is half swallowed where the metaballs fuse.",
-        "animates": "Hops, squash and stretch by its instance transform as well as any mesh. Being one skin, the ears' sway bends it smoothly with no gaps. Nothing is a separate piece, though, so later per-part motion (an ear flop, a blink, a turned head) needs weights or a rig on that one skin."
+        "well": "Metaballs give the head, haunches and tail smooth, even faces, so in the soft light each reads as one round form where Sculta's shows a few flat patches close up. Shapes keep their own faces where they overlap, so the counts asked for are the counts got, and its GLB is a quarter the size.",
+        "badly": "The library fuses one skin a model and gives a moving part only plain round details, so the script fuses each soft part as a small model of its own and hands it over. Painting the brown on the one skin by face left a zigzag edge; making the rump its own shape cured it. The smooth muzzle all but swallowed the nose, which had to come forward.",
+        "animates": "Head, two ears, four legs and tail each turn at a joint and run into the body far enough that no gap opens in a hop, a nod, a droop or a nap. A hop now pushes off and reaches out, ears trailing. Eyes are part of the head, so a blink or closed eyes in sleep would need a part of their own."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "rabbit-sculta.glb",
-        "sha256": "30fcafc209a1e9fbaed5436fe92335aa7daf971485816b69c58248fdcb15491a"
+        "sha256": "3186487f9be02699673104eae31c5617a67215f1893fd1b20d9a36bbac74132e"
       },
       "triangles": {
-        "default": 1498
+        "default": 362,
+        "default-head": 444,
+        "default-earl": 130,
+        "default-earr": 130,
+        "default-forel": 58,
+        "default-forer": 58,
+        "default-hindl": 126,
+        "default-hindr": 128,
+        "default-tail": 64
       },
       "note": {
-        "well": "Mick's pick in the head-to-head: rounder, nicer shapes that look more detailed, and a fluffy cream belly, feet and tail that stand proud of the coat, because each colour is its own remeshed shape. The script reads like the blueprint, runs in about a second and rebuilds byte for byte.",
-        "badly": "No metaballs or smooth union, so the colours are overlapping closed shapes rather than one skin. Faces are spent on surfaces hidden inside the coat, so at the shared facet size it reaches the animal ceiling (1,498 of 1,500, where Blender's needs 1,284). Colour edges fall where shapes cross, not where the script chooses.",
-        "animates": "Hops, squash and stretch by its instance transform just as Blender's does. The coat and the pink ear insides are separate shapes swayed by the same height weight, so they bend together, but a careless weight would part them and show a gap. Its parts stay separate named shapes until the library joins them (eyes, nose, ear insides), so keeping one apart for its own motion later, such as a blink, needs no rig. The ears are fused into the coat, though, so ears that move on their own would need to be made as their own part."
+        "well": "The drawn version, as Mick picked Sculta's rabbit for the reference (ADR-0026 D3), and at game size the two are all but the same. The script reads like the blueprint, and a function makes the left and right of each pair, so both sides stay alike. Both tools run in a few seconds.",
+        "badly": "A named part of several colours is cut into one shape where they cross, which adds slivers of faces along each join: the eyes alone took the head well past its share and the first tries over the ceiling. With fewer left for the round parts, the haunches and paws come out lumpier than Blender's.",
+        "animates": "The same joints and motions as Blender's, and as free of gaps. Being cut where its colours cross, nothing inside an ear or head can show or slip as it turns."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_c0d2f980d43c (Blender) and increment_ce5d1c1288b3 (Sculta), both ported from the art head-to-head, increment_6f64174993cf; its coat and belly retuned to the pine-kit pictures' family by increment_066265d42cd1",
+  "maker": "increment_8d7bf2a35748: remade on Claude Opus 5.6 from new parts (ADR-0045); the one before it was ported from the art head-to-head (increment_6f64174993cf)",
   "status": "accepted"
 }

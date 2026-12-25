@@ -1,48 +1,54 @@
-# The rabbit in Sculta: the line-up's reference (ADR-0026), the version the game draws. Ported onto the library
-# (sculta/lf_art.sculta) from the art head-to-head's Sculta rabbit (increment_6f64174993cf), same parts and colours.
+# The rabbit in Sculta, remade on the 5.6 models (increment_8d7bf2a35748, ADR-0045): a pale, round rabbit with warm
+# brown ears and back, in nine pieces that meet at joints, so the game moves its head, ears, legs and tail by themselves.
 #   pnpm art make rabbit sculta
-# Overlapping blobs are joined and voxel-remeshed into one soft shape per colour, then decimated to the facet size.
-# Facing +X, sitting on the ground, in modelling units about 0.8 long; the library fits it to 0.75 cells.
+# Facing +X, sitting up on its haunches, in modelling units about 0.8 long; the library fits it to 0.75 cells. make.py
+# makes the same parts at the same sizes. Each moving part (asset.json's "parts") is one named part of a few painted
+# shapes, and runs a little way into what it hangs on, so no gap opens as it turns.
 
-_body = blob(0.27, 0.21, 0.21, -0.06, 0, 0.20)
-_haunches = [blob(0.15, 0.09, 0.12, -0.13, 0.12, 0.13), blob(0.15, 0.09, 0.12, -0.13, -0.12, 0.13)]
-_head = blob(0.17, 0.16, 0.15, 0.19, 0, 0.38)
-_ear_l = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(-14, -18, 0) | move(0.12, 0.065, 0.60)
-_ear_r = blob(0.05, 0.035, 0.17, 0, 0, 0) | rot(14, -18, 0) | move(0.12, -0.065, 0.60)
+# The body: a high round rump in warm brown, and before it a pale chest and belly that the brown overlaps, so the line
+# between the two is one clean curve round its middle.
+rump = blob(0.212, 0.186, 0.190, -0.125, 0, 0.215) | remesh(voxel_size=0.018) | decimate(faces=206) | flat() | paint("fawn")
+chest = union([
+    blob(0.200, 0.152, 0.145, 0.020, 0, 0.175),
+    blob(0.110, 0.105, 0.110, 0.140, 0, 0.260)])
+  | remesh(voxel_size=0.018) | decimate(faces=156) | flat() | paint("cream")
 
-# The coat, the kit's soft dirt brown: body, haunches, head and ears as one soft shape.
-fur = union([_body, _head, _ear_l, _ear_r]) | add(_haunches)
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("ground-dirt")
+# The head: a round skull and soft cheeks, and a face of two lit eyes and a nose. Its joint is the neck.
+_eye = sphere(1, segs=8, rings=4) | scale(0.024, 0.019, 0.034)
+_shine = sphere(1, segs=5, rings=3) | scale(0.010, 0.009, 0.012)
+head = [
+    union([blob(0.150, 0.140, 0.134, 0.215, 0, 0.405), blob(0.082, 0.096, 0.068, 0.300, 0, 0.362)])
+      | remesh(voxel_size=0.016) | decimate(faces=184) | flat() | paint("cream"),
+    [_eye | move(0.294, 0.114, 0.424), _eye | move(0.294, -0.114, 0.424)] | flat() | paint("eye-dark"),
+    [_shine | move(0.303, 0.128, 0.437), _shine | move(0.303, -0.128, 0.437)] | flat() | paint("shine"),
+    blob(0.016, 0.023, 0.015, 0.377, 0, 0.380) | remesh(voxel_size=0.004) | decimate(faces=20) | flat() | paint("nose-pink")]
+  | move(0, 0, 0)
 
-# The pale underneath, the kit's sand, standing a little proud of the coat: belly, cheeks, feet and the tail.
-cream = union([
-    blob(0.17, 0.15, 0.14, 0.06, 0, 0.15),
-    blob(0.08, 0.07, 0.065, 0.27, 0.07, 0.34),
-    blob(0.08, 0.07, 0.065, 0.27, -0.07, 0.34),
-    blob(0.08, 0.045, 0.04, 0.16, 0.07, 0.04),
-    blob(0.08, 0.045, 0.04, 0.16, -0.07, 0.04),
-    blob(0.13, 0.055, 0.04, -0.06, 0.15, 0.04),
-    blob(0.13, 0.055, 0.04, -0.06, -0.15, 0.04),
-    blob(0.09, 0.09, 0.09, -0.34, 0, 0.24)])
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("ground-sand")
+# Two tall leaf-shaped ears, pink inside, each its own part: they lie back, droop and twitch one by one.
+def ear(side) = [
+    union([blob(0.034, 0.050, 0.110, 0, 0, 0.10), blob(0.028, 0.041, 0.095, 0, 0, 0.19)])
+      | remesh(voxel_size=0.012) | decimate(faces=64) | flat() | paint("fawn"),
+    blob(0.016, 0.031, 0.105, 0.025, 0, 0.145) | remesh(voxel_size=0.006) | decimate(faces=20) | flat() | paint("ear-pink")]
+  | rot(-13 * side, -14, 0) | move(0.170, 0.066 * side, 0.490)
+earl = ear(1)
+earr = ear(-1)
 
-# Details keep their own small face counts: the pink inside each ear, big dark eyes with a white shine, a pink nose.
-ears_inside = [blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(-14, -18, 0) | move(0.155, 0.065, 0.61),
-               blob(0.03, 0.012, 0.12, 0, 0, 0) | rot(14, -18, 0) | move(0.155, -0.065, 0.61)]
-  | decimate(faces=80) | flat() | paint("ear-pink")
+# The hind legs: a round brown haunch on a long pale foot. The front ones: short, with a small paw.
+def hind(side) = [
+    blob(0.125, 0.062, 0.115, -0.130, 0.138 * side, 0.130) | remesh(voxel_size=0.014) | decimate(faces=54) | flat() | paint("fawn"),
+    blob(0.120, 0.046, 0.036, -0.040, 0.146 * side, 0.036) | remesh(voxel_size=0.010) | decimate(faces=36) | flat() | paint("cream")]
+  | move(0, 0, 0)
+hindl = hind(1)
+hindr = hind(-1)
+def fore(side) = union([
+    blob(0.046, 0.042, 0.095, 0.155, 0.074 * side, 0.115),
+    blob(0.060, 0.043, 0.034, 0.180, 0.074 * side, 0.034)])
+  | remesh(voxel_size=0.014) | decimate(faces=58) | flat() | paint("cream")
+forel = fore(1)
+forer = fore(-1)
 
-eyes = [blob(0.022, 0.03, 0.036, 0.305, 0.085, 0.415), blob(0.022, 0.03, 0.036, 0.305, -0.085, 0.415)]
-  | decimate(faces=60) | flat() | paint("eye-dark")
-shines = [blob(0.008, 0.009, 0.009, 0.325, 0.088, 0.43), blob(0.008, 0.009, 0.009, 0.325, -0.088, 0.43)]
-  | decimate(faces=30) | flat() | paint("shine")
-nose = blob(0.02, 0.026, 0.018, 0.355, 0, 0.36) | decimate(faces=30) | flat() | paint("nose-pink")
+# The tail, a puff held up behind.
+tail = blob(0.082, 0.086, 0.086, -0.335, 0, 0.270) | remesh(voxel_size=0.012) | decimate(faces=64) | flat() | paint("cream")
 
-# The ears' tips sway a little (the coat above the head, and the pink inside with it); the body moves only by its
-# instance transform.
-#| sway fur,ears_inside z 0.52 0.78
+# The ears' tips give a little in the air.
+#| sway earl,earr z 0.62 0.86

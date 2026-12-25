@@ -31,8 +31,8 @@ function rabbit(): Asset {
 
 // The rabbit with one tool's GLB changed by change (which writes into the GLB's accessors), its record's hash kept
 // honest so only the change is under test.
-function changed(tool: Tool, change: (glb: ReturnType<typeof parseGlb>) => void): Asset {
-  const { record, glbs } = rabbit();
+function changed(tool: Tool, change: (glb: ReturnType<typeof parseGlb>) => void, from = rabbit()): Asset {
+  const { record, glbs } = from;
   const parsed = parseGlb(glbs[tool]!);
   change(parsed);
   const bytes = writeGlb(parsed.json, parsed.bin);
@@ -45,6 +45,19 @@ function withVersion(record: AssetRecord, tool: Tool, change: Partial<AssetRecor
 
 function positions(glb: ReturnType<typeof parseGlb>) {
   return accessor(glb, glb.json.meshes![0]!.primitives[0]!.attributes.POSITION!);
+}
+
+// Every mesh's own, the body's and its moving parts'.
+function every(glb: ReturnType<typeof parseGlb>, attribute: "POSITION" | "NORMAL") {
+  return glb.json.meshes!.flatMap((mesh) => mesh.primitives.map((primitive) => accessor(glb, primitive.attributes[attribute]!)));
+}
+
+// The rabbit with no face rounded in either tool's GLB, each corner facing one way: as a faceted asset's record has it.
+function faceted(): Asset {
+  const flat = TOOLS.reduce((asset, tool) => changed(tool, (glb) => {
+    for (const normal of every(glb, "NORMAL")) for (let i = 0; i < normal.raw.length; i += 1) normal.raw[i] = i % 3 === 1 ? 1 : 0;
+  }, asset), rabbit());
+  return { ...flat, record: { ...flat.record, surface: undefined } };
 }
 
 function problemsOf(asset: Asset, id = "rabbit"): string[] {
@@ -120,8 +133,7 @@ test("an asset over its category's triangle ceiling fails", () => {
 test("a floating asset fails", () => {
   for (const tool of TOOLS) failsWith(
     changed(tool, (glb) => {
-      const position = positions(glb);
-      for (let i = 0; i < position.count; i += 1) position.raw[i * 3 + 1] = position.raw[i * 3 + 1]! + 0.1;
+      for (const position of every(glb, "POSITION")) for (let i = 0; i < position.count; i += 1) position.raw[i * 3 + 1] = position.raw[i * 3 + 1]! + 0.1;
     }),
     "grounded",
     tool,
@@ -152,8 +164,7 @@ test("an animal facing the wrong way fails", () => {
 test("an asset the wrong size in cells fails", () => {
   for (const tool of TOOLS) failsWith(
     changed(tool, (glb) => {
-      const position = positions(glb);
-      for (let i = 0; i < position.raw.length; i += 1) position.raw[i] = position.raw[i]! * 1.3;
+      for (const position of every(glb, "POSITION")) for (let i = 0; i < position.raw.length; i += 1) position.raw[i] = position.raw[i]! * 1.3;
     }),
     "size",
     tool,
@@ -394,7 +405,7 @@ test("a joint names a part's mesh, sits by that part in both versions, and may h
 });
 
 test("an asset's light is the game's banded toon or the scenery's smooth light, nothing else", () => {
-  const { record, glbs } = rabbit();
+  const { record, glbs } = faceted();
   for (const light of [undefined, "toon", "smooth"] as const) {
     assert.deepEqual(checkAsset({ id: "rabbit", record: { ...record, light }, glbs }, factory), [], `light ${light}`);
   }
@@ -402,7 +413,7 @@ test("an asset's light is the game's banded toon or the scenery's smooth light, 
   assert.ok(problems.some((problem) => problem.startsWith("record:") && problem.includes("glossy")), problems.join("\n"));
 });
 
-// The rabbit with every corner's normal turned a little its own way in one tool's GLB: rounded faces.
+// The faceted rabbit with every corner's normal turned a little its own way in one tool's GLB: rounded faces.
 function rounded(tool: Tool): Asset {
   return changed(tool, (glb) => {
     const normal = accessor(glb, glb.json.meshes![0]!.primitives[0]!.attributes.NORMAL!);
@@ -411,7 +422,7 @@ function rounded(tool: Tool): Asset {
       const length = Math.hypot(...n);
       for (let c = 0; c < 3; c += 1) normal.raw[i * 3 + c] = n[c]! / length;
     }
-  });
+  }, faceted());
 }
 
 test("an asset's faces are flat unless its surface is smooth, and then they are rounded, in both tools' versions", () => {
@@ -425,7 +436,7 @@ test("an asset's faces are flat unless its surface is smooth, and then they are 
 });
 
 test("a surface is faceted or smooth, and a smooth one takes the scenery's soft light, never the hard bands", () => {
-  const { record, glbs } = rabbit();
+  const { record, glbs } = faceted();
   assert.deepEqual(problemsOf({ record: { ...record, surface: "faceted" }, glbs }), []);
   failsWith({ record: { ...record, surface: "furry" as AssetRecord["surface"] }, glbs }, "record");
   failsWith({ record: { ...record, surface: "smooth", light: "toon" }, glbs }, "record");
