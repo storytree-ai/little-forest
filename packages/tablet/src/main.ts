@@ -34,6 +34,7 @@ import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
+import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
 import { guardPage } from "./toddler-page.ts";
 
@@ -74,7 +75,10 @@ const stage = buildMeadowStage(pictures);
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
 const half = meadow.size / 2;
 const ground = (x: number, y: number): number => meadow.heightAt(x, y);
-const kinds = await gameArtKinds();
+// ?crowd&joints=8 gives the crowd's rabbits that many moving parts, each posed every frame, to measure what they cost.
+const joints = readJoints(query);
+const jointed = joints > 0 ? jointedCrowd(await gameArtKinds(), joints) : undefined;
+const kinds = jointed?.kinds ?? (await gameArtKinds());
 const ramp = stage.ramp;
 // What she plants, a flower, a shrub or a sapling at random, drawn from the art factory's assets as it grows.
 const plants = buildMeadowPlants(meadow, kinds, ramp);
@@ -370,6 +374,7 @@ function draw(alpha = 1): void {
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : 1, now);
   hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear(), meadow.burrows);
+  jointed?.pose(now);
   kinds.tick(now);
   const time = litAt ?? meadow.time;
   const looking = { x: follow.x - half, z: follow.y - half };

@@ -16,6 +16,40 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## A jointed crowd: eight parts to a rabbit (2026-12-25, the same box, loaded by other work)
+
+Measured for increment_f282414f54b8 (ADR-0045 D1). `--joints N` (`?crowd&joints=N`) shares each rabbit's own triangles out
+among its body and N moving parts, and turns every part of every rabbit about its joint each frame, so it costs what a
+jointed rabbit of that size would. `node packages/tablet/perf.ts out --counts 50:300,100:600 --throttle 4 --joints 8`:
+
+| 4x, eight parts, load average 21 falling to 10 | fps | frame p95 ms | work mean / p95 ms |
+|---|---|---|---|
+| 50:300, standing | 59.0 | 16.8 | 10.9 / 20.3 |
+| 100:600, standing | 58.2 | 16.8 | 11.8 / 21.3 |
+| 50:300, walking in the sun | 56.6 | 16.8 | 11.8 / 23.1 |
+| 50:300, walking in the rain | 58.3 | 16.8 | 11.1 / 21.0 |
+
+What each part adds, at 100:600 (50 rabbits) and 4x, standing: short runs of 3.5 s each, taken in the order 0, 8, 16, 32, 32,
+16, 8, 0 so the box's load falls on all alike, the whole round twice. Each cell gives a round's two runs.
+
+| parts a rabbit | round 1: work mean ms | round 1: p95 ms | round 2: work mean ms | round 2: p95 ms |
+|---|---|---|---|---|
+| none | 12.2, 10.1 | 33.3, 16.8 | 14.0, 14.1 | 33.4, 33.4 |
+| 8 | 12.9, 10.3 | 16.7, 16.7 | 18.7, 23.3 | 33.4, 50.1 |
+| 16 | 16.8, 15.6 | 33.4, 33.3 | 21.8, 20.2 | 50.0, 50.0 |
+| 32 | 23.8, 22.8 | 49.9, 50.0 | 27.1, 22.6 | 50.1, 50.0 |
+
+- **A rabbit can afford eight moving parts**: a head, two ears, four legs and a tail. That held the budget in the harness's
+  own run above; in the busier second round one of its two runs missed it.
+- Sixteen is on the line in the quieter round and over it in the busier, and leaves nothing for the other creatures' parts.
+  Thirty-two missed every time.
+- A part adds about 0.35 ms of work a frame at 4x. Each is one more instanced mesh to draw, and one more in the shadows, for
+  the well rabbits and again for the hungry ones; the posing itself goes up with the number of rabbits too.
+- Bees, butterflies and those still to come draw on the same budget: measure again as each gains its parts.
+
+At 100:600 the harness's last check, that the picture shows every rabbit, fails with or without joints: 600 flowers hide
+some of them. It passes at 50:300, the count it is made for.
+
 ## With rabbits home by night (2026-12-25, the same box, loaded by other work)
 
 Measured for increment_05849d2561ec (ADR-0044 D1), one run each, this branch then main, at 4x with 50:300. What is new is

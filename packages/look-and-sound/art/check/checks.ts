@@ -42,6 +42,9 @@ export interface AssetRecord {
    * in the body's frame (fitted, grounded and centred with its state, never on its own), so the game can move it by
    * transform. A state is held together with its parts: one ceiling, one size, one ground. */
   parts?: string[];
+  /** Where a moving part turns, by its mesh's name ("default-head"): a point in cells in the finished body's frame, and
+   * the part it hangs on if not the body (ears on a head). One joint serves both tools' versions. */
+  joints?: Record<string, { at: number[]; on?: string }>;
   /** The light the game draws it in: the game's banded toon ramp (the default), or the smooth Lambert light the ground
    * and the flattened kit pieces take. Either way its sway is kept. */
   light?: Light;
@@ -104,6 +107,9 @@ export function triangleCounts(glb: Uint8Array): Record<string, number> {
   return Object.fromEntries(stateMeshes(parseGlb(glb)).map((state) => [state.name, trianglesOf(state)]));
 }
 
+/** How far outside its part's box a joint may be, as a share of the asset's size. */
+const JOINT_REACH = 0.1;
+
 const AXIS: Record<Along, number> = { length: 0, height: 1, width: 2 };
 
 /** Every check over an asset's record and each tool's GLB (glbs by tool; a missing one is a problem). */
@@ -128,6 +134,7 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
       else if (record.states?.some((state) => record.states.includes(partMesh(state, part)))) problem("record", `part "${part}" makes a mesh name that is also a state`);
     }
   }
+  if (record.joints !== undefined) problems.push(...checkJoints(record).map((message) => `record: ${id}: ${message}`));
   if (record.faces !== undefined) {
     if (typeof record.faces !== "object" || record.faces === null || Array.isArray(record.faces)) problem("record", "faces is not a way to face for each flat state");
     else for (const [state, way] of Object.entries(record.faces)) {
@@ -154,6 +161,33 @@ export function checkAsset(asset: { id: string; record: AssetRecord; glbs: Parti
   if (problems.length > 0) return problems;
 
   for (const tool of TOOLS) problems.push(...checkVersion(`${id} (${tool})`, record, record.versions[tool], glbs[tool], factory));
+  return problems;
+}
+
+function checkJoints(record: AssetRecord): string[] {
+  const { joints } = record;
+  if (typeof joints !== "object" || joints === null || Array.isArray(joints)) return ["joints is not a joint for each part's mesh"];
+  const problems: string[] = [];
+  for (const [name, joint] of Object.entries(joints)) {
+    const state = record.states?.find((state) => record.parts?.some((part) => name === partMesh(state, part)));
+    if (state === undefined) {
+      problems.push(`joints names "${name}", which is no part's mesh ("<state>-<part>")`);
+      continue;
+    }
+    if (!Array.isArray(joint?.at) || joint.at.length !== 3 || !joint.at.every(Number.isFinite)) problems.push(`joint "${name}" is not at three numbers, in cells`);
+    // What it hangs on, link by link, ends at the body.
+    const passed = new Set([name]);
+    for (let on = joint?.on; on !== undefined; on = joints[partMesh(state, on)]?.on) {
+      const mesh = partMesh(state, on);
+      if (!record.parts!.includes(on)) problems.push(`joint "${name}" hangs on "${on}", which is not one of its parts`);
+      else if (passed.has(mesh)) problems.push(`joint "${name}" hangs on "${on}", and so comes round to itself`);
+      else {
+        passed.add(mesh);
+        continue;
+      }
+      break;
+    }
+  }
   return problems;
 }
 
@@ -192,6 +226,19 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
   if (strays.length > 0) problem("states", `the GLB's meshes [${strays.join(", ")}] are neither states nor named parts of one (asset.json's parts: [${parts.join(", ")}])`);
   for (const part of parts) {
     if (!record.states.some((state) => names.includes(partMesh(state, part)))) problem("states", `part "${part}" is in no state's meshes ("<state>-${part}")`);
+  }
+  // A joint sits in its part or just by it, so a part never swings about a point far off.
+  for (const [name, { at, on }] of Object.entries(record.joints ?? {})) {
+    const mesh = meshes.find((mesh) => mesh.name === name);
+    const state = record.states.find((state) => parts.some((part) => name === partMesh(state, part)))!;
+    if (mesh === undefined) problem("joints", `the GLB has no mesh ${name} for its joint`);
+    else {
+      const { min, max } = bounds(mesh);
+      const by = record.size.cells * JOINT_REACH;
+      const said = (corner: number[]) => corner.map((value) => value.toFixed(3)).join(", ");
+      if (at.some((value, c) => value < min[c]! - by || value > max[c]! + by)) problem("joints", `the joint of ${name} is at (${said(at)}), away from the part, which fills (${said(min)}) to (${said(max)})`);
+    }
+    if (on !== undefined && !names.includes(partMesh(state, on))) problem("joints", `${name} hangs on ${partMesh(state, on)}, which the GLB has not got`);
   }
   if ((gltf.images?.length ?? 0) + (gltf.textures?.length ?? 0) + (gltf.samplers?.length ?? 0) > 0) problem("textures", "it carries textures or images; colour comes from the corners only");
   const primitives = (gltf.meshes ?? []).flatMap((mesh) => mesh.primitives);
