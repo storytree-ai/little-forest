@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, MeshToonMaterial, ShaderLib } from "three";
+import { BoxGeometry, Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, MeshToonMaterial, Quaternion, ShaderLib, Vector3 } from "three";
 
-import { acceptedSources, loadArtKinds, type ArtRecord } from "./art-kinds.ts";
+import { acceptedSources, loadArtKinds, posePart, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 const folder = new URL("../art/assets/rabbit/", import.meta.url);
@@ -116,4 +116,86 @@ test("an asset whose asset.json names the smooth light is drawn in the scenery's
   assert.ok(kinds.draw("rabbit", "hungry", 4, placeholder, ramp()).material instanceof MeshLambertMaterial, "a state the asset lacks still takes its kind's light");
   const bee = kinds.draw("bee", "default", 4, placeholder, ramp());
   assert.ok(bee.material instanceof MeshToonMaterial, "a kind with no asset keeps the toon light");
+});
+
+// Her character's asset has many parts, so it stands in here for a jointed creature: a head on the body, and hair on the head.
+const NECK = new Vector3(0, 0.5, 0);
+const TIE = new Vector3(0, 0.62, -0.08);
+async function jointedPair(): Promise<{ pair: InstancedMesh; part: (name: string) => InstancedMesh; stand: (instance: number) => Matrix4; matrix: (name: string, instance: number) => Matrix4 }> {
+  const folder = new URL("../art/assets/forest-spirit/", import.meta.url);
+  const spirit = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+  const bytes = readFileSync(fileURLToPath(new URL(spirit.versions[spirit.drawn].glb.file, folder)));
+  const joints = { "stand-head": { at: NECK.toArray() }, "stand-hairl": { at: TIE.toArray(), on: "head" } };
+  const kinds = await loadArtKinds([{ record: { ...spirit, joints }, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
+  const pair = kinds.draw("spirit", "stand", 2, placeholder, ramp());
+  const part = (name: string) => pair.userData.parts[name] as InstancedMesh;
+  // Each somewhere of its own, turned and sized as the game does; f32, as an instance's matrix is kept.
+  const stand = (instance: number) => {
+    pair.setMatrixAt(instance, new Matrix4().compose(new Vector3(3 * instance + 1, 0.2, -2), new Quaternion().setFromEuler(new Euler(0, 0.7 + instance, 0.2)), new Vector3().setScalar(0.5 + instance)));
+    return at(pair, instance);
+  };
+  return { pair, part, stand, matrix: (name, instance) => at(part(name), instance) };
+}
+const at = (mesh: InstancedMesh, instance: number): Matrix4 => {
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(instance, matrix);
+  return matrix;
+};
+const near = (a: Vector3, b: Vector3): boolean => a.distanceTo(b) < 1e-5;
+const nod = new Quaternion().setFromEuler(new Euler(0, 0, -0.6));
+const look = new Quaternion().setFromEuler(new Euler(0, 0.9, 0));
+
+test("two creatures of one kind hold different poses, each part turning about its joint, which stays put", async () => {
+  const { pair, part, stand, matrix } = await jointedPair();
+  const bodies = [stand(0), stand(1)];
+  posePart(pair, "head", 0, nod);
+  posePart(pair, "head", 1, look);
+  const brow = new Vector3(0.1, 0.65, 0.05);
+  for (const [instance, turn] of [nod, look].entries()) {
+    const [body, head] = [bodies[instance]!, matrix("head", instance)];
+    assert.ok(near(NECK.clone().applyMatrix4(head), NECK.clone().applyMatrix4(body)), "the joint stays where the body has it");
+    const turned = brow.clone().sub(NECK).applyQuaternion(turn).add(NECK).applyMatrix4(body);
+    assert.ok(near(brow.clone().applyMatrix4(head), turned), `creature ${instance}'s head has its own turn`);
+    assert.ok(!near(turned, brow.clone().applyMatrix4(body)), "and has moved");
+    assert.ok(at(pair, instance).equals(body), "the body has not");
+  }
+  assert.ok(part("head") instanceof InstancedMesh && part("head").count === 2, "one instanced mesh for both heads");
+});
+
+test("a part left alone follows its body: one never posed, one creature's among posed ones, and one posed a frame ago", async () => {
+  const { pair, part, stand, matrix } = await jointedPair();
+  const bodies = [stand(0), stand(1)];
+  posePart(pair, "head", 0, nod);
+  assert.equal(part("skirt").instanceMatrix, pair.instanceMatrix, "a part nobody poses draws from the body's own instances");
+  assert.ok(matrix("head", 1).equals(bodies[1]!), "the other creature's head rides on its body");
+
+  // The next frame another creature may have this place among the instances: no old pose is left on it.
+  const uploaded = part("head").instanceMatrix.version;
+  const moved = new Matrix4().makeTranslation(9, 0, 9);
+  pair.setMatrixAt(0, moved);
+  assert.ok(matrix("head", 0).equals(moved), "placed again, its head is back on its body");
+  assert.ok(part("head").instanceMatrix.version > uploaded, "and the drawing is told");
+});
+
+test("a part on another part goes with it, posed or not, and still turns about its own joint", async () => {
+  const { pair, stand, matrix } = await jointedPair();
+  const body = stand(0);
+  stand(1);
+  posePart(pair, "head", 0, nod);
+  const head = matrix("head", 0);
+  assert.ok(matrix("hairl", 0).equals(head), "hair nobody poses goes with the head");
+  posePart(pair, "hairl", 0, look);
+  assert.ok(near(TIE.clone().applyMatrix4(matrix("hairl", 0)), TIE.clone().applyMatrix4(head)), "its tie stays on the nodding head");
+  assert.ok(!matrix("hairl", 0).equals(head), "and the hair swings from it");
+  posePart(pair, "head", 0, look);
+  assert.ok(matrix("hairl", 0).equals(matrix("head", 0)), "the head posed again takes the hair with it");
+  stand(0);
+  assert.ok(matrix("hairl", 0).equals(body), "placed again, all of it is back on the body");
+});
+
+test("posing a part a kind has not got does nothing, so a placeholder can be posed as its asset will be", async () => {
+  const kinds = await loadArtKinds([]);
+  const herd = kinds.draw("rabbit", "default", 2, placeholder, ramp());
+  posePart(herd, "head", 0, nod);
+  assert.deepEqual(herd.userData.parts, {});
 });

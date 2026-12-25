@@ -59,6 +59,17 @@ outside tool, nothing of it ships) and headless Chrome.
      own mesh, `<state>-<part>` (`default-wings`), where it sits on the body: fitted, grounded and centred together
      with its state, never on its own. The checks hold a state with its parts (one ceiling, one size, one ground) and
      fail a mesh that is neither. The bee (`assets/bee/`) is the worked example.
+   - **Joints.** A part the game turns one creature at a time (a head, an ear, a leg, a wing) names the point it turns
+     about in `asset.json`, by its mesh's name, so each state has its own:
+     `"joints": {"default-head": {"at": [0.12, 0.3, 0]}, "default-ears": {"at": [0.14, 0.42, 0], "on": "head"}}`.
+     `at` is in cells on the **finished** model, as its GLB holds it: +X its front, y up from the ground, the origin
+     under its middle. `on` names the part it hangs on, so ears go with the head; without it, the part hangs on the body.
+     One joint serves both tools' versions. The checks fail a joint away from its part, and say where the part is, so
+     guess first and read its box there. A part that turns alone is a part alone: `earl` and `earr`, not `ears`, if each
+     ear moves by itself. Run each part a little way into what it hangs on, so no gap opens as it turns.
+   - **How many parts.** Each part is one more thing to draw, and one more in the shadows, for every state in use,
+     however many creatures there are. Keep an animal to the count `docs/perf/README.md` gives a rabbit
+     ("A jointed crowd"); join what never moves by itself.
 4. **In both**: colours by palette name only, sizes from the style sheet's table only. Write
    `assets/<id>/asset.json` like the rabbit's (`id`, `kind`, `category`, `states`, `size`, `surface`, `light`, `drawn`,
    `versions`, `licence`, `maker` naming your increment, `status`), then `pnpm art make <id>`, which makes both versions,
@@ -114,4 +125,8 @@ kit file is tracked or staged.
 with an accepted asset is drawn from its `drawn` version's GLB, one InstancedMesh per kind and state, in the game's
 toon material (or the scenery's smooth Lambert light, if its `asset.json` names `"light": "smooth"`); a kind without one keeps its code-drawn placeholder. You never edit the game to land an asset. Each
 moving part is drawn as its own InstancedMesh riding on its body's (`userData.parts.<part>`), taking the body's
-instances, so it goes wherever the body goes; how it moves on its own is the game's.
+instances, so it goes wherever the body goes. The game turns one creature's part with
+`posePart(body, "<part>", instance, turn)`, about its joint and from rest, each frame after it sets that instance's
+matrix on the body, and from the body outward (the head, then the ears on it). A part it does not pose rides on what it
+hangs on. A mesh the game makes from the body's `geometry` alone (as `src/rabbits.ts` does for a hungry rabbit and one
+going into its burrow) has none of its parts, so an asset that gains parts must give them to those too.
