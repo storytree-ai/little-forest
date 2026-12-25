@@ -73,7 +73,7 @@ const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
 const screen = (x: number, y: number, lift = 0): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, meadow.heightAt(x, y) + lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const box = (x: number, y: number, width: number, height: number, lift = 0) => {
@@ -138,7 +138,11 @@ check((await game<number>("g.meadow.greened")) === 0, `the spirit dances its gre
 await page.screenshot({ path: path.join(out, "planting-2-dancing.png") });
 await page.screenshot({ path: path.join(out, "planting-2-dancing-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
 await game("g.freeze(false)");
-await page.waitForFunction(() => (window as unknown as { littleForest: Game }).littleForest.meadow.greened === 1, null, { timeout: 5000 });
+// The ground greens as she dances (ADR-0040 D2): waited for till her dance is over too.
+await page.waitForFunction(() => {
+  const { meadow, spirit } = (window as unknown as { littleForest: Game }).littleForest;
+  return meadow.greened === 1 && spirit.dancing < 0;
+}, null, { timeout: 5000 });
 check((await game<number>("g.spirit.dancing")) === -1 && (await game<number>("g.meadow.flowerCount")) === 0, "the gesture over, the ground is greened, and nothing is planted");
 await page.waitForTimeout(300);
 await page.screenshot({ path: path.join(out, "planting-3-sprout.png") });

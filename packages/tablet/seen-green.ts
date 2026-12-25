@@ -22,7 +22,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
+import { createMeadow, DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 
@@ -58,8 +58,11 @@ const check = (ok: boolean, said: string) => {
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
-const screen = (x: number, y: number): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, 0, y - MEADOW_SIZE / 2).project(stage.camera);
+// The same land, here: things stand on it as it rises and falls, so each is looked for at its height there; where the
+// check has dug, the height is the game's own.
+const land = createMeadow({ seed: SEED });
+const screen = (x: number, y: number, height = land.heightAt(x, y)): Point => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, height, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const tray = createTray().layout(WIDTH, HEIGHT);
@@ -88,6 +91,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   await page.waitForTimeout(800);
   const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
   const tap = (at: Point) => press(page, touch, at);
+  const onLand = async (x: number, y: number): Promise<Point> => screen(x, y, await game<number>(`g.meadow.heightAt(${x}, ${y})`));
   const settled = async () => {
     await page.waitForFunction(() => {
       const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
@@ -131,7 +135,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const [px, py] = hole;
   const around = steps.filter(([dx, dy]) => open(px + dx!, py + dy!)).slice(0, 3);
   check(await game<boolean>(`g.meadow.lower(${px}, ${py}) && g.meadow.lower(${px}, ${py})`), `a hollow in the dirt${name}`);
-  await tap(screen(px, py));
+  await tap(await onLand(px, py));
   await page.waitForTimeout(300);
   await settled();
   await tap(middleOf("weather"));
@@ -147,7 +151,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const plantsBefore = await game<number>("g.meadow.flowerCount");
   const taps = around.map(([dx, dy]) => [px + dx!, py + dy!] as const);
   for (const [x, y] of taps) {
-    await tap(screen(x, y));
+    await tap(await onLand(x, y));
     await page.waitForTimeout(400);
     if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.dancing >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her greening dance${name}`);
     await settled();
@@ -182,7 +186,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
     const at = await game<Point[]>(`Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${kind}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k] }))`);
     const seen = at.find(({ x, y }) => inSight(x, y));
     if (seen === undefined) continue;
-    const middle = screen(seen.x, seen.y);
+    const middle = await onLand(seen.x, seen.y);
     const clip = { x: Math.round(Math.min(WIDTH - 320, Math.max(0, middle.x - 160))), y: Math.round(Math.min(HEIGHT - 240, Math.max(0, middle.y - 150))), width: 320, height: 240 };
     await page.screenshot({ path: path.join(out, `green-4-${what}-close${name}.png`), clip });
   }
@@ -203,7 +207,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check(byHer.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers opened by themselves by her green (${byHer.length} within 7 cells of the hole), none of them planted${name}`);
   const shown = byHer.find(({ x, y }) => inSight(x, y));
   if (shown !== undefined) {
-    const middle = screen(shown.x, shown.y);
+    const middle = await onLand(shown.x, shown.y);
     const clip = { x: Math.round(Math.min(WIDTH - 320, Math.max(0, middle.x - 160))), y: Math.round(Math.min(HEIGHT - 240, Math.max(0, middle.y - 150))), width: 320, height: 240 };
     await page.screenshot({ path: path.join(out, `green-6-flowers-close${name}.png`), clip });
   }

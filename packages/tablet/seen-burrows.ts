@@ -45,8 +45,8 @@ const report = (ok: boolean, said: string) => {
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
-const screen = (x: number, y: number, lift = 0) => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+const screen = (x: number, y: number, height: number) => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, height, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const { min, max } = glade(MEADOW_SIZE);
@@ -71,7 +71,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
       const even = g.meadow.room(middle - 2, middle + 1, radius);
       g.meadow.dig(even.x, even.y);
       g.advance(1);
-      return { chosen, hillTop: g.meadow.heightAt(hill.x, hill.y), chosenHeight: g.meadow.heightAt(chosen.x, chosen.y), middleHeight: g.meadow.heightAt(middle, middle), burrows: g.meadow.burrows.length };
+      return { chosen, closeHeight: g.meadow.heightAt(hill.x - 1, hill.y + 0.5), chosenHeight: g.meadow.heightAt(chosen.x, chosen.y), middleHeight: g.meadow.heightAt(middle, middle), burrows: g.meadow.burrows.length };
     },
     [hill, middle, BURROW_RADIUS] as const,
   );
@@ -80,7 +80,7 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   report(seen.chosenHeight > seen.middleHeight + 0.5, `high above the glade's middle (${seen.chosenHeight.toFixed(2)} over ${seen.middleHeight.toFixed(2)})${name}`);
   report(seen.burrows === 3, `three burrows dug${name}`);
   await page.screenshot({ path: path.join(out, `burrows${name}.png`) });
-  const at = screen(hill.x - 1, hill.y + 0.5);
+  const at = screen(hill.x - 1, hill.y + 0.5, seen.closeHeight);
   await page.screenshot({ path: path.join(out, `burrows-close${name}.png`), clip: { x: at.x - 240, y: at.y - 150, width: 480, height: 300 } });
   await page.close();
 }
@@ -118,7 +118,7 @@ for (const fresh of [7, 8]) {
     report(seen.below >= 0.85, `${said} stands above ${(seen.below * 100).toFixed(0)}% of the glade`);
     report(seen.slope >= 0.15, `${said} is dug into the rise's slope (${seen.slope.toFixed(2)} a cell)`);
     await page.screenshot({ path: path.join(out, `fresh-${fresh}${name}.png`) });
-    const at = screen(seen.chosen.x, seen.chosen.y);
+    const at = screen(seen.chosen.x, seen.chosen.y, seen.h);
     await page.screenshot({ path: path.join(out, `fresh-${fresh}-close${name}.png`), clip: { x: at.x - 240, y: at.y - 150, width: 480, height: 300 } });
     await page.close();
   }

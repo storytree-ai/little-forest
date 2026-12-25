@@ -30,6 +30,8 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 import { FLOODED } from "@little-forest/meadow/water";
 
+import { pixelsOf } from "./pixels.ts";
+
 const WIDTH = 1280;
 const HEIGHT = 800;
 const SEED = 7;
@@ -72,8 +74,9 @@ const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
 const land = createMeadow({ seed: SEED });
-const screen = (x: number, y: number): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y), y - MEADOW_SIZE / 2).project(stage.camera);
+// At the height the land opens with, or at the height given, where the check has dug or raised it.
+const screen = (x: number, y: number, height = land.heightAt(x, y)): Point => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, height, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const buttons = createTray().layout(WIDTH, HEIGHT);
@@ -114,20 +117,15 @@ async function session(profile: Profile): Promise<void> {
   };
   const game = <T>(body: string, a: unknown = null): Promise<T> =>
     page.evaluate(([text, arg]) => new Function("g", "a", text)((window as unknown as { littleForest: unknown }).littleForest, arg), [body, a] as const) as Promise<T>;
+  const onLand = async (p: Point): Promise<Point> => screen(p.x, p.y, await game<number>("return g.meadow.heightAt(a.x, a.y)", { x: p.x, y: p.y }));
   // Shoots the game as she sees it (or a clip of it, in CSS pixels), and returns its pixels for their colours to be read.
-  const shot = async (name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<{ data: number[]; width: number }> => {
+  const shot = async (name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<{ data: Buffer; width: number }> => {
     const png = await page.screenshot(clip === undefined ? {} : { clip });
     writeFileSync(path.join(out, `${profile.name}-land-${name}.png`), png);
-    return page.evaluate(async (data) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(bitmap, 0, 0);
-      return { data: Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data), width: bitmap.width };
-    }, png.toString("base64"));
+    return { data: await pixelsOf(page, png), width: Math.round((clip?.width ?? WIDTH) * profile.scale) };
   };
   // Blue's share of the pixels' colour in a disc of the screen, in CSS pixels.
-  const blue = (pixels: { data: number[]; width: number }, at: Point, radius: number): number => {
+  const blue = (pixels: { data: Buffer; width: number }, at: Point, radius: number): number => {
     const s = profile.scale;
     let [sum, n] = [0, 0];
     for (let y = Math.round((at.y - radius) * s); y <= (at.y + radius) * s; y += 1) {
@@ -178,7 +176,7 @@ async function session(profile: Profile): Promise<void> {
   check(round.every((h) => h > floor! + 0.3), `the ground round it stands above its floor (${round.map((h) => (h - floor!).toFixed(2)).join(", ")})`);
   check(round.every((h, k) => h < edgeBefore[k]! - 0.1), `and is lower too, two cells out, with no rim (${round.map((h, k) => (edgeBefore[k]! - h).toFixed(2)).join(", ")} down)`);
   check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 0, "and it is dry");
-  await shot("02-hole", clipAt(screen(hole.x, hole.y)));
+  await shot("02-hole", clipAt(await onLand(hole)));
 
   // 3. Raised three times further off: a round hill.
   const [topBefore] = await heights([cellOf(hill)]);
@@ -187,11 +185,11 @@ async function session(profile: Profile): Promise<void> {
   const [top, ...foot] = await heights([cellOf(hill), ...ring(hill, 3)]);
   check(top! > topBefore! + 0.4, `the hill's top is up ${(top! - topBefore!).toFixed(2)} cells`);
   check(foot.every((h) => h < top! - 0.3), "and the land falls away all round it");
-  await shot("03-hill", clipAt(screen(hill.x, hill.y)));
+  await shot("03-hill", clipAt(await onLand(hill)));
   await shot("04-hollow-and-hill");
 
   // She walks to the hollow.
-  await tap(screen(hole.x, hole.y), 800);
+  await tap(await onLand(hole), 800);
 
   // 4. A minute and a half of rain, over the whole map, till she switches it back to sun: it runs downhill into the hole and
   // the low ground, and pools.
@@ -218,7 +216,7 @@ async function session(profile: Profile): Promise<void> {
   check((await game<number>("return g.meadow.open[a]", cellOf(hole))) === 1, "after a minute and a half of rain the hole holds water");
   const pooled = await pools();
   check(pooled.cells > 0 && pooled.low >= LOW_SHARE * pooled.cells, `and the rain pooled in the low ground (${pooled.low} of ${pooled.cells} cells in the land's lower half)`);
-  const holeAt = screen(hole.x, hole.y);
+  const holeAt = await onLand(hole);
   const rained = await shot("05-rained");
   check(blue(rained, holeAt, 5) > blue(fresh, holeAt, 5) + 0.04, `the filled hole shows blue (${blue(fresh, holeAt, 5).toFixed(3)} → ${blue(rained, holeAt, 5).toFixed(3)} blue's share)`);
   await shot("05-rained-hole", clipAt(holeAt));

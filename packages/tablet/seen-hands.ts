@@ -23,6 +23,8 @@ import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
+import { pixelsOf } from "./pixels.ts";
+
 const WIDTH = 1280;
 const HEIGHT = 800;
 const out = process.argv[2] ?? ".";
@@ -118,15 +120,7 @@ await page.waitForTimeout(500);
 const after = await page.screenshot();
 const state = await read();
 
-const decode = (png: Buffer) =>
-  page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(bitmap, 0, 0);
-    return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
-  }, png.toString("base64"));
-const [was, now] = [await decode(before), await decode(after)];
+const [was, now] = [await pixelsOf(page, before), await pixelsOf(page, after)];
 await browser.close();
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
@@ -137,10 +131,12 @@ writeFileSync(path.join(out, "hands-after.png"), after);
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
-const aim = createAim(stage.camera, createMeadow({ seed: 7 }));
+const land = createMeadow({ seed: 7 });
+const aim = createAim(stage.camera, land);
 const ground = (p: Point) => aim(p.x, p.y, WIDTH, HEIGHT)!;
+// A point is looked for (its lift over the ground) at the land's height there, for the land rises and falls.
 const screen = (x: number, y: number, lift = 0): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y) + lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 // How many pixels changed between the two pictures, and how many are the spirit's violet, in a box around a point.

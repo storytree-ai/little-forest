@@ -33,7 +33,7 @@ import { forestMood } from "@little-forest/look-and-sound/forest-mood";
 import { buildMeadowStage, CELLS_ACROSS } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { pixelsOf } from "./pixels.ts";
 
@@ -152,7 +152,8 @@ const screen = (x: number, lift: number, y: number): Point => {
   const p = new Vector3(x - half, lift, y - half).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
-const crownAt = screen(EMBLEM_AT.x, CROWN_HEIGHT, EMBLEM_AT.y);
+// The tree stands on the land, at its height there.
+const crownAt = screen(EMBLEM_AT.x, createMeadow({ seed: 7 }).heightAt(EMBLEM_AT.x, EMBLEM_AT.y) + CROWN_HEIGHT, EMBLEM_AT.y);
 const pxPerCell = WIDTH / CELLS_ACROSS;
 
 // What the tree shows in a picture: the pixels that differ with it hidden, near its crown, and how many are green and

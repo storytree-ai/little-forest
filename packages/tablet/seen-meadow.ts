@@ -18,6 +18,7 @@ import { buildMeadowStage, greening } from "@little-forest/look-and-sound/meadow
 import { createMeadow, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
 import { GREENING_TOLERANCE, groundAgainstGrass } from "./ground-seen.ts";
+import { pixelsOf } from "./pixels.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -57,16 +58,7 @@ const paintAll = async (biomass?: number): Promise<Buffer> => {
 const [lush, bare] = [await paintAll(1), await paintAll(GRASS_FLOOR)];
 await paintAll();
 
-// Every pixel of a screenshot, decoded by the browser.
-const decode = (png: Buffer): Promise<number[]> =>
-  page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(bitmap, 0, 0);
-    return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
-  }, png.toString("base64"));
-const shots = { seen: await decode(ground), lush: await decode(lush), bare: await decode(bare) };
+const shots = { seen: await pixelsOf(page, ground), lush: await pixelsOf(page, lush), bare: await pixelsOf(page, bare) };
 await browser.close();
 server.httpServer.close();
 rmSync(dist, { recursive: true, force: true });
@@ -79,10 +71,11 @@ stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
 
 // Ground browned to dirt (ADR-0032) is not grass: only the cells of green ground are checked.
-const seen = groundAgainstGrass(shots, WIDTH, HEIGHT, stage.camera, meadow.grass, (cell) => meadow.ground[cell]! < 0.98);
+const seen = groundAgainstGrass(shots, WIDTH, HEIGHT, stage.camera, meadow, (cell) => meadow.ground[cell]! < 0.98);
 console.log(
   `seed ${SEED}, ${TICKS} ticks: ${seen.checked} on-screen cells checked, ${seen.within} (${((100 * seen.within) / seen.checked).toFixed(1)}%) as green as their grass within ${GREENING_TOLERANCE}, the furthest ${seen.worst.toFixed(3)} off`,
 );
 const levels = new Set(Array.from(meadow.grass, (grass) => Math.round(greening(grass) * 10)));
 console.log(`the meadow's grass spans ${levels.size} tenths of its greening`);
-if (seen.checked < 100 || levels.size < 4 || seen.within / seen.checked < 0.98) process.exit(1);
+// The forest opens mostly dirt (ADR-0038), its green a patch of some thirty cells round where she starts.
+if (seen.checked < 25 || levels.size < 4 || seen.within / seen.checked < 0.98) process.exit(1);

@@ -21,7 +21,9 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { pixelsOf } from "./pixels.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -48,8 +50,10 @@ type Point = { x: number; y: number };
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
+// The same land, here: things stand on it as it rises and falls, so each is looked for at its height there.
+const land = createMeadow({ seed: SEED });
 const screen = (x: number, y: number): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, 0, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y), y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const inView = (at: Point, margin = 20) => at.x > margin && at.y > margin && at.x < WIDTH - margin && at.y < HEIGHT - margin;
@@ -81,19 +85,13 @@ async function play(name: string, tablet: boolean): Promise<void> {
     await page.waitForTimeout(300);
   };
   // Shoots the game as she sees it, and returns its pixels (at CSS size) for their colours to be read.
-  const shot = async (picture: string): Promise<number[]> => {
+  const shot = async (picture: string): Promise<Buffer> => {
     writeFileSync(path.join(out, `land-${picture}${name}.jpg`), await page.screenshot({ type: "jpeg", quality: 85 }));
     const png = await page.screenshot({ scale: "css" });
-    return page.evaluate(async (data) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(bitmap, 0, 0);
-      return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
-    }, png.toString("base64"));
+    return pixelsOf(page, png);
   };
   // Blue's share of the colour in a disc of the screen.
-  const blue = (pixels: number[], at: Point, radius: number): number => {
+  const blue = (pixels: Buffer, at: Point, radius: number): number => {
     let [sum, n] = [0, 0];
     for (let y = Math.round(at.y - radius); y <= at.y + radius; y += 1) {
       for (let x = Math.round(at.x - radius); x <= at.x + radius; x += 1) {

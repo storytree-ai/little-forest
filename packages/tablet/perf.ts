@@ -35,6 +35,7 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { FOREST_SIZE } from "@little-forest/meadow/meadow";
 
+import { pixelsOf } from "./pixels.ts";
 import { FRAME_BUDGET_MS, type FrameReading } from "./src/frame-stats.ts";
 
 const WIDTH = 1280;
@@ -245,11 +246,11 @@ async function seenAtCount(page: Page): Promise<void> {
 
   const shot = await page.screenshot();
   writeFileSync(path.join(out, "perf-target.png"), shot);
-  const full = await decode(page, shot);
-  const without = async (show: "showBees" | "showRabbits" | "showFlowers"): Promise<number[]> => {
+  const full = await pixelsOf(page, shot);
+  const without = async (show: "showBees" | "showRabbits" | "showFlowers"): Promise<Buffer> => {
     await page.evaluate((name) => (window as unknown as { littleForest: Record<string, (shown: boolean) => void> }).littleForest[name]!(false), show);
     await page.waitForTimeout(200);
-    const pixels = await decode(page, await page.screenshot());
+    const pixels = await pixelsOf(page, await page.screenshot());
     await page.evaluate((name) => (window as unknown as { littleForest: Record<string, (shown: boolean) => void> }).littleForest[name]!(true), show);
     await page.waitForTimeout(200);
     return pixels;
@@ -263,7 +264,7 @@ async function seenAtCount(page: Page): Promise<void> {
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };
   // Whether the picture changes near where the meadow puts a thing, against the same frame with its kind hidden.
-  const seenAt = (other: number[], at: { x: number; y: number }, reach: number): boolean => {
+  const seenAt = (other: Buffer, at: { x: number; y: number }, reach: number): boolean => {
     for (let y = Math.max(0, Math.round(at.y - reach)); y <= Math.min(HEIGHT - 1, Math.round(at.y + reach)); y += 1) {
       for (let x = Math.max(0, Math.round(at.x - reach)); x <= Math.min(WIDTH - 1, Math.round(at.x + reach)); x += 1) {
         const i = (y * WIDTH + x) * 4;
@@ -290,14 +291,4 @@ async function seenAtCount(page: Page): Promise<void> {
     check(shown === kind.things.length, `all ${kind.things.length} ${kind.name} stand on the screen (${shown})`);
     check(seen === kind.things.length, `the picture shows ${seen} ${kind.name} where the meadow puts its ${kind.things.length}`);
   }
-}
-
-function decode(page: Page, png: Buffer): Promise<number[]> {
-  return page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(bitmap, 0, 0);
-    return Array.from(context.getImageData(0, 0, bitmap.width, bitmap.height).data);
-  }, png.toString("base64"));
 }
