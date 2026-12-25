@@ -22,14 +22,14 @@ export interface GroundSeen {
 
 type Rgb = [number, number, number];
 
-// seen, lush, bare: the three screenshots' RGBA bytes, width by height; grass: the meadow's grass, cell = j *
-// GROUND_CELLS + i; skip: any further cells not to check (under a puddle or cracks, say).
+// seen, lush, bare: the three screenshots' RGBA bytes, width by height; meadow: its grass, cell = j *
+// GROUND_CELLS + i, and the land's height, where each cell is looked for; skip: any further cells not to check (under a puddle or cracks, say).
 export function groundAgainstGrass(
   shots: { seen: ArrayLike<number>; lush: ArrayLike<number>; bare: ArrayLike<number> },
   width: number,
   height: number,
   camera: Camera,
-  grass: ArrayLike<number>,
+  meadow: { readonly grass: ArrayLike<number>; heightAt(x: number, y: number): number },
   skip: (cell: number) => boolean = () => false,
 ): GroundSeen {
   const offset = GROUND_CELLS / 2;
@@ -39,7 +39,7 @@ export function groundAgainstGrass(
       const cell = j * GROUND_CELLS + i;
       const [x, z] = [i + 0.5 - offset, j + 0.5 - offset];
       if (skip(cell) || islandEdge(x, z) > -RIM_CELLS - 0.5 || bareAt(x, z) > 0.02) continue;
-      const at = new Vector3(x, 0, z).project(camera);
+      const at = new Vector3(x, meadow.heightAt(i + 0.5, j + 0.5), z).project(camera);
       const [px, py] = [Math.round(((at.x + 1) / 2) * width), Math.round(((1 - at.y) / 2) * height)];
       if (px < 3 || py < 3 || px >= width - 3 || py >= height - 3) continue;
       const [s, l, b] = [shots.seen, shots.lush, shots.bare].map((pixels) => around(pixels, width, px, py));
@@ -48,7 +48,7 @@ export function groundAgainstGrass(
       // Where lush and bare look alike there is nothing to read.
       if (span < 30) continue;
       const t = toward.reduce((sum, v, c) => sum + v * (s![c]! - b![c]!), 0) / span;
-      const off = Math.abs(t - greening(grass[cell]!));
+      const off = Math.abs(t - greening(meadow.grass[cell]!));
       checked += 1;
       if (off <= GREENING_TOLERANCE) within += 1;
       worst = Math.max(worst, off);

@@ -18,7 +18,7 @@ import { build, preview } from "vite";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { SCENERY_KINDS, sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -57,6 +57,7 @@ await open(tablet, 0);
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
+const land = createMeadow({ seed: 7 });
 const pieces = sceneryPieces(MEADOW_SIZE);
 const missing: string[] = [];
 // How far a close-up round this point must shift to stay on screen.
@@ -67,7 +68,7 @@ for (const kind of SCENERY_KINDS) {
     .filter((piece) => piece.kind === kind)
     .map((piece) => {
       // Aim a little above its foot, so a tall pine is framed by its crown and trunk.
-      const at = new Vector3(piece.x - MEADOW_SIZE / 2, kind === "pine" ? 1 : 0.3, piece.y - MEADOW_SIZE / 2).project(stage.camera);
+      const at = new Vector3(piece.x - MEADOW_SIZE / 2, land.heightAt(piece.x, piece.y) + (kind === "pine" ? 1 : 0.3), piece.y - MEADOW_SIZE / 2).project(stage.camera);
       return { piece, cx: ((at.x + 1) / 2) * WIDTH, cy: ((1 - at.y) / 2) * HEIGHT };
     })
     .filter(({ cx, cy }) => cx >= 40 && cx <= WIDTH - 40 && cy >= 40 && cy <= HEIGHT - 40)

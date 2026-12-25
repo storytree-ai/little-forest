@@ -24,7 +24,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { glade, MEADOW_SIZE, PLANT_SPREAD } from "@little-forest/meadow/meadow";
+import { createMeadow, glade, MEADOW_SIZE, PLANT_SPREAD } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -69,8 +69,11 @@ const check = (ok: boolean, said: string) => {
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
-const screen = (x: number, y: number): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, 0, y - MEADOW_SIZE / 2).project(stage.camera);
+// The same land, here: things stand on it as it rises and falls, so each is looked for at its height there; where the
+// check has dug, the height is the game's own.
+const land = createMeadow({ seed: SEED });
+const screen = (x: number, y: number, height = land.heightAt(x, y)): Point => {
+  const p = new Vector3(x - MEADOW_SIZE / 2, height, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const onScreen = (at: Point, margin: number) => at.x > margin && at.y > margin + 120 && at.x < WIDTH - margin - 140 && at.y < HEIGHT - margin;
@@ -105,7 +108,7 @@ const filled = await game<number>("return a.filter(([x, y]) => g.meadow.open[Mat
 check(dug === 3 * holes.length && filled === holes.length, `holes dug in the glade and filled by the rain (${dug} digs, ${filled} of ${holes.length} holes holding water, ${await game<number>("return g.meadow.pools.length")} cells of water in all)`);
 {
   const before = await game<number>("return g.meadow.greened");
-  await tap(screen(min + 3.5, min + 3.5));
+  await tap(screen(min + 3.5, min + 3.5, await game<number>("return g.meadow.heightAt(a, a)", min + 3.5)));
   const shore = await game<number>("return g.meadow.nearestWater(g.spirit.x, g.spirit.y).distance");
   check((await game<number>("return g.meadow.greened")) === before + 1 && shore > 0, `a tap on the pond greened, standing on its shore (${shore.toFixed(2)} cells from the water)`);
 }

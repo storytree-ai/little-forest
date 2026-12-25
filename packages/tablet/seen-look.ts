@@ -18,7 +18,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -50,6 +50,8 @@ async function lush(page: Page): Promise<{ bees: number; rabbits: { x: number; y
   await page.waitForTimeout(500);
   const seen = await page.evaluate(() => {
     const { meadow, bees, rabbits, advance } = (window as unknown as { littleForest: Game }).littleForest;
+    // Greened where they stand first: a rabbit comes only once she has greened.
+    for (let k = 0; k < 12; k += 1) meadow.green(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2);
     for (let k = 0; k < 12; k += 1) meadow.flowerGrowth[meadow.plant(20.6 + (k % 4) * 2.1, 21 + Math.floor(k / 4) * 2.2, 0 /* a flower */)] = 1;
     for (let tick = 0; tick < 1200 && (bees.count < 3 || rabbits.count < 4); tick += 1) advance(1);
     advance(40);
@@ -86,7 +88,9 @@ stage.camera.updateMatrixWorld();
 const facing = held.rabbits.filter(
   (rabbit) => Math.cos(rabbit.heading) + Math.sin(rabbit.heading) > 1.1 && held.flowers.every((flower) => Math.hypot(flower.x - rabbit.x, flower.y - rabbit.y) > 1),
 );
-const onScreen = (facing.length > 0 ? facing : held.rabbits).map((rabbit) => new Vector3(rabbit.x - MEADOW_SIZE / 2, 0.3, rabbit.y - MEADOW_SIZE / 2).project(stage.camera));
+// On the land as it rises and falls.
+const land = createMeadow({ seed: 7 });
+const onScreen = (facing.length > 0 ? facing : held.rabbits).map((rabbit) => new Vector3(rabbit.x - MEADOW_SIZE / 2, land.heightAt(rabbit.x, rabbit.y) + 0.3, rabbit.y - MEADOW_SIZE / 2).project(stage.camera));
 const nearest = onScreen.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
 if (nearest !== undefined) {
   const [cx, cy] = [((nearest.x + 1) / 2) * WIDTH, ((1 - nearest.y) / 2) * HEIGHT];

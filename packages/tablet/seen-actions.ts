@@ -28,7 +28,7 @@ import { DANCES } from "@little-forest/look-and-sound/forest-spirit";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { DIRT_GROUND, FLOWER, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, DIRT_GROUND, FLOWER, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -70,8 +70,10 @@ const check = (ok: boolean, said: string) => {
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
+// The same land, here: things stand on it as it rises and falls, so a point is looked for (its lift over the ground) at its height there.
+const land = createMeadow({ seed: SEED });
 const screen = (x: number, y: number, lift = 0): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y) + lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const box = (at: Point, width: number, height: number) => ({
@@ -235,15 +237,15 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
 
   // 5. A plant is never in the way of a tap (ADR-0043 D5): a flower in full bloom, on ground left bare round it, is tapped
   // on its head with green chosen, and the ground there greens; then with walk chosen, from further off, and she comes.
-  const flower = await game<Point & { land: number }>(`(() => {
+  const flower = await game<Point>(`(() => {
     const m = g.meadow;
     for (let c = 0; c < m.ground.length; c += 1) if (Math.hypot((c % m.size) + 0.5 - ${flowerAt!.x}, Math.floor(c / m.size) + 0.5 - ${flowerAt!.y}) < 3) m.ground[c] = m.grass[c] = 0;
     const k = m.plant(${flowerAt!.x}, ${flowerAt!.y}, ${FLOWER});
     m.flowerGrowth[k] = 1;
     g.advance(1);
-    return { x: m.flowerX[k], y: m.flowerY[k], land: m.heightAt(m.flowerX[k], m.flowerY[k]) };
+    return { x: m.flowerX[k], y: m.flowerY[k] };
   })()`);
-  const head = screen(flower.x, flower.y, flower.land + 0.3);
+  const head = screen(flower.x, flower.y, 0.3);
   const plants = await game<number>("g.meadow.flowerCount");
   const under = `g.meadow.ground[${cellOf(flower.x, flower.y)}]`;
   const bareUnder = await game<number>(under);
