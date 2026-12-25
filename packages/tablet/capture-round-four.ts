@@ -8,7 +8,8 @@
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then the rain
 // left on for over five minutes, the pools widening but most of the land staying dry (ADR-0043 D4), and the rabbits
-// running from the rising water. (Its session of her sun drying the grass to dirt went with her sun power: ADR-0041 D4.)
+// sitting it out in shelter on dry ground, none lost (ADR-0044 D1, D5; their running from rising water is checked in
+// packages/animals). (Its session of her sun drying the grass to dirt went with her sun power: ADR-0041 D4.)
 //
 //   node packages/tablet/capture-round-four.ts [out dir] [chrome path] [--profiles desktop,tablet]
 //
@@ -23,7 +24,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { BUTTERFLY } from "@little-forest/animals/bees";
-import { BURROW_REACH, DIGGING, FLEEING, NEAR_SIDE, SLEEPING } from "@little-forest/animals/rabbits";
+import { BURROW_REACH, DIGGING, NEAR_SIDE, SHELTERING, SLEEPING } from "@little-forest/animals/rabbits";
 import { ACTIONS, createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
@@ -35,7 +36,6 @@ const WIDTH = 1280;
 const HEIGHT = 800;
 const SEED = 7;
 const MINUTE = 60 * TICK_HZ;
-const SPELL = 8 * TICK_HZ;
 // As seen-water.ts holds the land to: the most of it a long rain may cover.
 const MOSTLY_DRY = 0.35;
 // As the meadow's higherGround chooses: ground a cell further off must be this much higher, and any within BROW of the best will do.
@@ -290,28 +290,20 @@ async function lived(profile: Profile): Promise<void> {
   for (const [id, came] of rhythm.came) console.log(`  [${profile.name}] rabbit ${id} came at ${Math.round(came / TICK_HZ)} s; down to sleep at ${JSON.stringify(asSeconds(rhythm.downs[id]))} s, up at ${JSON.stringify(asSeconds(rhythm.ups[id]))} s`);
   await shot("before-long-rain");
 
-  // 3. The rain left on: the pools widen, the land is not flooded away, and the rabbits run from the rising water.
-  const before = await game<{ count: number; ids: number[] }>("return { count: g.rabbits.count, ids: Array.from(g.rabbits.id.slice(0, g.rabbits.count)) }");
-  const flight = `const f = g.__flight ??= { fled: {}, at: -1 }; for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1 || g.rabbits.state[k] === ${FLEEING}) { f.fled[g.rabbits.id[k]] = 1; if (f.at < 0) f.at = g.meadow.ticks; }`;
-  let fleeingShot = false;
+  // 3. The rain left on: the pools widen, the land is not flooded away, and the rabbits sit it out in shelter, on dry ground.
+  const before = await game<number[]>("return Array.from(g.rabbits.id.slice(0, g.rabbits.count))");
   await tap(middleOf("weather"), 600, false);
-  for (let spell = 0; spell < 40; spell += 1) {
-    await advance(SPELL, `${flight} return false;`);
-    if (!fleeingShot && (await game<number>("return g.__flight.at")) >= 0) {
-      fleeingShot = true;
-      await shot("rabbits-fleeing");
-      const runner = await game<Point | null>(`for (let k = 0; k < g.rabbits.count; k += 1) if (g.rabbits.flooded[k] === 1) return { x: g.rabbits.x[k], y: g.rabbits.y[k] }; return null;`);
-      if (runner !== null) await shot("rabbit-fleeing-close", screen(runner.x, runner.y), 420, 280);
-    }
-    if (spell === 15) await shot("rain-kept-up");
-  }
+  await advance(2 * MINUTE);
+  await shot("rain-kept-up");
+  await advance(3.5 * MINUTE);
   const widened = await wet();
   check(widened > 1.3 * pooled.wet, `rain left on widens the pools (${pooled.wet} → ${widened} cells)`);
   check(widened < MOSTLY_DRY * MEADOW_SIZE * MEADOW_SIZE, `and does not flood the land away (${widened} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water)`);
-  const fled = await game<{ fled: number; at: number; left: number }>(
-    "return { fled: Object.keys(g.__flight.fled).length, at: g.__flight.at, left: g.rabbits.count };",
+  const after = await game<{ id: number; sheltered: boolean; dry: boolean }[]>(
+    `const r = g.rabbits; return Array.from({ length: r.count }, (_, k) => ({ id: r.id[k], sheltered: r.state[k] === ${SHELTERING} && (r.under[k] === 1 || r.tucked[k] === 1), dry: g.meadow.open[Math.floor(r.y[k]) * g.meadow.size + Math.floor(r.x[k])] === 0 }));`,
   );
-  check(before.count === 0 || fled.fled > 0, `the rabbits run from the rising water (${fled.fled} of ${before.count} ran, the first at ${Math.round(fled.at / TICK_HZ)} s; ${fled.left} still in the forest)`);
+  const safe = before.filter((id) => after.some((rabbit) => rabbit.id === id && rabbit.sheltered && rabbit.dry));
+  check(before.length > 0 && safe.length === before.length, `the rabbits sit the rain out in shelter, on dry ground, and none is lost (${safe.length} of ${before.length})`);
   await shot("rain-left-on");
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
   await close();
