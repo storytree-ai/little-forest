@@ -206,7 +206,7 @@ crowds measured. `docs/captures/<date>/README.md` judges each point from it and 
 
 `node packages/tablet/capture-round-four.ts <out>` plays one seeded session of the living forest at both sizes: her green,
 a minute of rain, flowers, bees, a rabbit's burrow and sleep, then rain left on, which widens the pools and leaves the land
-mostly dry. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
+mostly dry, the rabbits sheltering till it stops. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
