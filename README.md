@@ -60,8 +60,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
   night, rosy at dawn), goes grey and dim at any hour as it wobbles, and is ashen over a collapsed one; and the
-  emblem tree low on the left, full, green and swaying gently when the forest is balanced, thinning, yellowing,
-  drooping and dropping its leaves as it wobbles); its sound (`sound.ts`: quiet, like a real forest, every sound
+  emblem tree low on the left, from the art factory, full and green, its boughs swaying one after another, when the forest is
+  balanced; as it wobbles its boughs bow and its leaves dry, hang, thin leaf by leaf and drop, and come back the same way); its sound (`sound.ts`: quiet, like a real forest, every sound
   from something in it and no bed or music; bees humming softly and rabbits munching while they are in view, panned
   to their side of the screen; a very soft rustle, now and then, from a rabbit running through grass; a rabbit's thump
   as it comes in, as it goes hungry and as it warns of a fox; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
@@ -202,6 +202,10 @@ checks are lit as at noon.
 `node packages/tablet/seen-emblem.ts docs/seen/emblem` sets her down at two places far apart, the emblem tree out of
 sight, and shoots each forest stable and then wobbling, at 1280x800 and at her tablet's size: the tree in the corner's
 round picture must be green, then straw and thinner, and where she starts the corner must be empty.
+
+`node packages/tablet/seen-emblem-tree.ts <out dir>` shoots the emblem tree itself where she starts, at six healths from balanced
+to wobbling, at both sizes, and takes the health down and up again in small steps: no step may change its picture by much, and
+well again it must be the picture it was.
 
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each

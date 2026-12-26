@@ -1,0 +1,114 @@
+{
+  "id": "emblem-tree",
+  "kind": "emblem-tree",
+  "category": "tree",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "bougha",
+    "boughb",
+    "boughc",
+    "boughd",
+    "boughe",
+    "crown"
+  ],
+  "joints": {
+    "default-bougha": {
+      "at": [
+        -0.029,
+        1.165,
+        -0.047
+      ]
+    },
+    "default-boughb": {
+      "at": [
+        -0.029,
+        1.348,
+        -0.047
+      ]
+    },
+    "default-boughc": {
+      "at": [
+        -0.029,
+        1.206,
+        -0.047
+      ]
+    },
+    "default-boughd": {
+      "at": [
+        -0.029,
+        1.368,
+        -0.047
+      ]
+    },
+    "default-boughe": {
+      "at": [
+        -0.029,
+        1.125,
+        -0.047
+      ]
+    },
+    "default-crown": {
+      "at": [
+        -0.029,
+        1.551,
+        -0.047
+      ]
+    }
+  },
+  "size": {
+    "cells": 3,
+    "along": "height"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "emblem-tree-blender.glb",
+        "sha256": "d596a8592238c63a7b1bd5fcda8943eb165dd72b6489f44fbdc132144f22738b"
+      },
+      "triangles": {
+        "default": 126,
+        "default-bougha": 116,
+        "default-boughb": 116,
+        "default-boughc": 116,
+        "default-boughd": 116,
+        "default-boughe": 116,
+        "default-crown": 168
+      },
+      "note": {
+        "well": "The drawn version. Every leaf stays a closed shape of its own in 16 triangles, laid over its neighbours, so 38 leaves, six limbs and their twigs fit under the ceiling, and the game can dry, hang and draw in each leaf by itself. Metaballs run the trunk into its spread roots with no seam. Its GLB is about half the size of Sculta's.",
+        "badly": "The first tries were thin and young-looking, and over the ceiling; the shade inside each bough had to go to make room for broader leaves. Close up a leaf is a nine-sided disc, and once dry some are seen edge on.",
+        "animates": "In the game the boughs bow and the crown hangs from their joints with no gap at the trunk, the leaves go one by one to bare twigs, and it all comes back the way it went. A leaf cannot curl: it only shrinks and tips."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "emblem-tree-sculta.glb",
+        "sha256": "f70a1e7a1bca2a5e15a58a80e6a5a0c72c6c06ffe0a01022a345e983dc9c4508"
+      },
+      "triangles": {
+        "default": 98,
+        "default-bougha": 118,
+        "default-boughb": 112,
+        "default-boughc": 118,
+        "default-boughd": 112,
+        "default-boughe": 118,
+        "default-crown": 162
+      },
+      "note": {
+        "well": "One short function makes a bough, and its remeshed lobes give each cloud of leaves one soft rounded mass. At game size it reads as the same tree as Blender's.",
+        "badly": "It cuts shapes of one moving part where they meet: leaves laid over one another came to over 600 triangles a bough, so its clouds are two soft lumps each. Cut down to the ceiling, those show flat patches and corners close up. Its GLB is nearly twice the size.",
+        "animates": "The same joints as Blender's, so its boughs could bow alike; with no leaves of its own it could not thin leaf by leaf, only shrink a cloud at a time. The game was not run with it."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_c02b71c8e685: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

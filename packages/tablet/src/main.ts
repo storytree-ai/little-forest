@@ -131,9 +131,9 @@ const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
 const prowling = buildFoxes(kinds, ramp, meadow.size, ground);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
-const emblem = buildEmblemTree(meadow.size);
+const emblem = buildEmblemTree(meadow.size, kinds, ramp);
 // And once she has walked out of sight of it, the same tree in a small round picture in the corner.
-const badge = buildEmblemBadge();
+const badge = buildEmblemBadge(kinds, ramp);
 const crown = new Vector3();
 let badged = !bare;
 if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, flying.group, emblem.group);

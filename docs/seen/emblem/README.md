@@ -16,3 +16,5 @@ then left without rain.
 | [east, wobbling](emblem-east-wobbling.jpg) | the same place left 8 minutes: thin, straw and dropping its leaves |
 | [west, stable](emblem-west-stable.jpg) | far off the other way, tended |
 | [west, wobbling](emblem-west-wobbling.jpg) | and left 9 minutes |
+
+Shot again on 2026-12-27 with the emblem tree remade (increment_c02b71c8e685); every check passed again.

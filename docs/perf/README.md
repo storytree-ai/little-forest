@@ -16,6 +16,27 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the emblem tree remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_c02b71c8e685 (ADR-0045 D1). There is one tree, now 874 triangles in seven meshes and its falling leaves in an
+eighth (eight meshes and its falling leaves before), and the same again in the corner's picture while that shows. Its leaves are
+bent on the main thread only when the health has moved enough to see: timed alone in Node, unthrottled, a frame's update took
+0.17 ms at the median while the health changed (0.20 at p95) and 0.006 ms while it held.
+
+At 4x, runs of 4 s in this order, load average 19 to 25:
+
+| p95 ms, work mean ms | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 33.4, 13.6 | 33.3, 15.4 | 33.3, 15.2 | 33.3, 14.0 |
+| main | 33.3, 12.7 | 33.4, 17.7 | **66.6**, 22.3 | **49.9**, 19.9 |
+| main | 16.8, 13.1 | 33.4, 16.3 | **50.0**, 19.1 | 33.4, 14.4 |
+| this branch | 16.7, 10.1 | 16.8, 12.5 | 33.3, 13.6 | **50.0**, 21.6 |
+
+The runs over the budget (bold) are main's as often as this branch's, or more: the box was too busy for frames to tell the two
+apart. Then this branch alone at 50:300, 7 s a run, load average about 16. The first run failed by a hair standing (p95 a little over
+33.4); the second passed every check: standing 59.9 fps, p95 16.8 ms; walking in the sun and in the rain, p95 33.3 ms. 6x was not
+measured, nor was her tablet itself.
+
 ## With the short grass remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_42f0d03722cf (ADR-0045 D1). A tuft stands in each of the 2,304 cells live round her, all one instanced

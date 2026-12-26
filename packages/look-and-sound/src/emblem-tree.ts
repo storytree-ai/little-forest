@@ -1,155 +1,295 @@
-import { Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector3, Euler } from "three";
+import { BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
+import { type ArtKinds, posePart } from "./art-kinds.ts";
 import { moodLevel } from "./forest-mood.ts";
 import { coloured } from "./shapes.ts";
 
-// The emblem tree: one big round tree at the meadow's edge that a parent can point at. Balanced, it is full and green
-// and sways gently; as the forest wobbles it thins, dries to straw, droops and drops its leaves, one by one, so "the
-// tree is sad, what does the meadow need?" can be asked without a word. It reads the same smoothed health as the
-// light, so it never twitches with the meadow's noise. Drawn in code, a handful of meshes, in the pine-kit pictures'
-// colours (palette.json's kit list, ADR-0030 D1) and the smooth Lambert light the flattened kit pieces take, so it
-// stands in the forest rather than in front of it.
+// The emblem tree: one big old tree at the meadow's edge that a parent can point at, drawn from the art factory's asset
+// (art/assets/emblem-tree). Balanced, it is full and green, and its boughs sway one after another. As the forest wobbles
+// its boughs bow and its crown hangs its head; its leaves dry to straw a few at a time and hang on their stalks, and most
+// of them draw in to nothing, leaving bare twigs, while dry leaves drift down and lie a while on the grass. So "the tree
+// is sad, what does the meadow need?" can be asked without a word. It reads the same smoothed health as the light, and
+// all of it follows from that health alone, little by little, so it never jumps and comes back the way it went.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
 // beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts. Once
 // she has walked out of sight of it, it shows in the corner of her screen as well (emblem-badge.ts).
 export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
 export const emblemAt = (size: number): { x: number; y: number } => ({ x: EMBLEM_AT.x + (size - MEADOW_SIZE) / 2, y: EMBLEM_AT.y + (size - MEADOW_SIZE) / 2 });
-// The middle of its crown above the ground, and the crown's reach, in cells.
+export const EMBLEM_KIND = "emblem-tree";
+// The parts that turn about their joints: its five boughs, and the crown over them.
+export const BOUGHS = ["bougha", "boughb", "boughc", "boughd", "boughe"] as const;
+export const CROWN = "crown";
+// The middle of its crown above the ground, and the crown's reach, in cells; its outermost leaves go a little past that.
 export const CROWN_HEIGHT = 1.9;
 export const CROWN_RADIUS = 1.05;
 // Its footprint (meadow.ts), the ground under its trunk and low crown where nothing else goes in, in cells.
 export const EMBLEM_FOOTPRINT = 0.8;
-// Its crown is this many clumps of leaves; a wobbling tree loses up to LOSES of them.
-export const CLUMPS = 7;
-const LOSES = 4;
-// How far a wobbling tree's crown sags, in cells, and its trunk leans, in radians.
-const SAG = 0.3;
-const LEAN = 0.12;
-// A balanced tree sways this far (radians), this fast.
-const SWAY = 0.035;
-const SWAY_SPEED = 1.3;
-// Falling leaves: at most this many in the air at once, each taking FALL_SECONDS from the crown to the grass.
-const LEAVES = 14;
-const FALL_SECONDS = 4.5;
 
-// kit-grass, and kit-bark for its trunk and falling leaves. A wobbling crown dries to the ground's own grazed straw
-// (palette.json's meadow list): the kit has no yellow, and its sand and dirt read as a heap of stones, not a tree.
-const BRIGHT = new Color("#7a9c68");
-const AUTUMN = new Color("#cfc48c");
-const FALLEN = "#7b4a37";
-const TRUNK = "#7b4a37";
+// How far a wobbling tree's boughs bow and its crown hangs, and how much further each leaf hangs from its stalk (radians).
+const BOW = 0.8;
+const HANG = 0.6;
+const LIMP = 0.3;
+// The way its crown hangs: aside, and a little toward her.
+const ASIDE = new Vector3(1, 0, -0.35).normalize();
+// A balanced tree's boughs sway this far (radians), this fast.
+const SWAY = 0.045;
+const SWAY_SPEED = 1.3;
+// Of every STAY_OF leaves of a bough one stays, dry, and the rest draw in to nothing.
+const STAY_OF = 2;
+// How much smaller a leaf that stays is once dry and curled up.
+const CURL = 0.3;
+// Falling leaves: at most this many at once, each this long from the tree to the grass, resting there and gone.
+const FALLERS = 14;
+const FALL_SECONDS = 6.5;
+const LANDS = 0.68;
+const FALLER_SIZE = 0.13;
+
+// Its wood, by the palette's name, which never dries; and what each of its greens dries to, a leaf in shade or in the
+// light: the ground's own straw and a darker one (the kit has no yellow; its sand and dirt read as stones, not a tree).
+const WOOD = "#8a6446";
+const [STRAW, STRAW_SHADE] = ["#cfc48c", "#b59a5a"];
+export const DRIES: Readonly<Record<string, string>> = { "#5a7f4c": STRAW_SHADE, "#4f8a3c": STRAW_SHADE, "#6aa84f": STRAW, "#8cc46a": STRAW };
+
+const smooth = (t: number): number => {
+  const at = Math.min(1, Math.max(0, t));
+  return at * at * (3 - 2 * at);
+};
 
 export interface EmblemPose {
-  // Clumps of leaves showing, how far it droops (0 to 1), how much of its leaves are falling (0 to 1), its crown's
-  // colour and its sway now (radians).
-  readonly leaves: number;
+  // How far it droops (0 balanced to 1 wobbling), and its boughs' sway now (radians) for one this far round (radians).
   readonly droop: number;
-  readonly falling: number;
-  readonly crown: Color;
-  readonly sway: number;
+  sway(round: number): number;
 }
 
 export function emblemPose(health: number, seconds: number): EmblemPose {
   const level = moodLevel(health);
   return {
-    leaves: CLUMPS - Math.round((1 - level) * LOSES),
     droop: 1 - level,
-    falling: 1 - level,
-    crown: AUTUMN.clone().lerp(BRIGHT, level),
-    sway: SWAY * level * (Math.sin(seconds * SWAY_SPEED) * 0.8 + Math.sin(seconds * SWAY_SPEED * 2.3 + 1) * 0.2),
+    sway: (round) => SWAY * level * (Math.sin(seconds * SWAY_SPEED - round) * 0.8 + Math.sin(seconds * SWAY_SPEED * 2.3 - 1.6 * round + 1) * 0.2),
   };
+}
+
+// How dry a leaf is and how much of its size it has, on a tree this far drooped: each in its turn (0 first to 1 last).
+export function leafPose(droop: number, turn: number, stays: boolean): { dry: number; size: number } {
+  return {
+    dry: smooth((droop - 0.45 * turn) / 0.5),
+    size: stays ? 1 - CURL * smooth(droop) : 1 - smooth((droop - 0.2 - 0.4 * turn) / 0.4),
+  };
+}
+
+// One leaf of a drawn part: its corners, the stalk it hangs by, the level way it points, and its turn.
+interface Leaf {
+  readonly corners: number[];
+  readonly stalk: Vector3;
+  readonly limp: Vector3;
+  readonly turn: number;
+  readonly stays: boolean;
+}
+
+interface Leafy {
+  readonly geometry: BufferGeometry;
+  readonly leaves: Leaf[];
+  // Its corners as the asset has them, fresh and dry.
+  readonly at: Float32Array;
+  readonly facing: Float32Array;
+  readonly green: Float32Array;
+  readonly dry: Float32Array;
+  readonly give: Float32Array;
 }
 
 export interface EmblemTree {
   readonly group: Group;
-  // The crown's clumps, the last ones first to go.
-  readonly clumps: Mesh[];
+  // Its still wood, its moving parts riding on it (art-kinds.ts).
+  readonly body: InstancedMesh;
   readonly leaves: InstancedMesh;
-  readonly crownColour: Color;
+  // How much of its leaf is on it (1 full), and how much of that is dry (0 to 1), as last drawn.
+  readonly fullness: number;
+  readonly dryness: number;
   // Draws it for this health at this many seconds of real time.
   update(health: number, seconds: number): void;
 }
 
-// Where each clump sits in the crown, from its middle, and how big: a big middle, a cap, and a ring round them.
-const CLUMP_AT: [number, number, number, number][] = [
-  [0, 0, 0, 0.72],
-  [0, 0.55, 0, 0.55],
-  ...Array.from({ length: CLUMPS - 2 }, (_, k): [number, number, number, number] => {
-    const turn = (k / (CLUMPS - 2)) * Math.PI * 2 + 0.4;
-    return [Math.cos(turn) * 0.62, (k % 2) * 0.18 - 0.1, Math.sin(turn) * 0.62, 0.5];
-  }),
-];
+const hex = (colours: ArrayLike<number>, corner: number): string => `#${new Color(colours[corner * 3]!, colours[corner * 3 + 1]!, colours[corner * 3 + 2]!).getHexString()}`;
 
-export function buildEmblemTree(meadowSize: number): EmblemTree {
+// A part's own copy of its geometry, to be bent leaf by leaf, each leaf a shape touching no other.
+function leafy(source: BufferGeometry, taken: { leaves: number }): Leafy {
+  const geometry = source.clone();
+  for (const name of ["position", "normal", "color", "sway"]) (geometry.getAttribute(name) as BufferAttribute | undefined)?.setUsage(DynamicDrawUsage);
+  const copy = (name: string): Float32Array => Float32Array.from(geometry.getAttribute(name)?.array ?? []);
+  const [at, facing, green, give] = [copy("position"), copy("normal"), copy("color"), copy("sway")];
+  const dry = green.slice();
+
+  // Corners at one spot join their triangles into one shape.
+  const parent = Array.from({ length: at.length / 9 }, (_, t) => t);
+  const root = (t: number): number => {
+    while (parent[t] !== t) t = parent[t] = parent[parent[t]!]!;
+    return t;
+  };
+  const spots = new Map<string, number>();
+  for (let corner = 0; corner < at.length / 3; corner += 1) {
+    const spot = [0, 1, 2].map((c) => Math.round(at[corner * 3 + c]! * 1e4)).join();
+    const triangle = Math.floor(corner / 3);
+    if (spots.has(spot)) parent[root(triangle)] = root(spots.get(spot)!);
+    else spots.set(spot, triangle);
+  }
+  const shapes = new Map<number, number[]>();
+  for (let corner = 0; corner < at.length / 3; corner += 1) {
+    const dries = DRIES[hex(green, corner)];
+    if (dries === undefined) continue;
+    new Color(dries).toArray(dry, corner * 3);
+    const shape = root(Math.floor(corner / 3));
+    if (!shapes.has(shape)) shapes.set(shape, []);
+    shapes.get(shape)!.push(corner);
+  }
+
+  const point = (corner: number): Vector3 => new Vector3().fromArray(at, corner * 3);
+  const mean = (corners: number[]): Vector3 => corners.reduce((sum, corner) => sum.add(point(corner)), new Vector3()).divideScalar(corners.length);
+  const middle = mean([...shapes.values()].flat());
+  const leaves = [...shapes.values()].map((corners, k): Leaf => {
+    const stalk = corners.map(point).reduce((nearest, spot) => (spot.distanceTo(middle) < nearest.distanceTo(middle) ? spot : nearest));
+    const out = mean(corners).sub(middle).setY(0);
+    // Turned about this, what points out swings down.
+    const limp = out.lengthSq() < 1e-6 ? new Vector3(1, 0, 0) : new Vector3(out.z, 0, -out.x).normalize();
+    const turn = (taken.leaves * 0.618) % 1;
+    taken.leaves += 1;
+    return { corners, stalk, limp, turn, stays: k % STAY_OF === 1 };
+  });
+  return { geometry, leaves, at, facing, green, dry, give };
+}
+
+const spot = new Vector3();
+const hang = new Quaternion();
+
+// Bends a part's leaves to a tree this far drooped; how much leaf is left on it, and how much of that is dry, by area.
+function bend(part: Leafy, droop: number): { left: number; dry: number; whole: number } {
+  const [position, normal, colour, sway] = ["position", "normal", "color", "sway"].map((name) => part.geometry.getAttribute(name) as BufferAttribute | undefined);
+  const sum = { left: 0, dry: 0, whole: 0 };
+  for (const { corners, stalk, limp, turn, stays } of part.leaves) {
+    const { dry, size } = leafPose(droop, turn, stays);
+    hang.setFromAxisAngle(limp, LIMP * dry);
+    for (const corner of corners) {
+      spot.fromArray(part.at, corner * 3).sub(stalk).applyQuaternion(hang).multiplyScalar(size).add(stalk).toArray(position!.array, corner * 3);
+      spot.fromArray(part.facing, corner * 3).applyQuaternion(hang).toArray(normal!.array, corner * 3);
+      for (let c = corner * 3; c < corner * 3 + 3; c += 1) colour!.array[c] = part.green[c]! + (part.dry[c]! - part.green[c]!) * dry;
+    }
+    const area = corners.length * size * size;
+    sum.whole += corners.length;
+    sum.left += area;
+    sum.dry += area * dry;
+  }
+  // A wobbling tree hangs still and heavy: it gives less in the wind.
+  if (sway !== undefined) part.give.forEach((give, k) => (sway.array[k] = give * (1 - 0.8 * droop)));
+  for (const attribute of [position, normal, colour, sway]) if (attribute !== undefined) attribute.needsUpdate = true;
+  return sum;
+}
+
+// One of its own leaves, small, dry and about its middle, to fall.
+function fallen({ geometry, leaves, at, dry }: Leafy): BufferGeometry {
+  const corners = leaves.at(-1)!.corners;
+  const leaf = geometry.clone();
+  const pick = (from: ArrayLike<number>): BufferAttribute => new BufferAttribute(Float32Array.from(corners.flatMap((corner) => [0, 1, 2].map((c) => from[corner * 3 + c]!))), 3);
+  leaf.setAttribute("position", pick(at));
+  leaf.setAttribute("normal", pick(geometry.getAttribute("normal").array));
+  leaf.setAttribute("color", pick(dry));
+  leaf.setAttribute("sway", new BufferAttribute(new Float32Array(corners.length), 1));
+  leaf.center();
+  leaf.computeBoundingSphere();
+  const scale = FALLER_SIZE / leaf.boundingSphere!.radius;
+  return leaf.scale(scale, scale, scale);
+}
+
+// A plain tree to stand until the asset is there: a trunk and one round of leaf.
+function plainTree(): BufferGeometry {
+  const trunk = coloured(new CylinderGeometry(0.17, 0.26, CROWN_HEIGHT, 8).toNonIndexed().translate(0, CROWN_HEIGHT / 2, 0), WOOD);
+  return mergeGeometries([trunk, coloured(new IcosahedronGeometry(CROWN_RADIUS, 1).translate(0, CROWN_HEIGHT, 0), "#6aa84f")].map((shape) => shape.deleteAttribute("uv")))!;
+}
+
+export function buildEmblemTree(meadowSize: number, kinds: ArtKinds, ramp: Texture): EmblemTree {
   const group = new Group();
   group.position.set(emblemAt(meadowSize).x - meadowSize / 2, 0, emblemAt(meadowSize).y - meadowSize / 2);
-  const tree = new Group();
-  group.add(tree);
-  const bark = new MeshLambertMaterial({ vertexColors: true });
-  const trunk = new Mesh(
-    coloured(new CylinderGeometry(0.17, 0.26, CROWN_HEIGHT, 8).translate(0, CROWN_HEIGHT / 2, 0), TRUNK),
-    bark,
-  );
-  tree.add(trunk);
-  const crown = new Group();
-  crown.position.y = CROWN_HEIGHT;
-  tree.add(crown);
-  const crownColour = BRIGHT.clone();
-  const leafy = new MeshLambertMaterial({ color: crownColour });
-  const clumpGeometry = new IcosahedronGeometry(1, 1);
-  const clumps = CLUMP_AT.map(([x, y, z, r]) => {
-    const clump = new Mesh(clumpGeometry, leafy);
-    clump.position.set(x, y, z);
-    clump.scale.setScalar(r);
-    crown.add(clump);
-    return clump;
+  const body = kinds.draw(EMBLEM_KIND, "default", 1, plainTree, ramp, "smooth");
+  body.frustumCulled = false;
+  group.add(body);
+  const moving = body.userData.parts as Record<string, InstancedMesh>;
+  // Each tree bends a copy of its own: the forest's and the corner's are never drawn at quite the same moment.
+  const taken = { leaves: 0 };
+  const parts = new Map([["", body] as const, ...Object.entries(moving)].map(([name, mesh]) => {
+    const part = leafy(mesh.geometry, taken);
+    mesh.geometry = part.geometry;
+    return [name, part] as const;
+  }));
+  // Which way each bough goes from the trunk, level, and how far round that is.
+  const boughs = BOUGHS.filter((name) => name in moving).map((name) => {
+    const out = parts.get(name)!.leaves.reduce((sum, leaf) => sum.add(leaf.stalk), new Vector3()).setY(0).normalize();
+    return { name, bow: new Vector3(out.z, 0, -out.x), round: Math.atan2(out.z, out.x) };
   });
+  const hangs = new Vector3(ASIDE.z, 0, -ASIDE.x);
 
-  const leaves = new InstancedMesh(
-    coloured(new OctahedronGeometry(0.09, 0).scale(1.4, 0.35, 0.9), FALLEN),
-    new MeshLambertMaterial({ vertexColors: true }),
-    LEAVES,
-  );
+  const leaves = new InstancedMesh(fallen(parts.get(CROWN) ?? parts.get("")!), body.material, FALLERS);
   leaves.count = 0;
   leaves.frustumCulled = false;
   group.add(leaves);
+
   const matrix = new Matrix4();
   const at = new Vector3();
-  const spin = new Quaternion();
+  const size = new Vector3();
+  const turn = new Quaternion();
+  const nod = new Quaternion();
   const euler = new Euler();
-  const one = new Vector3(1, 1, 1);
+  const upright = new Vector3(0, 1, 0);
+  let bent = -1;
+  let [fullness, dryness] = [1, 0];
 
   function update(health: number, seconds: number): void {
-    const pose = emblemPose(health, seconds);
-    crownColour.copy(pose.crown);
-    leafy.color.copy(pose.crown);
-    clumps.forEach((clump, k) => {
-      clump.visible = k < pose.leaves;
-      const [x, y, z] = CLUMP_AT[k]!;
-      // A drooping crown's clumps shrink and its outer ones hang lower.
-      clump.position.set(x, y - 0.25 * pose.droop * Math.hypot(x, z), z);
-      clump.scale.setScalar(CLUMP_AT[k]![3] * (1 - 0.2 * pose.droop));
-    });
-    crown.position.y = CROWN_HEIGHT - SAG * pose.droop;
-    crown.scale.set(1, 1 - 0.15 * pose.droop, 1);
-    tree.rotation.set(pose.sway, 0, -LEAN * pose.droop + pose.sway * 0.6);
+    const { droop, sway } = emblemPose(health, seconds);
+    // A change too small to see waits, so a steady forest's tree costs nothing to bend.
+    if (Math.abs(droop - bent) > 0.002 || (droop !== bent && (droop === 0 || droop === 1))) {
+      bent = droop;
+      const sums = [...parts.values()].map((part) => bend(part, droop));
+      const total = (of: "left" | "dry" | "whole"): number => sums.reduce((sum, part) => sum + part[of], 0);
+      fullness = total("left") / total("whole");
+      dryness = total("left") > 0 ? total("dry") / total("left") : 1;
+    }
+    body.setMatrixAt(0, matrix.identity());
+    body.instanceMatrix.needsUpdate = true;
+    for (const { name, bow, round } of boughs) {
+      // Up and down, and a little from side to side after it.
+      turn.setFromAxisAngle(bow, BOW * droop + sway(round)).multiply(nod.setFromAxisAngle(upright, 0.8 * sway(round + 0.9)));
+      posePart(body, name, 0, turn);
+    }
+    posePart(body, CROWN, 0, turn.setFromAxisAngle(hangs, HANG * droop + 0.8 * sway(2)));
 
-    leaves.count = Math.round(LEAVES * pose.falling);
+    leaves.count = Math.min(FALLERS, Math.ceil((FALLERS + 1) * droop));
     for (let k = 0; k < leaves.count; k += 1) {
-      const fall = (k * 0.618 + seconds / FALL_SECONDS) % 1;
-      const turn = k * 2.4;
-      const reach = CROWN_RADIUS * (0.45 + 0.5 * ((k * 0.37) % 1));
-      const drift = Math.sin(seconds * 1.7 + k) * 0.25 * fall;
-      at.set(Math.cos(turn) * reach + drift, (CROWN_HEIGHT - SAG * pose.droop) * (1 - fall) + 0.03, Math.sin(turn) * reach + drift * 0.5);
-      spin.setFromEuler(euler.set(Math.sin(seconds * 3 + k) * 0.8 * (1 - fall), turn + seconds, Math.cos(seconds * 2.5 + k) * 0.6 * (1 - fall)));
-      leaves.setMatrixAt(k, matrix.compose(at, spin, one));
+      const through = (k * 0.618 + seconds / FALL_SECONDS) % 1;
+      const fall = Math.min(1, through / LANDS);
+      const about = k * 2.4;
+      const reach = CROWN_RADIUS * (0.5 + 0.5 * ((k * 0.37) % 1));
+      const [drift, tumble] = [Math.sin(seconds * 1.7 + k) * 0.25 * fall * (1 - fall) * 4, 1 - smooth((fall - 0.7) / 0.3)];
+      at.set(Math.cos(about) * reach * (1 + 0.3 * fall) + drift, (1.5 + 0.3 * ((k * 0.53) % 1)) * (1 - fall) + 0.04, Math.sin(about) * reach * (1 + 0.3 * fall) + drift * 0.5);
+      turn.setFromEuler(euler.set(Math.sin(seconds * 3 + k) * 0.8 * tumble, about + 3 * fall, Math.cos(seconds * 2.5 + k) * 0.6 * tumble));
+      // It comes loose little by little, lies a while, and is gone the same way; and one more or fewer falls the same way too.
+      const whole = smooth(through / 0.08) * (1 - smooth((through - 0.9) / 0.1)) * smooth(((FALLERS + 1) * droop - k) / 2);
+      leaves.setMatrixAt(k, matrix.compose(at, turn, size.setScalar(whole)));
     }
     leaves.instanceMatrix.needsUpdate = true;
   }
 
   update(1, 0);
-  return { group, clumps, leaves, crownColour, update };
+  return {
+    group,
+    body,
+    leaves,
+    get fullness() {
+      return fullness;
+    },
+    get dryness() {
+      return dryness;
+    },
+    update,
+  };
 }

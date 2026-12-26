@@ -1,16 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import { Vector3 } from "three";
+import { type InstancedMesh, Matrix4, Vector3 } from "three";
 
 import { FOREST_SIZE } from "@little-forest/meadow/meadow";
 
+import { type ArtRecord, loadArtKinds } from "./art-kinds.ts";
 import { badgeSquare, buildEmblemBadge, emblemAway } from "./emblem-badge.ts";
-import { CLUMPS, CROWN_HEIGHT, CROWN_RADIUS, emblemAt, emblemPose } from "./emblem-tree.ts";
+import { buildEmblemTree, CROWN_HEIGHT, emblemAt } from "./emblem-tree.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 const stage = buildMeadowStage();
 stage.resize(1280, 800);
+const folder = new URL("../art/assets/emblem-tree/", import.meta.url);
+const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+const file = readFileSync(new URL(record.versions[record.drawn].glb.file, folder));
+const kinds = await loadArtKinds([{ record, glb: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer }]);
 
 // How far the emblem tree is out of her sight when the camera looks (x, z) from the map's middle.
 function awayFrom(x: number, z: number): number {
@@ -36,19 +42,23 @@ test("4.1 it comes in little by little as she walks off, never all at once", () 
   }
 });
 
-test("4.1 its tree wears the emblem tree's own pose, all of it inside the picture, stable and wobbling", () => {
-  const badge = buildEmblemBadge();
+test("4.1 its tree is the emblem tree itself, as the forest's stands, all of it inside the picture, stable and wobbling", () => {
+  const [badge, tree] = [buildEmblemBadge(kinds, stage.ramp), buildEmblemTree(FOREST_SIZE, kinds, stage.ramp)];
+  const placed = new Matrix4();
   for (const health of [1, 0.6, 0.2]) {
-    badge.update(1, health, 3);
-    const pose = emblemPose(health, 3);
-    assert.equal(badge.tree.clumps.filter((clump) => clump.visible).length, pose.leaves);
-    assert.equal(badge.tree.crownColour.getHex(), pose.crown.getHex());
-    assert.equal(badge.tree.leaves.count > 0, pose.falling > 0);
-  }
-  assert.equal(CLUMPS, badge.tree.clumps.length);
-  for (const x of [-CROWN_RADIUS, CROWN_RADIUS]) for (const y of [0, CROWN_HEIGHT + CROWN_RADIUS]) {
-    const p = new Vector3(x * Math.SQRT1_2, y, -x * Math.SQRT1_2).project(badge.camera);
-    assert.ok(Math.hypot(p.x, p.y) < 1, `inside the round picture at ${x}, ${y} (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+    for (const seconds of [0, 1.3, 3]) {
+      badge.update(1, health, seconds);
+      tree.update(health, seconds);
+      assert.deepEqual([badge.tree.fullness, badge.tree.dryness, badge.tree.leaves.count], [tree.fullness, tree.dryness, tree.leaves.count]);
+      for (const mesh of [badge.tree.body, ...Object.values(badge.tree.body.userData.parts as Record<string, InstancedMesh>)]) {
+        mesh.getMatrixAt(0, placed);
+        const at = mesh.geometry.getAttribute("position");
+        for (let k = 0; k < at.count; k += 1) {
+          const p = new Vector3().fromBufferAttribute(at, k).applyMatrix4(placed).project(badge.camera);
+          assert.ok(Math.hypot(p.x, p.y) < 0.94, `inside the picture's rim at ${health} (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+        }
+      }
+    }
   }
 });
 

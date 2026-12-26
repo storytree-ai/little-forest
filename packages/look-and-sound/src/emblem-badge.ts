@@ -1,7 +1,8 @@
-import { type Camera, CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Shape, ShapeGeometry, Vector3, type WebGLRenderer } from "three";
+import { type Camera, CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Shape, ShapeGeometry, type Texture, Vector3, type WebGLRenderer } from "three";
 
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
+import type { ArtKinds } from "./art-kinds.ts";
 import { buildEmblemTree, type EmblemTree } from "./emblem-tree.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 
@@ -54,7 +55,7 @@ export interface EmblemBadge {
   render(renderer: WebGLRenderer, width: number, height: number): void;
 }
 
-export function buildEmblemBadge(): EmblemBadge {
+export function buildEmblemBadge(kinds: ArtKinds, ramp: Texture): EmblemBadge {
   const scene = new Scene();
   scene.add(new HemisphereLight("#fff8e7", "#9db08a", 1.9));
   const sun = new DirectionalLight("#fffbe8", 1.8);
@@ -85,7 +86,7 @@ export function buildEmblemBadge(): EmblemBadge {
   sky.position.z = 0.1;
   grass.position.z = 0.2;
   card.add(rim, sky, grass);
-  const tree = buildEmblemTree(MEADOW_SIZE);
+  const tree = buildEmblemTree(MEADOW_SIZE, kinds, ramp);
   tree.group.position.set(0, 0, 0);
   picture.add(card, tree.group);
 
