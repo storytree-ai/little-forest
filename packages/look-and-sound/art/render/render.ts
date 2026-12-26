@@ -302,7 +302,7 @@ if (view === "close" || view === "silhouette") {
   const half = MEADOW_SIZE / 2;
   for (const { id, x, y, scale } of sceneryPieces(MEADOW_SIZE)) painting.push({ id, x: x - half, z: y - half, scale });
   standPainted();
-  stage.scene.add(buildEmblemTree(MEADOW_SIZE).group);
+  stage.scene.add(buildEmblemTree(MEADOW_SIZE, kinds, ramp).group);
   const trees: [state: string, x: number, z: number][] = [["grown", -3.0, 3.4], ["grown", 2.2, -3.3], ["young", -0.6, -3.2], ["grown", 4.6, 3.6], ["sapling", 0.8, 1.2], ["young", -3.2, 4.6]];
   const treeAt = trees.map(([, x, z]) => new Vector3(x, 0, z));
   trees.forEach(([state], i) => place("tree", state, [turned(treeAt[i]!.x, 0, treeAt[i]!.z, random() * 6)]));

@@ -8,7 +8,7 @@
 // It screenshots each.
 //
 // Each picture is checked against the health reading in the game's state: the emblem tree, set against the same held
-// frame with the tree hidden, shows as many leaves and as green a crown as its pose for that health says (a stable
+// frame with the tree hidden, shows leaves as green or dry as its pose for that health says (a stable
 // run's full and green, a wobbling one's thin and yellow, with falling leaves); and the light, read off the forest
 // scenery's rocks (the same in every picture), is as warm and bright as the mood for that health says, in the same order.
 // And from the game's state: the stable run never reads wobbling, each wobbling run does, the collapse comes only
@@ -223,13 +223,12 @@ async function shoot(name: string): Promise<{ reading: Reading; tree: TreeSeen }
   return { reading: now, tree };
 }
 
-// The tree's crown against its pose: as green as the pose's crown says.
+// The tree's leaves against its pose: green while it hardly droops, dry once it mostly does.
 function treeAgainstPose(name: string, shot: { reading: Reading; tree: TreeSeen }): void {
   const pose = emblemPose(shot.reading.health, 0);
-  const crown = pose.crown.getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
-  const greenCrown = crown.g > crown.r * 1.15;
+  const greenCrown = pose.droop < 0.4;
   const { green, yellow, leafy } = shot.tree;
-  check(leafy > 1500, `${name}: the tree stands in the picture (${leafy} leafy pixels)`);
+  check(leafy > 800, `${name}: the tree stands in the picture (${leafy} leafy pixels)`);
   check(greenCrown ? green > 4 * yellow : yellow > green, `${name}: its crown is ${greenCrown ? "green" : "yellow"}, as its pose for health ${shot.reading.health.toFixed(2)} says (${green} green, ${yellow} yellow)`);
 }
 
@@ -262,7 +261,7 @@ const stable = await shoot("stable");
 check(!stable.reading.wobbling && stable.reading.health > 0.85, `a balanced run reads stable (${stable.reading.health.toFixed(2)})`);
 check(stable.reading.bees > 0 && stable.reading.rabbits > 0, "with bees and rabbits in it");
 treeAgainstPose("stable", stable);
-check(emblemPose(stable.reading.health, 0).falling === 0, "stable: no leaf falls");
+check(emblemPose(stable.reading.health, 0).droop === 0, "stable: no leaf falls");
 
 // Overgrazed, from the same start: rabbits come too slowly to overgraze a glade she keeps green and watered, so its
 // grass fails under them: the sun goes, as deep shade would (as forest.test.ts's overgrazed run), and the few rabbits

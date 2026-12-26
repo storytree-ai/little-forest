@@ -1,0 +1,43 @@
+# The emblem tree in Sculta, remade for the 5.6 art pass (increment_c02b71c8e685, ADR-0045): the one tree a parent points
+# at to ask what the meadow needs. An old, broad tree, twice as tall as those that grow in the meadow: a stout trunk
+# standing on spread roots, five boughs held up and out all round, and a high crown over them.
+#   pnpm art make emblem-tree sculta
+# Each bough is a moving part, jointed at the trunk, so the game can bow it. make.py makes the same parts at the same sizes.
+
+def shaped(shape, voxel, count) = shape | remesh(voxel_size=voxel) | decimate(faces=count) | flat()
+# A limb from one point to another, from its thickness there to its thickness here.
+def limb(x0, y0, z0, x1, y1, z1, thick, thin) = [blob(thick + (thin - thick) * k / 12, thick + (thin - thick) * k / 12, thick + (thin - thick) * k / 12, x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12, z0 + (z1 - z0) * k / 12) for k in range(13)]
+def root(turn) = [blob(0.12 - 0.06 * k / 9, 0.12 - 0.06 * k / 9, 0.12 - 0.06 * k / 9, 0.10 + 0.34 * k / 9, 0, 0.16 - 0.11 * k / 9) | rot(0, 0, turn) for k in range(10)]
+
+trunk = shaped(union(limb(0, 0, 0.10, 0.05, 0.02, 0.70, 0.27, 0.19) + limb(0.05, 0.02, 0.70, 0, 0, 1.42, 0.19, 0.12) + root(20) + root(115) + root(200) + root(290)), 0.03, 98) | paint("bark")
+
+# A tapering limb out and up from the trunk, in a bough's own upright plane.
+def stick(x0, z0, long, lean, thick, thin) = cone(thick, thin, long, segs=4) | flat() | move(0, 0, long / 2) | rot(0, lean, 0) | move(x0, 0, z0)
+# A soft lobe of leaves pointing out from a cloud's middle, hanging this far down from level.
+def lobe(around, out, z, droop, long, wide) = blob(long, wide, 0.42 * wide, 0, 0, 0) | rot(0, droop, 0) | move(out, 0, z) | rot(0, 0, around)
+
+# Sculta cuts shapes of one moving part where they meet, which made five times the faces of leaves laid over one another,
+# as make.py lays them. So here a cloud is two soft shapes: the shaded lobes hanging round it, and the lit ones over its top.
+def cloud(r) = [
+    shaped(union([lobe(64 * k - 96, 0.56 * r, 0, 38, 0.56 * r, 0.50 * r) for k in range(4)] + [blob(0.5 * r, 0.5 * r, 0.3 * r, 0, 0, 0)]), 0.08 * r, 32) | paint("kit-grass-deep"),
+    shaped(union([lobe(110 * k - 60, 0.30 * r, (0.30 + 0.06 * k) * r, 22, 0.56 * r, 0.52 * r) for k in range(2)]), 0.08 * r, 22) | paint("leaf")]
+
+# A bough: which way it goes, how high it leaves the trunk, how far out and how high its cloud is, how long the limb and
+# how far it leans, and how big the cloud is.
+def bough(turn, foot, out, high, long, lean, r) = [stick(0.02, foot - 0.02, long, lean, 0.085, 0.035) | paint("bark"), cloud(r) | move(out, 0, high)] | rot(0, 0, turn)
+
+bougha = bough(-20, 0.98, 0.70, 1.52, 0.88, 50.5, 0.62)
+boughb = bough(52, 1.16, 0.64, 1.86, 0.95, 40.7, 0.60)
+boughc = bough(124, 1.02, 0.70, 1.58, 0.89, 49.5, 0.62)
+boughd = bough(196, 1.18, 0.64, 1.84, 0.92, 42.4, 0.60)
+boughe = bough(268, 0.94, 0.70, 1.48, 0.88, 50.5, 0.62)
+
+# The high crown, over them all.
+crown = [
+    stick(0, 1.28, 1.08, 0, 0.095, 0.03) | paint("bark"),
+    [shaped(union([lobe(72 * k + 10, 0.42, 0, 38, 0.41, 0.40) for k in range(5)] + [blob(0.45, 0.45, 0.30, 0, 0, 0)]), 0.05, 54) | paint("leaf-deep"),
+      shaped(union([lobe(120 * k + 45, 0.24, 0.22 + 0.04 * k, 22, 0.39, 0.37) for k in range(3)]), 0.05, 36) | paint("spirit-leaf")] | move(0, 0, 2.36)]
+  | rot(0, 0, 0)
+
+# The trunk stands still; what is above the boughs' feet gives in the wind, more the higher it is.
+#| sway trunk,bougha,boughb,boughc,boughd,boughe,crown z 0.8 3
