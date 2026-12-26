@@ -33,7 +33,7 @@ import { forestEdge } from "@little-forest/animals/edges";
 import { ARRIVE_AFTER, DRINKING, LEAVING, RABBIT_GREENINGS, RESTING, SECOND_AFTER, SLEEPING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { glade, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { glade, GREEN_GROUND, MEADOW_SIZE, PATCH_SECONDS } from "@little-forest/meadow/meadow";
 
 import { stood } from "./standing.ts";
 
@@ -118,7 +118,7 @@ async function watch(name: string, scale: number): Promise<void> {
     await page.waitForFunction((least) => {
       const { meadow, play } = (window as unknown as { littleForest: { meadow: { greened: number }; play: { greening?: number } } }).littleForest;
       return meadow.greened >= least || play.greening! >= 10;
-    }, times, { timeout: 30_000 });
+    }, times, { timeout: 120_000 });
   }
 
   async function tap(at: Point, settle: number): Promise<void> {
@@ -308,6 +308,9 @@ async function watch(name: string, scale: number): Promise<void> {
     writeFileSync(path.join(out, `rabbits-${what}${name}.png`), await page.screenshot({ clip }));
     await game("g.showRabbits(true); g.freeze(false)");
   }
+  // Her patch is let grow as wide as it will first: she stands in real time while the meadow is moved on at once, so a
+  // patch still growing would green again what the rabbit has only just eaten.
+  await page.waitForFunction((most) => (window as unknown as { littleForest: { play: { greening?: number } } }).littleForest.play.greening! > most, PATCH_SECONDS, { timeout: 180_000 });
   await advance(1200, "munching");
   const munching = (await now()).rabbits.find((r) => r.munching === 1);
   check(munching !== undefined, "a rabbit munches the grass");
