@@ -1,7 +1,8 @@
 # little-forest
 
 A cozy browser game in which a little forest spirit, running to wherever a small child taps, greens the ground
-where she stands still and rains on a meadow, and bees and rabbits come when the meadow is right for them. A side project of Mick's, built
+where she stands still and rains on a meadow, and bees and rabbits come when the meadow is right for them, and foxes
+once the rabbits are many. A side project of Mick's, built
 by his storytree factory. Its plan lives in the storytree project `little-forest`.
 
 It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one package per story of the plan:
@@ -61,7 +62,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   drooping and dropping its leaves as it wobbles); its sound (`sound.ts`: quiet, like a real forest, every sound
   from something in it and no bed or music; bees humming softly and rabbits munching while they are in view, panned
   to their side of the screen; a very soft rustle, now and then, from a rabbit running through grass; a rabbit's thump
-  as it comes in and as it goes hungry; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
+  as it comes in, as it goes hungry and as it warns of a fox; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
   low through a soft limiter; every file CC0, listed with its source, author and licence in `sounds/manifest.json` and
   made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
@@ -75,7 +76,11 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   2.5 cm). It is her only control. Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the switch turns
   the weather of the whole map at once, sun to rain or rain to sun, and it shows which it is; turning to rain, the spirit
   sways for it if it has nothing else to do, and the sky never waits for the dance. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
-  replaces anything. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
+  replaces anything. An event (`events.ts`, ADR-0047 D3) takes her walking from her for a short while: it opens with the
+  camera easing over and nearer and two soft bars closing in, her taps do nothing but the one it asks for, and it gives her walking
+  back the same way. The first is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
+  before its den, and three hungry cubs come out; the forest waits for a tap, and with none the spirit gives the cubs the
+  rabbit herself. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
   of a worn way in with nothing over it (ADR-0036 D3). Bees come
@@ -88,7 +93,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
   once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
   an empty bowl in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
-  eat grass, never her flowers, and never die. Two or more that have eaten, drunk, made a burrow and rested in it have babies,
+  eat grass, never her flowers, and hunger or thirst never kills one: only a fox takes a rabbit. Two or more that have eaten, drunk, made a burrow and rested in it have babies,
   up to two at a time and a minute and a half apart at the least, while the glade holds grass enough for one more and
   water is near; they come up out of the burrow small and are grown in two minutes. So a well-kept glade carries eight
   rabbits or more, and one left to them thins again.
@@ -96,6 +101,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   stays there while it rains, growing no hungrier or thirstier; in the sun they come out again, each in its own time.
   They are out by day: through the dusk each walks home in its own time and sleeps in its burrow through the short night (one
   with none sleeps in the open), growing no hungrier or thirstier, and they come up again at dawn and a little after.
+  Foxes (`foxes.ts`, ADR-0046) come once seven rabbits have lived near by for a while: a mother and three cubs, in a den of
+  their own near the rabbits, and up to four families as her forest spreads. A fox hunts only when it is hungry, about every
+  five minutes, by day while the rabbits are out, and never in the rain. The rabbits warn first, sitting up, staring at it and thumping,
+  before it runs; one that reaches a bush, a tree, long grass or a burrow is safe, and the fox goes home with nothing.
+  One caught in the open lies still and is carried to the den, with no blood and no struggle, and none is a favourite. When
+  four or fewer are left near them the foxes move on, so the rabbits rise and fall and are never wiped out.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -158,6 +169,10 @@ where the animal arrays put it.
 
 `node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
 shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.
+
+`node packages/tablet/seen-foxes.ts docs/seen/foxes` keeps a forest well at both sizes till foxes den there, then runs the first
+fox's scene and a later, plain hunt frame by frame and shoots each part. It checks that the scene has her walking, that taps in it
+do nothing but the one it asks for, that it goes on without one, and that her walking is hers again. `?foxes=0` keeps foxes away.
 
 `node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a rabbit home to rest from before its burrow
 and from behind it, at 1280x800 and at her tablet's size, and lays out every tick of it going in at the mouth, and coming

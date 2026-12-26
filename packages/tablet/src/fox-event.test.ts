@@ -59,7 +59,7 @@ function scene(seed: number, tap: (phase: ScenePhase, since: number) => "near" |
 
 const WHOLE: ScenePhase[] = ["warning", "hunt", "caught", "carry", "drop", "cubs", "ask", "give", "take", "thanks", "others"];
 
-test("4.7 4.8 the first fox plays through as an event: she is upset, catches it up, looks, and gives the rabbit at her tap", () => {
+test("ADR-0046 D7 the first fox plays through as an event: she is upset, catches it up, looks, and gives the rabbit at her tap", () => {
   const { phases, moments, asked, nearest, foxes, tick } = scene(7, (phase, since) => (phase === "ask" ? (since > 2 ? "near" : "far") : "near"));
   assert.deepEqual(phases, WHOLE, "her taps in the rest of it change nothing");
   assert.ok(asked >= 2 && asked < 2.5, `only a tap by them gives it (${asked.toFixed(1)} s)`);
@@ -72,7 +72,7 @@ test("4.7 4.8 the first fox plays through as an event: she is upset, catches it 
   }
 });
 
-test("4.8 with no tap from her the spirit gives it by herself after a while, and it ends", () => {
+test("ADR-0046 D7 with no tap from her the spirit gives it by herself after a while, and it ends", () => {
   const { phases, asked, seconds } = scene(8, () => undefined);
   assert.deepEqual(phases, WHOLE);
   assert.ok(Math.abs(asked - GIVE_AFTER) < 0.3);
