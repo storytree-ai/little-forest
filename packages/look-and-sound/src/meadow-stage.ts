@@ -7,6 +7,7 @@ import {
   Float32BufferAttribute,
   HemisphereLight,
   LinearFilter,
+  LinearMipmapLinearFilter,
   LinearMipmapNearestFilter,
   Mesh,
   MeshLambertMaterial,
@@ -27,6 +28,7 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { type Area, BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
+import { CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
@@ -69,6 +71,10 @@ const LUSH_CURVE = 2.5;
 // How much of its green the grass of ground gone dry has lost by the time the warning comes (ADR-0043 D4): the drying she
 // sees first, from a minute or so without rain.
 export const DRY_PALES = 0.6;
+
+// How long a cell's cracks take to open wide once its ground cracks, and to draw together once it is mended, in seconds.
+export const CRACKS_OPEN = 12;
+export const CRACKS_CLOSE = 6;
 
 // The ground's colours, from Mick's two pictures: grass grazed or dried to straw, bare dirt, the pale sand at the
 // island's rim, water standing in a puddle, ground baked and cracked by drought, and the warm sand of a desert. The art factory's palette holds the
@@ -116,7 +122,7 @@ export interface MeadowStage {
   // The standing water, one sheet over the land.
   readonly water: Mesh;
   // The meadow's state as the ground's shader reads it, a texel a cell: red how far its grass has greened (greening),
-  // green a puddle, blue cracked ground, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
+  // green a puddle, blue how far its cracks have opened, alpha how green its ground is (ADR-0032: brown dirt 0 to lush green 1).
   readonly field: DataTexture;
   // And how far each cell has turned to desert, a texel a cell.
   readonly desert: DataTexture;
@@ -133,8 +139,9 @@ export interface MeadowStage {
   // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground), and as sand as far as it has turned to desert; its grass paled toward straw as
-  // far as it has dried.
-  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>): void;
+  // far as it has dried. Told how many seconds the meadow has lived, its cracks open and close over some of them; else, and
+  // on land not drawn before, they are drawn as they stand.
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number): void;
   // Shapes the ground to the land's heights: its hollows and hills, their steep sides earthy.
   shapeLand(land: Land): void;
   // Lays the standing water over the land, from how deep it stands on each cell.
@@ -202,7 +209,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const holds = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
   let unfilled = false;
   fillPaths();
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, crackPicture()));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
@@ -313,16 +320,28 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     if (shown || !unfilled) paths.needsUpdate = true;
   }
 
-  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>, dry?: ArrayLike<number>): void {
+  // How far each cell drawn has its cracks open, which cell that was, and when, in the meadow's seconds.
+  const opened = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  const paintedCell = new Int32Array(GROUND_CELLS * GROUND_CELLS).fill(-1);
+  let paintedAt = NaN;
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number): void {
     if (grass.length !== size * size) throw new RangeError(`the meadow has ${grass.length} cells, the ground is over one of ${size ** 2}`);
     const data = field.image.data as Uint8Array;
     const sand = desert.image.data as Uint8Array;
+    const since = seconds === undefined ? -1 : seconds - paintedAt;
+    paintedAt = seconds ?? NaN;
     for (let y = area.minY; y < area.maxY; y += 1) {
       for (let x = area.minX; x < area.maxX; x += 1) {
-        const [cell, texel] = [y * size + x, (slot(y) * GROUND_CELLS + slot(x)) * 4];
+        const cell = y * size + x;
+        const own = slot(y) * GROUND_CELLS + slot(x);
+        const texel = own * 4;
+        const wide = cracked?.[cell] === 1 ? 1 : 0;
+        const was = opened[own]!;
+        opened[own] = paintedCell[own] !== cell || !(since >= 0) ? wide : wide === 1 ? Math.min(1, was + since / CRACKS_OPEN) : Math.max(0, was - since / CRACKS_CLOSE);
+        paintedCell[own] = cell;
         data[texel] = Math.round(greening(grass[cell]!) * (1 - DRY_PALES * (dry?.[cell] ?? 0)) * 255);
         data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;
-        data[texel + 2] = cracked?.[cell] === 1 ? 255 : 0;
+        data[texel + 2] = Math.round(opened[own]! * 255);
         data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
         sand[texel / 4] = Math.round((sands?.[cell] ?? 0) * 255);
       }
@@ -524,6 +543,17 @@ function wrapped(at: number): number {
   return ((at % GROUND_CELLS) + GROUND_CELLS) % GROUND_CELLS;
 }
 
+// The net of cracks as the ground's shader reads it.
+function crackPicture(): DataTexture {
+  const texture = new DataTexture(crackNet([SUN_FROM.x, SUN_FROM.z]), NET_TEXELS, NET_TEXELS, RGBAFormat);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 // A cell's own number, from its low corner in world cells.
 function cellKey(left: number, top: number): number {
   return (top + 4096) * 8192 + left + 4096;
@@ -553,7 +583,7 @@ function waterSheet(): BufferGeometry {
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
 // by the meadow's field (smoothly, as the field is sampled between cells), bare dirt wherever its ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
-function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture): MeshLambertMaterial {
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, cracks: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
   material.onBeforeCompile = (shader) => {
@@ -567,6 +597,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundSand: { value: GROUND_PALETTE.sand },
       groundBaked: { value: GROUND_PALETTE.baked },
       groundDesert: { value: desert },
+      groundCracks: { value: cracks },
       desertSand: { value: GROUND_PALETTE.desert },
     });
     shader.vertexShader = shader.vertexShader
@@ -596,6 +627,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundBaked;",
           "uniform sampler2D groundDesert;",
           "uniform vec3 desertSand;",
+          "uniform sampler2D groundCracks;",
+          CRACKS_GLSL,
         ].join("\n"),
       )
       .replace(
@@ -619,7 +652,12 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         // The rim's sand, its inner edge broken up by the strokes.
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
-        grass = mix(grass, groundBaked * 1.12, field.b);
+        // Ground gone dry: it bakes pale as its cracks open, dark earth showing down them, each plate of it its own shade and
+        // the lips of the cracks catching the sun.
+        vec4 net = texture2D(groundCracks, vGround / ${NET_CELLS.toFixed(1)});
+        grass = mix(grass, groundBaked * (0.95 + 0.6 * paintLuma) * (1.0 + 0.7 * (net.g - 0.5)), smoothstep(0.0, 0.8, field.b));
+        float crack = max(crackAt(field.b, net.r, net.b, bareGround.b / ${BROWNING.toFixed(2)}), 0.4 * fineCrackAt(field.b, net.a));
+        grass = mix(grass, groundDirt * vec3(1.12, 0.95, 0.8) * paintLuma * 0.45, crack * 0.9);
         // Desert: warm sand over the baked earth, blown into long, wavering ripples, each a pale crest and a shaded side.
         float sandy = texture2D(groundDesert, meadowUv).r * ${(1 + SAND_EDGE).toFixed(2)} - (bareGround.b + jitter * 0.3) / ${BROWNING.toFixed(2)};
         sandy = smoothstep(0.0, ${SAND_EDGE.toFixed(2)}, sandy);

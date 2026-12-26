@@ -16,6 +16,19 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the cracked ground remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_65eb472ddaaf (ADR-0045 D1). The cracks are read by the ground's own shader from one more texture (384 texels a
+side, drawn in code as the game opens: some 95 ms of the box's CPU, unthrottled), whether or not any ground is cracked; the mesh that laid a stamp of lines in
+every cracked cell is gone. At 4x, 50:300, 6 s a run, one run each:
+
+| p95 ms, work mean ms | standing | walking in the sun | walking in the rain | walking in the sunshine | load average near the start |
+|---|---|---|---|---|---|
+| this branch | 16.8, 6.1 | 16.8, 11.0 | 16.8, 8.9 | 16.8, 10.8 | 7 |
+| main | 16.7, 8.2 | 16.8, 11.3 | 16.8, 8.7 | 16.8, 9.3 | not read |
+
+Every check passed on both. 6x, 100:600 and her tablet itself were not measured.
+
 ## With the sun remade (2026-12-27, the same box)
 
 Measured for increment_ea80e9b2aa23 (ADR-0045 D1). The sun is 860 triangles in two meshes, and its light seven soft shafts of 96

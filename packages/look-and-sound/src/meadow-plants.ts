@@ -17,7 +17,7 @@ import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } fr
 // reached, so it never jumps. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
 // straightens again as it recovers. A flower stands with its open face turned toward her, and in trouble keeps its stem
-// standing while its neck bows and its head sinks and hangs, whichever stage it is at (ADR-0043 D5, ADR-0045 D1). Cracked ground shows its cracks, till the sand of a desert buries them. One instanced mesh per
+// standing while its neck bows and its head sinks and hangs, whichever stage it is at (ADR-0043 D5, ADR-0045 D1). One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
 // living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
 
@@ -90,9 +90,6 @@ const WIGGLE_SECONDS = 0.8;
 const WIGGLE_LEAN = 0.35;
 const WIGGLE_SPEED = 18;
 
-// Sand buries the cracks in ground this far turned to desert.
-const BURIED = 0.5;
-
 // The most of any one kind and stage drawn at once: well past what the limits on what grows near her let stand there, and
 // the performance harness's fullest crowd.
 const DRAWN_MOST = 640;
@@ -103,7 +100,6 @@ export interface MeadowPlants {
   // What grows, one instanced mesh per kind and stage, each named "<art>/<state>".
   readonly growing: Group;
   readonly meshes: readonly InstancedMesh[];
-  readonly cracks: InstancedMesh;
   // Draws the meadow as it is, with any wiggles as they stand at this many seconds of real time.
   update(meadow: Meadow, seconds?: number): void;
   // Starts a plant wiggling now: what a tap on something she planted does.
@@ -136,8 +132,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   tufts.frustumCulled = false;
   tufts.geometry.computeBoundingBox();
   const tuftTall = tufts.geometry.boundingBox!.max.y;
-  const cracks = new InstancedMesh(crackGeometry(), material, cells);
-  cracks.count = 0;
   // Each kind's stages, the bloom in each of its colourways, drawn from its art (or its placeholder) in the toon light;
   // and each stage's height at full size, the asset's own times the kind's drawn size.
   const growing = new Group();
@@ -178,7 +172,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const drawnMesh = new Int16Array(plantsMost).fill(-1);
   const drawnIndex = new Int32Array(plantsMost);
   const group = new Group();
-  group.add(tufts, growing, cracks);
+  group.add(tufts, growing);
 
   // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow, nor as she
   // walks: the same every `across` cells over the map.
@@ -254,7 +248,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       shaped = state.landChanges;
       for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);
     }
-    let cracked = 0;
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
       const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
@@ -262,15 +255,9 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * (TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush)) / tuftTall;
       const breadth = ownSize[tuft]! * (TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush);
       tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(breadth, height, breadth) : scale.setScalar(0)));
-      if (state.cracked[cell] !== 1 || state.desert[cell]! > BURIED) continue;
-      const [x, y] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
-      cracks.setMatrixAt(cracked, matrix.compose(at.set(x - size / 2, state.heightAt(x, y), y - size / 2), ownTurn[tuft]!, scale.set(1, 1, 1)));
-      cracked += 1;
     }
     tufts.count = cells;
     tufts.instanceMatrix.needsUpdate = true;
-    cracks.count = cracked;
-    send(cracks);
 
     for (const mesh of meshes) mesh.count = 0;
     const { minX, minY, maxX, maxY } = state.live;
@@ -343,7 +330,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     tufts,
     growing,
     meshes,
-    cracks,
     update,
     drawnAt: (flower) => ({ mesh: meshes[drawnMesh[flower]!]!, index: drawnIndex[flower]! }),
     wiggle(flower, seconds) {
@@ -468,28 +454,6 @@ function flowerGeometry(): BufferGeometry {
     const a = (k * Math.PI * 2) / 6;
     const b = ((k + 1) * Math.PI * 2) / 6;
     shape.triangle([0, 0.95, 0], [Math.cos(a) * 0.1, 0.9, Math.sin(a) * 0.1], [Math.cos(b) * 0.1, 0.9, Math.sin(b) * 0.1], middle);
-  }
-  return shape.geometry();
-}
-
-// Dry cracks across a cell of baked ground: a few dark, zigzagging lines lying just on top of it.
-function crackGeometry(): BufferGeometry {
-  const shape = new Shape();
-  const dark = new Color("#8a6a3e");
-  const lines = [
-    [[-0.42, -0.1], [-0.15, 0.05], [0.05, -0.12], [0.3, 0.08], [0.45, 0.02]],
-    [[-0.15, 0.05], [-0.1, 0.3], [0.02, 0.45]],
-    [[0.05, -0.12], [0.12, -0.32], [0.05, -0.45]],
-  ];
-  for (const line of lines) {
-    for (let k = 1; k < line.length; k += 1) {
-      const [ax, az] = line[k - 1]!;
-      const [bx, bz] = line[k]!;
-      const length = Math.hypot(bx! - ax!, bz! - az!);
-      const [nx, nz] = [(-(bz! - az!) / length) * 0.025, ((bx! - ax!) / length) * 0.025];
-      shape.triangle([ax! - nx, 0.1, az! - nz], [ax! + nx, 0.1, az! + nz], [bx! + nx, 0.1, bz! + nz], dark);
-      shape.triangle([ax! - nx, 0.1, az! - nz], [bx! + nx, 0.1, bz! + nz], [bx! - nx, 0.1, bz! - nz], dark);
-    }
   }
   return shape.geometry();
 }

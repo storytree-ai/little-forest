@@ -168,7 +168,6 @@ for (const group of [hopping.group, prowling.group, flying.group, emblem.group, 
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
-shadowed(plants.cracks, false);
 // The soft spots under the animals and the spirit, and a hungry or thirsty rabbit's thought, are drawn marks, not things
 // in the sun.
 for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts, hopping.thirsts, prowling.shadows, prowling.bowls, prowling.ring]) mark.castShadow = mark.receiveShadow = false;
@@ -481,7 +480,7 @@ function draw(alpha = 1): void {
   const wiggling = plants.wiggling(now);
   const again = wiggling || wiggled;
   if (behind < 2 && (drawn !== meadow.ticks || again)) {
-    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry);
+    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, meadow.ticks * TICK_SECONDS);
     else stage.paintGrass(everywhere);
     dryScenery();
     stage.paintWater(meadow);
