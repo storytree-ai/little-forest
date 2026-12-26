@@ -126,7 +126,7 @@ kit-flattening step makes, sized in `flatten/flatten.json`.
   which way it faces, a hop) and by its named moving parts, each its own mesh turned at its joint.
 - **Sway.** What bends (stems, grass, leaves, ears) carries a per-vertex `_SWAY` weight, 0 (still) to 1 (sways most),
   set by the make script through the library: the trailing that needs no part of its own. The game's material bends each vertex by it.
-- **Growth states are named meshes in one GLB** (for a flower: `seedling`, `bud`, `bloom`, `wilt`), each drawn as its
+- **Growth states are named meshes in one GLB** (for a flower: `seedling`, `bud`, `bloom`), each drawn as its
   own InstancedMesh. A one-state asset's mesh is `default`.
 
 ## The palette

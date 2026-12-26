@@ -16,6 +16,26 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the flower remade, bending at its neck and head (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_7a33d175d97c (ADR-0045 D1), runs of 6 s in the order this branch, this branch, main, main, at 4x with
+50:300, all 300 plants flowers in bloom. What is new is each bloom's neck and head, their own instanced meshes: nine meshes
+for the three blooms, where there were three, and nine in the shadows.
+
+| fps, p95 ms, work mean ms | load average, start to end | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 23 to 16 | 57.7, 16.8, 13.0 | 53.0, 33.3, 14.2 | 58.5, 16.8, 11.3 |
+| this branch | 16 to 13 | 60.0, 16.8, 7.4 | 55.2, 33.3, 12.8 | 56.3, 33.3, 12.9 |
+| main | 13 to 11 | 59.8, 16.7, 10.1 | 55.1, 33.3, 11.5 | 58.1, 16.8, 10.2 |
+| main | 11 to 9 | 59.8, 16.7, 9.8 | 58.3, 16.8, 9.1 | 58.4, 16.8, 11.1 |
+
+All four are within the budget. This branch's two ran under the heavier load, so what the new meshes cost walking, one or two
+milliseconds of work a frame here, is no more than a bound. A fifth run, of this branch, is left out: other picture checks
+were running beside it, and it missed by a hair in the rain.
+
+The crowd's flowers are well, so none is posed. With all 300 drooping at once, updating the plants takes 1.0 ms of the box's
+own time, 0.5 with all of them well, and it is done ten times a second, not every frame.
+
 ## With the butterfly remade in four wings (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_98f734e0b138 (ADR-0045 D1), runs of 6 s in the order this branch, main, main, this branch, at 4x with

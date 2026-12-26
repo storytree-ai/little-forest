@@ -1,8 +1,7 @@
-// The flower wears the family of Mick's pictures of storytree 0.2's pine-kit forest (ADR-0030 D1): its stems and
-// leaves, its seedling and bud, and its wilt take the palette's kit colours, softer and less saturated than its
-// earlier bright greens and straw, so it grows among the flattened kit pieces rather than in front of them. Only its
-// bloom keeps colours of its own: the white, pink and violet petals she picks between and their golden centre, which
-// are what make it read as a flower at a glance.
+// The flower's colours (ADR-0045 D1): a few quiet ones, each telling the stage it is at. Leaf greens for its stem and
+// leaves, a fresh paler green for a seedling's two, a pale tip in a bud, and only its bloom in the white, pink or violet
+// petals and golden middle that make it read as a flower at a glance. There is no wilted model: the flower that opened
+// bends at its neck and head (src/meadow-plants.ts), so every state above a seedling has both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,9 +13,15 @@ import { parseGlb, stateMeshes } from "../../check/glb.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const factory = loadFactory(path.join(here, "..", ".."));
-const BLOOM = ["petal-white", "petal-pink", "petal-violet", "bloom-centre"];
+const COLOURS: Record<string, string[]> = {
+  seedling: ["leaf-deep", "spirit-leaf"],
+  bud: ["leaf-deep", "kit-grass", "petal-white"],
+  bloom: ["leaf-deep", "petal-white", "bloom-centre"],
+  "bloom-pink": ["leaf-deep", "petal-pink", "bloom-centre"],
+  "bloom-violet": ["leaf-deep", "petal-violet", "bloom-centre"],
+};
 
-// Each state's palette names, as its GLB's corner colours use them.
+// Each mesh's palette names, as its GLB's corner colours use them.
 function coloursOf(file: string): Map<string, Set<string>> {
   const named = Object.entries(factory.palette.colours).map(([name, hex]) => ({ name, rgb: [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) }));
   const states = new Map<string, Set<string>>();
@@ -38,13 +43,12 @@ function srgb(value: number): number {
 }
 
 for (const tool of TOOLS) {
-  test(`the flower's ${tool} version is coloured from the kit's family, save its bloom's petals and centre`, () => {
-    const kit = factory.palette.kit ?? [];
-    for (const [state, used] of coloursOf(`flower-${tool}.glb`)) {
-      const own = state.startsWith("bloom") ? BLOOM : [];
-      const strangers = [...used].filter((name) => !kit.includes(name) && !own.includes(name));
-      assert.deepEqual(strangers, [], `${state}: colours outside the kit family${own.length ? " and the bloom's own" : ""}: ${strangers.join(", ")}`);
-      if (state.startsWith("bloom")) assert.ok([...used].some((name) => kit.includes(name)), `${state}: its stem and leaves in kit greens`);
+  test(`the flower's ${tool} version wears a few quiet colours, its petals' and golden middle's only in bloom, and bends at its neck and head`, () => {
+    const meshes = coloursOf(`flower-${tool}.glb`);
+    for (const [state, colours] of Object.entries(COLOURS)) {
+      const own = [...meshes].filter(([name]) => name === state || name.startsWith(`${state}-neck`) || name.startsWith(`${state}-head`));
+      assert.equal(own.length, state === "seedling" ? 2 : 3, `${state}: its stem and what bends on it (${own.map(([name]) => name).join(", ")})`);
+      assert.deepEqual([...new Set(own.flatMap(([, used]) => [...used]))].sort(), [...colours].sort(), `${state}'s colours`);
     }
   });
 }
