@@ -9,6 +9,7 @@ import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SH
 import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
+import { BURROW_SUNK } from "./burrow-trip.ts";
 import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
 
@@ -264,6 +265,18 @@ test("the burrows are drawn where the meadow holds them, each a hole in a low ba
   assert.ok(box.max.x - box.min.x <= 2 * BURROW_RADIUS + 0.2 && box.max.x - box.min.x >= 2 * BURROW_RADIUS - 0.1, "its footprint's size");
   assert.ok(box.max.y < 0.25, "low: nothing a rabbit cannot hop over");
   assert.ok(drawn.group.children.includes(drawn.burrows));
+});
+
+test("the burrow asset is drawn sunk to its ground line, so its foot goes into the land", async () => {
+  const { meadow, rabbits } = fourMore();
+  const folder = new URL("../art/assets/burrow/", import.meta.url);
+  const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+  const file = readFileSync(new URL(record.versions[record.drawn].glb.file, folder));
+  const kinds = await loadArtKinds([{ record, glb: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer }]);
+  const drawn = buildRabbits(kinds, ramp(), 48, undefined, () => 0.3);
+  drawn.place(rabbits, 1, 0, meadow.burrows);
+  assert.equal(drawn.burrows.userData.fromAsset, true);
+  assert.ok(Math.abs(placed(drawn.burrows, 0).position.y - (0.3 - BURROW_SUNK)) < 1e-6);
 });
 
 // Mick, 2026-12-21 (voice.note_b67976f611d0, ADR-0039 D5): "maybe even add topology so it looks like a burrow into a

@@ -1,0 +1,50 @@
+{
+  "id": "burrow",
+  "kind": "burrow",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 0.87,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "burrow-blender.glb",
+        "sha256": "09663a932b7a09f0e88d7eddafca7879e04101b21b1cc0e487e6680d49f5c6ea"
+      },
+      "triangles": {
+        "default": 896
+      },
+      "note": {
+        "well": "The drawn version. The metaballs melt the soil thrown out round the heap into one soft, continuous slope, and the exact boolean leaves a clean, even edge round the hole. Its GLB is under a third of the size of Sculta's.",
+        "badly": "The library fuses parts but digs nothing out, so the script cuts the hole and the flat foot itself and fits the skin again. The fused skin swells past the sizes asked for, so the heap's sides had to come in to keep within the burrow's reach.",
+        "animates": "It stands still and has no sway. The dark of the hole lies in one plane, so a rabbit going in is hidden behind it cleanly, from the nose to the tail. Crumbling soil or a peeping rabbit would need parts of their own."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "burrow-sculta.glb",
+        "sha256": "5059a0b845e7538f4dab50aae9ddd20eb77535dd5f1fa892806e0fc83ee07c05"
+      },
+      "triangles": {
+        "default": 848
+      },
+      "note": {
+        "well": "Digging the hole out is one word in the pipeline (cut), so the script reads as heap, then hole, then flat foot. It keeps close to the sizes asked for.",
+        "badly": "Joined blobs keep their creases where Blender's melt, so the thrown-out soil reads as separate lumps stuck on the heap close up, and the remeshed edge of the hole is a little ragged.",
+        "animates": "As Blender's: still, with the same flat dark for a rabbit to go behind."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_32dbeaaeebd1: made on Claude Opus 5.6 from new parts (ADR-0045), in place of the lumps drawn in code",
+  "status": "accepted"
+}

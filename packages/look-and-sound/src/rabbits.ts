@@ -23,7 +23,7 @@ import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
 import type { ArtKinds } from "./art-kinds.ts";
-import { buildGoingRabbits, doorAt, GOING_REACH, goingPose, MOUTH_DOWN, MOUTH_LEAN, MOUTH_RADIUS, MOUTH_X, OUT_REACH, roundToMouth } from "./burrow-trip.ts";
+import { buildGoingRabbits, BURROW_SUNK, doorAt, GOING_REACH, goingPose, OUT_REACH, roundToMouth } from "./burrow-trip.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import { type Does, legsShort, poseRabbit, rabbitMoves } from "./rabbit-moves.ts";
 import { coloured } from "./shapes.ts";
@@ -140,6 +140,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const size = new Vector3();
   const flat = new Vector3(1, 1, 1);
   const camera = towardCamera();
+  // The burrow asset stands on its foot, which goes into the land; the one drawn in code is made sunk.
+  const sunk = burrows.userData.fromAsset === true ? BURROW_SUNK : 0;
   // How each rabbit by a burrow was last drawn, by its id.
   const trips = new Map<number, Trip>();
   // And how each moves.
@@ -289,7 +291,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       // Its mouth turned down the hill and tipped with the slope; on even ground, toward the camera.
       const { facing, steep } = mouthOf(x, y);
       turn.setFromEuler(euler.set(0, facing, -Math.atan(steep)));
-      burrows.setMatrixAt(burrow, matrix.compose(at.set(x - half, ground(x, y), y - half), turn, flat));
+      at.set(0, -sunk, 0).applyQuaternion(turn);
+      burrows.setMatrixAt(burrow, matrix.compose(at.set(at.x + x - half, at.y + ground(x, y), at.z + y - half), turn, flat));
     }
     grazing.count = well;
     hungry.count = sad;
@@ -369,15 +372,15 @@ export function thirstGeometry(): BufferGeometry {
   ])!;
 }
 
-// A burrow dug into the hill (ADR-0039 D5, Mick: "so it looks like a burrow into a hill"): a low bank of earth with
+// The burrow drawn in code, while there is no burrow asset (art/assets/burrow): dug into the hill (ADR-0039 D5, Mick: "so it looks like a burrow into a hill"): a low bank of earth with
 // the dark mouth of the hole in its face, leaning back a little, an arch of dug earth round it, and the soil thrown out spread down
 // the slope in front, with a few clods. Its mouth faces +x, turned down the hill where it stands; the bank's foot and
 // the spread soil go a little below the ground, so on a slope they sit into the land.
 export const BURROW_HOLE = "#20160f";
 export function burrowGeometry(): BufferGeometry {
   // The mouth leans back a little, so from the camera high over the forest she sees into it.
-  const [mouth, lean, front] = [MOUTH_RADIUS, MOUTH_LEAN, MOUTH_X];
-  const inFace = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).rotateZ(lean).translate(front, -MOUTH_DOWN, 0);
+  const [mouth, lean, front] = [0.24, 0.55, 0.24];
+  const inFace = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).rotateZ(lean).translate(front, -0.02, 0);
   return mergeGeometries([
     coloured(new SphereGeometry(0.27, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1.15).translate(-0.1, -0.03, 0), "#9a7048"),
     coloured(inFace(new CircleGeometry(mouth, 16, 0, Math.PI)), BURROW_HOLE),
