@@ -16,6 +16,28 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the growing tree remade (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_e50757c36ea0 (ADR-0045 D1), at 4x with 50:300. A tree is still one instanced mesh a stage, of 879
+triangles full grown (896 before). One run of 6 s of this branch, load average about 17:
+
+| fps, p95 ms, work mean ms | standing | walking in the sun | walking in the rain |
+|---|---|---|---|
+| this branch | 60.0, 16.8, 10.5 | 57.4, 16.8, 12.0 | 58.3, 16.8, 11.3 |
+
+That crowd's plants are all flowers, so it draws no tree. With all 300 made full grown trees instead, by a change to
+`crowd.ts` that was not kept, three runs each of this branch and main at load averages of 10 to 18 were too noisy to compare
+(standing, 49 to 59 fps against 43 to 57), some of both going over the budget; and this branch was the slower walking in the
+sun in all three. So that walk alone was run again, both games built first, five times each, alternating, load average 11
+falling to 6:
+
+| 300 trees, walking in the sun | fps, each run | mean fps | p95 ms | work mean ms |
+|---|---|---|---|---|
+| this branch | 56.0, 56.9, 57.5, 57.2, 55.5 | 56.6 | 16.8, once 33.3 | 11.6 |
+| main | 57.7, 55.8, 56.4, 56.9, 58.6 | 57.1 | 16.8, once 33.3 | 11.5 |
+
+All are within the budget, the remade tree no dearer than the old: the slower walks were the box's other work.
+
 ## With the flowering shrub remade (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_7a1e0f09dd13 (ADR-0045 D1), at 4x with 50:300. A shrub is still one instanced mesh a stage, of 876
