@@ -16,6 +16,27 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the flowering shrub remade (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_7a1e0f09dd13 (ADR-0045 D1), at 4x with 50:300. A shrub is still one instanced mesh a stage, of 876
+triangles full grown (898 before). One run of 6 s of this branch, load average 14 falling to 11:
+
+| fps, p95 ms, work mean ms | standing | walking in the sun | walking in the rain |
+|---|---|---|---|
+| this branch | 59.8, 16.8, 10.0 | 57.8, 16.8, 11.6 | 58.6, 16.8, 11.0 |
+
+That crowd's plants are all flowers, so it draws no shrub. With all 300 made full grown shrubs instead, by a change to
+`crowd.ts` that was not kept, standing, runs of 6 s in this order, load average 9 to 10:
+
+| 300 shrubs, standing | fps | p95 ms | work mean ms |
+|---|---|---|---|
+| this branch | 57.3 | 16.8 | 11.9 |
+| main | 56.8 | 33.2 | 12.4 |
+| main | 56.2 | 33.3 | 12.8 |
+| this branch | 59.2 | 16.8 | 10.5 |
+
+All are within the budget, the remade shrub no dearer than the old.
+
 ## With the flower remade, bending at its neck and head (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_7a33d175d97c (ADR-0045 D1), runs of 6 s in the order this branch, this branch, main, main, at 4x with

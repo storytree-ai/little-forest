@@ -1,39 +1,59 @@
-# The shrub she plants, in Sculta: the same parts, sizes and colours as make.py. A low, round, leafy mound straight
-# from the ground (no trunk), with a few pink blossoms dotted on its top, so it reads as hers and not the meadow's
-# bush; as sprout, young and grown, each state its own group.
+# The flowering shrub in Sculta, remade for the 5.6 art pass (increment_7a1e0f09dd13, ADR-0045): sprout, young and grown.
+# One low, round cushion of broad soft leaves, laid over one another in tiers like petals down to the ground, so its edge
+# is a clean scallop where the painted bushes' is a fuzz of small leaves; and on it a few big open pink blossoms with
+# golden middles, which no painted bush has. The young one holds them as closed buds; the sprout is its first leaves.
 #   pnpm art make shrub sculta
-# Each colour is its own joined, voxel-remeshed shape overlapping the next: the core and the lumps round its foot deep
-# green, the lumps above leaf green, the cap light green where the sun falls, the blossoms petal pink. Modelled in
-# cells at each state's true height (0.2, 0.45, 0.8); the library fits the grown shrub to 0.8 and the others alike.
+# In cells, each state at its true height (0.2, 0.45, 0.8). make.py makes the same parts at the same sizes.
 
-# n lumps of radii (r, r, rz), on an ellipse Rx by Ry about the middle, at height z, turned a0 degrees.
-def _ring(n, r, rz, Rx, Ry, z, a0) = [blob(r, r, rz, Rx * cos(a0 + 360 * i / n), Ry * sin(a0 + 360 * i / n), z) for i in range(n)]
-# n small flat blossoms of radius r on an ellipse Rx by Ry at height z, turned a0 degrees.
-def _blossoms(n, r, Rx, Ry, z, a0) = [blob(r, r, 0.55 * r, Rx * cos(a0 + 360 * i / n), Ry * sin(a0 + 360 * i / n), z) for i in range(n)]
-# A round leaf lifted 32 degrees, pointing out at a degrees from the stem, at height z.
-def _leaf(a, z) = blob(0.06, 0.034, 0.012, 0, 0, 0) | rot(0, -32, 0) | move(0.055, 0, 0) | rot(0, 0, a) | move(0, 0, z)
+def shaped(shape, voxel, count) = shape | remesh(voxel_size=voxel) | decimate(faces=count) | flat()
+# Something made pointing up or out along x, leaned toward +x by its angle, moved out and up, and turned about the shrub.
+def set(shape, around, lean, out, z) = shape | rot(0, lean, 0) | move(out, 0, z) | rot(0, 0, around)
+# A thin round leaf or petal: an oval with this many corners round its rim, rising a little to its middle.
+def pad(corners, long, wide, high) = cone(1, 0, 1, segs=corners) | scale(long, wide, high) | flat()
+# Broad leaves pointing out round the shrub, each hanging this far down from level: these ones of a ring of n. Sculta cuts
+# shapes of one named part where they meet, which adds faces, so leaves (and petals) side by side go to parts of their own.
+def tier(ks, n, start, out, z, droop, long, wide) = [set(pad(12, long, wide, 0.3 * wide), start + 360 * k / n, droop, out, z) for k in ks]
+# An open blossom's five round petals in a shallow cup, these ones of them, and the golden middle in it.
+def petals(ks, size) = [pad(8, 0.46 * size, 0.42 * size, 0.12 * size) | rot(0, -20, 0) | move(0.56 * size, 0, 0.14 * size) | rot(0, 0, 72 * k) for k in ks]
+def middle(size) = [pad(8, 0.30 * size, 0.30 * size, 0.24 * size) | move(0, 0, 0.18 * size)]
+def bud(size) = shaped(blob(0.72 * size, 0.72 * size, size, 0, 0, 0), 0.1 * size, 32)
 
-# Sprout: a tiny leafy shoot, 0.2 cells: a short stem and three round leaves lifted round a light green tip.
-sprout_stem = tube([(0, 0, 0), (0, 0, 0.08), (0, 0, 0.13)], r=0.018) | remesh(voxel_size=0.006) | facets() | flat() | paint("stem") | group("sprout")
-sprout_leaves = union([_leaf(30 + 120 * i, 0.12) for i in range(3)]) | remesh(voxel_size=0.006) | facets() | flat() | paint("leaf") | group("sprout")
-sprout_tip = blob(0.026, 0.026, 0.035, 0, 0, 0.165) | remesh(voxel_size=0.006) | facets() | flat() | paint("leaf-light") | group("sprout")
+# Sprout: its first four broad leaves, opening round the point of the next.
+sprout_stem = shaped(blob(0.022, 0.022, 0.06, 0, 0, 0.05), 0.005, 40) | paint("leaf-deep") | group("sprout")
+sprout_leavesa = tier([0, 2], 4, 20, 0.066, 0.105, -28, 0.078, 0.054) | paint("spirit-leaf") | group("sprout")
+sprout_leavesb = tier([1, 3], 4, 20, 0.066, 0.105, -28, 0.078, 0.054) | paint("spirit-leaf") | group("sprout")
+sprout_tip = shaped(blob(0.028, 0.028, 0.055, 0, 0, 0.145), 0.005, 28) | paint("spirit-leaf") | group("sprout")
 
-# Young: a small round clump, 0.45 cells: a core, four lumps round it and a cap, with one blossom opening on top.
-young_core = blob(0.21, 0.20, 0.17, 0, 0, 0.18) | remesh(voxel_size=0.016) | facets() | flat() | paint("leaf-deep") | group("young")
-young_lumps = union(_ring(4, 0.12, 0.11, 0.16, 0.15, 0.17, 20)) | remesh(voxel_size=0.016) | facets() | flat() | paint("leaf") | group("young")
-young_cap = blob(0.14, 0.14, 0.12, 0, 0, 0.32) | remesh(voxel_size=0.016) | facets() | flat() | paint("leaf-light") | group("young")
-young_blossom = blob(0.04, 0.04, 0.022, 0.07, 0.02, 0.43) | remesh(voxel_size=0.008) | decimate(faces=20) | flat() | paint("petal-pink") | group("young")
+# Young: the same cushion, smaller, its buds showing pink.
+young_body = shaped(blob(0.14, 0.14, 0.17, 0, 0, 0.18), 0.015, 60) | paint("kit-pine-light") | group("young")
+young_hema = tier([0, 2, 4], 6, 0, 0.165, 0.09, 26, 0.12, 0.105) | paint("kit-pine-light") | group("young")
+young_hemb = tier([1, 3, 5], 6, 0, 0.165, 0.09, 26, 0.12, 0.105) | paint("kit-pine-light") | group("young")
+young_mida = tier([0, 2], 5, 36, 0.125, 0.235, 32, 0.125, 0.110) | paint("leaf-deep") | group("young")
+young_midb = tier([1, 3], 5, 36, 0.125, 0.235, 32, 0.125, 0.110) | paint("leaf-deep") | group("young")
+young_midc = tier([4], 5, 36, 0.125, 0.235, 32, 0.125, 0.110) | paint("leaf-deep") | group("young")
+young_topa = tier([0], 3, 10, 0.070, 0.335, 26, 0.120, 0.110) | paint("leaf") | group("young")
+young_topb = tier([1], 3, 10, 0.070, 0.335, 26, 0.120, 0.110) | paint("leaf") | group("young")
+young_topc = tier([2], 3, 10, 0.070, 0.335, 26, 0.120, 0.110) | paint("leaf") | group("young")
+young_buds = [set(bud(0.056), 10, 12, 0.02, 0.40)] + [set(bud(0.056), 50 + 120 * k, 42, 0.15, 0.315) for k in range(3)] | paint("petal-pink") | group("young")
 
-# Grown: the full flowering shrub, 0.8 cells: a broad round mound, six lumps round its foot, five above them and a
-# cap, and seven pink blossoms dotted over its top.
-grown_core = blob(0.36, 0.34, 0.30, 0, 0, 0.33) | add(union(_ring(6, 0.17, 0.15, 0.33, 0.31, 0.18, 10))) | remesh(voxel_size=0.03) | facets() | flat() | paint("leaf-deep") | group("grown")
-grown_lumps = union(_ring(5, 0.17, 0.15, 0.24, 0.23, 0.47, 40)) | remesh(voxel_size=0.03) | facets() | flat() | paint("leaf") | group("grown")
-grown_cap = blob(0.23, 0.23, 0.18, 0, 0, 0.60) | remesh(voxel_size=0.03) | facets() | flat() | paint("leaf-light") | group("grown")
-grown_blossoms = union(_blossoms(5, 0.06, 0.33, 0.31, 0.585, 40) + [blob(0.06, 0.06, 0.033, 0.06, 0.04, 0.775), blob(0.06, 0.06, 0.033, -0.10, -0.08, 0.73)])
-  | remesh(voxel_size=0.012) | decimate(faces=140) | flat() | paint("petal-pink") | group("grown")
+# Grown: three tiers of leaves over the round of it, and blossoms open to every side, each sitting on a leaf, so some
+# face her always.
+grown_body = shaped(blob(0.26, 0.26, 0.31, 0, 0, 0.32), 0.025, 60) | paint("kit-pine-light") | group("grown")
+grown_hema = tier([0, 2, 4, 6], 8, 27, 0.310, 0.16, 32, 0.205, 0.170) | paint("kit-pine-light") | group("grown")
+grown_hemb = tier([1, 3, 5, 7], 8, 27, 0.310, 0.16, 32, 0.205, 0.170) | paint("kit-pine-light") | group("grown")
+grown_mida = tier([0, 2, 4], 6, 50, 0.250, 0.40, 38, 0.215, 0.185) | paint("leaf-deep") | group("grown")
+grown_midb = tier([1, 3, 5], 6, 50, 0.250, 0.40, 38, 0.215, 0.185) | paint("leaf-deep") | group("grown")
+grown_topa = tier([0], 4, 50, 0.135, 0.585, 30, 0.205, 0.180) | paint("leaf") | group("grown")
+grown_topb = tier([1], 4, 50, 0.135, 0.585, 30, 0.205, 0.180) | paint("leaf") | group("grown")
+grown_topc = tier([2], 4, 50, 0.135, 0.585, 30, 0.205, 0.180) | paint("leaf") | group("grown")
+grown_topd = tier([3], 4, 50, 0.135, 0.585, 30, 0.205, 0.180) | paint("leaf") | group("grown")
+def _placed(shape) = [set(shape, 200, 14, 0.02, 0.705)] + [set(shape, 90 * k + 50, 50, 0.350, 0.355) for k in [0, 2]] + [set(shape, 90 * k + 50, 42, 0.265, 0.545) for k in [1, 3]]
+grown_petalsa = _placed(petals([0, 2], 0.132)) | paint("petal-pink") | group("grown")
+grown_petalsb = _placed(petals([1, 3], 0.132)) | paint("petal-pink") | group("grown")
+grown_petalsc = _placed(petals([4], 0.132)) | paint("petal-pink") | group("grown")
+grown_middles = _placed(middle(0.132)) | paint("bloom-centre") | group("grown")
 
-# Leaves sway, rising from still at the ground: all of the sprout, to 0.7 at the young clump's top and 0.5 at the
-# grown shrub's (the line runs past the top so the weight there is the fraction asked for).
-#| sway sprout_stem,sprout_leaves,sprout_tip z 0 0.2
-#| sway young_core,young_lumps,young_cap,young_blossom z 0 0.643
-#| sway grown_core,grown_lumps,grown_cap,grown_blossoms z 0 1.6
+# It gives in the wind, more the higher it is: all of the sprout, 0.7 at the young one's top, 0.5 at the grown one's.
+#| sway sprout_stem,sprout_leavesa,sprout_leavesb,sprout_tip z 0 0.2
+#| sway young_body,young_hema,young_hemb,young_mida,young_midb,young_midc,young_topa,young_topb,young_topc,young_buds z 0 0.643
+#| sway grown_body,grown_hema,grown_hemb,grown_mida,grown_midb,grown_topa,grown_topb,grown_topc,grown_topd,grown_petalsa,grown_petalsb,grown_petalsc,grown_middles z 0 1.6
