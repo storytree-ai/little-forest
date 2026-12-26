@@ -1,63 +1,59 @@
-# The flower she plants in Sculta: a simple daisy through its growth states, seedling, bud, bloom (in three petal
-# colourways) and wilt, from the same parts, sizes and colours as make.py.
+# The flower in Sculta, remade for the 5.6 art pass (increment_7a33d175d97c, ADR-0045): seedling, bud, and the bloom in
+# its three petal colours. Six broad round petals in a shallow cup round a golden middle, on one slim stem that bends at
+# two joints: the upper stem ("neck") on the lower, and the head, with the last of the stem, on the neck. So the flower that opened is the one that
+# droops: the game bows its neck and hangs its head, and there is no wilted model apart.
 #   pnpm art make flower sculta
-# Modelled about 0.86 units tall in bloom, the size state: the library fits it to 0.4 cells and every other state at
-# the same rate, so the four read at true relative size. Each colour is its own soft shape, overlapping the next.
+# Modelled about 0.93 units tall in bloom, the size state: the library fits it to 0.4 cells and every other state at the
+# same rate. make.py makes the same parts at the same sizes.
 
-# A round leaf either side of the stem at height z, lifted by lift degrees (negative hangs it).
-def _leaf(side, z, length, lift) = blob(0.05 + length * 0.3, length, 0.03, 0, 0, 0) | rot(side * lift, 0, 0) | move(0, side * length * 0.9, z)
-def _leaves(z, length, lift) = union([_leaf(1, z, length, lift), _leaf(-1, z, length, lift)])
+def shaped(shape, count) = shape | remesh(voxel_size=0.012) | decimate(faces=count) | flat()
+def stalk(points) = tube(points, r=0.034)
+# A round leaf out to one side from where it meets the stem, lifted toward the sky.
+def leaf(side, z, long, wide, lift) = blob(wide, long, 0.034, 0, side * long * 0.92, 0) | rot(side * lift, 0, 0) | move(0, 0, z)
 
-# Eight round petals in a ring around the origin, drooping by droop, faced up.
-def _petal(k, spread, droop) = blob(0.105, 0.088, 0.028, 0, 0, 0) | rot(0, droop * 55, 0) | move(spread, 0, -droop * spread - 0.02) | rot(0, 0, k * 45 + 22.5)
-def _ring(spread, droop) = union([_petal(k, spread, droop) for k in range(8)])
+# A moving part's name ends in its state's, for Sculta gives no two parts one name.
 
-# Seedling: two round, fresh leaves on a short stem: just planted, and plainly hers.
-seedling_stem = tube([(0, 0, 0), (0, 0, 0.12), (0, 0, 0.22)], r=0.036)
-  | add(blob(0.04, 0.04, 0.05, 0, 0, 0.24))
-  | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass-deep") | group("seedling")
-seedling_leaves = union([blob(0.12, 0.12, 0.035, 0, 0, 0) | rot(40, 0, 0) | move(0, 0.12, 0.25),
-                         blob(0.12, 0.12, 0.035, 0, 0, 0) | rot(-40, 0, 0) | move(0, -0.12, 0.25)])
-  | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-olive") | group("seedling")
+# Seedling: two fresh round leaves held up on a short stem, and the point of the next between them.
+seedling_stem = shaped(stalk([(0, 0, 0), (0, 0, 0.22)]), 40) | paint("leaf-deep") | group("seedling")
+headseedling = shaped(union([leaf(1, 0.20, 0.135, 0.095, 34), leaf(-1, 0.20, 0.135, 0.095, 34), blob(0.036, 0.036, 0.060, 0, 0, 0.25)]), 136)
+  | paint("spirit-leaf") | group("seedling")
 
-# Bud: a taller stem and its two leaves, a closed green bud on top.
-bud_stem = tube([(0, 0, 0), (0, 0, 0.3), (0.02, 0, 0.5), (0.03, 0, 0.62)], r=0.036)
-  | add(_leaves(0.26, 0.13, 28))
-  | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass-deep") | group("bud")
-bud_sepal = blob(0.085, 0.085, 0.05, 0.03, 0, 0.61) | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass") | group("bud")
-bud_top = blob(0.075, 0.075, 0.095, 0.03, 0, 0.67) | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-olive") | group("bud")
+# Bud: the grown stem and leaves, and a fat closed bud, its pale petals showing out of their green cup.
+bud_stem = shaped(union([stalk([(0, 0, 0), (0, 0, 0.38)]), leaf(1, 0.16, 0.135, 0.066, 34), leaf(-1, 0.22, 0.135, 0.066, 34)]), 136)
+  | paint("leaf-deep") | group("bud")
+neckbud = shaped(stalk([(0, 0, 0.33), (0.01, 0, 0.52)]), 30) | paint("leaf-deep") | group("bud")
+headbud = [
+    [shaped(blob(0.070, 0.070, 0.095, 0, 0, 0.085), 60) | paint("petal-white"),
+      shaped(blob(0.088, 0.088, 0.066, 0, 0, 0.035), 60) | paint("kit-grass")] | rot(0, 14, 0) | move(0.02, 0, 0.62),
+    shaped(stalk([(0.01, 0, 0.48), (0.02, 0, 0.64)]), 24) | paint("leaf-deep")]
+  | group("bud")
 
-# Bloom, in three petal colourways: the white daisy, pink and violet. The stem and leaves are one green shape, the
-# petals a ring of eight, the centre a dome standing proud of them; the face tilts 22 degrees to the front (+X).
-def _bloom_stem() = tube([(0, 0, 0), (0, 0, 0.35), (0.025, 0, 0.6), (0.05, 0, 0.76)], r=0.036) | add(_leaves(0.26, 0.14, 28))
-def _bloom_petals() = _ring(0.15, 0) | rot(0, 22, 0) | move(0.05, 0, 0.78)
-def _bloom_centre() = blob(0.085, 0.085, 0.06, 0, 0, 0) | rot(0, 22, 0) | move(0.05, 0, 0.79)
+# Bloom, in three petal colours: each petal reaches out and a little up, so the head is an open face from above and a
+# hanging bell when it droops, the green cup at its back.
+def petal(k) = blob(0.130, 0.106, 0.032, 0, 0, 0) | rot(0, -32, 0) | move(0.165, 0, 0.092) | rot(0, 0, k * 60 + 30)
+def petals() = shaped(union([petal(k) for k in range(6)] + [blob(0.09, 0.09, 0.03, 0, 0, 0.035)]), 108)
+def middle() = shaped(blob(0.080, 0.080, 0.050, 0, 0, 0.070), 36) | paint("bloom-centre")
+def cup() = shaped(blob(0.066, 0.066, 0.042, 0, 0, 0.010), 26) | paint("leaf-deep")
+def last() = shaped(stalk([(0.01, 0, 0.58), (0.02, 0, 0.73)]), 16) | paint("leaf-deep")
+def faced(shape) = shape | rot(0, 38, 0) | move(0.02, 0, 0.71)
+def stem() = shaped(union([stalk([(0, 0, 0), (0, 0, 0.48)]), leaf(1, 0.17, 0.150, 0.070, 34), leaf(-1, 0.24, 0.150, 0.070, 34)]), 92) | paint("leaf-deep")
+def neck() = shaped(stalk([(0, 0, 0.43), (0.01, 0, 0.62)]), 24) | paint("leaf-deep")
 
-bloom_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass-deep") | group("bloom")
-bloom_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-white") | group("bloom")
-bloom_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom")
+bloom_stem = stem() | group("bloom")
+neckbloom = neck() | group("bloom")
+headbloom = [faced([petals() | paint("petal-white"), middle(), cup()]), last()] | group("bloom")
 
-pink_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass-deep") | group("bloom-pink")
-pink_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-pink") | group("bloom-pink")
-pink_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom-pink")
+pink_stem = stem() | group("bloom-pink")
+neckpink = neck() | group("bloom-pink")
+headpink = [faced([petals() | paint("petal-pink"), middle(), cup()]), last()] | group("bloom-pink")
 
-violet_stem = _bloom_stem() | remesh(voxel_size=0.012) | facets() | flat() | paint("kit-grass-deep") | group("bloom-violet")
-violet_petals = _bloom_petals() | remesh(voxel_size=0.012) | facets() | flat() | paint("petal-violet") | group("bloom-violet")
-violet_centre = _bloom_centre() | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("bloom-centre") | group("bloom-violet")
+violet_stem = stem() | group("bloom-violet")
+neckviolet = neck() | group("bloom-violet")
+headviolet = [faced([petals() | paint("petal-violet"), middle(), cup()]), last()] | group("bloom-violet")
 
-# Wilt: the stem bowed over, the head hanging and its petals drooping, faded to the kit's dry dirt and sand.
-wilt_stem = tube([(0, 0, 0), (0, 0, 0.25), (0.04, 0, 0.45), (0.13, 0, 0.57), (0.24, 0, 0.6), (0.3, 0, 0.56)], r=0.036)
-  | add(_leaves(0.16, 0.12, -8))
-  | remesh(voxel_size=0.012) | facets() | flat() | paint("ground-dirt") | group("wilt")
-wilt_petals = _ring(0.15, 0.5) | rot(0, 115, 0) | move(0.32, 0, 0.5)
-  | remesh(voxel_size=0.012) | facets() | flat() | paint("ground-sand") | group("wilt")
-wilt_centre = blob(0.085, 0.085, 0.06, 0, 0, 0) | rot(0, 115, 0) | move(0.32, 0, 0.5)
-  | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("ground-dirt") | group("wilt")
-
-# Stem, leaves and petals sway, rising from 0 at the ground to 1 at the top of the bloom.
-#| sway seedling_stem,seedling_leaves z 0 0.86
-#| sway bud_stem,bud_sepal,bud_top z 0 0.86
-#| sway bloom_stem,bloom_petals,bloom_centre z 0 0.86
-#| sway pink_stem,pink_petals,pink_centre z 0 0.86
-#| sway violet_stem,violet_petals,violet_centre z 0 0.86
-#| sway wilt_stem,wilt_petals,wilt_centre z 0 0.86
+# All of it gives in the wind, more the higher it is; less than the most, so a hung head stays on its bent stem.
+#| sway seedling_stem,headseedling z 0 1.25
+#| sway bud_stem,neckbud,headbud z 0 1.25
+#| sway bloom_stem,neckbloom,headbloom z 0 1.25
+#| sway pink_stem,neckpink,headpink z 0 1.25
+#| sway violet_stem,neckviolet,headviolet z 0 1.25

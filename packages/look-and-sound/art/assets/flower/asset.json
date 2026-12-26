@@ -7,59 +7,156 @@
     "bud",
     "bloom",
     "bloom-pink",
-    "bloom-violet",
-    "wilt"
+    "bloom-violet"
   ],
+  "parts": [
+    "headseedling",
+    "neckbud",
+    "headbud",
+    "neckbloom",
+    "headbloom",
+    "neckpink",
+    "headpink",
+    "neckviolet",
+    "headviolet"
+  ],
+  "joints": {
+    "seedling-headseedling": {
+      "at": [
+        0,
+        0.086,
+        0
+      ]
+    },
+    "bud-neckbud": {
+      "at": [
+        -0.01,
+        0.155,
+        0
+      ]
+    },
+    "bud-headbud": {
+      "at": [
+        -0.006,
+        0.215,
+        0
+      ],
+      "on": "neckbud"
+    },
+    "bloom-neckbloom": {
+      "at": [
+        -0.041,
+        0.198,
+        0
+      ]
+    },
+    "bloom-headbloom": {
+      "at": [
+        -0.036,
+        0.258,
+        0
+      ],
+      "on": "neckbloom"
+    },
+    "bloom-pink-neckpink": {
+      "at": [
+        -0.041,
+        0.198,
+        0
+      ]
+    },
+    "bloom-pink-headpink": {
+      "at": [
+        -0.036,
+        0.258,
+        0
+      ],
+      "on": "neckpink"
+    },
+    "bloom-violet-neckviolet": {
+      "at": [
+        -0.041,
+        0.198,
+        0
+      ]
+    },
+    "bloom-violet-headviolet": {
+      "at": [
+        -0.036,
+        0.258,
+        0
+      ],
+      "on": "neckviolet"
+    }
+  },
   "size": {
     "cells": 0.4,
     "along": "height",
     "state": "bloom"
   },
-  "drawn": "sculta",
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
   "versions": {
     "blender": {
       "make": "make.py",
       "glb": {
         "file": "flower-blender.glb",
-        "sha256": "82d57664b749ebe0a2b63c2bae256a8a2791b3048f8ffac6269989d6d9f91eae"
+        "sha256": "52f09207bb80b2e576eca0af8f96f9634cfd2f0aa906db77af41e23771e47902"
       },
       "triangles": {
-        "bloom": 142,
-        "bloom-pink": 142,
-        "bloom-violet": 142,
-        "bud": 70,
-        "seedling": 60,
-        "wilt": 112
+        "bloom": 108,
+        "bloom-headbloom": 264,
+        "bloom-neckbloom": 26,
+        "bloom-pink": 108,
+        "bloom-pink-headpink": 264,
+        "bloom-pink-neckpink": 26,
+        "bloom-violet": 108,
+        "bloom-violet-headviolet": 264,
+        "bloom-violet-neckviolet": 26,
+        "bud": 136,
+        "bud-headbud": 150,
+        "bud-neckbud": 30,
+        "seedling": 40,
+        "seedling-headseedling": 136
       },
       "note": {
-        "well": "Metaballs give each state one soft skin from the ground to the petals with no seams, and every state and colourway is one short loop of named parts. The states are light, 60 to 142 triangles, well under the plant ceiling.",
-        "badly": "Petals cannot be both round and apart: at the facet size the eight petals come out pointed, and when they were made broader (look pass 2) the metaballs fused them into one round disc, so the pointed ones were kept. Painting by nearest part ignores a part's tilt, so the centre's colour edge cuts across it in a jagged slash. The wilt's bowed stem is built from tilted blobs and reads lumpy at the bend.",
-        "animates": "The sway, rising from the ground, bends the stem, leaves and head together as one skin; at full swing in the hop render nothing parts. Growing is a swap from one state's mesh to the next, not a morph, since each state is its own skin. Moving the head on its own later (nodding, closing at night) would need weights painted on that one skin."
+        "well": "The drawn version. The six petals fuse into one soft cup with a rounded edge and no seam, and the golden middle stays a smooth dome, so the open face reads at game size. A bloom is under 400 triangles with its bending stem.",
+        "badly": "The stem had to be built from a row of small balls to come out even, and how broad the petals look had to be found by looking: the metaballs swallow the gaps between them.",
+        "animates": "The neck bows and the head hangs off it with the last of the stem, a crook with no gap at the bends, and the same mesh stands up again when rain comes. The petals are stiff, so a drying bloom does not close or crumple. Growing is still a swap from one state's mesh to the next."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "flower-sculta.glb",
-        "sha256": "0003394f7426971ab536907031371d3ff6998db5941f221a85f23e8c9a053ec8"
+        "sha256": "de207fd4502d2780a228bc0f30f41d090c884e28adf363a2c7980a2c06956b23"
       },
       "triangles": {
-        "bloom": 192,
-        "bud": 94,
-        "bloom-pink": 192,
-        "seedling": 58,
-        "bloom-violet": 192,
-        "wilt": 188
+        "bloom": 92,
+        "bloom-neckbloom": 24,
+        "bloom-headbloom": 272,
+        "bud": 136,
+        "bud-neckbud": 30,
+        "bud-headbud": 220,
+        "bloom-pink": 92,
+        "bloom-pink-neckpink": 24,
+        "bloom-pink-headpink": 272,
+        "seedling": 40,
+        "seedling-headseedling": 136,
+        "bloom-violet": 92,
+        "bloom-violet-neckviolet": 24,
+        "bloom-violet-headviolet": 272
       },
       "note": {
-        "well": "Rounder, separate petals and a clean, round centre dome standing proud of them, because each colour is its own remeshed shape: the bloom reads as a daisy best close up and at game scale, so it is the one the game draws. tube() made the stems, and the wilt's bowed stem, smooth arcs from a few points, and def plus a list comprehension made the petal ring and the three colourways a few lines.",
-        "badly": "The overlapping colour shapes spend faces inside one another (192 triangles in bloom against Blender's 142). Small parts need a face count set by hand (the centre's 40), and parts cannot be shared between states, so each colourway repeats its stem, petals and centre lines. The wilt's hanging head reads a little crumpled close up.",
-        "animates": "The same height weight sways the stem, petals and centre together; at full swing in the hop render they stay joined. Stem, petals and centre stay separate named shapes until the library joins them, so a later motion of one part alone (petals closing at night, the head turning to the sun) is easy to keep apart without a rig, but its weights must match where the head meets the stem or a gap would open there. Growing is a swap between states, as in Blender."
+        "well": "One tube makes each length of stem, even all along, and one function makes the head for all three colours. At game size it is all but the same as Blender's.",
+        "badly": "It cuts the petals, middle and cup where they meet, which adds faces, so each had to start from fewer to stay under the ceiling: its petals' tips are angular close up and its middle comes to a point. No two parts may share a name, so every moving part's name has to end in its state's. Its GLB is over three times the size.",
+        "animates": "The same joints and motions as Blender's, as free of gaps, and as stiff in the petals."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_86746349017b; its stems, leaves, seedling, bud and wilt retuned to the pine-kit pictures' family by increment_c4dcbc1eac4c",
+  "maker": "increment_7a33d175d97c: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045)",
   "status": "accepted",
   "colourways": "Named variants, not instance tints: the bloom comes in three petal colourways from the palette, bloom (petal-white, the daisy), bloom-pink (petal-pink) and bloom-violet (petal-violet), each its own mesh. The seedling and bud are green and the wilt faded, so they serve every colourway. A tint by instance colour would multiply the stem and centre too, so the game picks a bloom state rather than tinting."
 }

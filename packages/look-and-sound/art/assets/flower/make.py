@@ -1,103 +1,119 @@
-# The flower she plants: a simple daisy through its growth states, seedling, bud, bloom (in three petal colourways)
-# and wilt, each a named mesh in one GLB.
+# The flower in Blender, remade for the 5.6 art pass (increment_7a33d175d97c, ADR-0045): seedling, bud, and the bloom in
+# its three petal colours. Six broad round petals in a shallow cup round a golden middle, on one slim stem that bends at
+# two joints: the upper stem ("neck") on the lower, and the head, with the last of the stem, on the neck. So the flower that opened is the one that
+# droops: the game bows its neck and hangs its head, and there is no wilted model apart.
 #   pnpm art make flower blender
-import math
+# The same parts, sizes and colours as make.sculta. Each soft piece is fused as a small model of its own here.
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blender"))
 import lf_art as lf  # noqa: E402
 
+import bpy  # noqa: E402
+
 SIZE = lf.STYLE["sizes"]["flower"]
-# Modelled about 0.86 units tall in bloom (the size state, fitted to 0.4 cells); every other state is fitted to its
-# own modelled height at the same rate, so the four read at true relative size.
-BLOOM_TOP = 0.86
+# How tall each state stands, in modelling units. The bloom, the size state, is fitted to 0.4 cells and the others at the
+# same rate, so they stand at their true sizes to one another.
+TOPS = {"seedling": 0.34, "bud": 0.78, "bloom": 0.93}
+STEM = 0.034
+# How far the face is turned from the sky toward its front (+X), which the game turns toward her.
+FACE = 38
 
 
-def model(name, top):
-    return lf.Model(name, cells=SIZE["cells"] * top / BLOOM_TOP, along=SIZE["along"], resolution=0.014)
+def fewer(skin, faces):
+    """Decimate a skin to this many faces."""
+    modifier = skin.modifiers.new("facets", "DECIMATE")
+    modifier.ratio = min(1.0, faces / sum(len(polygon.vertices) - 2 for polygon in skin.data.polygons))
+    lf.select_only(skin)
+    bpy.ops.object.modifier_apply(modifier="facets")
 
 
-def stem(m, top, paint="kit-grass-deep", lean=0.0):
-    """A soft stem from the ground to top, leaning lean towards +X at the top: overlapping ellipsoids."""
-    steps = 4
-    for i in range(steps):
-        z = top * (i + 0.5) / steps
-        m.part(f"stem{i}", (lean * (z / top) ** 2, 0, z), (0.036, 0.036, top / steps * 0.75), paint)
+def stalk(points):
+    """Blobs along a line from point to point, close enough to fuse into one even stem."""
+    blobs = []
+    for a, b in zip(points, points[1:]):
+        a, b = lf.Vector(a), lf.Vector(b)
+        steps = max(1, round((b - a).length / 0.03))
+        blobs += [(a.lerp(b, k / steps), (STEM * 0.88,) * 3, None) for k in range(steps)]
+    return blobs + [(lf.Vector(points[-1]), (STEM * 0.88,) * 3, None)]
 
 
-def leaves(m, z, length, paint="kit-grass", droop=0.0):
-    """Two round leaves either side of the stem, lifted towards the sky (or, wilting, hanging)."""
-    for side in (1, -1):
-        m.part(f"leaf_{'l' if side > 0 else 'r'}", (0.0, side * (length * 0.9), z + length * 0.35 * (1 - 2 * droop)),
-               (0.05 + length * 0.3, length, 0.03), paint, rotation=lf.tilt((1, 0, 0), side * (28 - 60 * droop)))
+class Flower:
+    """One state: its stem from the ground, then the soft pieces joined to it or to one of its moving parts."""
 
+    def __init__(self, name, stem, faces):
+        height = SIZE["cells"] * TOPS[name.split("-")[0]] / TOPS["bloom"]
+        # A moving part's name ends in its state's, as in make.sculta, where no two parts may have one name.
+        self.own = name.split("-")[-1]
+        self.model = lf.Model(name, cells=height, along=SIZE["along"], resolution=0.016)
+        for k, (centre, radii, _) in enumerate(stalk(stem)):
+            self.model.part(f"stem{k}", centre, radii, "leaf-deep")
+        self.model.fuse()
+        fewer(self.model.skin, faces)
 
-def head(m, centre, tilt_deg, petals, centre_paint="bloom-centre", spread=0.17, droop=0.0):
-    """A daisy head: a domed centre ringed by eight round petals, its face tilted tilt_deg towards +X."""
-    face = lf.tilt((0, 1, 0), tilt_deg)
-    cx, cy, cz = centre
-    m.part("centre", centre, (0.085, 0.085, 0.06), centre_paint, rotation=face)
-    for k in range(8):
-        a = math.radians(k * 45 + 22.5)
-        # Out along the face, and down by droop as the petals hang.
-        local = lf.Vector((math.cos(a) * spread, math.sin(a) * spread, -droop * spread))
-        at = face @ local
-        petal = face @ lf.tilt((0, 0, 1), k * 45 + 22.5) @ lf.tilt((0, 1, 0), droop * 55)
-        m.part(f"petal{k}", (cx + at.x, cy + at.y, cz + at.z - 0.02), (0.115, 0.07, 0.026), petals, rotation=petal)
+    def soft(self, owner, name, faces, paint, blobs, turn=None, at=(0, 0, 0)):
+        """Blobs fused into one shape of this many faces, turned and moved, joined to a moving part, or (None) the body."""
+        piece = lf.Model(f"{self.model.name}-{owner or 'body'}{name}", resolution=0.016, **SIZE)
+        for k, (centre, radii, rotation) in enumerate(blobs):
+            piece.part(f"{name}{k}", centre, radii, paint, rotation=rotation)
+        piece.fuse()
+        skin = piece.skin
+        skin.data.transform(piece._transform().inverted())
+        if turn is not None:
+            skin.data.transform(turn.to_matrix().to_4x4())
+        skin.data.transform(lf.Matrix.Translation(at))
+        fewer(skin, faces)
+        skin.data.transform(self.model._transform())
+        (self.model.details if owner is None else self.model.moving.setdefault(owner + self.own, [])).append((skin, paint))
 
+    def leaf(self, owner, side, at, radii, lift, paint, faces):
+        """A round leaf out to one side from where it meets the stem, lifted toward the sky."""
+        self.soft(owner, f"leaf{'l' if side > 0 else 'r'}", faces, paint, [((0, side * radii[1] * 0.92, 0), radii, None)],
+                  lf.tilt((1, 0, 0), side * lift), at)
 
-def rising(part, point):
-    """Stem, leaves and petals sway, rising from 0 at the ground to 1 at the top of the bloom."""
-    return point.z / BLOOM_TOP
+    def finish(self):
+        self.model.paint()
+        # All of it gives in the wind, more the higher it is; less than the most, so a hung head stays on its bent stem.
+        return self.model.finish(sway=lambda part, point: point.z / 1.25)
 
 
 states = {}
 
-# Seedling: two round, fresh leaves on a short stem: just planted, and plainly hers.
-seedling = model("seedling", 0.36)
-stem(seedling, 0.18)
+# Seedling: two fresh round leaves held up on a short stem, and the point of the next between them.
+seedling = Flower("seedling", [(0, 0, 0.02), (0, 0, 0.20)], 40)
 for side in (1, -1):
-    seedling.part(f"leaf_{'l' if side > 0 else 'r'}", (0.0, side * 0.12, 0.25), (0.12, 0.12, 0.035), "kit-olive",
-                  rotation=lf.tilt((1, 0, 0), side * 40))
-seedling.part("tip", (0.0, 0, 0.24), (0.04, 0.04, 0.05), "kit-grass")
-seedling.fuse()
-seedling.decimate()
-seedling.paint()
-states["seedling"] = seedling.finish(sway=rising)
+    seedling.leaf("head", side, (0, 0, 0.20), (0.095, 0.135, 0.034), 34, "spirit-leaf", 56)
+seedling.soft("head", "tip", 24, "spirit-leaf", [((0, 0, 0.25), (0.036, 0.036, 0.060), None)])
+states["seedling"] = seedling.finish()
 
-# Bud: a taller stem and its two leaves, a closed green bud on top.
-bud = model("bud", 0.76)
-stem(bud, 0.62, lean=0.03)
-leaves(bud, 0.26, 0.13)
-bud.part("bud", (0.03, 0, 0.67), (0.075, 0.075, 0.095), "kit-olive")
-bud.part("sepal", (0.03, 0, 0.61), (0.085, 0.085, 0.05), "kit-grass")
-bud.fuse()
-bud.decimate()
-bud.paint()
-states["bud"] = bud.finish(sway=rising)
+# Bud: the grown stem and leaves, and a fat closed bud, its pale petals showing out of their green cup.
+bud = Flower("bud", [(0, 0, 0.02), (0, 0, 0.36)], 56)
+for side, z in ((1, 0.16), (-1, 0.22)):
+    bud.leaf(None, side, (0, 0, z), (0.066, 0.135, 0.032), 34, "leaf-deep", 40)
+bud.soft("neck", "stem", 30, "leaf-deep", stalk([(0, 0, 0.35), (0.01, 0, 0.50)]))
+bud.soft("head", "stem", 24, "leaf-deep", stalk([(0.01, 0, 0.49), (0.02, 0, 0.62)]))
+bud.soft("head", "petals", 64, "petal-white", [((0, 0, 0.085), (0.070, 0.070, 0.095), None)], lf.tilt((0, 1, 0), 14), (0.02, 0, 0.62))
+bud.soft("head", "cup", 64, "kit-grass", [((0, 0, 0.035), (0.088, 0.088, 0.066), None)], lf.tilt((0, 1, 0), 14), (0.02, 0, 0.62))
+states["bud"] = bud.finish()
 
-# Bloom, in three petal colourways: the white daisy, pink and violet.
+# Bloom, in three petal colours: each petal reaches out and a little up, so the head is an open face from above and a
+# hanging bell when it droops, the green cup at its back.
 for name, petals in (("bloom", "petal-white"), ("bloom-pink", "petal-pink"), ("bloom-violet", "petal-violet")):
-    bloom = model(name, BLOOM_TOP)
-    stem(bloom, 0.74, lean=0.04)
-    leaves(bloom, 0.26, 0.14)
-    head(bloom, (0.05, 0, 0.78), 22, petals)
-    bloom.fuse()
-    bloom.decimate()
-    bloom.paint()
-    states[name] = bloom.finish(sway=rising)
-
-# Wilt: the stem bowed over, the head hanging and its petals drooping, faded to the kit's dry dirt and sand.
-wilt = model("wilt", 0.66)
-for i, (x, z) in enumerate(((0.0, 0.1), (0.01, 0.28), (0.05, 0.45), (0.13, 0.57), (0.23, 0.6))):
-    wilt.part(f"stem{i}", (x, 0, z), (0.036, 0.036, 0.11), "ground-dirt",
-              rotation=lf.tilt((0, 1, 0), [0, 5, 25, 55, 85][i]))
-leaves(wilt, 0.16, 0.12, "ground-dirt", droop=0.6)
-head(wilt, (0.32, 0, 0.5), 115, "ground-sand", centre_paint="ground-dirt", spread=0.15, droop=0.5)
-wilt.fuse()
-wilt.decimate()
-wilt.paint()
-states["wilt"] = wilt.finish(sway=rising)
+    bloom = Flower(name, [(0, 0, 0.02), (0, 0, 0.46)], 44)
+    for side, z in ((1, 0.17), (-1, 0.24)):
+        bloom.leaf(None, side, (0, 0, z), (0.070, 0.150, 0.032), 34, "leaf-deep", 32)
+    bloom.soft("neck", "stem", 26, "leaf-deep", stalk([(0, 0, 0.45), (0.01, 0, 0.60)]))
+    bloom.soft("head", "stem", 20, "leaf-deep", stalk([(0.01, 0, 0.59), (0.02, 0, 0.71)]))
+    ring = []
+    for k in range(6):
+        out = lf.tilt((0, 0, 1), k * 60 + 30)
+        ring.append((out @ lf.Vector((0.165, 0, 0.092)), (0.130, 0.106, 0.032), out @ lf.tilt((0, 1, 0), -32)))
+    ring.append(((0, 0, 0.035), (0.09, 0.09, 0.03), None))
+    face, at = lf.tilt((0, 1, 0), FACE), (0.02, 0, 0.71)
+    bloom.soft("head", "petals", 176, petals, ring, face, at)
+    bloom.soft("head", "middle", 40, "bloom-centre", [((0, 0, 0.070), (0.080, 0.080, 0.050), None)], face, at)
+    bloom.soft("head", "cup", 28, "leaf-deep", [((0, 0, 0.010), (0.066, 0.066, 0.042), None)], face, at)
+    states[name] = bloom.finish()
 
 lf.export(lf.out_path("flower.glb"), states)

@@ -41,6 +41,15 @@ function asset(id: string): { record: ArtRecord; glb: ArrayBuffer } {
   return { record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer };
 }
 
+// How tall a plant's drawn model is, its moving parts with it.
+function modelHeight(mesh: InstancedMesh): number {
+  const parts = (mesh.userData.parts ?? {}) as Record<string, InstancedMesh>;
+  return Math.max(...[mesh, ...Object.values(parts)].map(({ geometry }) => {
+    geometry.computeBoundingBox();
+    return geometry.boundingBox!.max.y;
+  }));
+}
+
 // Where a plant is drawn: its position and scale in its mesh.
 function plantAt(plants: MeadowPlants, flower: number): { position: Vector3; scale: Vector3 } {
   const { mesh, index } = plants.drawnAt(flower);
@@ -95,8 +104,7 @@ test("ADR-0032 D3 what she plants grows in sight: from a small first sprout up t
   const drawing = await drawn(meadow, true);
   const heightOf = (plant: number): number => {
     const { mesh, index } = drawing.drawnAt(plant);
-    mesh.geometry.computeBoundingBox();
-    return placed(mesh, index).scale.y * mesh.geometry.boundingBox!.max.y;
+    return placed(mesh, index).scale.y * modelHeight(mesh);
   };
   const full: number[] = [];
   for (const [k, plant] of plants.entries()) {
@@ -196,7 +204,6 @@ test("a plant's drawn scale is how much bigger than its asset the game draws it 
     const [art, state] = plants.drawnAt(plant).mesh.name.split("/") as [string, string];
     assert.ok(Math.abs(drawnScale(art, state) - plantAt(plants, plant).scale.y) < 1e-6, `${art}/${state}`);
   }
-  assert.equal(drawnScale("flower", "wilt"), drawnScale("flower", "bloom"), "a wilted bloom as big as an open one");
   assert.equal(drawnScale("rabbit", "default"), 1, "what is no plant is drawn at its own size");
 });
 
@@ -276,7 +283,16 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
   assert.notDeepEqual(tint(well), tint(drowning));
 });
 
-test("3.3 a flower whose ground is drying is seen to droop within seconds: it leans well over and browns, long before it dies", async () => {
+// Which way a flower's part points up its stem as drawn: straight up at rest, toward the ground for a head that hangs.
+function pointing(plants: MeadowPlants, flower: number, part: "neck" | "head"): Vector3 {
+  const { mesh, index } = plants.drawnAt(flower);
+  const [, moving] = Object.entries(mesh.userData.parts as Record<string, InstancedMesh>).find(([name]) => name.startsWith(part))!;
+  const matrix = new Matrix4();
+  moving.getMatrixAt(index, matrix);
+  return new Vector3(0, 1, 0).transformDirection(matrix);
+}
+
+test("3.3 a flower whose ground is drying is seen to droop within seconds: its head sinks on its bending stem and hangs, in its own colour, long before it dies", async () => {
   const meadow = createMeadow({ seed: 2, size: 8, flowering: false, growing: false, landWater: false });
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -284,25 +300,65 @@ test("3.3 a flower whose ground is drying is seen to droop within seconds: it le
   const flower = meadow.plant(4.5, 4.5);
   meadow.flowerGrowth[flower] = 1;
   while (meadow.flowerHealth[flower] === 1) meadow.tick();
-  for (let t = 0; t < 100; t += 1) meadow.tick();
-  const plants = await drawn(meadow);
-  assert.ok(lean(plants, flower) > 0.35, `ten seconds on it leans well over (${lean(plants, flower).toFixed(2)})`);
+  const plants = await drawn(meadow, true);
+  const opened = plants.drawnAt(flower).mesh.name;
+  let head = pointing(plants, flower, "head").y;
+  assert.ok(head > 0.95, "it starts upright");
+  for (let t = 0; t < 100; t += 1) {
+    meadow.tick();
+    plants.update(meadow);
+    const now = pointing(plants, flower, "head").y;
+    assert.ok(now <= head + 1e-6 && head - now < 0.12, `it sinks little by little, never at a jump (${head.toFixed(3)} to ${now.toFixed(3)})`);
+    head = now;
+  }
+  assert.ok(head < 0.5, `ten seconds on its head has sunk well over (${head.toFixed(2)})`);
   const { mesh, index } = plants.drawnAt(flower);
-  assert.ok(mesh.instanceColor!.getZ(index) < 0.6, "and has browned");
+  assert.ok(mesh.instanceColor!.getZ(index) < 0.8, "and it has begun to fade");
   assert.ok(meadow.flowerHealth[flower]! > 0.8, "with most of its life left for rain to save");
-  // Leaning across her view, not toward it, which from above would hardly show.
-  const matrix = new Matrix4();
-  mesh.getMatrixAt(index, matrix);
-  const top = new Vector3(0, 1, 0).applyQuaternion(new Quaternion().setFromRotationMatrix(matrix.extractRotation(matrix)));
-  assert.ok(Math.abs(top.x + top.z) < 1e-6 && Math.abs(top.x - top.z) > 0.3, `it leans across the screen (${top.toArray().map((v) => v.toFixed(2))})`);
   while (meadow.flowerHealth[flower]! > 0.5) meadow.tick();
   plants.update(meadow);
-  assert.equal(plants.drawnAt(flower).mesh.name, "flower/wilt", "then it hangs its head, faded, in the flower's own wilted art");
+  const [hung, neck] = [pointing(plants, flower, "head"), pointing(plants, flower, "neck")];
+  assert.ok(hung.y < -0.4, `then its head hangs toward the ground (${hung.y.toFixed(2)})`);
+  assert.ok(lean(plants, flower) < 0.5 && neck.y < Math.cos(lean(plants, flower)) && neck.y > hung.y, "off a stem that still stands, bowed over at its neck");
+  // Across her view, not toward it or away, which from above would hardly show.
+  assert.ok(Math.abs(hung.x + hung.z) < 1e-6 && Math.abs(hung.x - hung.z) > 0.3, `it hangs across the screen (${hung.toArray().map((v) => v.toFixed(2))})`);
+  assert.equal(plants.drawnAt(flower).mesh.name, opened, "the flower that opened is the one that droops");
   meadow.switchTo("rain");
   for (let t = 0; t < 100; t += 1) meadow.tick();
   plants.update(meadow);
-  assert.match(plants.drawnAt(flower).mesh.name, /^flower\/bloom/, "and rain brings its bloom back");
-  assert.ok(lean(plants, flower) < 1e-6, "upright");
+  assert.ok(lean(plants, flower) < 1e-6 && pointing(plants, flower, "head").y > 1 - 1e-6, "and rain lifts its head again");
+});
+
+test("ADR-0045 D1 a seedling and a bud in trouble droop at the head too, each flower the way it hangs, and one that is well faces her", async () => {
+  const meadow = createMeadow({ seed: 2, size: 24, flowering: false, growing: false });
+  const flowers = Array.from({ length: 24 }, (_, k) => {
+    const flower = meadow.plant(2.5 + (k % 6) * 3.5, 2.5 + Math.floor(k / 6) * 5, FLOWER);
+    meadow.flowerGrowth[flower] = [0.2, 0.6, 1][k % 3]!;
+    return flower;
+  });
+  const plants = await drawn(meadow, true);
+  const matrix = new Matrix4();
+  for (const flower of flowers) {
+    const { mesh, index } = plants.drawnAt(flower);
+    mesh.getMatrixAt(index, matrix);
+    // The camera stands toward +x and +z; a flower's face is toward its own +x.
+    const faces = new Vector3(1, 0, 0).transformDirection(matrix);
+    assert.ok((faces.x + faces.z) / Math.SQRT2 > 0.8, "its open face is turned toward her");
+  }
+  for (const flower of flowers) {
+    const cell = Math.floor(meadow.flowerY[flower]!) * meadow.size + Math.floor(meadow.flowerX[flower]!);
+    meadow.water[cell] = 0;
+    meadow.cracked[cell] = 1;
+  }
+  meadow.tick();
+  for (const flower of flowers) meadow.flowerHealth[flower] = 0.4;
+  plants.update(meadow);
+  const sides = flowers.map((flower) => {
+    const face = pointing(plants, flower, "head");
+    assert.ok(face.y < 0.1, `${plants.drawnAt(flower).mesh.name} hangs its head (${face.y.toFixed(2)})`);
+    return Math.sign(face.x - face.z);
+  });
+  assert.deepEqual([...new Set(sides)].sort(), [-1, 1], "some to one side, some to the other");
 });
 
 test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the grass between", async () => {

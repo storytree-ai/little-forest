@@ -72,12 +72,11 @@ export const SCENE_COUNTS: { kind: string; state: string; category: "animal" | "
   { kind: "grass-tuft", state: "lush", category: "plant", count: 150 },
   { kind: "grass-tuft", state: "grazed", category: "plant", count: 40 },
   { kind: "grass-tuft", state: "dry", category: "plant", count: 20 },
-  { kind: "flower", state: "bloom", category: "plant", count: 26 },
+  { kind: "flower", state: "bloom", category: "plant", count: 32 },
   { kind: "flower", state: "bloom-pink", category: "plant", count: 20 },
   { kind: "flower", state: "bloom-violet", category: "plant", count: 18 },
   { kind: "flower", state: "bud", category: "plant", count: 10 },
   { kind: "flower", state: "seedling", category: "plant", count: 10 },
-  { kind: "flower", state: "wilt", category: "plant", count: 6 },
 ];
 
 /**
