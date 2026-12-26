@@ -36,7 +36,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   and the glade's room finally holding the spread. Its health (`health.ts`) is read from all of it each tick (the
   glade's grass, the plants wilting or drowning, the blooms for each bee, the grass for each rabbit, the hungry
   animals), smoothed by a moving average with its trend, and told apart into stable and wobbling with two lines, so
-  noise never reads as wobble. A meadow bare and empty of animals for 20 s has collapsed, and starts over fresh.
+  noise never reads as wobble. A desert does not end the forest at once: only when
+  nothing is alive or green round her, and no rain falls, for five minutes together has it collapsed, and starts over
+  fresh. Rain, or her standing on the sand, starts that wait again.
 - `packages/look-and-sound`: how it looks and sounds, in the look of Mick's two pictures of storytree 0.2's pine-kit
   forest (ADR-0030, ADR-0031, ADR-0033), her patch a section of a wider forest (ADR-0032 D1): the meadow stage under
   its camera, 22 cells across, its angle and size fixed, which follows her over a map many screens wide (`follow.ts`,

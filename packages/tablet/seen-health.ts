@@ -10,7 +10,7 @@
 // Each picture is checked against the health reading in the game's state: the emblem tree, set against the same held
 // frame with the tree hidden, shows as many leaves and as green a crown as its pose for that health says (a stable
 // run's full and green, a wobbling one's thin and yellow, with falling leaves); and the light, read off the forest
-// scenery's bushes (the same in every picture), is as warm and bright as the mood for that health says, in the same order.
+// scenery's rocks (the same in every picture), is as warm and bright as the mood for that health says, in the same order.
 // And from the game's state: the stable run never reads wobbling, each wobbling run does, the collapse comes only
 // after the meadow has been bare and empty for the sustained time, the start-over picture shows only then, and a tap
 // on it gives a fresh meadow.
@@ -157,31 +157,31 @@ const crownAt = screen(EMBLEM_AT.x, createMeadow({ seed: 7 }).heightAt(EMBLEM_AT
 const pxPerCell = WIDTH / CELLS_ACROSS;
 
 // What the tree shows in a picture: the pixels that differ with it hidden, near its crown, and how many are green and
-// how many yellow; and the light, read off the scenery's bushes, which stand the same in every picture: each
-// bush's middle, and of all of them the median, so a rabbit or bee passing in front of one changes nothing.
+// how many yellow; and the light, read off the scenery's rocks, which stand the same in every picture, where
+// the bushes go brown on desert: each rock's middle, and of all of them the median, so a rabbit or bee passing in front of one changes nothing.
 interface TreeSeen {
   leafy: number;
   green: number;
   yellow: number;
   light: Color;
 }
-// Each bush stands on the land, which rises and falls, so it is looked for at the land's height there as the game holds it.
-const bushPieces = sceneryPieces(MEADOW_SIZE).filter((piece) => piece.kind === "bush");
-async function bushesSeen(): Promise<Point[]> {
+// Each rock stands on the land, which rises and falls, so it is looked for at the land's height there as the game holds it.
+const rockPieces = sceneryPieces(MEADOW_SIZE).filter((piece) => piece.kind === "boulder" || piece.kind === "stone-heap");
+async function rocksSeen(): Promise<Point[]> {
   const heights = await page.evaluate(
     (at) => {
       const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
       return at.map(([x, y]) => meadow.heightAt(x, y));
     },
-    bushPieces.map((piece) => [piece.x, piece.y] as const),
+    rockPieces.map((piece) => [piece.x, piece.y] as const),
   );
-  return bushPieces
+  return rockPieces
     .map((piece, k) => screen(piece.x, heights[k]! + 0.35, piece.y))
     .filter((p) => p.x > 20 && p.y > 20 && p.x < WIDTH - 140 && p.y < HEIGHT - 20);
 }
 async function shoot(name: string): Promise<{ reading: Reading; tree: TreeSeen }> {
   const now = await reading();
-  const bushes = await bushesSeen();
+  const rocks = await rocksSeen();
   await game("freeze", true);
   const shown = await page.screenshot();
   writeFileSync(path.join(out, `health-${name}.png`), shown);
@@ -209,16 +209,16 @@ async function shoot(name: string): Promise<{ reading: Reading; tree: TreeSeen }
   const median = (values: number[]) => values.sort((p, q) => p - q)[Math.floor(values.length / 2)]!;
   const channel = (c: number) =>
     median(
-      bushes.map((bush) => {
+      rocks.map((rock) => {
         let sum = 0;
-        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) sum += a[((Math.round(bush.y) + dy) * WIDTH + Math.round(bush.x) + dx) * 4 + c]! / 255;
+        for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) sum += a[((Math.round(rock.y) + dy) * WIDTH + Math.round(rock.x) + dx) * 4 + c]! / 255;
         return sum / 25;
       }),
     );
   const tree = { leafy, green, yellow, light: new Color().setRGB(channel(0), channel(1), channel(2), SRGBColorSpace) };
   const seen = tree.light.getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
   console.log(
-    `     ${name}: health ${now.health.toFixed(2)}${now.wobbling ? " wobbling" : ""}${now.collapsed ? " collapsed" : ""}, lushness ${now.lushness.toFixed(2)}, ${now.bees} bees, ${now.rabbits} rabbits (${now.hungry} hungry), ${now.flowers} plants (${now.harmed} harmed); tree ${leafy} leafy px (${green} green, ${yellow} yellow), light off the bushes ${seen.r.toFixed(2)} ${seen.g.toFixed(2)} ${seen.b.toFixed(2)}`,
+    `     ${name}: health ${now.health.toFixed(2)}${now.wobbling ? " wobbling" : ""}${now.collapsed ? " collapsed" : ""}, lushness ${now.lushness.toFixed(2)}, ${now.bees} bees, ${now.rabbits} rabbits (${now.hungry} hungry), ${now.flowers} plants (${now.harmed} harmed); tree ${leafy} leafy px (${green} green, ${yellow} yellow), light off the rocks ${seen.r.toFixed(2)} ${seen.g.toFixed(2)} ${seen.b.toFixed(2)}`,
   );
   return { reading: now, tree };
 }
@@ -233,7 +233,7 @@ function treeAgainstPose(name: string, shot: { reading: Reading; tree: TreeSeen 
   check(greenCrown ? green > 4 * yellow : yellow > green, `${name}: its crown is ${greenCrown ? "green" : "yellow"}, as its pose for health ${shot.reading.health.toFixed(2)} says (${green} green, ${yellow} yellow)`);
 }
 
-// The light, off the bushes: warmth (red against blue) and brightness, in the order the moods for the readings say.
+// The light, off the rocks: warmth (red against blue) and brightness, in the order the moods for the readings say.
 function lightInOrder(names: string[], shots: { reading: Reading; tree: TreeSeen }[]): void {
   const warmth = (c: Color) => (c.r - c.b) / (c.r + c.g + c.b);
   const bright = (c: Color) => c.r + c.g + c.b;
