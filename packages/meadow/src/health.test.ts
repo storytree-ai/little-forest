@@ -132,7 +132,7 @@ test("4.1 a lasting fall reads as wobble within seconds, and steadies again only
 });
 
 test("4.2 the meadow collapses only after it has been bare and empty of animals for a sustained time", () => {
-  assert.ok(COLLAPSE_AFTER >= 15 && COLLAPSE_AFTER <= 30, `about 20 s (${COLLAPSE_AFTER})`);
+  assert.ok(COLLAPSE_AFTER >= 240 && COLLAPSE_AFTER <= 360, `about five minutes (${COLLAPSE_AFTER})`);
   const bare: ForestReading = { lushness: COLLAPSE_LUSHNESS - 0.05, flowers: 0, harmed: 0, blooms: 0, bees: 0, rabbits: 0, hungry: 0 };
   let state = freshHealth(balanced);
   // Bare for a moment short of the time, then a rabbit hops in: no collapse, and the count starts again.
@@ -148,6 +148,14 @@ test("4.2 the meadow collapses only after it has been bare and empty of animals 
   let grassy = freshHealth(balanced);
   for (let tick = 0; tick < 3 * COLLAPSE_AFTER * SECOND; tick += 1) grassy = nextHealth(grassy, { ...bare, lushness: COLLAPSE_LUSHNESS + 0.05, hungry: 0 });
   assert.equal(grassy.collapsed, false, "grass over the line holds it");
+  // Nor is one with any green ground in it, or with rain falling on it: both are her bringing it back.
+  for (const tended of [{ green: true }, { raining: true }]) {
+    let held = freshHealth(balanced);
+    for (let tick = 0; tick < COLLAPSE_AFTER * SECOND - 5; tick += 1) held = nextHealth(held, bare);
+    held = nextHealth(held, { ...bare, ...tended });
+    for (let tick = 0; tick < COLLAPSE_AFTER * SECOND - 5; tick += 1) held = nextHealth(held, bare);
+    assert.equal(held.collapsed, false, `${Object.keys(tended)[0]} starts the wait again`);
+  }
   // Only wilting plants left, all of them harmed, is bare.
   let wilting = freshHealth(balanced);
   for (let tick = 0; tick <= COLLAPSE_AFTER * SECOND; tick += 1) wilting = nextHealth(wilting, { ...bare, flowers: 3, harmed: 3 });
@@ -176,7 +184,7 @@ test("4.2 the health a fresh forest starts from reads calm, and the game's fores
   meadow.restWater.fill(0);
   let wobbledAt = -1;
   let collapsedAt = -1;
-  for (let tick = 0; tick < 5 * MINUTE; tick += 1) {
+  for (let tick = 0; tick < 5 * MINUTE + COLLAPSE_AFTER * SECOND; tick += 1) {
     meadow.tick();
     health.read(meadow, none, none);
     if (health.wobbling && wobbledAt < 0) wobbledAt = tick;

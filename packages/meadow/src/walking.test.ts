@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { createForestHealth } from "./health.ts";
+import { COLLAPSE_AFTER, createForestHealth } from "./health.ts";
 import { createMeadow, FOREST_SIZE, GREENING_CELLS, MEADOW_SIZE, type Meadow } from "./meadow.ts";
 
 // A much bigger map that opens as she walks (ADR-0040 D5; Mick, voice.note_8dcf10197daa: "the map is much bigger so as
@@ -166,7 +166,8 @@ test("ADR-0040 D5 the bare place she stands in is no collapse while something st
   const health = createForestHealth();
   const none = { count: 0, hungry: 0 };
   const bare = (away: number): void => {
-    for (let tick = 0; tick < 60 * TICK_HZ; tick += 1) {
+    forest.ground.fill(0);
+    for (let tick = 0; tick < (COLLAPSE_AFTER + 40) * TICK_HZ; tick += 1) {
       forest.grass.fill(0.08);
       health.read(forest, none, { ...none, away });
     }

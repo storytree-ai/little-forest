@@ -76,7 +76,7 @@ for (const seed of [1, 2, 7]) {
     let wobbledAt = -1;
     let emptySince = -1;
     let collapsedAt = -1;
-    run(forest, 4 * MINUTE, (tick) => {
+    run(forest, 4 * MINUTE + COLLAPSE_AFTER * SECOND, (tick) => {
       if (forest.health.wobbling && wobbledAt < 0) wobbledAt = tick;
       const reading = forest.health.reading!;
       const bare = reading.lushness < 0.25 && reading.flowers === reading.harmed && forest.bees.count + forest.rabbits.count === 0;
@@ -108,7 +108,7 @@ test("4.2 starting over gives a fresh meadow from the next seed: nothing she pla
   const forest = settled(5, false);
   forest.meadow.water.fill(0);
   forest.meadow.restWater.fill(0);
-  run(forest, 4 * MINUTE);
+  run(forest, 4 * MINUTE + COLLAPSE_AFTER * SECOND);
   assert.equal(forest.health.collapsed, true);
   forest.restart();
   const fresh = createMeadow({ seed: 6, size: FOREST_SIZE, landWater: false });

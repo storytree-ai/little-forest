@@ -24,7 +24,6 @@ import { DANCE_SECONDS } from "@little-forest/hands/spirit";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { DESERT_SECONDS, FADE_SECONDS, FLOWER, GREEN_GROUND, LUSH_GROUND, PATCH_MOST, PATCH_SECONDS } from "@little-forest/meadow/meadow";
 
 import { stood } from "./standing.ts";
@@ -86,10 +85,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   const rested = (): Promise<unknown> =>
     page.waitForFunction("!window.littleForest.spirit.travelling && Math.hypot(window.littleForest.follow.x - window.littleForest.spirit.x, window.littleForest.follow.y - window.littleForest.spirit.y) < 0.02", null, { timeout: 30_000 });
   const advance = async (seconds: number): Promise<void> => {
-    // A forest with nothing left alive in it ends in COLLAPSE_AFTER seconds, and starts over (contract 4.2): its health is
-    // started afresh more often than that, to hold the ending off while the desert is looked at.
-    const most = (COLLAPSE_AFTER / 2) * TICK_HZ;
-    for (let left = Math.round(seconds * TICK_HZ); left > 0; left -= most) await game(`(g.health.reset(), g.advance(${Math.min(most, left)}))`);
+    await game(`g.advance(${Math.round(seconds * TICK_HZ)})`);
     await page.waitForTimeout(250);
   };
   // How many cells round a point are green.
