@@ -1,37 +1,66 @@
-# The round tree she plants, in Sculta: the same parts, sizes and colours as make.py. A soft, lumpy round canopy of
-# blobs on a short, thick trunk, as sapling, young and grown, each state its own group.
+# The growing tree in Sculta, remade for the 5.6 art pass (increment_e50757c36ea0, ADR-0045): sapling, young and grown.
+# A little spreading tree: a trunk that flares at its foot and forks into limbs, each limb holding up its own soft cloud
+# of broad round leaves, with light and air between them, where the pines are one dark spike and the shrub sits on the
+# ground. It gains a cloud and thicker limbs as it grows; the sapling is a slim stem with its first leaves in pairs.
 #   pnpm art make round-tree sculta
-# Each colour is its own joined, voxel-remeshed shape overlapping the next: the crown leaf green, the lumps round its
-# waist deep green, the cap and the lumps above light green where the sun falls. Modelled in cells at each state's
-# true height (0.6, 1.4, 2.5); the library fits the grown tree to 2.5 cells and scales the others alike.
+# In cells, each state at its true height (0.6, 1.4, 2.5). make.py makes the same parts at the same sizes.
 
-# A trunk on a little flare of roots, its thickness t and the state's scale s.
-def _trunk(t, s) = [blob(1.35 * t * s, 1.35 * t * s, 0.07 * s, 0, 0, 0.05 * s), blob(t * s, t * s, 0.55 * s, 0, 0, 0.50 * s)]
-# n lumps of radius r, R from the middle, at height z, turned a0 degrees.
-def _ring(n, r, R, z, a0) = [blob(r, r, r, R * cos(a0 + 360 * i / n), R * sin(a0 + 360 * i / n), z) for i in range(n)]
-def _crown(s) = blob(0.70 * s, 0.70 * s, 0.62 * s, 0, 0, 1.66 * s)
-def _waist(n, s) = _ring(n, 0.36 * s, 0.58 * s, 1.42 * s, 20)
-def _top(n, s) = _ring(n, 0.32 * s, 0.40 * s, 1.95 * s, 20 + 180 / n) + [blob(0.36 * s, 0.36 * s, 0.32 * s, 0.04 * s, 0, 2.08 * s)]
+def shaped(shape, voxel, count) = shape | remesh(voxel_size=voxel) | decimate(faces=count) | flat()
+# A limb from one point to another, from its thickness there to its thickness here.
+def limb(x0, y0, z0, x1, y1, z1, thick, thin) = [blob(thick + (thin - thick) * k / 12, thick + (thin - thick) * k / 12, thick + (thin - thick) * k / 12, x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12, z0 + (z1 - z0) * k / 12) for k in range(13)]
+# A thin round leaf pointing out, hanging this far down from level, its face raised a little to its middle.
+def leaf(corners, around, out, z, droop, long, wide) = cone(1, 0, 1, segs=corners) | scale(long, wide, 0.3 * wide) | flat() | rot(0, droop, 0) | move(out, 0, z) | rot(0, 0, around)
+# A soft cloud of leaves of size r about x, y, z: a shaded round, six leaves hanging round its edge and four lying over
+# its top. Sculta cuts shapes of one named part where they meet, which adds faces, so leaves side by side go to parts of
+# their own: ks picks these ones.
+def heart(r, x, y, z) = [shaped(blob(0.66 * r, 0.66 * r, 0.42 * r, 0, 0, 0), 0.07 * r, 24) | move(x, y, z - 0.06 * r)]
+def edge(ks, r, start, x, y, z) = [leaf(10, start + 60 * k, 0.60 * r, 0.02 * r, 38, 0.52 * r, 0.46 * r) | move(x, y, z) for k in ks]
+def over(ks, r, start, x, y, z) = [leaf(8, start + 30 + 90 * k, 0.33 * r, (0.36 + 0.05 * k) * r, 24, 0.50 * r, 0.46 * r) | move(x, y, z) for k in ks]
 
-# The sapling: 0.6 cells, a slim stem and three lumps.
-trunk_sapling = union(_trunk(0.09, 0.24)) | remesh(voxel_size=0.008) | facets() | flat() | paint("bark") | group("sapling")
-crown_sapling = _crown(0.24) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf") | group("sapling")
-waist_sapling = union(_waist(3, 0.24)) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-deep") | group("sapling")
-top_sapling = union(_top(3, 0.24)) | remesh(voxel_size=0.012) | facets() | flat() | paint("leaf-light") | group("sapling")
+# Sapling: a slim stem and its first leaves, in crossed pairs, a small one at the tip.
+sapling_wood = shaped(union(limb(0, 0, 0, 0.012, 0, 0.30, 0.026, 0.018) + limb(0.012, 0, 0.30, 0, 0, 0.55, 0.018, 0.012)), 0.006, 60) | paint("bark") | group("sapling")
+sapling_leaves = [leaf(10, 20, 0.115, 0.27, 14, 0.120, 0.090), leaf(10, 200, 0.115, 0.31, 14, 0.120, 0.090), leaf(10, 110, 0.100, 0.40, 4, 0.110, 0.084), leaf(10, 290, 0.100, 0.43, 4, 0.110, 0.084), leaf(10, 30, 0.060, 0.530, -30, 0.080, 0.062)] | paint("leaf") | group("sapling")
+sapling_tip = [leaf(10, 210, 0.060, 0.545, -30, 0.080, 0.062)] | paint("leaf") | group("sapling")
 
-# The young tree: 1.4 cells, four lumps.
-trunk_young = union(_trunk(0.13, 0.56)) | remesh(voxel_size=0.016) | facets() | flat() | paint("bark") | group("young")
-crown_young = _crown(0.56) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf") | group("young")
-waist_young = union(_waist(4, 0.56)) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf-deep") | group("young")
-top_young = union(_top(4, 0.56)) | remesh(voxel_size=0.025) | facets() | flat() | paint("leaf-light") | group("young")
+# Young: a slender trunk, forked once, two small clouds and one over them.
+young_wood = shaped(union(limb(0, 0, 0.02, 0.02, 0, 0.45, 0.060, 0.042) + limb(0.02, 0, 0.45, -0.02, 0, 1.0, 0.042, 0.030) + limb(0.02, 0, 0.42, 0.24, 0.06, 0.78, 0.034, 0.024) + limb(0.01, 0, 0.50, -0.24, -0.04, 0.88, 0.034, 0.024)), 0.014, 90) | paint("bark") | group("young")
+def _ylow(ks) = edge(ks, 0.27, 10, 0.25, 0.08, 0.80) + edge(ks, 0.26, 40, -0.25, -0.06, 0.90)
+def _yhigh(k) = over([k], 0.27, 10, 0.25, 0.08, 0.80) + over([k], 0.26, 40, -0.25, -0.06, 0.90)
+young_low = heart(0.27, 0.25, 0.08, 0.80) + heart(0.26, -0.25, -0.06, 0.90) | paint("kit-grass-deep") | group("young")
+young_lowa = _ylow([0, 2, 4]) | paint("kit-grass-deep") | group("young")
+young_lowb = _ylow([1, 3, 5]) | paint("kit-grass-deep") | group("young")
+young_higha = _yhigh(0) | paint("leaf") | group("young")
+young_highb = _yhigh(1) | paint("leaf") | group("young")
+young_highc = _yhigh(2) | paint("leaf") | group("young")
+young_highd = _yhigh(3) | paint("leaf") | group("young")
+young_top = heart(0.33, 0, 0, 1.15) | paint("leaf-deep") | group("young")
+young_topa = edge([0, 2, 4], 0.33, 0, 0, 0, 1.15) | paint("leaf-deep") | group("young")
+young_topb = edge([1, 3, 5], 0.33, 0, 0, 0, 1.15) | paint("leaf-deep") | group("young")
+young_capa = over([0], 0.33, 0, 0, 0, 1.15) | paint("spirit-leaf") | group("young")
+young_capb = over([1], 0.33, 0, 0, 0, 1.15) | paint("spirit-leaf") | group("young")
+young_capc = over([2], 0.33, 0, 0, 0, 1.15) | paint("spirit-leaf") | group("young")
+young_capd = over([3], 0.33, 0, 0, 0, 1.15) | paint("spirit-leaf") | group("young")
 
-# The grown tree: 2.5 cells, five lumps, a stout trunk.
-trunk_grown = union(_trunk(0.17, 1)) | remesh(voxel_size=0.03) | facets() | flat() | paint("bark") | group("grown")
-crown_grown = _crown(1) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf") | group("grown")
-waist_grown = union(_waist(5, 1)) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf-deep") | group("grown")
-top_grown = union(_top(5, 1)) | remesh(voxel_size=0.04) | facets() | flat() | paint("leaf-light") | group("grown")
+# Grown: a stout trunk with three limbs spread to every side, each with its cloud, and the biggest cloud over them.
+grown_wood = shaped(union(limb(0, 0, 0.04, 0.03, 0, 0.35, 0.150, 0.100) + limb(0.03, 0, 0.35, 0, 0, 0.95, 0.100, 0.085) + limb(0, 0, 0.95, 0.03, 0, 1.75, 0.080, 0.055) + limb(0.02, 0, 0.78, 0.46, 0.16, 1.48, 0.070, 0.045) + limb(0, 0, 0.88, -0.36, 0.32, 1.64, 0.065, 0.045) + limb(0, 0, 0.70, -0.10, -0.48, 1.42, 0.065, 0.045)), 0.025, 140) | paint("bark") | group("grown")
+def _glow(ks) = edge(ks, 0.50, 10, 0.48, 0.18, 1.56) + edge(ks, 0.48, 40, -0.38, 0.36, 1.70) + edge(ks, 0.49, 0, -0.12, -0.50, 1.50)
+def _ghigh(k) = over([k], 0.50, 10, 0.48, 0.18, 1.56) + over([k], 0.48, 40, -0.38, 0.36, 1.70) + over([k], 0.49, 0, -0.12, -0.50, 1.50)
+grown_low = heart(0.50, 0.48, 0.18, 1.56) + heart(0.48, -0.38, 0.36, 1.70) + heart(0.49, -0.12, -0.50, 1.50) | paint("kit-grass-deep") | group("grown")
+grown_lowa = _glow([0, 2, 4]) | paint("kit-grass-deep") | group("grown")
+grown_lowb = _glow([1, 3, 5]) | paint("kit-grass-deep") | group("grown")
+grown_higha = _ghigh(0) | paint("leaf") | group("grown")
+grown_highb = _ghigh(1) | paint("leaf") | group("grown")
+grown_highc = _ghigh(2) | paint("leaf") | group("grown")
+grown_highd = _ghigh(3) | paint("leaf") | group("grown")
+grown_top = heart(0.64, 0.04, 0, 2.08) | paint("leaf-deep") | group("grown")
+grown_topa = edge([0, 2, 4], 0.64, 20, 0.04, 0, 2.08) | paint("leaf-deep") | group("grown")
+grown_topb = edge([1, 3, 5], 0.64, 20, 0.04, 0, 2.08) | paint("leaf-deep") | group("grown")
+grown_capa = over([0], 0.64, 20, 0.04, 0, 2.08) | paint("spirit-leaf") | group("grown")
+grown_capb = over([1], 0.64, 20, 0.04, 0, 2.08) | paint("spirit-leaf") | group("grown")
+grown_capc = over([2], 0.64, 20, 0.04, 0, 2.08) | paint("spirit-leaf") | group("grown")
+grown_capd = over([3], 0.64, 20, 0.04, 0, 2.08) | paint("spirit-leaf") | group("grown")
 
-# The canopy sways, most at its top; the trunk stands still.
-#| sway crown_sapling,waist_sapling,top_sapling z 0.24 0.59
-#| sway crown_young,waist_young,top_young z 0.56 1.37
-#| sway crown_grown,waist_grown,top_grown z 1.0 2.45
+# The wood below the fork stands still; above it, all of it gives in the wind, more the higher it is.
+#| sway sapling_wood,sapling_leaves,sapling_tip z 0.1 0.6
+#| sway young_wood,young_low,young_lowa,young_lowb,young_higha,young_highb,young_highc,young_highd,young_top,young_topa,young_topb,young_capa,young_capb,young_capc,young_capd z 0.4 1.4
+#| sway grown_wood,grown_low,grown_lowa,grown_lowb,grown_higha,grown_highb,grown_highc,grown_highd,grown_top,grown_topa,grown_topb,grown_capa,grown_capb,grown_capc,grown_capd z 0.8 2.5
