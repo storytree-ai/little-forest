@@ -181,3 +181,87 @@ test("the whole of every cloud keeps to the top fifth of her screen", () => {
     for (let k = 0; k < corners.count; k += 1) assert.ok(new Vector3().fromBufferAttribute(corners, k).applyMatrix4(cloud.matrixWorld).project(stage.camera).y > 0.6);
   }
 });
+
+// increment_ea80e9b2aa23: sunshine that is felt at once, and does not hide the forest.
+// How plain the plainest shaft of sunlight is.
+const plainest = (weather: Weather): number => {
+  const fade = weather.shafts.geometry.getAttribute("fade");
+  let brightest = 0;
+  if (weather.sun.visible && weather.shafts.visible) for (let k = 0; k < weather.shafts.count; k += 1) brightest = Math.max(brightest, fade.getX(k));
+  return brightest;
+};
+
+test("the sun that comes out is small, whole, beside the switch along the top of her screen, on the side the light falls from", () => {
+  for (const [width, height] of [[1280, 800], [800, 1280]] as const) {
+    const weather = buildWeather();
+    play(weather, true, 0, 1);
+    play(weather, false, 1, 3);
+    weather.group.updateMatrixWorld(true);
+    const stage = buildMeadowStage();
+    stage.resize(width, height);
+    stage.camera.updateMatrixWorld();
+    const corners: Vector3[] = [];
+    for (const mesh of weather.face.children as Mesh[]) {
+      const at = mesh.geometry.getAttribute("position");
+      for (let k = 0; k < at.count; k += 1) corners.push(new Vector3().fromBufferAttribute(at, k).applyMatrix4(mesh.matrixWorld).project(stage.camera));
+    }
+    const [left, right] = [Math.min(...corners.map(({ x }) => x)), Math.max(...corners.map(({ x }) => x))];
+    assert.ok(left > -1 && right < 0, `${width}x${height}: whole, on the left (${left.toFixed(2)} to ${right.toFixed(2)})`);
+    if (width < height) continue;
+    // Clear of the switch, about 100 px, in the corner.
+    assert.ok(left > -0.8 && corners.every(({ y }) => y > 0.6 && y < 1), "in the top fifth, beside the switch");
+    assert.ok(((right - left) / 2) * width < 140, "and no bigger than a cloud");
+  }
+});
+
+test("as she switches to sun its light falls across the whole forest at once, wherever she is, then thins away before the sun goes in", () => {
+  const looking = { x: -61.3, z: 34.7 };
+  const weather = buildWeather();
+  play(weather, true, 0, 2, looking);
+  assert.equal(plainest(weather), 0, "none in the rain");
+  assert.equal(weather.sunshine, 0);
+  weather.update(2 + 1 / 30, false, looking);
+  assert.ok(plainest(weather) > 0 && weather.sunshine > 0, "the very next frame");
+  play(weather, false, 2 + 1 / 30, 3, looking);
+  assert.ok(weather.sunshine > 0.95, "whole within the second");
+  const bright = plainest(weather);
+  assert.ok(bright > 0.1 && bright < 0.45, `plain, but the forest is seen through it (${bright.toFixed(2)})`);
+  // The far corner of her screen is lit too.
+  weather.group.updateMatrixWorld(true);
+  const stage = buildMeadowStage();
+  stage.look(looking.x, looking.z);
+  stage.camera.updateMatrixWorld();
+  const at = weather.shafts.geometry.getAttribute("position");
+  const matrix = new Matrix4();
+  const ends = Array.from({ length: weather.shafts.count }, (_, k) => {
+    weather.shafts.getMatrixAt(k, matrix);
+    let far = new Vector3(0, 1, 0);
+    for (let c = 0; c < at.count; c += 1) {
+      const end = new Vector3().fromBufferAttribute(at, c).applyMatrix4(matrix).applyMatrix4(weather.shafts.matrixWorld).project(stage.camera);
+      if (end.y < far.y) far = end;
+    }
+    return far;
+  });
+  assert.ok(ends.every(({ y }) => y < -0.4), "every shaft comes down past her");
+  assert.ok(ends.some(({ x }) => x > 0.6) && ends.some(({ x }) => x < -0.6), "from one side of the screen to the other");
+  play(weather, false, 3, 2 + SUN_OUT_SECONDS - 0.5, looking);
+  assert.ok(weather.sun.visible && weather.sunshine === 0 && plainest(weather) === 0, "gone while the sun is still out");
+});
+
+test("sunshine comes and goes smoothly, by day alone, and rain puts it out", () => {
+  const weather = buildWeather();
+  let was = 0;
+  let most = 0;
+  for (let frame = 1; frame <= 30 * 16; frame += 1) {
+    weather.update(frame / 30, frame < 60 || (frame > 120 && frame < 160));
+    most = Math.max(most, Math.abs(weather.sunshine - was));
+    was = weather.sunshine;
+    if (frame === 159) assert.equal(was, 0, "rain puts it out");
+  }
+  assert.ok(most > 0 && most < 0.15, `${most.toFixed(2)} in a frame at most`);
+  const night = buildWeather();
+  play(night, true, 0, 1);
+  for (let t = 1; t < 3; t += 1 / 30) night.update(t, false, undefined, 1);
+  assert.equal(night.sunshine, 0);
+  assert.equal(night.sun.visible, false);
+});

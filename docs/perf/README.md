@@ -16,6 +16,27 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the sun remade (2026-12-27, the same box)
+
+Measured for increment_ea80e9b2aa23 (ADR-0045 D1). The sun is 860 triangles in two meshes, and its light seven soft shafts of 96
+triangles in one, drawn over the forest for some six seconds after each rain. None casts a shadow, and nothing of it is drawn at any
+other time. `perf.ts` now walks through that burst of sunshine too: from the tap that stops the rain, for some six seconds, while the
+clouds clear and the rabbits come out again.
+
+At 4x, 50:300, this branch and main turn about:
+
+| p95 ms, work mean ms | standing | walking in the sun | walking in the rain | walking in the sunshine | load average at the start |
+|---|---|---|---|---|---|
+| main | 16.8, 9.8 | 16.8, 11.1 | 16.8, 12.1 | 16.8, 12.7 | 14 |
+| this branch | 16.7, 9.5 | 16.8, 12.2 | 16.8, 11.4 | 33.4, 15.8 | 10 |
+| main | 16.8, 8.0 | 16.8, 8.7 | 16.8, 8.5 | **33.4**, 16.2 | 8 |
+| this branch | 16.8, 7.8 | 16.8, 9.5 | 16.7, 8.3 | 33.3, 14.2 | 7 |
+
+This branch passed every check in both. An earlier run of it at a load average of 22 to 25 missed walking in the rain (50.0) and in the
+sunshine (66.6). Standing still in the sunshine, three rounds each turn about at a load of 16 to 24, both kept to 33.4 throughout.
+Main is itself with the remade rain, which is within the budget here in all four runs. 6x and 100:600 were not measured, nor was her
+tablet itself, whose own chip draws the shafts' see-through light over the whole screen.
+
 ## With the rain clouds and the rain remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_5019b9fd9bb1 (ADR-0045 D1). There are six clouds of 869 triangles, a mesh each as before, 1,100 drops of 8, and

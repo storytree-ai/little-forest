@@ -10,7 +10,8 @@
 // counts; and the live crowd with the ?perf overlay in its corner.
 //
 // And the walk (ADR-0040 D5): the target crowd, and she taps on and on toward one side, so new land is made, shaped and
-// drawn all the while, at each throttling, in the sun and with the rain switched on (ADR-0043 D3).
+// drawn all the while, at each throttling, in the sun, with the rain switched on (ADR-0043 D3), and from the moment it is
+// switched off again, in the burst of sunshine that lasts some six seconds.
 //
 // The contracts: p95 at or under 33.4 ms at both counts, and as she walks, under 4x throttling; 60 fps unthrottled; about 10 ticks a
 // second in every run, whatever the frame rate.
@@ -136,13 +137,15 @@ for (const throttle of throttles) {
 // The walk: a tap toward the screen's right every so often, each before the last is done, so she never stands still.
 interface Walk {
   throttle: number;
-  weather: "sun" | "rain";
+  weather: "sun" | "rain" | "sunshine";
   cells: number;
   reading: FrameReading;
 }
 const walks: Walk[] = [];
 const TAP_EVERY_MS = 1600;
-for (const throttle of throttles) for (const weather of ["sun", "rain"] as const) {
+// How long the shafts of sunlight are drawn after the rain, in seconds.
+const SUNSHINE = 5.6;
+for (const throttle of throttles) for (const weather of ["sun", "rain", "sunshine"] as const) {
   const [animals, plants] = counts[0]!;
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1.5 });
   const page = await context.newPage();
@@ -151,11 +154,13 @@ for (const throttle of throttles) for (const weather of ["sun", "rain"] as const
   await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}&perf&fps=0`);
   await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
   if (litAt !== "") await page.evaluate((seconds) => (window as unknown as { littleForestPerf: { lightAt(seconds: number): void } }).littleForestPerf.lightAt(seconds), Number(litAt));
-  if (weather === "rain") await page.mouse.click(40, 40);
+  if (weather !== "sun") await page.mouse.click(40, 40);
   await page.waitForTimeout(WARMUP * 1000);
+  if (weather === "sunshine") await page.mouse.click(40, 40);
   type Perf = { littleForestPerf: { reset(): void; reading(): FrameReading; at(): { x: number; y: number } } };
   const from = await page.evaluate(() => ((window as unknown as Perf).littleForestPerf.reset(), (window as unknown as Perf).littleForestPerf.at()));
-  for (let tap = 0; tap < (measure * 1000) / TAP_EVERY_MS; tap += 1) {
+  const seconds = weather === "sunshine" ? Math.min(measure, SUNSHINE) : measure;
+  for (let tap = 0; tap < (seconds * 1000) / TAP_EVERY_MS; tap += 1) {
     await page.mouse.click(WIDTH * 0.8, HEIGHT * (tap % 2 === 0 ? 0.4 : 0.6));
     await page.waitForTimeout(TAP_EVERY_MS);
   }
@@ -190,7 +195,7 @@ for (const { animals, plants, throttle, before, after, reading } of runs) {
 
 for (const { throttle, weather, cells, reading } of walks) {
   const name = `walking in the ${weather} at ${throttle}x`;
-  check(cells > 22, `${name}: she walked ${fixed(cells)} cells, past a whole screen of new land`);
+  if (weather !== "sunshine") check(cells > 22, `${name}: she walked ${fixed(cells)} cells, past a whole screen of new land`);
   check(Math.abs(reading.ticksPerSecond - TICK_HZ) <= 0.5, `${name}: the meadow ticked ${fixed(reading.ticksPerSecond)} times a second`);
   if (throttle === 4) check(reading.p95 <= FRAME_BUDGET_MS, `${name}: p95 frame ${fixed(reading.p95)} ms, at or under ${FRAME_BUDGET_MS}`);
   if (throttle === 1) check(reading.fps >= 59, `${name}: ${fixed(reading.fps)} fps unthrottled, 60 on the box`);

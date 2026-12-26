@@ -5,7 +5,7 @@ import type { TimeOfDay } from "@little-forest/meadow/day";
 import { moodLevel, nightfall } from "./forest-mood.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 
-// The night sky (ADR-0044 D6, ADR-0048 D1): for the short night a crescent moon hangs where the sun does after rain, and a few
+// The night sky (ADR-0044 D6, ADR-0048 D1): for the short night a crescent moon hangs high in the corner, and a few
 // stars twinkle softly along the top of her screen, so night is plainly night, and friendly. The stars are out only over a
 // forest that is well: a sick one's night has the moon alone. Rain clouds hide them all. They glow by themselves, whatever
 // the light on the ground.

@@ -56,7 +56,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth, tufts of short grass from the art factory, fuller where it is lusher, flowers that
-  droop violet in a puddle, and in drought keel over, brown and hang their heads, the soft rain clouds from the art factory, the fine rain and the rings it leaves where it lands, and the sun that comes out after them, and the
+  droop violet in a puddle, and in drought keel over, brown and hang their heads, the soft rain clouds from the art factory, the fine rain and the rings it leaves where it lands, and the art factory's small soft sun that comes out after them, its warm light falling across the forest for a few seconds, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
   night, rosy at dawn), goes grey and dim at any hour as it wobbles, and is ashen over a collapsed one; and the
@@ -135,6 +135,7 @@ through the game's `paintAll`), since the painted ground wears no one exact colo
 `node packages/tablet/seen-dances.ts docs/seen/dances` holds and steps through each of her two dances on the same fixed
 meadow, a strip of pictures each: the ground greens as she dances, and it rains already as she begins to dance for rain.
 `node packages/tablet/seen-weather.ts docs/seen/weather-switch` shows the weather's switch turning the whole map's weather.
+`node packages/tablet/seen-sun.ts docs/seen/sun-remade/after` shoots the sun and its light as the rain stops, at both sizes, at dusk, close up and moment by moment.
 `node packages/tablet/seen-rain.ts docs/seen/rain-remade/after` shoots the rain clouds and the rain at both sizes, by night, close up, and
 gathering and clearing moment by moment.
 

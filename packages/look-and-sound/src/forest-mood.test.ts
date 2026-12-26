@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { DirectionalLight, HemisphereLight } from "three";
 
-import { applyMood, forestMood, moodLevel } from "./forest-mood.ts";
+import { applyMood, forestMood, moodLevel, NOON } from "./forest-mood.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 const warmth = (mood: ReturnType<typeof forestMood>): number => mood.sky.r - mood.sky.b;
@@ -61,4 +61,12 @@ test("ADR-0043 D3 rain greys the light over the whole forest at once, cooler and
   assert.ok(warmth(rainy) < 0 && warmth(sunny) > 0, "cool under the rain, warm in the sun");
   assert.ok(rainy.sunIntensity < 0.6 * sunny.sunIntensity, "the sun behind the clouds");
   assert.ok(rainy.skyIntensity > 0.7 * sunny.skyIntensity, "but light enough to play by");
+});
+
+test("the burst of sunshine as the rain stops warms and brightens the light a little, in any mood", () => {
+  for (const [health, hush] of [[1, 0], [0.2, 0], [0, 1]] as const) {
+    const [plain, shining] = [forestMood(health, hush), forestMood(health, hush, 0, NOON, 1)];
+    assert.ok(warmth(shining) > warmth(plain) + 0.02 && shining.sunIntensity > 1.15 * plain.sunIntensity, "felt");
+    assert.ok(shining.skyIntensity < 1.2 * plain.skyIntensity && shining.sunIntensity < 1.5 * plain.sunIntensity, "never a glare");
+  }
 });
