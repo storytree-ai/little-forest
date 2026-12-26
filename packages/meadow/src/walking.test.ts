@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
 import { createForestHealth } from "./health.ts";
-import { createMeadow, FOREST_SIZE, MEADOW_SIZE, type Meadow } from "./meadow.ts";
+import { createMeadow, FOREST_SIZE, GREENING_CELLS, MEADOW_SIZE, type Meadow } from "./meadow.ts";
 
 // A much bigger map that opens as she walks (ADR-0040 D5; Mick, voice.note_8dcf10197daa: "the map is much bigger so as
 // you walk around, you actually explore more of the map"), with water moving only near her.
@@ -134,12 +134,12 @@ test("ADR-0040 D5 the place her work is read over goes with her, stays put while
   assert.ok(there.minX <= MIDDLE + 40 && there.maxX >= MIDDLE + 40 && there.minY <= MIDDLE && there.maxY >= MIDDLE, "she is in it");
   assert.equal(there.maxX - there.minX, home.maxX - home.minX);
   forest.green(MIDDLE + 40, MIDDLE);
-  assert.equal(forest.place.greened, 1);
+  assert.equal(forest.place.greened, GREENING_CELLS, "one greening's worth");
   assert.equal(home.greened, 0);
   walk(forest, MIDDLE, MIDDLE);
   assert.equal(forest.place, home);
   walk(forest, MIDDLE + 40, MIDDLE);
-  assert.ok(Math.abs(forest.place.x - (MIDDLE + 40)) <= 5 && forest.place.greened === 1, "she comes back to the place she greened");
+  assert.ok(Math.abs(forest.place.x - (MIDDLE + 40)) <= 5 && forest.place.greened === GREENING_CELLS, "she comes back to the place she greened");
 });
 
 test("ADR-0040 D5 walking out of her green onto bare land is no trouble: the forest does not wobble, nor collapse behind her", () => {

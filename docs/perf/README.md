@@ -16,6 +16,38 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the ground greening where she stands (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_52573c7134f6 (ADR-0046 D4), at 4x with 50:300. One run of 6 s each, in turn, load average 6 to 12:
+
+| fps, p95 ms | standing | walking in the sun | walking in the rain |
+|---|---|---|---|
+| this branch | 60.0, 16.7 | 58.5, 16.8 | 59.1, 16.8 |
+| main | 60.0, 16.8 | 57.7, 16.8 | 58.3, 16.8 |
+| this branch again | 60.0, 16.8 | 57.4, 16.8 | 59.2, 16.8 |
+
+All are within the budget, and the two cannot be told apart. Earlier runs at load averages of 27 to 56 went over the budget, main
+as much as this branch. The spirit here never stands long after a walk, so the greening itself is not in these figures. Timed alone
+in Node, unthrottled, a tick of the meadow took 0.6 to 0.8 ms with nobody standing and 0.9 to 1.0 ms while she stood and greened,
+ten times a second.
+
+Then with the 2x headroom too, eight runs of 4 s at 4x, in the order branch, main, main, branch, twice, load average 21 falling
+to 5:
+
+| p95 ms of the four runs | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 16.8, 16.8, 16.8, 16.8 | 16.8, 16.8, 16.8, 16.7 | 33.3, 16.8, 33.3, 16.8 | 33.3, 16.7, 16.7, 16.8 |
+| main | 16.7, 16.8, 16.8, 16.7 | 16.8, 16.7, 16.7, 16.7 | 16.8, 16.8, 16.8, 16.8 | 16.8, 16.8, 16.8, 16.8 |
+
+Every run is within the budget. Work at 100:600 averaged 10.7 ms on this branch (9.9 to 12.1) and 9.4 on main (7.5 to 11.2): a
+small cost cannot be ruled out, but it is less than the spread. In `capture.ts`, run as the box grew busier (load average 8
+rising to 21), this branch went over at 4x with 100:600 and at 6x, where main, run just before, was over only at 6x with 100:600.
+
+So 6x (a Tab A8's stand-in) was read in turn as well, three runs each at load averages of 30 falling to 8. Walking, main went over
+in each of its three runs and this branch in two; standing, this branch went over in two (load 30 and 11) and main in none. The box
+was too busy for frames to settle it, so the forest's tick was timed alone in Node, four runs each in turn, 100 flowers and nobody
+standing: medians of 0.48 to 0.50 ms on this branch and 0.49 to 0.50 on main. Whether 6x holds on a quiet box was not measured.
+
 ## With long grass remade (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_5807ed55b053 (ADR-0045 D1), at 4x with 50:300. Long grass is still one instanced mesh a stage, of 390

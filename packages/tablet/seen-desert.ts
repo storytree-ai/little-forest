@@ -2,7 +2,7 @@
 // opens it on a fixed seed at 1280x800 on the desktop and at her tablet's size (1.5 device pixel ratio, touch). The
 // land where she starts is greened wide and grows its flowers and bushes; then it is left. It
 // shoots each stage: green, the warning (straw and browning), cracked with its plants wilting, and desert; and
-// she switches on the rain in the desert for a minute and greens it, by her own taps. And it shoots the whole land gone to desert, as a forest left alone goes.
+// she switches on the rain in the desert for a minute and stands there till it greens. And it shoots the whole land gone to desert, as a forest left alone goes.
 //
 //   node packages/tablet/seen-desert.ts [out dir] [chrome path]
 //
@@ -21,6 +21,8 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { CRACKS_FROM, DESERT_SECONDS, DRY_AFTER } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -92,7 +94,6 @@ async function seen(name: string, tablet: boolean): Promise<void> {
 
   // Where she is: free ground by where she starts.
   const at = await game<Point>("g.meadow.room(g.meadow.size / 2 + 0.5, g.meadow.size / 2 + 0.5, 0.4)");
-  await choose("walk");
   await tapAt(at);
   await game(`(() => { for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) g.meadow.green(${at.x} + dx, ${at.y} + dy); })()`);
   await advance(120);
@@ -115,7 +116,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await picture("4-desert");
   check((await share(at, 12, "m.desert[c] > 0.9")) > 0.9, "all round her it is desert");
 
-  // She brings it back: walks out into it, switches on the rain for a minute, greens it.
+  // She brings it back: walks out into it, switches on the rain for a minute, and stands and greens it.
   const sand = await game<Point>("g.meadow.room(g.spirit.x + 5, g.spirit.y - 5, 0.8)");
   await tapAt(sand);
   await picture("5-in-the-desert");
@@ -125,8 +126,8 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await picture("6-rained");
   check((await share(at, 14, "m.desert[c] > 0")) === 0, "a minute of rain turns all the sand to earth");
   await choose("weather");
-  await choose("green");
-  for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [-2, 0], [0, -2]] as const) await tapAt({ x: sand.x + dx, y: sand.y + dy });
+  await tapAt({ x: sand.x + 1, y: sand.y });
+  await stood(page, 12);
   // At its best as it grows: the rabbits come and graze it down again.
   let lush = 0;
   for (let waited = 0; waited < 100; waited += 5) {
@@ -134,7 +135,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     lush = Math.max(lush, await share(sand, 2.5, "m.ground[c] > 0.8 && m.grass[c] > 0.4", true));
   }
   await picture("7-brought-back");
-  check(lush > 0.9, `and greened, it grows lush again (${(lush * 100).toFixed(0)}%)`);
+  check(lush > 0.9, `and where she stands it grows green again (${(lush * 100).toFixed(0)}%)`);
 
   // Left to itself a long while: the look over the whole land.
   await advance(1.5 * DESERT_SECONDS);

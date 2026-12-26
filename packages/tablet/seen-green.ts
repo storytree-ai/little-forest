@@ -1,9 +1,9 @@
 // Green grows from dirt as seen (ADR-0038 D3): builds the game and opens it on a fixed seed with the meadow held still,
 // at 1280x800 on the desktop (1x, the mouse) and at her tablet's size (1.5 device pixel ratio, touch). It shoots the
 // fresh forest, mostly dirt; sinks a hollow in the dirt, rains from the rain picture till it holds water,
-// and greens three spots beside it from the green picture, shooting before and after the green has had three minutes
+// and greens three spots beside it by standing there (ADR-0046 D4), shooting before and after the green has had three minutes
 // to spread there; runs on until the lush green has grown long grass and small bushes and opened flowers by itself,
-// then longer until a tree; and checks there is no flowers picture on the panel (no tap plants anything: ADR-0039), the
+// then longer until a tree; and checks there is no action panel (no tap plants anything: ADR-0039), the
 // flowers near her green having opened by themselves.
 //
 //   node packages/tablet/seen-green.ts [out dir] [chrome path]
@@ -25,6 +25,8 @@ import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { createMeadow, DIRT_GROUND, FLOWER, GREEN_GROUND, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE, TREE_AFTER } from "@little-forest/meadow/meadow";
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
 import { TICK_HZ } from "@little-forest/meadow/clock";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -70,13 +72,12 @@ const middleOf = (control: string): Point => {
   const b = tray.find((button) => button.control === control)!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
-const panelLeft = tray.filter((button) => button.y > 0)[0]!.x;
 
 // Free ground in sight, clear of the forest's still things and of the controls.
 const still = [...sceneryPieces(MEADOW_SIZE), EMBLEM_AT];
 const inSight = (x: number, y: number): boolean => {
   const at = screen(x, y);
-  return at.x > 200 && at.x < panelLeft - 80 && at.y > 160 && at.y < HEIGHT - 110;
+  return at.x > 200 && at.x < WIDTH - 160 && at.y > 160 && at.y < HEIGHT - 110;
 };
 const clear = (x: number, y: number, by: number): boolean => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > by);
 
@@ -144,22 +145,16 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   await advance(90 * TICK_HZ);
   await tap(middleOf("weather"));
   check((await game<number>(`g.meadow.open[${Math.floor(py) * MEADOW_SIZE + Math.floor(px)}]`)) === 1, `rain fills it: the hole holds water${name}`);
-  await tap(middleOf("green"));
-  await page.waitForTimeout(300);
-  check((await game<string>("g.play.action")) === "green", `the green picture chooses green${name}`);
-  check((await page.evaluate(() => document.querySelector<HTMLElement>("[data-action=green]")?.dataset.chosen)) === "true", `and it is lit${name}`);
   const plantsBefore = await game<number>("g.meadow.flowerCount");
   const taps = around.map(([dx, dy]) => [px + dx!, py + dy!] as const);
   for (const [x, y] of taps) {
     await tap(await onLand(x, y));
-    await page.waitForTimeout(400);
-    if (x === taps[0]![0] && y === taps[0]![1]) check(await game<boolean>("g.spirit.dancing >= 0 || g.spirit.travelling"), `a green tap sends her to green it, with her greening dance${name}`);
-    await settled();
+    await stood(page, 3);
   }
   check((await game<number>("g.meadow.flowerCount")) === plantsBefore, `greening plants nothing${name}`);
   const before = await ground();
   const greenCells = (cells: number[]) => cells.filter((value) => value >= GREEN_GROUND).length;
-  check(taps.every(([x, y]) => groundAt(before, x, y) === 1), `each spot she greened is green${name}`);
+  check(taps.every(([x, y]) => groundAt(before, x, y) >= GREEN_GROUND), `each spot she stood at is green${name}`);
   await shoot("2-greened");
 
   // 3. Three minutes on: the green has spread beside the water.
@@ -199,9 +194,9 @@ for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   check(count(later, TREE) > 0 && seconds > TREE_AFTER, `a tree, only after much longer (${count(later, TREE)} at ${Math.round(seconds / 60)} minutes, among ${count(later, LONG_GRASS)} long grass and ${count(later, SHRUB)} bushes)${name}`);
   await shoot("5-tree");
 
-  // 5. No flowers picture on the panel: the flowers by her green opened by themselves, none planted by a tap.
-  const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (el) => el.dataset.action));
-  check(actions.join(" ") === "walk green", `the panel holds walk and green alone, no digging, raising or flowers (${actions.join(", ")})${name}`);
+  // 5. No action panel: the flowers by her green opened by themselves, none planted by a tap.
+  const actions = await page.evaluate(() => document.querySelectorAll("[data-action]").length);
+  check(actions === 0, `there is no action panel${name}`);
   const flowers = await game<(Point & { sown: number })[]>(`Array.from({ length: g.meadow.flowerCount }, (_, k) => k).filter((k) => g.meadow.flowerKind[k] === ${FLOWER}).map((k) => ({ x: g.meadow.flowerX[k], y: g.meadow.flowerY[k], sown: g.meadow.flowerSown[k] }))`);
   const byHer = flowers.filter(({ x, y }) => Math.hypot(x - px, y - py) < 7);
   check(byHer.length > 0 && flowers.every(({ sown }) => sown === 0), `flowers opened by themselves by her green (${byHer.length} within 7 cells of the hole), none of them planted${name}`);

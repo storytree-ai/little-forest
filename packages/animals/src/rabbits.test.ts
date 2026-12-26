@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS } from "@little-forest/meadow/day";
-import { createMeadow, FLOWER, FOREST_SIZE, GRASS_FLOOR, GRASS_MOST, type Meadow } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, FOREST_SIZE, GRASS_FLOOR, GRASS_MOST, PATCH_SECONDS, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
 import {
@@ -170,6 +170,21 @@ test("ADR-0038 D4 rabbits come only once she has greened: a lush glade she never
   meadow.green(2, 2);
   run(meadow, rabbits, (ARRIVE_AFTER + 1) * SECOND, () => {}, 0.9);
   assert.equal(rabbits.count, 1, "she greens, and a rabbit comes");
+});
+
+test("3.1 ADR-0046 D4 her stops do not each count as a greening: many on one spot bring one rabbit, much new ground greened a second", () => {
+  const meadow = lushMeadow(7, { greened: false });
+  const rabbits = createRabbits(meadow, { seed: 1 });
+  for (let stop = 0; stop < 30; stop += 1) {
+    meadow.stay(24.5, 24.5, 3);
+    meadow.leave();
+  }
+  run(meadow, rabbits, 3 * MINUTE, () => assert.ok(rabbits.count <= 1, "never a second"), GRASS_MOST);
+  assert.equal(rabbits.count, 1, "the first comes soon after she first stands and greens");
+  for (const [x, y] of [[20.5, 28.5], [28.5, 28.5], [28.5, 20.5]] as const) meadow.stay(x, y, PATCH_SECONDS);
+  meadow.leave();
+  run(meadow, rabbits, (SECOND_AFTER + 1) * SECOND, () => {}, GRASS_MOST);
+  assert.equal(rabbits.count, 2, "three long stays on new ground, and a second comes");
 });
 
 test("3.1 no rabbit comes while the glade holds too little green for one, however long", () => {

@@ -3,8 +3,7 @@
 // thread CPU-throttled 4x as the research record's stand-in for a Galaxy Tab A9+), and shoots each moment.
 //
 // The lived session, on a held forest (?seed=7&ticks=1, moved on through window.littleForest.advance): the fresh
-// forest on its own natural heights and the panel (walk and green, no flowers); green chosen
-// and a patch greened near the glade's middle; a minute of rain, running down into the low ground; the patch grown
+// forest on its own natural heights and no action panel; a patch greened by standing in it (ADR-0046 D4) near the glade's middle; a minute of rain, running down into the low ground; the patch grown
 // lush, flowers opening in it by themselves and the bees and butterflies coming; the rabbits coming, digging their
 // burrows on the glade's higher ground, going down into them out of sight to sleep and coming back up; then the rain
 // left on for over five minutes, the pools widening but most of the land staying dry (ADR-0043 D4), and the rabbits
@@ -25,12 +24,14 @@ import { build, preview } from "vite";
 
 import { BUTTERFLY } from "@little-forest/animals/bees";
 import { BURROW_REACH, DIGGING, NEAR_SIDE, SHELTERING, SLEEPING } from "@little-forest/animals/rabbits";
-import { ACTIONS, createTray } from "@little-forest/hands/tray";
+import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -84,14 +85,13 @@ const middleOf = (control: string): Point => {
   const b = buttons.find((button) => button.control === control)!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
-const panelLeft = buttons.filter((button) => button.y > 0)[0]!.x;
 
 // Free ground in sight, clear of the forest's still things and of the controls.
 const still = [...sceneryPieces(MEADOW_SIZE), EMBLEM_AT];
 const open = (p: Point, room: number) => still.every((piece) => Math.hypot(piece.x - p.x, piece.y - p.y) > room);
 const inSight = (p: Point) => {
   const at = screen(p.x, p.y);
-  return at.x > 200 && at.x < panelLeft - 80 && at.y > 160 && at.y < HEIGHT - 110;
+  return at.x > 200 && at.x < WIDTH - 160 && at.y > 160 && at.y < HEIGHT - 110;
 };
 const from = (p: Point) => (q: Point) => Math.hypot(q.x - p.x, q.y - p.y);
 const cellOf = (p: Point) => Math.floor(p.y) * MEADOW_SIZE + Math.floor(p.x);
@@ -164,22 +164,21 @@ async function lived(profile: Profile): Promise<void> {
   const { page, cdp, errors, close } = await open_(profile, SEED);
   const { check, game, shot, tap, advance, wet } = player(profile, page, cdp, "");
 
-  // 2 and 4. The fresh forest on its own natural heights, and her panel.
+  // 2 and 4. The fresh forest on its own natural heights, and no action panel.
   const natural = await game<number[]>("return Array.from(g.meadow.natural)");
   const span = Math.max(...natural) - Math.min(...natural);
   const gladeSpan = Math.max(...gladeCells.map((c) => natural[c]!)) - Math.min(...gladeCells.map((c) => natural[c]!));
   check(span > 0.5 && gladeSpan < span, `the forest opens on natural heights (${span.toFixed(2)} cells from lowest to highest, ${gladeSpan.toFixed(2)} across the glade)`);
-  check(ACTIONS.join(" ") === "walk green", `the panel's actions: ${ACTIONS.join(", ")}; no digging, raising or flowers picture`);
-  check((await game<string>("return g.play.action")) === "walk", "walk is chosen at the start");
+  check((await page.evaluate(() => document.querySelectorAll("[data-action]").length)) === 0, "there is no action panel: no greening, digging, raising or flowers picture");
   const freshWet = await wet();
   check(freshWet === 0, `no water stands or runs in it till it rains (${freshWet} open-water cells)`);
   await shot("open");
-  await shot("panel-close", { x: WIDTH - 90, y: HEIGHT / 2 }, 180, 520);
 
-  // 5. Green chosen, and a patch greened near the glade's middle.
-  await tap(middleOf("green"), 400, false);
-  check((await game<string>("return g.play.action")) === "green", "the panel's green picture chooses green");
-  for (const p of greenSpots) await tap(screen(p.x, p.y), 300);
+  // 5. A patch greened near the glade's middle.
+  for (const p of greenSpots) {
+    await tap(screen(p.x, p.y), 0, false);
+    await stood(page, 5);
+  }
   const greened = await game<number[]>("return a.map((c) => g.meadow.ground[c])", greenSpots.map(cellOf));
   check(greened.every((v) => v >= GREEN_GROUND), `each of her ${greenSpots.length} spots is green`);
   check((await game<number>("return g.meadow.flowerCount")) === 0, "greening plants nothing");

@@ -1,28 +1,19 @@
 import { TAP_SLOP_PX } from "./taps.ts";
 
-// The controls, picture buttons along the screen's edges (never the bottom, where her wrists rest). The weather is
-// one button, flush into the top-left corner: a switch between sun and rain over the whole map (ADR-0043 D3), its picture the
-// weather it is. Her actions, walk and green, stand one above the next flush against the right-hand edge,
-// about halfway down it (ADR-0038 D2): a tap on one chooses what her taps on the forest have the spirit do, and it
-// stays chosen until she picks another, so she can tap again and again. Walk is chosen at the start. There is no
-// digging or raising of the land (ADR-0043 D1), nor any
-// flowers action: flowers open by themselves where her green grows lush (ADR-0039). Buttons run to the very edges, so a
-// near miss into the gutter still hits (children miss targets set in from the edge twice as often, nearly all into the
-// gutter: Anthony et al.). Nothing on them is ever read: they are all pictures, drawn by look-and-sound.
+// Her one control besides her taps on the forest: the weather, a picture button flush into the top-left corner, a switch
+// between sun and rain over the whole map (ADR-0043 D3), its picture the weather it is. A tap on the forest walks the spirit
+// there, and where she stands still the ground greens (ADR-0046 D4), so there is nothing to choose: no action panel, no
+// greening, no digging or raising of the land (ADR-0043 D1), nor any flowers button (ADR-0039). The button runs to the very
+// corner, never the bottom, where her wrists rest, so a near miss into the gutter still hits (children miss targets set in
+// from the edge twice as often, nearly all into the gutter: Anthony et al.). Nothing on it is ever read: it is a picture,
+// drawn by look-and-sound.
 
-export type Switch = "weather";
-export type Action = "walk" | "green";
-export const ACTIONS: readonly Action[] = ["walk", "green"];
-export type Control = Switch | Action;
-export const CONTROLS: readonly Control[] = ["weather", ...ACTIONS];
-
-export function isAction(control: Control): control is Action {
-  return (ACTIONS as readonly Control[]).includes(control);
-}
+export type Control = "weather";
+export const CONTROLS: readonly Control[] = ["weather"];
 
 // TAP_SLOP_PX is about 10 mm on her tablet: each button is about 2.5 cm square, over the 2 cm a small finger needs.
 export const BUTTON_PX = Math.round(TAP_SLOP_PX * 2.5);
-// A tap this far below or beside the controls still counts as the nearest button: about 5 mm.
+// A tap this far below or beside a control still counts as its button: about 5 mm.
 export const TRAY_REACH_PX = Math.round(TAP_SLOP_PX / 2);
 
 export interface TrayButton {
@@ -44,33 +35,12 @@ export interface Tray {
 export function createTray(): Tray {
   let buttons: TrayButton[] = [];
 
-  // The button of a row or column a tap at `along` lands on, or nearest it within reach; `across` must be within reach.
-  function nearest(row: TrayButton[], along: number, across: boolean, axis: "x" | "y"): Control | undefined {
-    const first = row[0];
-    const last = row.at(-1);
-    if (first === undefined || last === undefined || !across) return undefined;
-    const size = axis === "x" ? "width" : "height";
-    if (along < first[axis] - TRAY_REACH_PX || along >= last[axis] + last[size] + TRAY_REACH_PX) return undefined;
-    const k = Math.min(row.length - 1, Math.max(0, Math.floor((along - first[axis]) / first[size])));
-    return row[k]!.control;
-  }
-
   return {
-    layout(width, height) {
-      const weather: TrayButton = { control: "weather", x: 0, y: 0, width: BUTTON_PX, height: BUTTON_PX };
-      const top = Math.round(height / 2 - (ACTIONS.length * BUTTON_PX) / 2);
-      const actions = ACTIONS.map((control, k) => ({ control, x: width - BUTTON_PX, y: top + k * BUTTON_PX, width: BUTTON_PX, height: BUTTON_PX }));
-      buttons = [weather, ...actions];
+    layout() {
+      buttons = [{ control: "weather", x: 0, y: 0, width: BUTTON_PX, height: BUTTON_PX }];
       return buttons.map((button) => ({ ...button }));
     },
-    hit(x, y) {
-      const weather = buttons.filter((button) => !isAction(button.control));
-      const actions = buttons.filter((button) => isAction(button.control));
-      return (
-        nearest(weather, x, y < (weather[0]?.height ?? 0) + TRAY_REACH_PX, "x") ??
-        nearest(actions, y, x >= (actions[0]?.x ?? Infinity) - TRAY_REACH_PX, "y")
-      );
-    },
+    hit: (x, y) => buttons.find((button) => x < button.x + button.width + TRAY_REACH_PX && y < button.y + button.height + TRAY_REACH_PX)?.control,
   };
 }
 

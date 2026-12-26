@@ -1,7 +1,7 @@
 # little-forest
 
-A cozy browser game in which a little forest spirit, floating to wherever a small child taps, greens and rains
-on a meadow, and bees and rabbits come when the meadow is right for them. A side project of Mick's, built
+A cozy browser game in which a little forest spirit, running to wherever a small child taps, greens the ground
+where she stands still and rains on a meadow, and bees and rabbits come when the meadow is right for them. A side project of Mick's, built
 by his storytree factory. Its plan lives in the storytree project `little-forest`.
 
 It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one package per story of the plan:
@@ -9,8 +9,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 - `packages/meadow`: the living meadow, headless: a seeded, data-oriented simulation ticking at a fixed 10 Hz, in
   which grass regrows toward what water and sun let it hold and the flowers she plants grow from seedling to bloom.
   The ground lives (ADR-0032): each cell's ground stands between brown dirt and lush green, green but for the natural
-  dirt patches (`dirt.ts`) in a fresh forest. Where she taps, the spirit greens a dirt patch's width of ground and its
-  grass. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
+  dirt patches (`dirt.ts`) in a fresh forest. Where she stands still the ground greens to a first stage,
+  spreading outward from her for some 18 seconds, to 4.5 cells (ADR-0046 D4); on desert that stands only while she does, and
+  fades over 25 seconds once she leaves, unless it is rained on, and anywhere else it lasts. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
   (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
   Rain runs down the land's heights and pools in its hollows (`water.ts`, `flow.ts`): the pools keep the ground round them
   wet and green out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the
@@ -22,7 +23,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   One switch turns the whole map's weather, sun or rain, till she taps it again (ADR-0043 D3), and the land answers slowly
   (D4): rain soaks it over a minute or so and pools in the hollows, and ten minutes of it still leave most of the land dry
   underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
-  warning, and by about twelve it is desert, unless it rains or she greens it. Land that comes into sight as she walks has
+  warning, and by about twelve it is desert, unless it rains or she stands there. Land that comes into sight as she walks has
   had the same weather as the rest.
   Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
   wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
@@ -68,14 +69,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   and its entry, published to GitHub Pages).
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
-  what she planted, and the forest spirit that runs to the tap and does there what she has chosen; a tap on a
-  plant does the same, and the plant wiggles as well (ADR-0043 D5). A picture-only weather switch sits flush into the top-left corner (a button about
-  2.5 cm). Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the switch turns
+  what she planted, and the forest spirit that runs to the tap; a tap on a
+  plant does the same, and the plant wiggles as well (ADR-0043 D5). Where she stops and stays, she twirls her greening dance
+  and the ground greens outward from her, wider the longer she stays; walking through greens nothing (ADR-0046 D4). A picture-only weather switch sits flush into the top-left corner (a button about
+  2.5 cm). It is her only control. Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the switch turns
   the weather of the whole map at once, sun to rain or rain to sun, and it shows which it is; turning to rain, the spirit
-  sways for it if it has nothing else to do, and the sky never waits for the dance. Her actions, walk and green, are a column of pictures flush against the right-hand edge
-  (ADR-0038 D2): a tap on one chooses what her taps on the forest do, and it stays chosen until she picks another. Walk
-  is chosen at the start, so a tap with nothing chosen only moves the spirit there. With green chosen it twirls and the
-  ground there greens. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
+  sways for it if it has nothing else to do, and the sky never waits for the dance. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
   replaces anything. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
@@ -106,15 +105,14 @@ number of ticks (`?seed=7&ticks=60`) in headless Chrome and checks each ground c
 grass biomass of the same meadow grown headlessly.
 
 `node packages/tablet/seen-hands.ts docs/seen/hands` plays a scripted run of touches through Chrome's touch input on
-the same fixed meadow with green chosen and checks the before and after pictures against the meadow's count of her
-greenings and the spirit in the game's state: every touch that should green did, once, in its cell, every greened
-cell shows the ground changed, and the spirit stands at the last tap.
+the same fixed meadow and checks the before and after pictures against where the spirit walked in the game's state: every
+touch that should send her did, once, to its cell, the ground where she then stood shows green, and the spirit stands at the
+last tap.
 
-`node packages/tablet/seen-actions.ts docs/seen/actions` shows her actions at 1280x800 on the desktop and at her
-tablet's 1.5 pixel ratio: the right-hand panel with walk lit at the start; a tap with nothing chosen walking the spirit
-there and planting and greening nothing; with green chosen, a tap on dirt held at frames of her greening
-dance, then the ground green and nothing planted, a flower opening there by itself later, and another tap greening
-again; and a flower tapped with green chosen, the ground there greening, and with walk, the spirit coming to it.
+`node packages/tablet/seen-standing.ts docs/seen/standing` shows her standing still, at 1280x800 on the desktop and at her
+tablet's 1.5 pixel ratio: the weather's switch alone on the screen; walking through, which greens nothing; her greening dance
+as she stops and the green spreading to its limit; a tapped flower; then, on desert, her green fading once she leaves, and
+lasting where it was rained on.
 
 `node packages/tablet/seen-look.ts docs/seen/look` screenshots the meadow fresh and lush with bees and rabbits at
 1280x800, and close on a rabbit as her tablet's 1.5x panel draws it, for judging the look against Mick's pictures. The
@@ -131,7 +129,7 @@ moves lands on what was under her finger as she touched; and that what she green
 The other checks here open the one-screen meadow (`?map=48`), whose view never moves.
 
 `node packages/tablet/seen-ground.ts docs/seen/ground` shows the living ground on the same fixed meadow: it taps a
-dirt patch through Chrome's touch input and checks the spirit greened it, in the game's state and on screen, then moves
+dirt patch through Chrome's touch input and checks the ground greened where the spirit then stood, in the game's state and on screen, then moves
 the meadow on with no rain and checks the driest green that no water feeds holds for four minutes and then browns, minute
 by minute, in both.
 

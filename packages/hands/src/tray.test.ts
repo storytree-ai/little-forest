@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BOTTOM_STRIP, TAP_SLOP_PX } from "./taps.ts";
-import { ACTIONS, BUTTON_PX, CONTROLS, createTray, isAction, trayFirst, type Control } from "./tray.ts";
+import { TAP_SLOP_PX } from "./taps.ts";
+import { CONTROLS, createTray, trayFirst, type Control } from "./tray.ts";
 
 const SCREENS: ReadonlyArray<readonly [number, number]> = [
   [1280, 800],
@@ -14,11 +14,11 @@ const SCREENS: ReadonlyArray<readonly [number, number]> = [
 // TAP_SLOP_PX is about 10 mm on her tablet.
 const MM = TAP_SLOP_PX / 10;
 
-test("ADR-0043 D3 the weather is one switch, at least 2 cm, flush into the top-left corner", () => {
-  assert.deepEqual(CONTROLS, ["weather", ...ACTIONS]);
+test("3.2 ADR-0043 D3, ADR-0046 D4 her only control is the weather's one switch, at least 2 cm, flush into the top-left corner: no greening, no action panel", () => {
+  assert.deepEqual(CONTROLS, ["weather"]);
   for (const [width, height] of SCREENS) {
     const tray = createTray();
-    const [weather, ...rest] = tray.layout(width, height).filter((b) => !isAction(b.control));
+    const [weather, ...rest] = tray.layout(width, height);
     assert.equal(rest.length, 0, "one, and no other");
     assert.equal(weather!.control, "weather");
     assert.ok(weather!.width >= 20 * MM && weather!.height >= 20 * MM, `at least 2 cm (${weather!.width} x ${weather!.height} px)`);
@@ -26,36 +26,10 @@ test("ADR-0043 D3 the weather is one switch, at least 2 cm, flush into the top-l
   }
 });
 
-test("ADR-0038 D2, ADR-0043 D1 her actions are a column of picture buttons, walk and green (no dig, raise or flowers), at least 2 cm, flush against the right-hand edge, clear of the bottom", () => {
-  assert.deepEqual(ACTIONS, ["walk", "green"]);
-  for (const [width, height] of SCREENS) {
-    const tray = createTray();
-    const buttons = tray.layout(width, height).filter((b) => isAction(b.control));
-    assert.deepEqual(buttons.map((b) => b.control), ACTIONS);
-    for (const button of buttons) {
-      assert.ok(button.width >= 20 * MM && button.height >= 20 * MM, `${button.control} is at least 2 cm (${button.width} x ${button.height} px)`);
-      assert.equal(button.x + button.width, width, `${button.control} runs flush to the right edge of ${width}x${height}`);
-      assert.ok(button.y >= BUTTON_PX, "below the weather's row, never in the top corner");
-      assert.ok(button.y + button.height <= height * (1 - BOTTOM_STRIP), "clear of the strip where her wrists rest");
-    }
-    for (let k = 1; k < buttons.length; k += 1) assert.equal(buttons[k]!.y, buttons[k - 1]!.y + buttons[k - 1]!.height, "one above the next, no gaps");
-    const middle = (buttons[0]!.y + buttons.at(-1)!.y + buttons.at(-1)!.height) / 2;
-    assert.ok(Math.abs(middle - height / 2) < BUTTON_PX, "about halfway down the edge, where her hand reaches");
-  }
-});
-
-test("a tap on an action's button chooses it; a near miss into the right-hand gutter or just beside the column still hits", () => {
+test("ADR-0046 D4 where the action panel was, down the right-hand edge, is the forest", () => {
   const tray = createTray();
-  const [walk, green] = tray.layout(1280, 800).filter((b) => isAction(b.control));
-  const middle = (b: typeof walk) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 });
-  assert.equal(tray.hit(middle(walk).x, middle(walk).y), "walk");
-  assert.equal(tray.hit(middle(green).x, middle(green).y), "green");
-  assert.equal(tray.hit(1279, middle(green).y), "green", "the gutter at the right edge");
-  assert.equal(tray.hit(green!.x - 3 * MM, middle(green).y), "green", "a few millimetres left of it");
-  assert.equal(tray.hit(middle(walk).x, walk!.y - 3 * MM), "walk", "a few millimetres above the column");
-  assert.equal(tray.hit(middle(green).x, green!.y + green!.height + 3 * MM), "green", "a few millimetres below it");
-  assert.equal(tray.hit(green!.x - 20 * MM, middle(green).y), undefined, "well off the column is the forest");
-  assert.equal(tray.hit(middle(green).x, green!.y + green!.height + 20 * MM), undefined, "where dig and raise were is the forest");
+  tray.layout(1280, 800);
+  for (let y = 100; y < 800; y += 20) assert.equal(tray.hit(1279, y), undefined);
 });
 
 test("a tap on the weather's switch is the switch's; a near miss into the corner's gutters or just beside it still hits", () => {

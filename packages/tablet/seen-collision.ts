@@ -1,8 +1,8 @@
 // Collision and placement, as seen (Mick's voice note, 2026-12-17: rabbits "running into things and walking through
 // things", flowers "growing in the middle of other items"): builds the game, opens it at 1280x800 on a fixed seed with
-// the meadow held still, and makes a busy forest. Through Chrome's touch input, with green chosen, it taps on rocks,
-// logs and bushes by the glade and on a pond (holes dug and rain poured into them, as water comes since
-// ADR-0038 D5), and the spirit greens standing on the free ground beside each, never in it (no tap plants anything:
+// the meadow held still, and makes a busy forest. Through Chrome's touch input it taps on rocks, logs and bushes by the
+// glade and on a pond (holes dug and rain poured into them, as water comes since ADR-0038 D5): she walks to each, off the
+// pond onto its bank, and the ground greens where she stands (ADR-0046 D4; no tap plants anything:
 // ADR-0039); then many plants sown all over the glade through the game's own state among the water, all grown full.
 // It moves the meadow on seven minutes, a tick at a time, while the rabbits come in by the gap and graze among it all,
 // checking after every tick that no rabbit stands inside a solid thing, and at the end that no footprint overlaps
@@ -20,11 +20,12 @@ import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
+import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, glade, MEADOW_SIZE, PLANT_SPREAD } from "@little-forest/meadow/meadow";
+import { createMeadow, glade, GREEN_GROUND, MEADOW_SIZE, PLANT_SPREAD } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -53,9 +54,6 @@ async function tap(at: Point, settle = 3500): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with walk chosen only walks.
-const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
-await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, 300);
 // Runs a function body in the page with the game as g and the given value as a.
 const game = <T>(body: string, a: unknown = null): Promise<T> =>
   page.evaluate(([text, arg]) => new Function("g", "a", text)((window as unknown as { littleForest: unknown }).littleForest, arg), [body, a] as const) as Promise<T>;
@@ -78,7 +76,7 @@ const screen = (x: number, y: number, height = land.heightAt(x, y)): Point => {
 };
 const onScreen = (at: Point, margin: number) => at.x > margin && at.y > margin + 120 && at.x < WIDTH - margin - 140 && at.y < HEIGHT - margin;
 
-// Taps on the forest's still things nearest the glade's middle, on screen: the spirit greens standing beside each.
+// Taps on the forest's still things nearest the glade's middle, on screen: she walks to each and greens where she stands.
 const { min, max } = glade(MEADOW_SIZE);
 const middle = (min + max) / 2;
 const pieces = sceneryPieces(MEADOW_SIZE)
@@ -86,16 +84,14 @@ const pieces = sceneryPieces(MEADOW_SIZE)
   .sort((a, b) => Math.hypot(a.x - middle, a.y - middle) - Math.hypot(b.x - middle, b.y - middle))
   .slice(0, 4);
 for (const piece of pieces) {
-  const before = await game<number>("return g.meadow.greened");
-  await tap(screen(piece.x, piece.y));
-  const [sx, sy] = await game<[number, number]>("return [g.spirit.x, g.spirit.y]");
-  const apart = Math.hypot(sx - piece.x, sy - piece.y);
-  check((await game<number>("return g.meadow.greened")) === before + 1, `a tap on a ${piece.kind} greened`);
-  check(apart >= footprint(piece).radius, `standing beside the ${piece.kind}, not in it (${apart.toFixed(2)} cells from it)`);
+  await tap(screen(piece.x, piece.y), 0);
+  await stood(page);
+  const [sx, sy, ground] = await game<[number, number, number]>("return [g.spirit.x, g.spirit.y, g.meadow.ground[Math.floor(g.spirit.y) * g.meadow.size + Math.floor(g.spirit.x)]]");
+  check(Math.hypot(sx - piece.x, sy - piece.y) < 0.6 && ground >= GREEN_GROUND, `a tap on a ${piece.kind} walks her to it, and the ground there greens (${ground.toFixed(2)})`);
 }
 
 // Water in the glade, as it comes now (ADR-0038 D5, ADR-0039): holes dug through the game's own state and rain
-// poured over each runs down into them; then a tap on a pond: the spirit greens standing on its shore.
+// poured over each runs down into them; then a tap on a pond: she stops on its shore, and it greens there.
 const holes = [[min + 3, min + 3], [min + 4, min + 3], [min + 6.5, min + 4], [max - 3, max - 3.5]];
 const dug = await game<number>(`
   let dug = 0;
@@ -107,10 +103,10 @@ const dug = await game<number>(`
 const filled = await game<number>("return a.filter(([x, y]) => g.meadow.open[Math.floor(y) * g.meadow.size + Math.floor(x)] === 1).length", holes);
 check(dug === 3 * holes.length && filled === holes.length, `holes dug in the glade and filled by the rain (${dug} digs, ${filled} of ${holes.length} holes holding water, ${await game<number>("return g.meadow.pools.length")} cells of water in all)`);
 {
-  const before = await game<number>("return g.meadow.greened");
-  await tap(screen(min + 3.5, min + 3.5, await game<number>("return g.meadow.heightAt(a, a)", min + 3.5)));
-  const shore = await game<number>("return g.meadow.nearestWater(g.spirit.x, g.spirit.y).distance");
-  check((await game<number>("return g.meadow.greened")) === before + 1 && shore > 0, `a tap on the pond greened, standing on its shore (${shore.toFixed(2)} cells from the water)`);
+  await tap(screen(min + 3.5, min + 3.5, await game<number>("return g.meadow.heightAt(a, a)", min + 3.5)), 0);
+  await stood(page);
+  const [shore, ground] = await game<[number, number]>("return [g.meadow.nearestWater(g.spirit.x, g.spirit.y).distance, g.meadow.ground[Math.floor(g.spirit.y) * g.meadow.size + Math.floor(g.spirit.x)]]");
+  check(ground >= GREEN_GROUND && shore > 0, `a tap on the pond greens its shore, where she stands (${shore.toFixed(2)} cells from the water)`);
 }
 
 // Many plants all over the glade, sown at random through the game's own state, all grown full, and the glade's grass

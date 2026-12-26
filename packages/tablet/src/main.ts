@@ -9,7 +9,7 @@ import { createSpirit } from "@little-forest/hands/spirit";
 import { startOverButton, startOverFirst } from "@little-forest/hands/start-over";
 import { mountStartOver } from "@little-forest/hands/start-over-view";
 import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
-import { createTray, isAction, trayFirst } from "@little-forest/hands/tray";
+import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
@@ -182,9 +182,8 @@ const rustles = createRustles();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather's switch in the top-left corner turns the sun to rain over the whole
-// map, or back, at once (ADR-0043 D3); a tap on an action down the right-hand edge (walk, green) chooses what her taps on the forest
-// do, and it stays chosen; anywhere else it sends the spirit running there to do it: walk at the start, so a tap with
-// nothing chosen only moves the spirit (ADR-0038 D2). A tap on a plant does the same there, and the plant wiggles as well.
+// map, or back, at once (ADR-0043 D3); anywhere else it walks the spirit there, and where she then stands still the ground
+// greens (ADR-0046 D4). A tap on a plant does the same, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -193,8 +192,9 @@ const play = createPlay(
   meadow,
   spirit,
   (flower) => plants.wiggle(flower, seconds()),
+  // The next tick draws her green; a held meadow has none, so it is drawn at once.
   () => {
-    drawn = grown = -1;
+    if (still !== undefined) drawn = grown = -1;
   },
 );
 const tray = createTray();
@@ -212,6 +212,7 @@ function restart(): void {
   forest.restart();
   scenery.reseed(forest.seed);
   spirit.stand(half, half);
+  play.startOver();
   follow.jump(half, half);
   over = undefined;
   dawnAt = seconds();
@@ -227,11 +228,7 @@ const reader = createTapReader(
     restart,
     trayFirst(
       tray,
-      (chosen) => {
-        // An action chooses what her taps on the forest do; the weather turns at once.
-        if (isAction(chosen)) play.choose(chosen);
-        else play.switchWeather();
-      },
+      () => play.switchWeather(),
       (x, y) => {
         const target = aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
         if (target !== undefined) play.tap(target);
@@ -366,6 +363,7 @@ function draw(alpha = 1): void {
   const passed = last === undefined ? 0 : Math.min(0.1, now - last);
   last = now;
   spirit.step(passed);
+  play.step(passed);
   follow.step(passed, spirit.x, spirit.y);
   meadow.follow(follow.x, follow.y);
   stage.look(follow.x - half, follow.y - half);
@@ -407,7 +405,7 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting());
-  trayView.show(meadow.weather, play.action);
+  trayView.show(meadow.weather);
   if (behind < 2) stage.over(meadow);
   if (behind < 2 && shaped !== meadow.landChanges) {
     shaped = meadow.landChanges;

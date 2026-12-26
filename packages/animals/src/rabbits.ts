@@ -14,7 +14,7 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // should be relatively hard"): one soon after she first greens, the next only once she has greened much more of the
 // glade, with rain pooled in the land's hollows, and each further one harder again; never a horde. They hop to the best grass near them and munch it down, and the grass they
 // eat goes back to dirt (voice.note_1c3e09182658), greening again only where grass spreads from grass by water, or
-// where she greens it: her greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
+// where she stands still: her greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
 // point), the glade goes bare, and a rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off
 // by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to
 // the nearest water (a rain pool, the only water there is, ADR-0043 D2) to drink at its edge; with none to drink at it shows
@@ -52,7 +52,8 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // D4 made it a little easier; Mick, voice.note_684a878d835e), each further one harder again. No more come than
 // RABBIT_GRASS has lines, so a few at the most; past that they are born here, up to RABBITS_MOST near her. One tap of rain greens
 // nearly all the glade by itself (its green grows from her few greenings to some 70 in three minutes), so the glade's
-// green alone cannot tell her effort: each rabbit also wants her to have greened RABBIT_GREENINGS[n] times since the
+// green alone cannot tell her effort: each rabbit also wants her to have greened RABBIT_GREENINGS[n] greenings' worth
+// of ground (GREENING_CELLS each, counted once a cell, never by her stops: ADR-0046 D4) since the
 // forest started, the first once, the second more times than a first few greenings
 // (increment_abea1f9c6697: three greenings, a hole and a tap of rain had brought a second at 83 s), each further one
 // more again.

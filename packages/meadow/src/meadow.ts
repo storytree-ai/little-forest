@@ -58,22 +58,39 @@ export const GRASS_GROWTH = 0.15;
 export const GRASS_DIEBACK = 0.04;
 // Grass eaten goes back to dirt (ADR-0038 D4; Mick, voice.note_1c3e09182658: "when the bunnies eat the grass, the grass
 // disappears"): the ground browns by GRAZED_BROWNS for each of grass eaten, so a lush cell eaten to its floor is dirt.
-// It greens again only as green does: from the green beside it where there is water, or by her greening.
+// It greens again only as green does: from the green beside it where there is water, or where she stands still.
 export const GRAZED_BROWNS = 1 / (GRASS_MOST - GRASS_FLOOR);
 
 // The living ground (ADR-0032, ADR-0038 D3): each cell's ground is somewhere between brown dirt (0) and lush green (1),
 // and below BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the
 // rabbits find less there. A fresh forest opens mostly dirt, at DIRT_GROUND: green only in a few of its wetter hollows
 // (where the water's wave rises past GREEN_START) and where she starts, and brown in the dirt patches. Ground at
-// GREEN_GROUND or more is green: a seed takes there. Where she greens, the spirit greens a disc this wide (radius,
-// in cells), a dirt patch's width: all green out to GREEN_FULL, less so toward its edge, never browning any of it, its
-// grass lush at once; and it plants nothing.
+// GREEN_GROUND or more is green: a seed takes there. The green she starts on is a disc this wide (radius, in cells), a
+// dirt patch's width: all green out to GREEN_FULL, less so toward its edge, its grass lush.
 export const GREEN_RADIUS = 2.6;
 export const GREEN_FULL = 1.6;
 export const DIRT_GROUND = 0;
 export const GREEN_GROUND = 0.8;
 export const BROWNING = 0.8;
 const GREEN_START = 0.4;
+// Where she stands still the ground is seeded and greens to a first stage, spreading outward from her (ADR-0046 D4; Mick,
+// voice.note_38122e9c096f: "where ever she walks and stays still gets seeded and greens to the first stage, she adds water to
+// make it perm or it needs to be a non desert space else as soon as she moves away the grass fades away"): ground at
+// FIRST_GREEN, just short of LUSH_GROUND, so it is drawn as grass and no more grows in it till water greens it further, its
+// grass as full as it holds, for the rabbits. The patch reaches PATCH_FIRST cells from her at first and PATCH_MOST after PATCH_SECONDS,
+// as much new ground each second, green to a cell from its edge.
+// On desert it stands only while she does: once she leaves it yellows, thins and is desert again over FADE_SECONDS, unless
+// rain or standing water comes to it first. Anywhere else it lasts, even in a dry corner, till a drought browns the land.
+export const FIRST_GREEN = 0.94;
+export const PATCH_FIRST = 1.8;
+export const PATCH_MOST = 4.5;
+export const PATCH_SECONDS = 18;
+export const FADE_SECONDS = 25;
+// It only yellows for this share of that, and then thins: bare earth never shows the moment she goes.
+const FADE_YELLOWS = 0.25;
+// How much she has greened is counted by the ground she has stood over, each cell once in a forest, not by her stops: this
+// many cells of it are one greening, so stopping again and again on one spot brings no rabbits (animals' rabbits.ts).
+export const GREENING_CELLS = 12;
 // Ground whose water is below GROUND_DRY fades toward brown, at GROUND_FADE a second for each step of water below the
 // line: very, very slowly, so a dry corner browns over minutes (ADR-0008: a slow, reversible system consequence, never
 // her doing). Ground wetter than GROUND_WET (rain kept up, beside her water, a wet hollow) greens from the green beside
@@ -215,7 +232,8 @@ export const THIRST = 1 / 75;
 // longer than that makes up FED_MENDS seconds each second.
 // Rain makes up RAIN_MENDS each second, so a minute or so of it saves land at the warning and a few minutes bring back
 // a desert, to bare earth first. And however dry the land already was, nothing dries further for DRY_HOLDS seconds after the rain
-// stops. What she greens is watered at once, and only that: the rest of the land in her sight dries unless it rains.
+// stops. The ground she stands still on starts its time again, and only that: the rest of the land in her sight dries
+// unless it rains.
 export const DRY_FROM = 80;
 export const DRY_HOLDS = 60;
 export const DRY_AFTER = 300;
@@ -275,6 +293,12 @@ export function pollinationBoost(visits: number): number {
   return 1 + (POLLINATION_MOST * visits) / (visits + POLLINATION_HALF);
 }
 
+// How far from her, in cells, the patch reaches once she has stood still and greened for this many seconds.
+export function patchRadius(seconds: number): number {
+  const spread = Math.min(1, Math.max(0, seconds / PATCH_SECONDS));
+  return Math.sqrt(PATCH_FIRST ** 2 + (PATCH_MOST ** 2 - PATCH_FIRST ** 2) * spread);
+}
+
 // The glade of a meadow this many cells a side: a square of cells from min to max on both axes.
 export function glade(size: number): { min: number; max: number } {
   const half = Math.min(GLADE_HALF, size / 2);
@@ -307,7 +331,7 @@ export interface Area {
 export interface Place extends Area {
   readonly x: number;
   readonly y: number;
-  // How many times she has greened there; and whether it is remembered though she never has (a rabbit lives there).
+  // How many cells she has greened there (GREENING_CELLS to a greening); and whether it is remembered though she never has (a rabbit lives there).
   readonly greened: number;
   kept: boolean;
 }
@@ -413,9 +437,15 @@ export interface Meadow {
   capacity(cell: number): number;
   // Eats grass from the cell at (x, y), never below the floor, and browns its ground by as much as it ate.
   graze(x: number, y: number, amount: number): void;
-  // Greens the ground in a disc round (x, y), where she tapped, and plants nothing.
+  // She stands still at (x, y) and has greened there this long, in seconds: the ground round her is green to its first
+  // stage as far as patchRadius, and is kept so till she leaves. It plants nothing.
+  stay(x: number, y: number, seconds: number): void;
+  leave(): void;
+  // For tests and the harnesses only, never her play: lush green at once in a disc round (x, y), to last, counted as one
+  // greening. It plants nothing.
   green(x: number, y: number): void;
-  // How many times she has greened since the meadow started (the green it starts with not among them).
+  // How many greenings' worth of ground she has greened since the meadow started, each cell of it once (GREENING_CELLS;
+  // the green it starts with not among them).
   readonly greened: number;
   // And how many of those in the places whose middles stand within `reach` cells, either way, of the one she is in.
   greenedNear(reach: number): number;
@@ -486,6 +516,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const desert = new Float32Array(cells);
   // How long each cell has gone without water, in seconds, up to DESERT_SECONDS.
   const without = new Float32Array(cells);
+  // For her green standing on what was desert: how long without water that ground had gone, to go back to as it fades; 0
+  // where her green lasts. And the cells she has ever stood over.
+  const fleeting = new Float32Array(cells);
+  const stoodOver = new Uint8Array(cells);
+  // The patch she stands in and greens, while she does, and how far it had been greened before.
+  let patch: { x: number; y: number; radius: number; before: number } | undefined;
   // How long each cell's water has been held past the puddle or crack line, in seconds.
   const wetFor = new Float32Array(cells);
   const dryFor = new Float32Array(cells);
@@ -561,10 +597,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     skies = [{ from: 0, weather: "clear" }];
     ticks = 0;
     behind = { cells: [], to: 0 };
+    patch = undefined;
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [puddle, cracked, dry, desert, livedAt, without, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     heights = naturalHeights(fresh, size);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
@@ -768,9 +805,70 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       const away = (1 - share) * 2 * GREEN_RADIUS;
       ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
       water[cell] = Math.max(water[cell]!, restWater[cell]!);
-      without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = 0;
+      without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = fleeting[cell] = 0;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
     });
+  }
+
+  // Greens the patch she stands in to its first stage; how many of its cells she had never stood over.
+  function greenPatch(): number {
+    if (patch === undefined) return 0;
+    const { x, y, radius, before: was } = patch;
+    patch.before = radius;
+    let fresh = 0;
+    disc(x, y, radius, (cell, amount) => {
+      if (open[cell] === 1) return;
+      // All of it to a cell from the edge, then less and less.
+      const inside = (amount - 0.5) * 2 * radius;
+      const share = Math.min(1, inside);
+      if (desert[cell]! > 0 && fleeting[cell] === 0) fleeting[cell] = without[cell]!;
+      water[cell] = Math.max(water[cell]!, restWater[cell]! * share);
+      // Greened once as the patch reaches it: what the rabbits then eat stays eaten, though she stands there.
+      if (share > inside - (radius - was) || fleeting[cell]! > 0) {
+        ground[cell] = Math.max(ground[cell]!, FIRST_GREEN * share);
+        grass[cell] = Math.max(grass[cell]!, capacity(cell) * share);
+      }
+      without[cell] = Math.min(without[cell]!, DESERT_SECONDS * (1 - share));
+      drynessOf(cell);
+      if (cracked[cell] === 1 && share > 0.5) cracked[cell] = dryFor[cell] = 0;
+      if (stoodOver[cell] === 0) fresh += 1;
+      stoodOver[cell] = 1;
+    });
+    return fresh;
+  }
+
+  // Her green on desert this many seconds after she left it, a step on: back toward the desert it was. (Where she still
+  // stands, greenPatch makes it up again each tick.)
+  function fade(cell: number, seconds: number): void {
+    const [was, share] = [fleeting[cell]!, seconds / FADE_SECONDS];
+    without[cell] = Math.min(was, without[cell]! + was * share);
+    if (without[cell]! > was * FADE_YELLOWS) {
+      ground[cell] = Math.max(0, ground[cell]! - (FIRST_GREEN * share) / (1 - FADE_YELLOWS));
+      grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - ((GRASS_MOST - GRASS_FLOOR) * share) / (1 - FADE_YELLOWS));
+    }
+    water[cell] = restWater[cell]! * (1 - without[cell]! / was);
+    lushFor[cell] = wetFor[cell] = dryFor[cell] = 0;
+    drynessOf(cell);
+    if (without[cell] === was && ground[cell] === 0) fleeting[cell] = 0;
+  }
+
+  // How pale and how sandy a cell is, from how long it has gone without water.
+  function drynessOf(cell: number): void {
+    dry[cell] = Math.min(1, Math.max(0, (without[cell]! - DRY_FROM) / (DRY_AFTER - DRY_FROM)));
+    desert[cell] = Math.max(0, (without[cell]! - DESERT_AFTER) / (DESERT_SECONDS - DESERT_AFTER));
+  }
+
+  // Counts this many cells she has greened round (x, y) toward the place she is in; the first she greens in a new place is
+  // its middle.
+  function countGreened(x: number, y: number, many: number): void {
+    if (many === 0) return;
+    greened += many;
+    if (!place.kept && place.greened === 0 && Math.max(Math.abs(x - focus.x), Math.abs(y - focus.y)) <= GLADE_HALF) {
+      places = places.filter((at) => at !== place);
+      place = placeRound(Math.round(Math.min(reach.max, Math.max(reach.min, x))), Math.round(Math.min(reach.max, Math.max(reach.min, y))));
+      places.push(place);
+    }
+    place.greened += many;
   }
 
   function fits(x: number, y: number, radius: number, plants = true): boolean {
@@ -848,8 +946,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       ground[cell] = 1;
       grass[cell] = GRASS_FLOOR;
       puddle[cell] = cracked[cell] = 0;
-      wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = 0;
+      wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = fleeting[cell] = 0;
       return;
+    }
+    // Rain on her green, or water standing by it, and it lasts; on desert without either it fades.
+    if (fleeting[cell]! > 0) {
+      if (rained === 0 && feeding === 0) return fade(cell, seconds);
+      fleeting[cell] = 0;
     }
     const toward = (share: number): number => (seconds > 1 ? 1 - Math.exp(-share * seconds) : share * seconds);
     const rest = restWater[cell]!;
@@ -864,8 +967,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     else if (rained > 0) without[cell] = Math.max(0, gone - rained * RAIN_MENDS * seconds);
     else if (gone > most) without[cell] = Math.max(most, gone - FED_MENDS * seconds);
     else if (drier || gone < DRY_FROM) without[cell] = Math.min(most, drier ? DESERT_SECONDS : DRY_FROM, gone + (1.5 - rest) * seconds);
-    dry[cell] = Math.min(1, Math.max(0, (without[cell]! - DRY_FROM) / (DRY_AFTER - DRY_FROM)));
-    desert[cell] = Math.max(0, (without[cell]! - DESERT_AFTER) / (DESERT_SECONDS - DESERT_AFTER));
+    drynessOf(cell);
     const rests = restsAt(rest, without[cell]!);
     if (feeding > 0) {
       if (water[cell]! < feeding) water[cell] = water[cell]! + (feeding - water[cell]!) * toward(FEED_RATE);
@@ -876,7 +978,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + seconds : 0;
     dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + seconds : 0;
     if (wet < GROUND_DRY) {
-      if (drier) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * seconds);
+      // Where she has stood, her green holds till the drought's warning.
+      if (drier && (stoodOver[cell] === 0 || without[cell]! > DRY_AFTER)) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * seconds);
     } else if (wet > GROUND_WET && ground[cell]! < 1) {
       const near = (greenFrom(from, cell, -1, 0) + greenFrom(from, cell, 1, 0) + greenFrom(from, cell, 0, -1) + greenFrom(from, cell, 0, 1)) / 4;
       const wetness = Math.min(1, (wet - GROUND_WET) / SPREAD_WETTER);
@@ -926,6 +1029,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
+    greenPatch();
     for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!)) grew(flower, TICK_SECONDS, dries);
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
     const blooms = flowerCount;
@@ -1240,21 +1344,22 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       grass[cell] = grass[cell]! - eaten;
       ground[cell] = Math.max(0, ground[cell]! - eaten * GRAZED_BROWNS);
     },
+    stay(x, y, seconds) {
+      const same = patch !== undefined && patch.x === x && patch.y === y;
+      patch = { x, y, radius: patchRadius(seconds), before: same ? patch!.before : 0 };
+      countGreened(x, y, greenPatch());
+    },
+    leave() {
+      patch = undefined;
+    },
     green(x, y) {
       green(x, y);
-      greened += 1;
-      // The first green she makes in a new place is its middle.
-      if (!place.kept && place.greened === 0 && Math.max(Math.abs(x - focus.x), Math.abs(y - focus.y)) <= GLADE_HALF) {
-        places = places.filter((at) => at !== place);
-        place = placeRound(Math.round(Math.min(reach.max, Math.max(reach.min, x))), Math.round(Math.min(reach.max, Math.max(reach.min, y))));
-        places.push(place);
-      }
-      place.greened += 1;
+      countGreened(x, y, GREENING_CELLS);
     },
     get greened() {
-      return greened;
+      return Math.floor(greened / GREENING_CELLS);
     },
-    greenedNear: (within) => places.reduce((sum, at) => sum + (Math.max(Math.abs(at.x - place.x), Math.abs(at.y - place.y)) <= within ? at.greened : 0), 0),
+    greenedNear: (within) => Math.floor(places.reduce((sum, at) => sum + (Math.max(Math.abs(at.x - place.x), Math.abs(at.y - place.y)) <= within ? at.greened : 0), 0) / GREENING_CELLS),
     lower: lowerAt,
     raise: raiseAt,
     walkedBy(occupied) {
@@ -1278,7 +1383,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     rain(x, y) {
       disc(x, y, RAIN_RADIUS, (cell, share) => {
         water[cell] = Math.min(1, water[cell]! + RAIN_WATER * share);
-        without[cell] = dry[cell] = 0;
+        without[cell] = dry[cell] = fleeting[cell] = 0;
         flow.depth[cell] = flow.depth[cell]! + RAIN_POUR * share;
       });
     },
