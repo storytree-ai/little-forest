@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { Matrix4, Vector3 } from "three";
+import { type InstancedMesh, Matrix4, type Mesh, type MeshLambertMaterial, Vector3 } from "three";
 
 import { buildMeadowStage } from "./meadow-stage.ts";
 import { buildWeather, GATHER_SECONDS, RAIN_REACH, SUN_OUT_SECONDS } from "./weather.ts";
@@ -99,4 +99,85 @@ test("when the rain stops the sun comes out for a while, then the sky is quiet; 
   play(weather, false, 6, 6 + SUN_OUT_SECONDS + 2 * GATHER_SECONDS + 0.5);
   assert.equal(weather.sun.visible, false, "and after a while it is out of the way again");
   assert.equal(weather.busy(), false);
+});
+
+// The marks the rain leaves as it lands, and how plain each is, 0 to 1.
+function rings(weather: Weather): { at: Vector3; wide: number; plain: number }[] {
+  const matrix = new Matrix4();
+  const plain = (weather.rings as InstancedMesh).geometry.getAttribute("fade");
+  return Array.from({ length: weather.rings.count }, (_, k) => {
+    weather.rings.getMatrixAt(k, matrix);
+    return { at: new Vector3().setFromMatrixPosition(matrix), wide: new Vector3().setFromMatrixScale(matrix).x, plain: plain.getX(k) };
+  });
+}
+
+// increment_5019b9fd9bb1: some sign of the rain landing.
+test("each drop falls to the land as it lies, and a ring spreads and fades where it lands", () => {
+  const land = (x: number, z: number): number => 0.8 + 0.05 * x - 0.03 * z;
+  const weather = buildWeather(undefined, land);
+  play(weather, true, 0, 2);
+  const stage = buildMeadowStage();
+  stage.camera.updateMatrixWorld();
+  for (const drop of drops(weather)) assert.ok(drop.y >= land(drop.x, drop.z) - 1e-3, "none falls through the ground");
+  const now = rings(weather);
+  assert.ok(now.length > 100, `${now.length} rings`);
+  const flat = (at: Vector3): Vector3 => at.clone().project(stage.camera);
+  // A ring is drawn a little nearer the camera than the ground it lies on, so no slope hides it: the same place on her screen.
+  const nearer = new Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 2);
+  for (const { at } of now) {
+    const over = (at.y - land(at.x, at.z)) / (nearer.y - 0.05 * nearer.x + 0.03 * nearer.z);
+    const foot = at.clone().addScaledVector(nearer, -over);
+    assert.ok(over >= 0 && over < 1 && flat(foot).distanceTo(flat(at).setZ(flat(foot).z)) < 1e-3, "on the ground");
+  }
+  const [young, old] = [now.filter(({ wide }) => wide < 0.08), now.filter(({ wide }) => wide > 0.14)];
+  const mean = (some: typeof now): number => some.reduce((sum, { plain }) => sum + plain, 0) / some.length;
+  assert.ok(young.length > 0 && old.length > 0 && mean(old) < 0.6 * mean(young), "the wider the fainter");
+});
+
+test("a drop does not land in the same place twice running", () => {
+  const weather = buildWeather();
+  play(weather, true, 0, 1);
+  const before = drops(weather);
+  play(weather, true, 1, 2);
+  const after = drops(weather);
+  assert.ok(after.filter((drop, k) => Math.hypot(drop.x - before[k]!.x, drop.z - before[k]!.z) > 1).length > 0.9 * after.length);
+});
+
+test("the clouds and the rain gather and clear smoothly: nothing comes or goes at a jump", () => {
+  const weather = buildWeather();
+  weather.update(0, false);
+  const looks = () => weather.clouds.children.map((cloud) => ({ at: cloud.position.clone(), plain: weather.clouds.visible ? ((cloud as Mesh).material as MeshLambertMaterial).opacity : 0 }));
+  const thick = (): number => {
+    const fade = weather.drops.geometry.getAttribute("fade");
+    let sum = 0;
+    if (weather.drops.visible) for (let k = 0; k < weather.drops.count; k += 1) sum += fade.getX(k);
+    return sum / 1100;
+  };
+  let [was, rain] = [looks(), thick()];
+  const most = { plain: 0, moved: 0, rain: 0 };
+  for (let frame = 1; frame <= 90; frame += 1) {
+    weather.update(frame / 30, frame <= 45);
+    const [now, falls] = [looks(), thick()];
+    now.forEach(({ at, plain }, k) => {
+      most.plain = Math.max(most.plain, Math.abs(plain - was[k]!.plain));
+      if (plain > 0 && was[k]!.plain > 0) most.moved = Math.max(most.moved, at.distanceTo(was[k]!.at));
+    });
+    most.rain = Math.max(most.rain, Math.abs(falls - rain));
+    [was, rain] = [now, falls];
+  }
+  assert.ok(most.plain > 0 && most.plain < 0.15, `a cloud comes ${most.plain.toFixed(2)} plainer in a frame at most`);
+  assert.ok(most.moved < 0.25, `and drifts ${most.moved.toFixed(2)} cells`);
+  assert.ok(most.rain < 0.12, `the rain ${most.rain.toFixed(2)} thicker`);
+});
+
+test("the whole of every cloud keeps to the top fifth of her screen", () => {
+  const weather = buildWeather();
+  play(weather, true, 0, 2);
+  weather.group.updateMatrixWorld(true);
+  const stage = buildMeadowStage();
+  stage.camera.updateMatrixWorld();
+  for (const cloud of weather.clouds.children as Mesh[]) {
+    const corners = cloud.geometry.getAttribute("position");
+    for (let k = 0; k < corners.count; k += 1) assert.ok(new Vector3().fromBufferAttribute(corners, k).applyMatrix4(cloud.matrixWorld).project(stage.camera).y > 0.6);
+  }
 });

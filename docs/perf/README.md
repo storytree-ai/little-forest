@@ -16,6 +16,31 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the rain clouds and the rain remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_5019b9fd9bb1 (ADR-0045 D1). There are six clouds of 869 triangles, a mesh each as before, 1,100 drops of 8, and
+the rings where they land: about 440 at once, of 40, in one mesh more. That is some 32,000 triangles while it rains (it was 11,200),
+none casting a shadow, and nothing in the sun. Placing it all took 0.1 ms a frame, unthrottled (it was 0.04).
+
+At 4x, 50:300, runs of 5 s, this branch and main turn about:
+
+| p95 ms, work mean ms | standing | walking in the sun | walking in the rain | load average at the start |
+|---|---|---|---|---|
+| main | 16.7, 9.6 | **33.4**, 17.0 | 33.4, 12.8 | 22 |
+| this branch | **50.0**, 20.6 | **66.7**, 29.4 | **66.7**, 29.5 | 16 |
+| this branch | 16.8, 10.4 | **66.6**, 25.4 | **50.0**, 20.0 | 24 |
+| main | **49.9**, 19.1 | **33.4**, 16.2 | 33.3, 13.8 | 18 |
+| this branch | 16.7, 11.2 | 33.3, 14.1 | 33.3, 14.8 | 14 |
+| main | 16.7, 9.5 | 33.4, 15.0 | 33.4, 16.2 | 11 |
+| main | 16.7, 10.7 | 33.3, 13.1 | 33.4, 15.4 | 10 |
+| this branch | 33.4, 19.0 | **66.7**, 29.1 | **83.2**, 34.9 | 12 |
+| this branch | 16.8, 12.6 | **50.0**, 19.6 | **83.3**, 33.8 | 26 |
+| main | 33.4, 18.6 | **66.6**, 27.4 | **66.7**, 28.9 | 28 |
+
+This branch kept to the budget in one run of its five. Main read up to 66.7 too, and this branch's slow runs were as slow in the sun,
+where nothing of this is drawn, so they look to be the busy box's; but it had more of them than main, and only a quiet box would settle
+it. 6x and 100:600 were not measured, nor was her tablet itself.
+
 ## With the thought bubbles remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_52b30a0321b6 (ADR-0045 D1). A bubble is now 782 triangles with grass in it, 893 with a drop and 897 with the

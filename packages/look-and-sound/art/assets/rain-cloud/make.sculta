@@ -1,0 +1,21 @@
+# The rain cloud in Sculta (increment_5019b9fd9bb1, ADR-0045): one broad soft cloud, two domes over a low even base, with
+# its shaded belly showing under it.
+#   pnpm art make rain-cloud sculta
+# Upright, its length along x, facing the game's +z (-y here), in cells; then it leans back 50 degrees, the camera's height
+# over the forest, so that turned to the camera it is square to it (rain-cloud.test.ts holds that). make.py makes the same
+# parts. Nobody ever sees its back, so each part is only its front half.
+def front(shape, back) = shape | intersect(box(4, 2, 4) | move(0, back - 1, 0)) | rot(-50, 0, 0)
+def lobe(x, up, wide, tall, deep, back) = blob(wide, deep, tall, x, back, up)
+
+cloud = front(union([
+    lobe(0.00, 0.30, 0.62, 0.20, 0.24, 0),
+    lobe(-0.68, 0.29, 0.27, 0.19, 0.20, 0),
+    lobe(0.70, 0.27, 0.25, 0.17, 0.18, 0),
+    lobe(-0.22, 0.60, 0.36, 0.33, 0.30, 0),
+    lobe(0.30, 0.50, 0.30, 0.27, 0.27, 0),
+    lobe(-0.54, 0.45, 0.22, 0.20, 0.22, 0)]) | remesh(voxel_size=0.035), 0) | decimate(faces=640) | flat() | paint("shine")
+
+belly = front(union([
+    lobe(0.00, 0.215, 0.62, 0.20, 0.145, 0.05),
+    lobe(-0.68, 0.205, 0.27, 0.19, 0.12, 0.05),
+    lobe(0.70, 0.185, 0.25, 0.17, 0.108, 0.05)]) | remesh(voxel_size=0.03), 0.05) | decimate(faces=230) | flat() | paint("cloud-shade")
