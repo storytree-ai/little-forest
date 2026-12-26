@@ -84,15 +84,15 @@ export function heardRain(raining: boolean): Voice {
 }
 
 /** Of the animals now (first count of ids and states), which have just come (an id not heard before) or just gone into
- * state cue: the moments a rabbit thumps. */
-export function createCues(cue: number): (count: number, ids: ArrayLike<number>, states: ArrayLike<number>) => number[] {
+ * one of the states in cues: the moments a rabbit thumps. */
+export function createCues(...cues: number[]): (count: number, ids: ArrayLike<number>, states: ArrayLike<number>) => number[] {
   let before = new Map<number, number>();
   return (count, ids, states) => {
     const now = new Map<number, number>();
     const cued: number[] = [];
     for (let k = 0; k < count; k += 1) {
       const was = before.get(ids[k]!);
-      if (was === undefined || (states[k] === cue && was !== cue)) cued.push(k);
+      if (was === undefined || (states[k] !== was && cues.includes(states[k]!))) cued.push(k);
       now.set(ids[k]!, states[k]!);
     }
     before = now;

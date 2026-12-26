@@ -54,10 +54,12 @@ export const TROT_SPEED = 2.2;
 export const DEN_FACES = Math.PI / 4;
 export const DOOR = 1.45;
 const DOOR_SECONDS = 1;
-export const MOUTH_BEFORE = 0.5;
-export const MOUTH_HIGH = 0.3;
+export const MOUTH_BEFORE = 0.72;
+export const MOUTH_HIGH = 0.24;
 const DEN_ROOM = 1.1;
 const DEN_YARD = 0.7;
+// Nor on a slope steeper than this from side to side of it, in cells.
+const DEN_EVEN = 0.4;
 // It is made this many cells from the middle of the rabbits.
 const DEN_NEAREST = 7;
 const DEN_FURTHEST = 15;
@@ -222,6 +224,8 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
     for (let tries = 0; tries < 160; tries += 1) {
       const [turn, away] = [random() * Math.PI * 2, DEN_NEAREST + random() * (DEN_FURTHEST - DEN_NEAREST)];
       const den = { x: cx + away * Math.cos(turn), y: cy + away * Math.sin(turn) };
+      const round = [[1, 0], [-1, 0], [0, 1], [0, -1], [1.5, 1.5]].map(([dx, dy]) => meadow.heightAt(den.x + dx!, den.y + dy!));
+      if (Math.max(...round) - Math.min(...round) > DEN_EVEN) continue;
       if (away >= bestAway || !suits(den) || !meadow.fits(den.x, den.y, DEN_ROOM)) continue;
       if (![1.6, 2.2, DROP].every((out) => { const at = before(den, out); return meadow.fits(at.x, at.y, DEN_YARD); })) continue;
       [best, bestAway] = [den, away];

@@ -18,7 +18,9 @@
     "hunger-thought": { "cells": 0.56, "along": "width" },
     "thirst-thought": { "cells": 0.56, "along": "width" },
     "rain-cloud": { "cells": 2, "along": "length" },
-    "sun": { "cells": 3.9, "along": "height" }
+    "sun": { "cells": 3.9, "along": "height" },
+    "fox": { "cells": 1.6, "along": "length" },
+    "den": { "cells": 2.4, "along": "length" }
   },
   "categories": {
     "rabbit": "animal",
@@ -35,7 +37,9 @@
     "hunger-thought": "scenery",
     "thirst-thought": "scenery",
     "rain-cloud": "scenery",
-    "sun": "scenery"
+    "sun": "scenery",
+    "fox": "animal",
+    "den": "scenery"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }

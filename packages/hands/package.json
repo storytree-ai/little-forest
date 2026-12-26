@@ -8,6 +8,8 @@
     "./spirit": "./src/spirit.ts",
     "./aim": "./src/aim.ts",
     "./play": "./src/play.ts",
+    "./events": "./src/events.ts",
+    "./events-view": "./src/events-view.ts",
     "./tray": "./src/tray.ts",
     "./tray-view": "./src/tray-view.ts",
     "./start-over": "./src/start-over.ts",

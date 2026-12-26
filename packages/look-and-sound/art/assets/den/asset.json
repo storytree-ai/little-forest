@@ -1,0 +1,50 @@
+{
+  "id": "den",
+  "kind": "den",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "size": {
+    "cells": 2.4,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "den-blender.glb",
+        "sha256": "23b94b5ec78765e0efbed0923e9790160615df31272c719f3b0dfac5f82bc29f"
+      },
+      "triangles": {
+        "default": 895
+      },
+      "note": {
+        "well": "todo",
+        "badly": "todo",
+        "animates": "todo"
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "den-sculta.glb",
+        "sha256": "73183000be56fe9c93fb29702dccf24a7de35fdaa5205ad836d4b524e7f31d04"
+      },
+      "triangles": {
+        "default": 892
+      },
+      "note": {
+        "well": "todo",
+        "badly": "todo",
+        "animates": "todo"
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_6ed071776438: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

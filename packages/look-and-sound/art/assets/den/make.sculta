@@ -1,0 +1,26 @@
+# The foxes' den in Sculta (increment_6ed071776438, ADR-0045): a big, soft mound of the forest's own dirt with a round dark
+# doorway a fox can walk in at, the soil trodden flat before it and two stones by it.
+#   pnpm art make den sculta
+# Facing +X, in cells, the ground at z = 0: the mound's foot goes 0.05 below it, so it sits into the land (src/foxes.ts sinks
+# it by as much). The dark of the doorway is an oval in one plane that leans back 32 degrees from upright, so the camera high
+# over the forest looks into it. A fox goes in behind it, and the mound is big enough to hide all of one. make.py makes the
+# same parts at the same sizes.
+
+# What is dug out: a round shaft straight out of the doorway's plane, up and forward.
+_dug = blob(0.37, 0.40, 0.75, 0, 0, 0) | rot(0, 58, 0) | move(0.56, 0, 0.33)
+
+mound = union([
+    blob(0.86, 0.92, 0.92, -0.16, 0.00, 0.06),
+    blob(0.45, 0.42, 0.46, -0.42, 0.50, 0.10),
+    blob(0.48, 0.44, 0.40, -0.34, -0.52, 0.10),
+    blob(0.30, 0.38, 0.16, -0.95, 0.06, 0.00),
+    blob(0.36, 0.20, 0.30, 0.40, 0.52, 0.04),
+    blob(0.36, 0.20, 0.26, 0.40, -0.54, 0.04),
+    blob(0.44, 0.62, 0.09, 0.78, -0.03, -0.03)])
+  | cut(_dug) | intersect(box(4, 4, 2) | move(0, 0, 0.95)) | remesh(voxel_size=0.045) | decimate(faces=535) | flat() | paint("ground-dirt")
+
+# Down in it, a ring of damp, darker earth round the dark of the doorway; and two of the forest's stones.
+damp = sphere(1, segs=24, rings=4) | scale(0.42, 0.45, 0.02) | rot(0, 58, 0) | move(0.545, 0, 0.32) | flat() | paint("bark-dark")
+hole = sphere(1, segs=24, rings=4) | scale(0.35, 0.38, 0.02) | rot(0, 58, 0) | move(0.56, 0, 0.33) | flat() | paint("eye-dark")
+stones = union([blob(0.16, 0.13, 0.12, 0.72, 0.62, 0.05), blob(0.12, 0.10, 0.09, 0.80, -0.60, 0.03)])
+  | intersect(box(4, 4, 2) | move(0, 0, 0.95)) | remesh(voxel_size=0.03) | decimate(faces=70) | flat() | paint("stone")

@@ -95,6 +95,8 @@ outline still reads smooth. A ceiling is the most a state may have, not a target
 | thirst-thought (the water drop's bubble) | 0.56 | width (z) | `scenery` |
 | rain cloud | 2 | length (x) | `scenery` |
 | sun (with its rays) | 3.9 | height (y) | `scenery` |
+| fox (nose to the tip of its tail) | 1.6 | length (x) | `animal` |
+| den | 2.4 | length (x) | `scenery` |
 
 The rabbit, bee, flower and tree come from the investigation; the spirit and the grass tuft are this factory's first
 guesses, for their sessions to try against the line-up. The bee was 0.25 until Mick found it too large beside the
@@ -105,13 +107,15 @@ A kind's category (`categories` in `style.json`) sets its ceiling, and the recor
 The shrub grows as the tree does: `sprout`, `young` and `grown`, sized by `grown`, under the tree ceiling, for a leafy
 mound has far more surface than 400 faces of the family's size.
 
-The last eight are the things the game still draws in code (ADR-0045 D2), at the sizes it draws them today: where each
+The eight from the butterfly to the sun are the things the game still draws in code (ADR-0045 D2), at the sizes it draws them today: where each
 one's remake starts, not where it must end. A size that proves wrong is a change to this table, its own increment.
 - Long grass has the states `short`, `tall` and `long`, sized by `long`.
 - The burrow's mouth faces +X, and the rabbits go in at it (`src/burrow-trip.ts`); its foot and spread soil go a little
   below the ground in the game, so that it sits into a slope.
 - The bubbles and the sun face the fixed camera. The two bubbles are one shape, 0.74 cells tall with its trail, told apart
   by what is in it.
+- A fox's cub is the fox, drawn small, with a baby's big head and short legs, as a baby rabbit is. The den's mouth faces +X, and the
+  foxes go in at it (`src/foxes.ts`).
 - The game draws its six clouds at 1.3 to 1.6 times this size.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
@@ -143,7 +147,7 @@ brown bark, grey stone and its shade, and the cool green of a shadow on the gras
 than the earlier greens: a thing drawn in them sits in the flattened kit pieces' light rather than in front of it.
 
 The rest were chosen for the
-planned assets, warm and a little soft: the rabbit's fawn and cream, the bee's gold, petals, leaves, bark, earth and
+planned assets, warm and a little soft: the rabbit's fawn and cream, the fox's `fox-red`, a quiet russet, the bee's gold, petals, leaves, bark, earth and
 stone. The bee keeps a softer gold of its own, `bee-gold`, beside the kit family, which has no gold, and paints its
 bands in the kit's `kit-shadow`. Stones are warm, `stone-light`, `stone` and `stone-dark` for their lit and shadowed
 faces (never a cool grey); `pine` is a green deeper and a little bluer than `leaf-deep`; fresh-cut wood is `cut-wood`; the

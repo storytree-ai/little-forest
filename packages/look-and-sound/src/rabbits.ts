@@ -18,7 +18,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, CAUGHT, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, WARY, type Rabbits } from "@little-forest/animals/rabbits";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
@@ -70,6 +70,9 @@ const MOVES_OVER = 0.3;
 
 // A rabbit tips about its hind feet, this far behind its middle, so they stay on the ground.
 const HIND_FEET = -0.08;
+// Lying where a fox put it down, it is over on its side, its middle this high off its feet and its side this far from it.
+const SIDE_HIGH = 0.21;
+const SIDE_DEEP = 0.15;
 // How far through a hop each tick takes it.
 const HOP_STEP = TICK_SECONDS / HOP_SECONDS;
 
@@ -230,7 +233,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       if (under >= 1) continue;
       const atX = rabbits.lastX[rabbit]! + (rabbits.x[rabbit]! - rabbits.lastX[rabbit]!) * alpha;
       const atY = rabbits.lastY[rabbit]! + (rabbits.y[rabbit]! - rabbits.lastY[rabbit]!) * alpha;
-      const seen = byBurrow(rabbits, rabbit, atX, atY, seconds, homes);
+      const caught = rabbits.state[rabbit] === CAUGHT;
+      const seen = caught ? { x: atX, y: atY, faces: rabbits.heading[rabbit]! } : byBurrow(rabbits, rabbit, atX, atY, seconds, homes);
       const [x, z] = [seen.x - half, seen.y - half];
       const phase = rabbits.id[rabbit]! * 1.7;
       const floor = ground(x + half, z + half);
@@ -268,10 +272,14 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const young = 1 - rabbits.grown[rabbit]!;
       // Stretched a little long in the air, as a hop does.
       const long = 1 + 0.1 * Math.sin(Math.PI * hop);
-      turn.setFromEuler(euler.set(0, faces, pose.pitch));
+      // Held in a mouth it hangs; laid down, it lies on its side, still.
+      const lies = caught ? 1 - Math.min(1, rabbits.aloft[rabbit]! / 0.12) : 0;
+      turn.setFromEuler(euler.set((lies * Math.PI) / 2, faces, pose.pitch));
       const feet = HIND_FEET * long * big;
       const [fore, down] = [feet * (1 - Math.cos(pose.pitch)), feet * Math.sin(pose.pitch) + (pose.sunk + legsShort(young)) * big];
-      matrix.compose(at.set(x + Math.cos(faces) * fore, floor + lift - down, z - Math.sin(faces) * fore), turn, size.set(long, pose.high, pose.wide).multiplyScalar(big));
+      const over = lies * SIDE_HIGH * big;
+      const up = caught ? rabbits.aloft[rabbit]! + lies * SIDE_DEEP * big : 0;
+      matrix.compose(at.set(x + Math.cos(faces) * fore - Math.sin(faces) * over, floor + lift - down + up, z - Math.sin(faces) * fore - Math.cos(faces) * over), turn, size.set(long, pose.high, pose.wide).multiplyScalar(big));
       const herd = low ? hungry : grazing;
       const instance = low ? sad : well;
       herd.setMatrixAt(instance, matrix);
@@ -318,6 +326,8 @@ function hopAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
 
 // What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
 function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {
+  if (rabbits.state[rabbit] === CAUGHT) return "limp";
+  if (rabbits.state[rabbit] === WARY) return "stare";
   if (low) return "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";
   if (rabbits.tucked[rabbit] === 1) return "tuck";

@@ -184,6 +184,32 @@ function sway(through: number): Pose {
 export type SpiritDance = "green" | "rain";
 export const DANCES: Readonly<Record<SpiritDance, (through: number) => Pose>> = { green: twirl, rain: sway };
 
+// What she does in the foxes' scene (ADR-0046 D7), each held as long as it lasts: her hands fly up to her cheeks; she looks
+// down at the rabbit beside her, and up at the cubs; and she bends, both arms out, to lift it and to give it.
+function dismay(through: number): Pose {
+  const up = smooth(through * 5);
+  const shakes = Math.sin(through * 34) * (1 - smooth(through * 1.4));
+  return {
+    ...STAND, y: -0.008 * up, head: 0.09 * shakes, lean: 0.02 * shakes,
+    upperL: mix(0.5, 1.25, up), foreL: mix(0.24, 3.55, up), upperR: mix(0.5, 1.25, up), foreR: mix(0.24, 3.55, up),
+    lift: 0.05 * Math.sin(Math.PI * Math.min(1, through * 5)),
+  };
+}
+
+function looks(through: number): Pose {
+  const down = smooth(through * 5) * (1 - smooth((through - 0.5) * 6));
+  const over = smooth((through - 0.5) * 6);
+  return { ...STAND, y: -0.012 * down, lean: 0.13 * down + 0.05 * over, head: 0.32 * down + 0.13 * over, upperL: 0.32, foreL: 0.12, upperR: mix(0.5, 0.75, over), foreR: mix(0.24, 0.9, over) };
+}
+
+function gives(through: number): Pose {
+  const bend = 1 - smooth((through - 0.22) * 6) + smooth((through - 0.62) * 6) * (1 - smooth((through - 0.9) * 10));
+  return { ...STAND, view: "side", y: -0.055 * bend, lean: mix(0.1, 0.5, bend), head: 0.1, upperL: mix(0.9, 0.75, bend), foreL: mix(1.35, 0.85, bend), upperR: mix(0.95, 0.85, bend), foreR: mix(1.4, 0.95, bend), footLu: JOINTS.side.ankle[0] + 0.05, footRu: JOINTS.side.ankle[0] - 0.05 };
+}
+
+export type SpiritMoment = "dismay" | "looks" | "gives";
+export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives };
+
 // What trails behind her: how far each bunch of her hair and her skirt have swung (radians, to the right), and how far
 // her skirt has flown out and up.
 export interface Trailing {

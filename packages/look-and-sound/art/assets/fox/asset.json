@@ -1,0 +1,114 @@
+{
+  "id": "fox",
+  "kind": "fox",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "head",
+    "tail",
+    "forel",
+    "forer",
+    "hindl",
+    "hindr"
+  ],
+  "joints": {
+    "default-head": {
+      "at": [
+        0.4,
+        0.52,
+        0
+      ]
+    },
+    "default-tail": {
+      "at": [
+        -0.27,
+        0.42,
+        0
+      ]
+    },
+    "default-forel": {
+      "at": [
+        0.25,
+        0.33,
+        -0.075
+      ]
+    },
+    "default-forer": {
+      "at": [
+        0.25,
+        0.33,
+        0.075
+      ]
+    },
+    "default-hindl": {
+      "at": [
+        -0.17,
+        0.35,
+        -0.08
+      ]
+    },
+    "default-hindr": {
+      "at": [
+        -0.17,
+        0.35,
+        0.08
+      ]
+    }
+  },
+  "size": {
+    "cells": 1.6,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "fox-blender.glb",
+        "sha256": "d1df8ee4eed0e8e73a7dc73b70edcaabed48385dd92c1eec3b87dcef5096665e"
+      },
+      "triangles": {
+        "default": 352,
+        "default-forel": 88,
+        "default-forer": 88,
+        "default-head": 608,
+        "default-hindl": 88,
+        "default-hindr": 88,
+        "default-tail": 158
+      },
+      "note": {
+        "well": "todo",
+        "badly": "todo",
+        "animates": "todo"
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "fox-sculta.glb",
+        "sha256": "921e470fa5938e04a89c3a2fedd3340a9e44b21d54271e533666500a3ba6834c"
+      },
+      "triangles": {
+        "default": 250,
+        "default-head": 656,
+        "default-tail": 194,
+        "default-forel": 96,
+        "default-forer": 96,
+        "default-hindl": 102,
+        "default-hindr": 98
+      },
+      "note": {
+        "well": "todo",
+        "badly": "todo",
+        "animates": "todo"
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_6ed071776438: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}
