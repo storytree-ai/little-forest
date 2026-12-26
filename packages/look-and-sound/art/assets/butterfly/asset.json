@@ -1,0 +1,94 @@
+{
+  "id": "butterfly",
+  "kind": "butterfly",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "forel",
+    "forer",
+    "hindl",
+    "hindr"
+  ],
+  "joints": {
+    "default-forel": {
+      "at": [
+        0.02,
+        0.031,
+        -0.012
+      ]
+    },
+    "default-forer": {
+      "at": [
+        0.02,
+        0.031,
+        0.012
+      ]
+    },
+    "default-hindl": {
+      "at": [
+        -0.02,
+        0.027,
+        -0.012
+      ]
+    },
+    "default-hindr": {
+      "at": [
+        -0.02,
+        0.027,
+        0.012
+      ]
+    }
+  },
+  "size": {
+    "cells": 0.33,
+    "along": "width"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "butterfly-blender.glb",
+        "sha256": "b40276f811929aa7f949baf533943e7cad740ba39cd08794d9405325328fe1d7"
+      },
+      "triangles": {
+        "default": 628,
+        "default-forel": 176,
+        "default-forer": 176,
+        "default-hindl": 160,
+        "default-hindr": 160
+      },
+      "note": {
+        "well": "The drawn version. Each wing blade's two metaballs run into one smooth rounded leaf, and a thicker blue blade standing out of a thin pale one gives both faces of the wing a pale edge with nothing cut. It keeps to the faces asked for, 1,300 in all.",
+        "badly": "Metaballs have no way to say how wide the pale edge is: it comes of the gap between two blades' radii, so its width had to be found by looking. The blue's edge wavers a little close up.",
+        "animates": "The four wings fold up over its back and open flat at the body with no gap, the hind pair trailing the fore. The blades are stiff, so a wing does not bend as it beats, and at the top of a fold the two sides stand close but do not touch."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "butterfly-sculta.glb",
+        "sha256": "91f021f8534a9ae3e75526153591a8c63e30dad95f259c2c13be4d882756f1d5"
+      },
+      "triangles": {
+        "default": 512,
+        "default-forel": 226,
+        "default-forer": 238,
+        "default-hindl": 210,
+        "default-hindr": 210
+      },
+      "note": {
+        "well": "One function makes each wing for both sides, and from the same sizes it comes out all but the same as Blender's at game size.",
+        "badly": "It cuts the two blades of a wing where they meet, which more than doubles their faces, so each blade had to start from far fewer to stay under the ceiling: its pale edges are plainly angular close up. A sheet this thin also had to be shaped thick and flattened after. Its GLB is over three times the size.",
+        "animates": "The same joints and motions as Blender's, as free of gaps, and as stiff in the blade."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_98f734e0b138: its first asset, made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

@@ -1,0 +1,42 @@
+# The butterfly in Sculta, its first asset (increment_98f734e0b138, ADR-0045): a small round-headed body between four
+# broad rounded wings, soft blue with a pale edge. Each wing is a piece of its own that meets the body at its side, so the
+# game folds and opens them there, the hind wings a moment behind the fore.
+#   pnpm art make butterfly sculta
+# Facing +X, in modelling units about 2 from wingtip to wingtip; the library fits it to 0.33 cells. make.py makes the same
+# parts at the same sizes. Each moving part (asset.json's "parts") runs a little way into the body, so no gap opens.
+
+# The body: a round chest the wings and the head run into, and a slim tail end.
+body = union([blob(0.17, 0.115, 0.125, 0.06, 0, 0.24), blob(0.24, 0.085, 0.085, -0.20, 0, 0.21)])
+  | remesh(voxel_size=0.02) | decimate(faces=130) | flat() | paint("bark")
+
+# The head: round, with two lit eyes and two feelers.
+head = blob(0.145, 0.150, 0.140, 0.29, 0, 0.27) | remesh(voxel_size=0.02) | decimate(faces=130) | flat() | paint("bark")
+_eye = sphere(1, segs=8, rings=5) | scale(0.042, 0.036, 0.056)
+_shine = sphere(1, segs=5, rings=4) | scale(0.017, 0.014, 0.020)
+eyes = [_eye | move(0.365, 0.098, 0.290), _eye | move(0.365, -0.098, 0.290)] | flat() | paint("eye-dark")
+shines = [_shine | move(0.392, 0.122, 0.316), _shine | move(0.392, -0.122, 0.316)] | flat() | paint("shine")
+def feeler(side) = union([blob(0.018, 0.018, 0.12, 0, 0, 0.10), blob(0.032, 0.032, 0.032, 0, 0, 0.21)])
+  | remesh(voxel_size=0.009) | decimate(faces=32) | flat() | paint("bark")
+  | rot(-24 * side, 50, 0) | move(0.33, 0.055 * side, 0.36)
+feelers = [feeler(1), feeler(-1)] | move(0, 0, 0)
+
+# The wings, lying out to each side and lifted a little: a pale blade, and a smaller, thicker blue one within it that
+# shows on both its faces. The fore wing is widest near its tip and swept forward; the hind wing is a smaller round.
+# Each is shaped four times as thick and then flattened, for a sheet that thin remeshes badly, and Sculta cuts
+# the two blades of a wing where they meet, which adds about as many faces again.
+def blade(shape, count) = shape | remesh(voxel_size=0.024) | decimate(faces=count) | scale(1, 1, 0.25) | flat()
+def fore(side) = [
+    blade(union([blob(0.22, 0.34, 0.120, 0.15, 0.34 * side, 0), blob(0.34, 0.35, 0.120, 0.24, 0.62 * side, 0)]), 48) | paint("cream"),
+    blade(union([blob(0.20, 0.31, 0.184, 0.15, 0.31 * side, 0), blob(0.30, 0.31, 0.184, 0.22, 0.56 * side, 0)]), 40) | paint("ground-water")]
+  | rot(8 * side, 0, 0) | move(0, 0.04 * side, 0.30)
+def hind(side) = [
+    blade(union([blob(0.20, 0.26, 0.112, -0.14, 0.26 * side, 0), blob(0.31, 0.32, 0.112, -0.30, 0.43 * side, 0)]), 44) | paint("cream"),
+    blade(union([blob(0.18, 0.24, 0.176, -0.13, 0.24 * side, 0), blob(0.27, 0.28, 0.176, -0.27, 0.38 * side, 0)]), 36) | paint("ground-water")]
+  | rot(8 * side, 0, 0) | move(0, 0.04 * side, 0.275)
+forel = fore(1)
+forer = fore(-1)
+hindl = hind(1)
+hindr = hind(-1)
+
+# Its feelers give a little in the air.
+#| sway feelers x 0.38 0.58

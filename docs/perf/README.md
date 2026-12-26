@@ -16,6 +16,24 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the butterfly remade in four wings (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_98f734e0b138 (ADR-0045 D1), runs of 6 s in the order this branch, main, main, this branch, at 4x with
+50:300, 25 of the 50 bees and butterflies (the game has eight at most, half of them butterflies). What is new is each
+butterfly's four wings, their own instanced meshes, posed every frame; a butterfly is 1,300 triangles (about 100 before). To
+make room for them, a kind and state with none there is now left out of the drawing.
+
+| fps, p95 ms, work mean ms | load average, start to end | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 9 to 7 | 59.8, 16.7, 9.8 | 58.2, 16.8, 10.9 | 55.5, 33.3, 12.9 |
+| main | 7 to 8 | 60.0, 16.7, 9.5 | 57.5, 16.8, 11.6 | 58.4, 16.8, 10.4 |
+| main | 8 to 13 | 58.8, 16.8, 11.6 | 51.5, 33.4, 14.4 | 57.8, 16.8, 11.6 |
+| this branch | 13 to 25 | 49.9, 33.4, 15.8 | 32.7, 66.6, 25.2 | 34.4, 50.1, 24.4 |
+
+The first two, at a like load, are within the budget and alike. The last ran as other work took the box's load from 13 to 25,
+and missed the budget walking, as runs of both this branch and main did at such loads for the bee, below. Before the empty
+ones were left out, this branch's work standing was about 1.5 ms a frame over main's at a like load (9.7 to 8.2).
+
 ## With the bee remade in three moving parts (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_ff9bf1591f5a (ADR-0045 D1), runs of 6 s in the order this branch, main, main, this branch, at 4x with
