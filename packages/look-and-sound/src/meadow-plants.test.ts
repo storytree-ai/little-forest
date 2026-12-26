@@ -149,6 +149,25 @@ test("ADR-0038 D3 long grass grows in sight, low beside a shrub, each clump turn
   assert.ok(heightOf(clumps[0]!) < a!, "and it comes up small");
 });
 
+test("ADR-0045 D1 each shrub is turned its own way, and keeps it as it grows, so a patch of them is not one stamp repeated", async () => {
+  const meadow = createMeadow({ seed: 2, size: 24 });
+  const shrubs = [4.5, 10.5, 16.5].map((x) => meadow.plant(x, 4.5, SHRUB));
+  const drawing = await drawn(meadow, true);
+  const turnOf = (plant: number): number => {
+    const { mesh, index } = drawing.drawnAt(plant);
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(index, matrix);
+    const front = new Vector3().setFromMatrixColumn(matrix, 0);
+    assert.ok(Math.abs(front.y) < 1e-6, "a well one stands upright");
+    return Math.atan2(front.z, front.x);
+  };
+  const turns = shrubs.map(turnOf);
+  for (const [a, b] of [[0, 1], [1, 2], [0, 2]] as const) assert.ok(Math.abs(turns[a]! - turns[b]!) > 0.05, `turned apart (${turns.map((turn) => turn.toFixed(2)).join(", ")})`);
+  for (const plant of shrubs) meadow.flowerGrowth[plant] = 1;
+  drawing.update(meadow);
+  shrubs.forEach((plant, k) => assert.ok(Math.abs(turnOf(plant) - turns[k]!) < 1e-5, "the same way full grown"));
+});
+
 test("ADR-0038 D3 a grown tree stands clearly smaller than the pines, a grown shrub smaller than it was, each on a footprint its size", async () => {
   const meadow = createMeadow({ seed: 2, size: 24 });
   const plants = PLANT_KINDS.map((kind, k) => meadow.plant(4.5 + 7 * k, 12.5, kind));

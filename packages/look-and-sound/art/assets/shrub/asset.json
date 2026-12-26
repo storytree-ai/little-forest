@@ -12,44 +12,46 @@
     "along": "height",
     "state": "grown"
   },
-  "drawn": "sculta",
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
   "versions": {
     "blender": {
       "make": "make.py",
       "glb": {
         "file": "shrub-blender.glb",
-        "sha256": "9437107379b963352f015221108e04549bb6288b5a5958111251b8d9874a71e5"
+        "sha256": "438416434908a075d8a2f431a7e8be55fde34d6834a85b7f14d86327433e1a63"
       },
       "triangles": {
-        "grown": 900,
-        "sprout": 58,
-        "young": 816
+        "grown": 876,
+        "sprout": 156,
+        "young": 496
       },
       "note": {
-        "well": "Metaballs fuse the core, six foot lumps, five top lumps and the cap into one soft round dome straight from the ground, with no seam, and the seven blossoms (one icosahedron each, 20 triangles) sit on its skin as small pink gems scattered evenly over the top. The sprout is a neat three-leaf shoot in 58 triangles.",
-        "badly": "Fusing melts the top lumps into one dome, so the light green covers the whole top: painted by lump and height it still comes out as a patchwork of light and mid-green triangles, busier than Sculta's at game scale even after stiffer top lumps and less fur. With room kept for the blossoms the grown state lands at exactly 900 of the 900-triangle ceiling.",
-        "animates": "One skin with its sway rising from 0 at the ground to 0.5 at the top: in the sway render the dome leans a little as one piece, the foot still and no gaps; the blossoms take the weight of where they sit, so they ride with the leaves. A single blossom or lump nodding on its own would need its own weights painted on that one skin."
+        "well": "The drawn version. Its own cone gives a leaf or a petal a round rim and a softly raised middle in 22 triangles, where a fused ball cut down to as few came out angular, so three tiers of leaves and five open blossoms fit under the ceiling. Its GLB is under half the size of Sculta's.",
+        "badly": "The fused body came out plump and hid the middle leaves until it was made slimmer. Leaves that only overlap show the line where they cross, close up, and a dark little gap where three meet.",
+        "animates": "It leans in the wind as one, its foot still, and the blossoms ride on their leaves with no gap. It has no moving parts, so a branch or a blossom cannot nod or hang by itself; each leaf and blossom is a shape of its own in make.py, so they could be made parts later."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "shrub-sculta.glb",
-        "sha256": "62c759ff160b8846dd05fa3a5794fdc70a2b33b10748240770c3c5999beb5dbc"
+        "sha256": "db52556e97d49c7df7928d55b4290d5b04e6170d0fdf66232a638ee2e02019ec"
       },
       "triangles": {
-        "grown": 898,
-        "sprout": 72,
-        "young": 898
+        "grown": 876,
+        "sprout": 156,
+        "young": 496
       },
       "note": {
-        "well": "Each colour its own remeshed shape: a deep-green mound and foot lumps, a ring of leaf-green lumps and a clean light-green cap, with pink blossoms on the lumps' shoulders and the cap. At game scale it reads clearest of the two, a light dome dotted pink on a dark mound, plainly not the meadow's all-green bush, so the game draws it.",
-        "badly": "The separate shapes stack: the cap reads as a ball sitting on the ring of lumps, a little tiered (a snowman look) rather than one rounded mound; widening and lowering the cap (pass 3) softened it but did not cure it. The blossoms first floated off the lumps until placed by hand on each lump's surface, and the overlaps spend faces inside, so young and grown both land at 898 of 900.",
-        "animates": "One sway line per state over every part, 0 at the ground rising to 0.5 at the grown shrub's top (0.7 young, 1 the sprout): in the sway render the top leans a little with the foot still, and the blossoms move with the lumps with no gap at the game's small sway. The blossoms are their own shape, so a later shimmer of just the flowers would only need its own part."
+        "well": "The same cone makes the same leaves and petals, to the triangle, and at game size it cannot be told from Blender's. One short function lays out a whole tier or blossom.",
+        "badly": "It cuts shapes of one named part where they meet, which took the first try to 1,372 triangles, so every other leaf and petal had to go to a part of its own and the script is a list of lettered parts. Its GLB is more than twice the size.",
+        "animates": "The same sway as Blender's, as free of gaps. Its lettered parts are split by which leaves touch, not by what would move together, so they would need sorting again before anything moved alone."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_1985d4d6f726",
+  "maker": "increment_7a1e0f09dd13: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045)",
   "status": "accepted"
 }

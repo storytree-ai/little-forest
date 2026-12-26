@@ -309,9 +309,11 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         }
         continue;
       }
-      // Long grass is drawn in code, so each clump is given its own turn and a little of its own width and height.
-      const own = kind === LONG_GRASS ? jitter(state.flowerX[flower]!, state.flowerY[flower]!) : 1;
-      const twist = kind === LONG_GRASS ? clump.setFromAxisAngle(up, own * Math.PI * 2).premultiply(stands) : stands;
+      // Each shrub and each clump of long grass is given its own turn, so a patch is not one stamp repeated; and long grass,
+      // drawn in code, a little of its own width and height.
+      const turned = jitter(state.flowerX[flower]!, state.flowerY[flower]!);
+      const own = kind === LONG_GRASS ? turned : 1;
+      const twist = kind === LONG_GRASS || kind === SHRUB ? clump.setFromAxisAngle(up, turned * Math.PI * 2).premultiply(stands) : stands;
       mesh.setMatrixAt(index, matrix.compose(at, twist, scale.set(grown * (0.85 + 0.15 * own), grown * (0.8 + 0.2 * own), grown * (0.85 + 0.15 * own))));
       mesh.setColorAt(index, tint);
     }
