@@ -4,7 +4,7 @@
 // check). It moves the meadow on (window.littleForest.advance) and screenshots it before any bee could come, as the
 // first bee flies in from the forest's edge, once the bees and butterflies have come, as a wet spell lets the flowers
 // spread and green a dirt patch among them, once a drought has left one hungry, and when they have all gone. Each
-// picture with them is set against the same held frame with them hidden: what differs must be the bees and
+// held frame is set, its flowers out of the way, against the same with them hidden: what differs must be the bees and
 // butterflies, each where the animal arrays put it, at the height its kind and state say (the drawing's clock frozen
 // for the pair, so no sway differs) (hovering over the flowers, or low and drooping when hungry). And from the game's
 // state: no bee before the blooms have held a few seconds, each one coming in from a spot on the forest's edge and
@@ -57,6 +57,7 @@ type Game = {
   bees: import("@little-forest/animals/bees").Bees;
   advance(ticks: number): void;
   showBees(shown: boolean): void;
+  showFlowers(shown: boolean): void;
   freeze(held: boolean): void;
 };
 interface Bee {
@@ -110,6 +111,10 @@ const showBees = async (shown: boolean): Promise<void> => {
   await page.evaluate((on) => (window as unknown as { littleForest: Game }).littleForest.showBees(on), shown);
   await page.waitForTimeout(150);
 };
+const showFlowers = async (shown: boolean): Promise<void> => {
+  await page.evaluate((on) => (window as unknown as { littleForest: Game }).littleForest.showFlowers(on), shown);
+  await page.waitForTimeout(150);
+};
 const freeze = async (held: boolean): Promise<void> => {
   await page.evaluate((on) => (window as unknown as { littleForest: Game }).littleForest.freeze(on), held);
   await page.waitForTimeout(150);
@@ -132,15 +137,19 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 
-// Shoots the held frame with the bees and without, and checks what differs against where the bees are.
+// Shoots the held frame, then with the flowers out of the way shoots it with the bees and without, and checks what
+// differs against where the bees are. A bloom standing in front of a bee hides more or less of it as the two sway, so
+// how much of the bee showed past one turned on the moment of the picture.
 async function shoot(name: string): Promise<Bee[]> {
   const now = await bees();
   await freeze(true);
+  writeFileSync(path.join(out, `bees-${name}.png`), await page.screenshot());
+  await showFlowers(false);
   const shown = await page.screenshot();
-  writeFileSync(path.join(out, `bees-${name}.png`), shown);
   await showBees(false);
   const hidden = await page.screenshot();
   await showBees(true);
+  await showFlowers(true);
   await freeze(false);
   const [a, b] = [await decode(shown), await decode(hidden)];
   const differs: Point[] = [];
