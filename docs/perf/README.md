@@ -16,6 +16,23 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the bee remade in three moving parts (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_ff9bf1591f5a (ADR-0045 D1), runs of 6 s in the order this branch, main, main, this branch, at 4x with
+50:300, 25 of the 50 bees (the game has eight at most, half of them butterflies). What is new is each bee's two wings and tail
+end, their own instanced meshes, posed every frame; a bee is 1,376 triangles (392 before).
+
+| fps, p95 ms, work mean ms | load average | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 8 | 59.8, 16.7, 7.3 | 54.2, 33.3, 12.8 | 58.3, 16.8, 10.9 |
+| main | 8 | 60.0, 16.7, 9.2 | 55.1, 33.3, 13.1 | 57.2, 16.8, 11.9 |
+| main | 7 | 60.0, 16.7, 9.1 | 57.8, 16.8, 11.2 | 58.0, 16.8, 10.7 |
+| this branch | 7 | 56.5, 33.3, 11.5 | 55.3, 33.3, 11.8 | 58.6, 16.8, 10.7 |
+
+Every run is within the budget, and the two differ by no more than a run differs from its own repeat. An earlier pair, at a
+load average of 20 to 25, missed the budget walking on both: 50.0 ms in the sun on each, and in the rain 50.0 on this branch
+and 16.8 on main.
+
 ## With the burrow remade (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_32dbeaaeebd1 (ADR-0045 D1), one run of 6 s, this branch only, at 4x with 50:300. A burrow is still one

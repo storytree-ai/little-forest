@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
+import { Box3, Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
 
 import { BEE, BUTTERFLY, createBees, FORAGING, HUNGRY, LEAVING } from "@little-forest/animals/bees";
 import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
+import { BEE_JOINTED } from "./bee-moves.ts";
 import { BEE_KIND, buildBees, BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
@@ -98,7 +99,24 @@ test("2.3 bees draw through the art seam: the accepted bee asset in both states"
   const drawn = buildBees(kinds, ramp(), 48);
   assert.equal(drawn.flying.userData.fromAsset, true);
   assert.equal(drawn.hungry.geometry, drawn.flying.geometry, "a hungry bee is the same bee, posed and tinted");
-  assert.ok(drawn.flying.userData.parts.wings && drawn.hungry.userData.parts.wings, "with its wings, well or hungry");
+  for (const part of BEE_JOINTED) assert.ok(drawn.flying.userData.parts[part] && drawn.hungry.userData.parts[part], `with its ${part}, well or hungry`);
+
+  // Each wing turns at its shoulder, the two alike; the body keeps still under them.
+  const { bees } = threeBees();
+  const [left, right]: [number[], number[]] = [[], []];
+  for (let frame = 0; frame < 12; frame += 1) {
+    drawn.place(bees, 1, frame / 60);
+    const body = new Matrix4();
+    drawn.flying.getMatrixAt(0, body);
+    body.invert();
+    for (const [name, z, ys] of [["wingl", -0.09, left], ["wingr", 0.09, right]] as const) {
+      const at = new Matrix4();
+      (drawn.flying.userData.parts[name] as InstancedMesh).getMatrixAt(0, at);
+      ys.push(new Vector3(0, 0.12, z).applyMatrix4(at.premultiply(body)).y);
+    }
+  }
+  assert.ok(Math.max(...left) - Math.min(...left) > 0.06, `the wing's tip goes up and down (${left.map((y) => y.toFixed(3))})`);
+  left.forEach((y, frame) => assert.ok(Math.abs(y - right[frame]!) < 1e-4, "both wings together"));
 });
 
 // Mick, 2026-12-16: "the bee is too large." Drawn as the game draws it (its geometry under its instance scale), a bee
@@ -116,8 +134,11 @@ test("a bee is drawn small: under a fifth of a cell long, the accepted asset and
     drawn.flying.getMatrixAt(0, matrix);
     const size = new Vector3();
     matrix.decompose(new Vector3(), new Quaternion(), size);
-    drawn.flying.geometry.computeBoundingBox();
-    const box = drawn.flying.geometry.boundingBox!;
+    const box = new Box3();
+    for (const mesh of [drawn.flying, ...Object.values(drawn.flying.userData.parts as Record<string, InstancedMesh>)]) {
+      mesh.geometry.computeBoundingBox();
+      box.union(mesh.geometry.boundingBox!);
+    }
     const length = (box.max.x - box.min.x) * size.x;
     assert.ok(length < 0.2, `drawn ${length.toFixed(3)} cells long${drawn.flying.userData.fromAsset ? " (the asset)" : " (drawn in code)"}`);
     assert.ok(length > 0.12, `still big enough to find (${length.toFixed(3)} cells)`);

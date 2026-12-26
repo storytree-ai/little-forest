@@ -75,7 +75,7 @@ test("only accepted assets reach the game, each paired with its own drawn versio
   assert.deepEqual(acceptedSources({ "../art/assets/rabbit/asset.json": blender }, glbs), [{ record: blender, url: "/assets/rabbit-blender-1a2b.glb" }], "asset.json's drawn says which");
 });
 
-test("a named part (the bee's wings) is drawn as its own InstancedMesh, following the body's instances", async () => {
+test("a named part (a bee's wing) is drawn as its own InstancedMesh, following the body's instances", async () => {
   const folder = new URL("../art/assets/bee/", import.meta.url);
   const bee = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
   for (const tool of ["blender", "sculta"] as const) {
@@ -83,21 +83,21 @@ test("a named part (the bee's wings) is drawn as its own InstancedMesh, followin
     const kinds = await loadArtKinds([{ record: bee, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
     assert.ok(kinds.has("bee", "default") && !kinds.has("bee", "hungry"), `${tool}: has() knows the states`);
     const swarm = kinds.draw("bee", "default", 5, placeholder, ramp());
-    assert.equal(swarm.geometry.getAttribute("position").count, bee.versions[tool].triangles.default! * 3, `${tool}: the body without its wings`);
-    const wings = swarm.userData.parts.wings as InstancedMesh;
-    assert.ok(wings instanceof InstancedMesh && wings.parent === swarm, `${tool}: the wings ride on the body`);
-    assert.equal(wings.geometry.getAttribute("position").count, bee.versions[tool].triangles["default-wings"]! * 3, `${tool}: the wings' own geometry`);
-    assert.equal(wings.material, swarm.material);
+    assert.equal(swarm.geometry.getAttribute("position").count, bee.versions[tool].triangles.default! * 3, `${tool}: the body without its parts`);
+    const wing = swarm.userData.parts.wingl as InstancedMesh;
+    assert.ok(wing instanceof InstancedMesh && wing.parent === swarm, `${tool}: the wing rides on the body`);
+    assert.equal(wing.geometry.getAttribute("position").count, bee.versions[tool].triangles["default-wingl"]! * 3, `${tool}: the wing's own geometry`);
+    assert.equal(wing.material, swarm.material);
 
     const where = new Matrix4().makeTranslation(1, 2, 3);
     swarm.setMatrixAt(2, where);
     swarm.setColorAt(2, new Color("#9aa0b8"));
     swarm.count = 3;
     const got = new Matrix4();
-    wings.getMatrixAt(2, got);
-    assert.ok(got.equals(where), `${tool}: each wing pair is where its bee is`);
-    assert.equal(wings.count, 3);
-    assert.equal(wings.instanceColor, swarm.instanceColor, `${tool}: and tinted as its bee is`);
+    wing.getMatrixAt(2, got);
+    assert.ok(got.equals(where), `${tool}: each wing is where its bee is`);
+    assert.equal(wing.count, 3);
+    assert.equal(wing.instanceColor, swarm.instanceColor, `${tool}: and tinted as its bee is`);
   }
 });
 
