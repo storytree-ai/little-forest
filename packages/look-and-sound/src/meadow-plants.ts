@@ -8,8 +8,8 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
 
-// The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made),
-// standing taller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
+// The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (none in the
+// water she made), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
 // themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
 // by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (each clump of long grass a
 // little its own size by where it stands), growing in sight from a small first sprout to full size:
@@ -23,7 +23,12 @@ import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } fr
 
 // A tuft's height in cells, from grazed bare to lush.
 const TUFT_LOW = 0.12;
-const TUFT_HIGH = 0.55;
+const TUFT_HIGH = 0.46;
+// How broad it is drawn, of its asset's own breadth, from grazed bare to lush: lush, they fill much of the ground between them.
+const TUFT_NARROW = 0.6;
+const TUFT_BROAD = 1.6;
+// The least of that height and breadth a tuft has as its own, so that the grass is not one stamp repeated.
+const TUFT_LEAST = 0.78;
 // Under a puddle a tuft sinks to a hair, hidden by the water.
 const SUNK = 0.001;
 // Each kind's art (its asset's kind) and its three stages' states, first sprout to full size, by the meadow's stage.
@@ -127,7 +132,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const plantsMost = meadow.flowerX.length;
   const pool = Math.min(DRAWN_MOST, plantsMost);
   const material = bandedMaterial();
-  const tufts = new InstancedMesh(tuftGeometry(), material, cells);
+  const tufts = kinds.draw("grass-tuft", "lush", cells, tuftGeometry, ramp);
+  tufts.frustumCulled = false;
+  tufts.geometry.computeBoundingBox();
+  const tuftTall = tufts.geometry.boundingBox!.max.y;
   const cracks = new InstancedMesh(crackGeometry(), material, cells);
   cracks.count = 0;
   // Each kind's stages, the bloom in each of its colourways, drawn from its art (or its placeholder) in the toon light;
@@ -177,12 +185,14 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const random = mulberry32(across);
   const ownX = new Float32Array(cells);
   const ownZ = new Float32Array(cells);
+  const ownSize = new Float32Array(cells);
   const ownTurn = Array.from({ length: cells }, () => new Quaternion());
   const up = new Vector3(0, 1, 0);
   for (let own = 0; own < cells; own += 1) {
     ownX[own] = 0.2 + random() * 0.6;
     ownZ[own] = 0.2 + random() * 0.6;
     ownTurn[own]!.setFromAxisAngle(up, random() * Math.PI * 2);
+    ownSize[own] = TUFT_LEAST + (1 - TUFT_LEAST) * jitter(ownX[own]!, ownZ[own]!);
   }
   // Each tuft drawn, one to a living cell: the meadow's cell it is in and its place in the world. Grass grows only on the
   // land drawn, short of its rim, and only where the ground is green (ADR-0032): where its cell's ground has browned as
@@ -248,8 +258,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
       const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
-      const height = state.puddle[cell] === 1 ? SUNK : TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * state.grass[cell]!;
-      tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(1, height, 1) : scale.setScalar(0)));
+      const lush = state.grass[cell]!;
+      const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * (TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush)) / tuftTall;
+      const breadth = ownSize[tuft]! * (TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush);
+      tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(breadth, height, breadth) : scale.setScalar(0)));
       if (state.cracked[cell] !== 1 || state.desert[cell]! > BURIED) continue;
       const [x, y] = [(cell % size) + 0.5, Math.floor(cell / size) + 0.5];
       cracks.setMatrixAt(cracked, matrix.compose(at.set(x - size / 2, state.heightAt(x, y), y - size / 2), ownTurn[tuft]!, scale.set(1, 1, 1)));
@@ -365,7 +377,8 @@ function hanging(lost: number): number {
   return NODS * Math.min(1, lost * 20) + (HUNG - NODS) * Math.min(1, lost / HUNG_BY) + (1 - HUNG) * lost;
 }
 
-// Three flat blades leaning out from the middle, one unit tall, in two greens.
+// The short grass's placeholder while it has no accepted asset: three flat blades leaning out from the middle, one unit
+// tall, in two greens.
 function tuftGeometry(): BufferGeometry {
   const shape = new Shape();
   // The painted grass's own greens, a shade deeper and brighter, so tufts read as its blades rather than apart from it.

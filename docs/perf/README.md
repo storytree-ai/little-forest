@@ -16,6 +16,38 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the short grass remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_42f0d03722cf (ADR-0045 D1). A tuft stands in each of the 2,304 cells live round her, all one instanced
+mesh, casting no shadow. It is now 100 triangles (6 before), swaying: 230,400 a frame, 13,824 before.
+
+First, before its shape was settled, tufts of plain blades at 4x with 50:300, standing, one run of 3.5 s each in this order:
+
+| triangles a tuft | 6 | 60 | 120 | 240 | 6 again |
+|---|---|---|---|---|---|
+| fps, p95 ms | 54.5, 33.3 | 59.7, 16.7 | 60.0, 16.8 | 54.0, 33.3 | 54.0, 33.3 |
+
+So this box cannot tell even 240 from 6. Its GPU is far stronger than a tablet's, so the tuft was held to about 100 all the same
+(`grass-tuft.test.ts` keeps it at 108 or under).
+
+Then the finished tuft against main, at 4x with 50:300, runs of 6 s in this order:
+
+| fps, p95 ms, work mean ms | load average, start to end | standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| this branch | 31 to 24 | 52.8, 33.4, 15.3 | 41.7, **50.0**, 19.7 | 48.0, 33.4, 17.5 |
+| main | 24 to 18 | 60.0, 16.7, 11.2 | 47.4, **33.4**, 17.3 | 57.2, 16.8, 13.0 |
+| main | 18 to 11 | 59.3, 16.8, 10.8 | 57.2, 16.8, 11.6 | 57.2, 16.8, 12.2 |
+| this branch | 11 to 9 | 60.0, 16.8, 10.4 | 56.8, 16.8, 11.9 | 56.8, 33.2, 13.2 |
+| this branch | 9 | 60.0, 16.7, 9.8 | 57.8, 16.8, 11.2 | 57.1, 16.8, 10.9 |
+| main | 9 | 60.0, 16.8, 9.1 | 56.1, 33.2, 12.9 | 57.7, 16.8, 12.0 |
+
+The first two runs, on the busiest box, went over the budget walking in the sun, this branch and main alike (main by a hair). The
+four after it are all within the budget, and the two cannot be told apart. At 100:600, one run of 4 s of this branch, load
+about 9: standing 60.0 fps, p95 16.7 ms; walking in the sun, which has no contract at that count, p95 was a hair over 33.4.
+
+What the grass costs a tablet's own GPU is not measured here: only a reading on her tablet settles it. If it falls short, fewer
+blades in `make.py` is the first thing to try.
+
 ## With foxes (2026-12-27, the same box)
 
 Measured for increment_6ed071776438 (ADR-0046). `--foxes N` (`?crowd&foxes=N`) stands N families by the crowd, each a mother and three
