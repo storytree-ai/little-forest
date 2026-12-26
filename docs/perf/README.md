@@ -43,9 +43,10 @@ Every run is within the budget. Work at 100:600 averaged 10.7 ms on this branch 
 small cost cannot be ruled out, but it is less than the spread. In `capture.ts`, run as the box grew busier (load average 8
 rising to 21), this branch went over at 4x with 100:600 and at 6x, where main, run just before, was over only at 6x with 100:600.
 
-So 6x (a Tab A8's stand-in) was read in turn as well, three runs each at load averages of 30 falling to 8. Both went over at times:
-walking, main in each of its three runs and this branch in two; standing, this branch in two (load 30 and 11) and main in one. The
-box was too busy to tell them apart, so whether 6x holds was not settled for either.
+So 6x (a Tab A8's stand-in) was read in turn as well, three runs each at load averages of 30 falling to 8. Walking, main went over
+in each of its three runs and this branch in two; standing, this branch went over in two (load 30 and 11) and main in none. The box
+was too busy for frames to settle it, so the forest's tick was timed alone in Node, four runs each in turn, 100 flowers and nobody
+standing: medians of 0.48 to 0.50 ms on this branch and 0.49 to 0.50 on main. Whether 6x holds on a quiet box was not measured.
 
 ## With long grass remade (2026-12-26, the same box, loaded by other work)
 
