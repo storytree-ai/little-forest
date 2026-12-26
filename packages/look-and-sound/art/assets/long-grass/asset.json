@@ -1,0 +1,57 @@
+{
+  "id": "long-grass",
+  "kind": "long-grass",
+  "category": "plant",
+  "states": [
+    "short",
+    "tall",
+    "long"
+  ],
+  "size": {
+    "cells": 0.85,
+    "along": "height",
+    "state": "long"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "long-grass-blender.glb",
+        "sha256": "6991b2f48adb088bbff76b4201caeff754f3af9390010d0654aae32aea270500"
+      },
+      "triangles": {
+        "long": 390,
+        "short": 128,
+        "tall": 232
+      },
+      "note": {
+        "well": "The drawn version. A leaf lofted through a few three-cornered slices is a soft ridged blade in 14 or 20 triangles, so 18 leaves and three plumes fit under the 400 ceiling and the clump reads as thick grass at game size. Its GLB is about half the size of Sculta's.",
+        "badly": "The library's soft parts are metaballs, too heavy for a blade this cheap, so make.py lofts its own. Close up, the slices show as a kink where a leaf arches, the plumes look a little cut, and the nearest leaves, arching toward her, look short.",
+        "animates": "The foot stays still and the tips swing the most, so the clump gives as one soft thing with no gaps. It has no moving parts: leaves parting round a rabbit would need each side of the clump made a part of its own, which the rings would make easy."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "long-grass-sculta.glb",
+        "sha256": "c8247972680cd01f50a3d560cfe2313833ba456c84e64f6cf9ad0e11d7b46677"
+      },
+      "triangles": {
+        "long": 390,
+        "short": 128,
+        "tall": 232
+      },
+      "note": {
+        "well": "Its own loft makes the same leaves from the same slices, to the triangle, in one line, and a whole ring in another. At game size it cannot be told from Blender's.",
+        "badly": "Its bend splits a leaf into many faces (48 grew to 144), so the arch had to go into the slices instead. Leaves that touch have to go to parts of their own, or it cuts them where they meet and adds faces.",
+        "animates": "The same sway as Blender's, as free of gaps. Its lettered parts are every other leaf of a ring, not a side of the clump, so they would need sorting again before anything parted."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_5807ed55b053: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

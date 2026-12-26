@@ -1,0 +1,54 @@
+# Long grass in Sculta, made for the 5.6 art pass (increment_5807ed55b053, ADR-0045): short, tall and long. A full, soft
+# clump of slim leaves standing close in rings, a rabbit's breadth across at the foot and leaning out at their tips: low ones
+# all round, close enough to hide a rabbit, taller, lighter ones up through them, no two side by side one height, and on the long one alone a few ripe straw plumes, so it is told from the tufts
+# and the painted ferns at a glance.
+#   pnpm art make long-grass sculta
+# In cells, each state at its true height (0.3, 0.55, 0.85). make.py makes the same parts at the same sizes.
+
+# A leaf, lofted up through three-cornered slices, a soft ridge down its back: it stands up from the ground this far out from
+# the middle, arches out the higher it goes, is broadest near its middle and ends in a blunt tip. The low ones, whose arch
+# makes the outline, have a slice more.
+_plain = [(0, 0.8), (0.5, 1), (1, 0.28)]
+_arched = [(0, 0.8), (0.4, 1), (0.75, 0.82), (1, 0.3)]
+def slice(out, half, thick) = [(out + thick, 0), (out - thick, half), (out - thick, 0 - half)]
+def leaf(tall, foot, reach, wide, cuts) = loft([(tall * t, slice(foot + reach * t * (0.06 + 0.94 * t), 0.5 * wide * w, 0.12 * wide * w)) for (t, w) in cuts])
+# These ones of a ring of n leaves. Sculta cuts shapes of one named part where they meet, which adds faces, so leaves side
+# by side go to parts of their own.
+def ring(ks, n, start, tall, foot, reach, wide, cuts) = [leaf(tall * (1 - 0.16 * (k % 2)), foot, reach, wide, cuts) | rot(0, 0, start + 360 * k / n) for k in ks]
+# A plume's stalk, and the soft seed head on the end of it, leaning on out.
+def stalk(tall, foot, reach) = loft([(tall * t, slice(foot + reach * t * (0.06 + 0.94 * t), 0.014, 0.008)) for t in [0, 1]])
+def plume(tall, foot, reach, size) = sphere(1, segs=5, rings=3) | scale(0.4 * size, 0.4 * size, size) | move(0, 0, 0.8 * size) | rot(0, 22, 0) | move(foot + reach, 0, tall)
+
+# Short: the first few leaves, opening.
+short_lowa = ring([0, 2], 5, 15, 0.2, 0.05, 0.1, 0.075, _arched) | paint("leaf-deep") | group("short")
+short_lowb = ring([1, 3], 5, 15, 0.2, 0.05, 0.1, 0.075, _arched) | paint("leaf-deep") | group("short")
+short_lowc = ring([4], 5, 15, 0.2, 0.05, 0.1, 0.075, _arched) | paint("leaf-deep") | group("short")
+short_higha = ring([0], 2, 60, 0.3, 0.022, 0.05, 0.065, _plain) | paint("leaf") | group("short")
+short_highb = ring([1], 2, 60, 0.3, 0.022, 0.05, 0.065, _plain) | paint("leaf") | group("short")
+
+# Tall: a ring of low leaves, and more standing up through it.
+tall_lowa = ring([0, 2, 4], 6, 0, 0.34, 0.12, 0.17, 0.12, _arched) | paint("leaf-deep") | group("tall")
+tall_lowb = ring([1, 3, 5], 6, 0, 0.34, 0.12, 0.17, 0.12, _arched) | paint("leaf-deep") | group("tall")
+tall_mida = ring([0, 2], 5, 20, 0.47, 0.08, 0.12, 0.105, _plain) | paint("leaf") | group("tall")
+tall_midb = ring([1, 3], 5, 20, 0.47, 0.08, 0.12, 0.105, _plain) | paint("leaf") | group("tall")
+tall_midc = ring([4], 5, 20, 0.47, 0.08, 0.12, 0.105, _plain) | paint("leaf") | group("tall")
+tall_higha = ring([0], 3, 75, 0.55, 0.04, 0.06, 0.09, _plain) | paint("spirit-leaf") | group("tall")
+tall_highb = ring([1], 3, 75, 0.55, 0.04, 0.06, 0.09, _plain) | paint("spirit-leaf") | group("tall")
+tall_highc = ring([2], 3, 75, 0.55, 0.04, 0.06, 0.09, _plain) | paint("spirit-leaf") | group("tall")
+
+# Long: the same rings, broader and fuller, and three plumes over them.
+long_lowa = ring([0, 2, 4, 6], 9, 0, 0.52, 0.23, 0.25, 0.16, _arched) | paint("leaf-deep") | group("long")
+long_lowb = ring([1, 3, 5, 7], 9, 0, 0.52, 0.23, 0.25, 0.16, _arched) | paint("leaf-deep") | group("long")
+long_lowc = ring([8], 9, 0, 0.52, 0.23, 0.25, 0.16, _arched) | paint("leaf-deep") | group("long")
+long_mida = ring([0, 2, 4], 6, 20, 0.67, 0.15, 0.2, 0.15, _plain) | paint("leaf") | group("long")
+long_midb = ring([1, 3, 5], 6, 20, 0.67, 0.15, 0.2, 0.15, _plain) | paint("leaf") | group("long")
+long_higha = ring([0], 3, 75, 0.77, 0.06, 0.12, 0.12, _plain) | paint("spirit-leaf") | group("long")
+long_highb = ring([1], 3, 75, 0.77, 0.06, 0.12, 0.12, _plain) | paint("spirit-leaf") | group("long")
+long_highc = ring([2], 3, 75, 0.77, 0.06, 0.12, 0.12, _plain) | paint("spirit-leaf") | group("long")
+long_stalks = [stalk(0.68, 0.02, 0.17) | rot(0, 0, 40 + 120 * k) for k in range(3)] | paint("leaf") | group("long")
+long_plumes = [plume(0.68, 0.02, 0.17, 0.1) | rot(0, 0, 40 + 120 * k) for k in range(3)] | paint("ground-baked") | group("long")
+
+# The whole clump gives in the wind, its foot still and its tips the most; the smaller ones, stiffer, never quite do.
+#| sway short_lowa,short_lowb,short_lowc,short_higha,short_highb z 0 0.45
+#| sway tall_lowa,tall_lowb,tall_mida,tall_midb,tall_midc,tall_higha,tall_highb,tall_highc z 0 0.6
+#| sway long_lowa,long_lowb,long_lowc,long_mida,long_midb,long_higha,long_highb,long_highc,long_stalks,long_plumes z 0 0.85
