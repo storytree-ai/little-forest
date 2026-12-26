@@ -34,6 +34,8 @@ export interface Play {
   step(seconds: number): void;
   // How long she has been greening where she stands, in seconds; undefined while she is not.
   readonly greening: number | undefined;
+  // An event begins (events.ts): what she was doing ends, and after it she greens where it left her.
+  pause(): void;
   // Forgets where she stood: a forest started over.
   startOver(): void;
 }
@@ -104,6 +106,10 @@ export function createPlay(
           if (k === GREEN_BEAT) greening = 0;
         },
       });
+    },
+    pause() {
+      leave();
+      stood = 0;
     },
     startOver() {
       leave();

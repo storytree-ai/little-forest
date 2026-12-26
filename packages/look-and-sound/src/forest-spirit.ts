@@ -31,6 +31,7 @@ import {
   goingPose,
   idlePose,
   JOINTS,
+  MOMENTS,
   PIECES,
   placePieces,
   type Piece,
@@ -38,10 +39,11 @@ import {
   type Pose,
   posePiece,
   type SpiritDance,
+  type SpiritMoment,
   type View,
 } from "./spirit-puppet.ts";
 
-export { DANCES, type SpiritDance } from "./spirit-puppet.ts";
+export { DANCES, type SpiritDance, type SpiritMoment } from "./spirit-puppet.ts";
 
 // The forest spirit as drawn: the living shadow of a small girl (ADR-0040 D10). She is a shadow puppet: the art
 // factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances
@@ -86,8 +88,8 @@ export interface ForestSpirit {
   readonly pose: Pose;
   readonly facingLeft: boolean;
   // Puts her at (x, y) in meadow cells at this many seconds of real time, running on her way somewhere or standing, or
-  // dancing this dance, this far through it (0 to 1).
-  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through?: number): void;
+  // dancing this dance or in this moment of an event, this far through it (0 to 1).
+  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number): void;
 }
 
 export interface Outline {
@@ -141,7 +143,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   let from: Pose | undefined;
   let since = 0;
 
-  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance, through = 0): void {
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0): void {
     const doing = running ? "going" : (dance ?? "standing");
     // A dance stepped on while the clock is held (a picture check) moves her hair on with it.
     const danced = last !== undefined && doing === last.doing && dance !== undefined ? Math.max(0, through - last.through) * 2 : 0;
@@ -164,7 +166,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       from = shown;
       since = 0;
     } else since += passed;
-    const target = running ? goingPose(cycle + 0.1, run) : dance === undefined ? idlePose(seconds) : DANCES[dance](through);
+    const target = running ? goingPose(cycle + 0.1, run) : dance === undefined ? idlePose(seconds) : { ...DANCES, ...MOMENTS }[dance](through);
     pose = from === undefined || since >= EASE ? target : between(from, target, since / EASE);
 
     // Seen from the front she swings the way she swung in profile, to the screen's left or right.

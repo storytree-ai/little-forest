@@ -1,9 +1,11 @@
 import { Mesh, type Object3D, PCFShadowMap, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
-import { HUNGRY as HUNGRY_RABBIT } from "@little-forest/animals/rabbits";
+import { HUNGRY as HUNGRY_RABBIT, WARY } from "@little-forest/animals/rabbits";
 
 import { createAim } from "@little-forest/hands/aim";
+import { createEvents, EVENT_BEHIND } from "@little-forest/hands/events";
+import { mountEvents } from "@little-forest/hands/events-view";
 import { createPlay } from "@little-forest/hands/play";
 import { createSpirit } from "@little-forest/hands/spirit";
 import { startOverButton, startOverFirst } from "@little-forest/hands/start-over";
@@ -16,6 +18,7 @@ import { buildBees } from "@little-forest/look-and-sound/bees";
 import { buildEmblemBadge, emblemAway } from "@little-forest/look-and-sound/emblem-badge";
 import { buildEmblemTree, CROWN_HEIGHT, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
 import { applyMood, forestMood, nightfall, NOON } from "@little-forest/look-and-sound/forest-mood";
+import { buildFoxes } from "@little-forest/look-and-sound/foxes";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { createFollow } from "@little-forest/look-and-sound/follow";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
@@ -32,6 +35,7 @@ import { type Area, type Footprint, FOREST_SIZE } from "@little-forest/meadow/me
 
 import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
+import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
@@ -44,7 +48,7 @@ guardPage(window);
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
 // spirit and tray out, to see the ground's own colours; &land=dry leaves out rain's water,
 // for a drought that can empty it; &map=48 is the one-screen meadow whose view never moves, for a check of what is on it
-// rather than of walking the bigger map, ADR-0040 D5). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
+// rather than of walking the bigger map, ADR-0040 D5; &foxes=0 leaves the foxes out). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks).
 const query = new URLSearchParams(location.search);
@@ -57,10 +61,11 @@ const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 // animals and plants at once, and ?perf shows the frame rate in a corner.
 const crowd = readCrowd(query);
 const perf = wantsPerf(query);
+// The foxes: none if ?foxes=0; for a crowd, that many families stand by it.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater }) : crowdForest(seed, crowd);
-const { meadow, bees, rabbits, health } = forest;
+const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0));
+const { meadow, bees, rabbits, foxes, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;
 let tickMs = 0;
@@ -123,6 +128,7 @@ function setOut(): void {
 }
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
 const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
+const prowling = buildFoxes(kinds, ramp, meadow.size, ground);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size);
@@ -130,7 +136,7 @@ const emblem = buildEmblemTree(meadow.size);
 const badge = buildEmblemBadge();
 const crown = new Vector3();
 let badged = !bare;
-if (!bare) stage.scene.add(scenery.group, hopping.group, flying.group, emblem.group);
+if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, flying.group, emblem.group);
 const weather = buildWeather();
 const nightSky = buildNightSky();
 stage.scene.add(weather.group, nightSky.group);
@@ -154,14 +160,14 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [hopping.group, flying.group, emblem.group, plants.growing]) shadowed(group);
+for (const group of [hopping.group, prowling.group, flying.group, emblem.group, plants.growing]) shadowed(group);
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
 shadowed(plants.cracks, false);
 // The soft spots under the animals and the spirit, and a hungry or thirsty rabbit's thought, are drawn marks, not things
 // in the sun.
-for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts, hopping.thirsts]) mark.castShadow = mark.receiveShadow = false;
+for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts, hopping.thirsts, prowling.shadows, prowling.bowls, prowling.ring]) mark.castShadow = mark.receiveShadow = false;
 document.body.append(renderer.domElement);
 
 // The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with
@@ -175,8 +181,8 @@ const view = (x: number, y: number): { x: number; y: number } => {
 };
 // A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
 const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
-// A rabbit thumps as it comes in from the edge, and as it goes hungry.
-const thumps = createCues(HUNGRY_RABBIT);
+// A rabbit thumps as it comes in from the edge, as it goes hungry, and to warn of a fox.
+const thumps = createCues(HUNGRY_RABBIT, WARY);
 // A rabbit running through grass rustles, softly and now and then.
 const rustles = createRustles();
 let heardTick = -1;
@@ -199,7 +205,8 @@ const play = createPlay(
 );
 const tray = createTray();
 const trayView = mountTray(document.body);
-trayView.visible(!bare);
+let controls = !bare;
+trayView.visible(controls);
 // Once the meadow has collapsed and dusk has fallen it rests, and a seed in a hand shows: a tap on it starts over.
 const startOver = mountStartOver(document.body);
 const resting = (): boolean => health.collapsed && health.dusk >= 1;
@@ -208,6 +215,7 @@ const DAWN_SECONDS = 2.5;
 let dawnAt = -Infinity;
 let healthBefore = 1;
 function restart(): void {
+  events.stop();
   healthBefore = health.health;
   forest.restart();
   scenery.reseed(forest.seed);
@@ -219,24 +227,47 @@ function restart(): void {
   drawn = grown = -1;
   reader.sceneChanged(performance.now());
 }
+// The moments that take her walking from her for a while (ADR-0047 D3): the first fox. None of her taps in one is kept, nor one
+// begun in it.
+const eventsView = mountEvents(document.body);
+// How much nearer the camera comes to what an event shows.
+const EVENT_NEARER = 0.6;
+const nearer = (): number => 1 + EVENT_NEARER * events.cue;
+let foxEvent: FoxEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
 let touched = { x: half, y: half };
-const reader = createTapReader(
-  startOverFirst(
-    resting,
-    () => startOverButton(window.innerWidth, window.innerHeight),
-    restart,
-    trayFirst(
-      tray,
-      () => play.switchWeather(),
-      (x, y) => {
-        const target = aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
-        if (target !== undefined) play.tap(target);
-      },
-    ),
+const aimed = (x: number, y: number) => aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
+const hers = startOverFirst(
+  resting,
+  () => startOverButton(window.innerWidth, window.innerHeight),
+  restart,
+  trayFirst(
+    tray,
+    () => play.switchWeather(),
+    (x, y) => {
+      const target = aimed(x, y);
+      if (target !== undefined) play.tap(target);
+    },
   ),
+);
+const reader = createTapReader(
+  (x, y, time) => {
+    if (!events.tap(aimed(x, y))) hers(x, y, time);
+  },
   window.innerHeight,
   () => (touched = { x: follow.x, y: follow.y }),
+);
+const events = createEvents(
+  () => {
+    spirit.stand(spirit.x, spirit.y);
+    play.pause();
+  },
+  () => {
+    foxEvent = undefined;
+    // Wherever it had her running to, she is there now.
+    spirit.stand(spirit.x, spirit.y);
+    reader.sceneChanged(performance.now());
+  },
 );
 listenForTaps(renderer.domElement, reader);
 // Coming back to the page, the scene has changed under her finger: a touch in the first moment is a holdover.
@@ -250,6 +281,9 @@ if (still !== undefined) {
       meadow,
       bees,
       rabbits,
+      foxes,
+      events,
+      nearer,
       health,
       restart,
       spirit,
@@ -261,10 +295,22 @@ if (still !== undefined) {
       advance(ticks: number) {
         for (let step = 0; step < ticks; step += 1) tick();
       },
+      // Runs the game on by this many seconds as she plays it, its ticks and its frames together, `fps` of them a second, with
+      // the drawing's clock held by it: the same run every time.
+      run(length: number, fps = 30) {
+        frozen ??= performance.now() / 1000;
+        for (let frame = 0; frame < Math.round(length * fps); frame += 1) {
+          frozen += 1 / fps;
+          played += TICK_HZ / fps;
+          for (; played >= 1; played -= 1) tick();
+          drawnAlpha = played;
+          draw();
+        }
+      },
       // Hides or shows the tufts, flowers, animals, scenery, emblem tree, spirit and tray, to see the ground's own colours.
       showPlants(shown: boolean) {
-        plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = emblem.group.visible = shown;
-        trayView.visible(shown);
+        plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = prowling.group.visible = emblem.group.visible = shown;
+        controls = shown;
         badged = shown;
       },
       // Freezes the drawing's clock (every sway and bob) at its present moment, or lets it run again.
@@ -306,6 +352,9 @@ if (still !== undefined) {
 }
 
 let wiggled = false;
+// Part of a tick a held forest has been run on by, and how far between its ticks it is drawn.
+let played = 0;
+let drawnAlpha = 1;
 let everywhere: Float32Array | undefined;
 let last: number | undefined;
 // On a coarse-pointer device (her tablet) the drawing is capped at 30 fps, for its battery and warmth. A ?perf page
@@ -330,7 +379,7 @@ function measured(alpha: number, time: number): void {
   if (overlay !== undefined && end - shownAt > 500) {
     shownAt = end;
     const size = renderer.getDrawingBufferSize(new Vector2());
-    overlay.show(perfLines(stats.reading(), { animals: bees.count + rabbits.count, plants: meadow.flowerCount }, { cap, pixels: [size.x, size.y] }));
+    overlay.show(perfLines(stats.reading(), { animals: bees.count + rabbits.count + foxes.foxes.reduce((sum, fox) => sum + 1 + fox.cubs.length, 0), plants: meadow.flowerCount }, { cap, pixels: [size.x, size.y] }));
   }
 }
 if (perf) {
@@ -362,21 +411,29 @@ function draw(alpha = 1): void {
   // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   const passed = last === undefined ? 0 : Math.min(0.1, now - last);
   last = now;
+  if (foxes.scene !== undefined && !events.locked) events.begin((foxEvent = createFoxEvent(foxes, rabbits, spirit)));
+  events.step(passed);
   spirit.step(passed);
-  play.step(passed);
-  follow.step(passed, spirit.x, spirit.y);
+  if (!events.locked) play.step(passed);
+  const { x: lookX, y: lookY } = events.look ?? spirit;
+  follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
+  eventsView.show(events.shown);
+  trayView.visible(controls && !events.shown);
   meadow.follow(follow.x, follow.y);
-  stage.look(follow.x - half, follow.y - half);
+  stage.look(follow.x - half, follow.y - half, nearer());
   setOut();
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, spirit.dance, spirit.dancing);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, foxEvent?.moment ?? spirit.dance, foxEvent?.moment === undefined ? spirit.dancing : foxEvent.through);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
-  flying.place(bees, still === undefined ? alpha : 1, now);
-  hopping.place(rabbits, still === undefined ? alpha : 1, now, burrowsNear(), meadow.burrows);
+  flying.place(bees, still === undefined ? alpha : drawnAlpha, now);
+  hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);
+  prowling.place(foxes, still === undefined ? alpha : drawnAlpha, now);
   jointed?.pose(now);
   kinds.tick(now);
   const time = litAt ?? meadow.time;
   const looking = { x: follow.x - half, z: follow.y - half };
   weather.update(now, meadow.weather === "rain", looking, nightfall(time));
+  // The sun just out after rain would hang over what an event shows.
+  weather.sun.scale.multiplyScalar(1 - events.cue);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const hush = Math.max(health.dusk, 1 - dawn);
@@ -384,7 +441,7 @@ function draw(alpha = 1): void {
   nightSky.update(now, time, shown, weather.overcast, looking);
   emblem.update(shown, now);
   crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);
-  badge.update(badged ? emblemAway(crown, stage.camera) : 0, shown, now);
+  badge.update(badged && !events.shown ? emblemAway(crown, stage.camera) : 0, shown, now);
   // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
   sound.hear({
     rain: heardRain(meadow.weather === "rain"),
@@ -393,7 +450,11 @@ function draw(alpha = 1): void {
   });
   if (heardTick !== meadow.ticks) {
     heardTick = meadow.ticks;
+    // All of them warn of a fox at once: one thump is heard for them.
+    let warned = false;
     for (const rabbit of thumps(rabbits.count, rabbits.id, rabbits.state)) {
+      if (rabbits.state[rabbit] === WARY && warned) continue;
+      warned ||= rabbits.state[rabbit] === WARY;
       const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
       if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.thump(at.x);
     }

@@ -6,7 +6,8 @@
   "exports": {
     "./edges": "./src/edges.ts",
     "./bees": "./src/bees.ts",
-    "./rabbits": "./src/rabbits.ts"
+    "./rabbits": "./src/rabbits.ts",
+    "./foxes": "./src/foxes.ts"
   },
   "dependencies": {
     "@little-forest/meadow": "workspace:*"

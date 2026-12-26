@@ -28,10 +28,11 @@ const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 // A forest from the seed holding the crowd: its plants all wild flowers in bloom (none in her dug soil), spread evenly over the glade's round middle (a
 // sunflower's spiral), and its animals half bees and half rabbits among them, already at work. The pools are sized to
 // the crowd, so no more come and the blooms' seed never spreads past it.
-export function crowdForest(seed: number, crowd: Crowd): Forest {
+// Foxes stand by it if asked: that many families, each a mother and her cubs out before their den.
+export function crowdForest(seed: number, crowd: Crowd, foxes = 0): Forest {
   const bees = Math.ceil(crowd.animals / 2);
   const rabbits = crowd.animals - bees;
-  const forest = createForest(seed, { maxFlowers: crowd.plants, bees, rabbits });
+  const forest = createForest(seed, { maxFlowers: crowd.plants, bees, rabbits, foxes: false });
   const { meadow } = forest;
   const middle = (meadow.glade.min + meadow.glade.max) / 2;
   const spiral = (k: number, n: number, turn: number): [number, number] => {
@@ -48,6 +49,7 @@ export function crowdForest(seed: number, crowd: Crowd): Forest {
     if (k % 2 === 0) forest.bees.crowdIn(...at);
     else forest.rabbits.crowdIn(...at);
   }
+  for (let k = 0; k < foxes; k += 1) forest.foxes.crowdIn(middle - 6 + (k % 2) * 7, middle - 6 + Math.floor(k / 2) * 7);
   forest.health.read(meadow, forest.bees, forest.rabbits);
   return forest;
 }

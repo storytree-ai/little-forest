@@ -125,8 +125,9 @@ export interface MeadowStage {
   // The light ramp the game's toon-shaded live things wear.
   readonly ramp: Texture;
   resize(width: number, height: number): void;
-  // Looks at (x, z) on the ground, in world cells (the map's middle at 0), and shines the sun over what is seen there.
-  look(x: number, z: number): void;
+  // Looks at (x, z) on the ground, in world cells (the map's middle at 0), and shines the sun over what is seen there;
+  // from `nearer` times as near as she plays, as an event does to show her what it is about.
+  look(x: number, z: number, nearer?: number): void;
   // Draws these cells of the land from now on (the middle ones, until told): shape, paint and water them after.
   over(land: Pick<Land, "size" | "live">): void;
   // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
@@ -232,7 +233,11 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const sunUp = shining.clone().cross(sunRight);
   const texel = (2 * SHADOW_REACH) / sun.shadow.mapSize.x;
 
-  function look(x: number, z: number): void {
+  function look(x: number, z: number, nearer = 1): void {
+    if (camera.zoom !== nearer) {
+      camera.zoom = nearer;
+      camera.updateProjectionMatrix();
+    }
     camera.position.copy(towardCamera().multiplyScalar(60));
     camera.position.x += x;
     camera.position.z += z;

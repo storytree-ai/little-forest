@@ -1,0 +1,52 @@
+# The fox in Sculta (increment_6ed071776438, ADR-0045): a slim, gentle fox in quiet russet, cream at its throat, cheeks and
+# the tip of its big tail, on dark legs, in seven pieces that meet at joints, so the game moves its head, legs and tail.
+# Its cubs are the same fox drawn small.
+#   pnpm art make fox sculta
+# Facing +X, standing, in modelling units about 1.5 long; the library fits it to 1.6 cells. make.py makes the same parts at
+# the same sizes. Each moving part runs a little way into the body, so no gap opens as it turns.
+
+# The body: a long russet back from the haunches up into the neck, and a cream chest that comes out from under it.
+back = union([
+    blob(0.270, 0.118, 0.125, 0.040, 0, 0.375),
+    blob(0.165, 0.128, 0.145, -0.150, 0, 0.370),
+    blob(0.110, 0.092, 0.125, 0.300, 0, 0.465)])
+  | remesh(voxel_size=0.018) | decimate(faces=190) | flat() | paint("fox-red")
+chest = blob(0.115, 0.088, 0.135, 0.290, 0, 0.375) | remesh(voxel_size=0.016) | decimate(faces=60) | flat() | paint("cream")
+
+# The head, big for its body: a round russet skull over cream cheeks and a short soft muzzle, two tall ears, two lit eyes and a dark nose.
+_eye = sphere(1, segs=7, rings=3) | scale(0.020, 0.016, 0.027)
+_shine = sphere(1, segs=5, rings=3) | scale(0.009, 0.008, 0.010)
+_ear = union([blob(0.030, 0.052, 0.075, 0, 0, 0.04), blob(0.020, 0.028, 0.075, 0, 0, 0.10)]) | remesh(voxel_size=0.012) | decimate(faces=24)
+_in = blob(0.014, 0.027, 0.062, 0.022, 0, 0.065) | remesh(voxel_size=0.008) | decimate(faces=10)
+head = [
+    union([blob(0.135, 0.132, 0.118, 0.430, 0, 0.600), blob(0.125, 0.052, 0.045, 0.540, 0, 0.582)])
+      | remesh(voxel_size=0.016) | decimate(faces=104) | flat() | paint("fox-red"),
+    union([blob(0.110, 0.128, 0.072, 0.455, 0, 0.548), blob(0.110, 0.050, 0.038, 0.570, 0, 0.542)])
+      | remesh(voxel_size=0.014) | decimate(faces=70) | flat() | paint("cream"),
+    [_ear | rot(-16, -10, 0) | move(0.385, 0.078, 0.680), _ear | rot(16, -10, 0) | move(0.385, -0.078, 0.680)] | flat() | paint("fox-red"),
+    [_in | rot(-16, -10, 0) | move(0.385, 0.078, 0.680), _in | rot(16, -10, 0) | move(0.385, -0.078, 0.680)] | flat() | paint("cream"),
+    [_eye | move(0.530, 0.079, 0.622), _eye | move(0.530, -0.079, 0.622)] | flat() | paint("eye-dark"),
+    [_shine | move(0.541, 0.088, 0.632), _shine | move(0.541, -0.088, 0.632)] | flat() | paint("shine"),
+    blob(0.022, 0.025, 0.020, 0.668, 0, 0.576) | remesh(voxel_size=0.006) | decimate(faces=20) | flat() | paint("eye-dark")]
+  | move(-0.360, 0, -0.520) | scale(1.28, 1.28, 1.28) | move(0.350, 0, 0.510)
+
+# A big soft tail, cream at its tip.
+tail = [
+    union([blob(0.130, 0.055, 0.060, -0.340, 0, 0.400), blob(0.190, 0.115, 0.118, -0.520, 0, 0.375)])
+      | remesh(voxel_size=0.016) | decimate(faces=76) | flat() | paint("fox-red"),
+    blob(0.115, 0.092, 0.095, -0.690, 0, 0.365) | remesh(voxel_size=0.014) | decimate(faces=60) | flat() | paint("cream")]
+  | move(0, 0, 0)
+
+# Slim legs, russet above and dark below, each with a small paw.
+def leg(x, side, thigh) = [
+    blob(thigh, 0.048, 0.120, x, 0.074 * side, 0.290) | remesh(voxel_size=0.014) | decimate(faces=30) | flat() | paint("fox-red"),
+    union([blob(0.034, 0.034, 0.125, x + 0.004, 0.076 * side, 0.130), blob(0.052, 0.038, 0.028, x + 0.026, 0.076 * side, 0.028)])
+      | remesh(voxel_size=0.012) | decimate(faces=38) | flat() | paint("bark-dark")]
+  | move(0, 0, 0)
+forel = leg(0.250, 1, 0.052)
+forer = leg(0.250, -1, 0.052)
+hindl = leg(-0.180, 1, 0.080)
+hindr = leg(-0.180, -1, 0.080)
+
+# The tail's tip gives a little in the air.
+#| sway tail x -0.45 -0.80

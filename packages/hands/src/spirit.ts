@@ -32,6 +32,9 @@ export interface Spirit {
   // Runs to (x, y), dances there if told a dance, and calls arrive as it has done, dropping whatever it was on its way
   // to do or dancing. Where it stands already, it dances at once.
   goTo(x: number, y: number, arrive: () => void, dancing?: Dancing): void;
+  // In an event (events.ts), which has her go where it says, not her taps: runs on toward (x, y), up to `speed` cells a
+  // second, told again each frame as that moves. A trip, a dance or standing still ends it.
+  chase(x: number, y: number, speed: number): void;
   step(seconds: number): void;
   // Stands at (x, y) at once, dropping whatever it was doing: a forest started over.
   stand(x: number, y: number): void;
@@ -40,6 +43,7 @@ export interface Spirit {
 export function createSpirit(x: number, y: number): Spirit {
   const at = { x, y };
   let trip: { fromX: number; fromY: number; toX: number; toY: number; seconds: number; done: number; arrive: () => void; dancing: Dancing | undefined } | undefined;
+  let chasing: { x: number; y: number; speed: number } | undefined;
   let dance: { dancing: Dancing; done: number; beats: number; arrive: () => void } | undefined;
 
   return {
@@ -50,7 +54,7 @@ export function createSpirit(x: number, y: number): Spirit {
       return at.y;
     },
     get travelling() {
-      return trip !== undefined;
+      return trip !== undefined || (chasing !== undefined && Math.hypot(chasing.x - at.x, chasing.y - at.y) > 1e-3);
     },
     get dance() {
       return dance?.dancing.dance;
@@ -59,7 +63,7 @@ export function createSpirit(x: number, y: number): Spirit {
       return dance === undefined ? -1 : dance.done;
     },
     goTo(toX, toY, arrive, dancing) {
-      dance = undefined;
+      dance = chasing = undefined;
       const distance = Math.hypot(toX - at.x, toY - at.y);
       if (distance === 0 && dancing !== undefined) {
         trip = undefined;
@@ -77,7 +81,18 @@ export function createSpirit(x: number, y: number): Spirit {
         dancing,
       };
     },
+    chase(x, y, speed) {
+      trip = dance = undefined;
+      chasing = { x, y, speed };
+    },
     step(seconds) {
+      if (chasing !== undefined) {
+        const away = Math.hypot(chasing.x - at.x, chasing.y - at.y);
+        const share = away === 0 ? 0 : Math.min(1, (chasing.speed * seconds) / away);
+        at.x += (chasing.x - at.x) * share;
+        at.y += (chasing.y - at.y) * share;
+        return;
+      }
       if (dance !== undefined) {
         const now = dance;
         now.done = Math.min(1, now.done + seconds / DANCE_SECONDS);
@@ -103,7 +118,7 @@ export function createSpirit(x: number, y: number): Spirit {
       else arrive();
     },
     stand(x, y) {
-      trip = dance = undefined;
+      trip = dance = chasing = undefined;
       [at.x, at.y] = [x, y];
     },
   };

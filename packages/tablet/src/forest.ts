@@ -1,15 +1,17 @@
 import { createBees, type Bees } from "@little-forest/animals/bees";
+import { createFoxes, type Foxes } from "@little-forest/animals/foxes";
 import { createRabbits, type Rabbits } from "@little-forest/animals/rabbits";
 import { createForestHealth, type ForestHealth, type Visitors } from "@little-forest/meadow/health";
 import { createMeadow, FOREST_SIZE, type Meadow } from "@little-forest/meadow/meadow";
 
-// The forest as the game runs it: the meadow, the bees and rabbits that come to it, and its health, read once a tick
+// The forest as the game runs it: the meadow, the bees, rabbits and foxes that come to it, and its health, read once a tick
 // from all of them. When it has collapsed she can start over: a fresh meadow from the next seed, nothing left of the
 // last one, its health calm again, like a Lego tower built anew.
 export interface Forest {
   readonly meadow: Meadow;
   readonly bees: Bees;
   readonly rabbits: Rabbits;
+  readonly foxes: Foxes;
   readonly health: ForestHealth;
   // The seed the meadow now growing was drawn from.
   readonly seed: number;
@@ -26,6 +28,10 @@ export interface ForestSizes {
   bees?: number;
   rabbits?: number;
   landWater?: boolean;
+  // Whether foxes come, always in the game, which a check of something else may leave out; and whether she can watch the first
+  // one's scene now.
+  foxes?: boolean;
+  audience?: () => boolean;
 }
 
 export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
@@ -34,6 +40,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
   const bees = createBees(meadow, { seed, most: sizes.bees });
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });
+  const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience });
   const health = createForestHealth();
   // Its health is of what lives round her; the rabbits far off are only known to live on.
   const read = (): void => {
@@ -45,6 +52,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
     meadow,
     bees,
     rabbits,
+    foxes,
     health,
     get seed() {
       return seed;
@@ -53,6 +61,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
       meadow.tick();
       bees.tick();
       rabbits.tick();
+      if (sizes.foxes !== false) foxes.tick();
       read();
     },
     restart() {
@@ -60,6 +69,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
       meadow.reset(seed);
       bees.reset(seed);
       rabbits.reset(seed);
+      foxes.reset(seed);
       health.reset();
       read();
     },

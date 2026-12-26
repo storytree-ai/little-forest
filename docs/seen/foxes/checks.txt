@@ -1,0 +1,25 @@
+ok   foxes den there, at 7.4 minutes, with 8 rabbits-tablet
+ok   foxes den there, at 7.4 minutes, with 8 rabbits
+ok   the scene opens with the warning: 10 rabbits stare-tablet
+ok   it has her walking-tablet
+ok   the scene opens with the warning: 10 rabbits stare
+ok   it has her walking
+ok   taps in it do nothing-tablet
+ok   taps in it do nothing
+ok   a tap elsewhere does nothing
+ok   her tap on the rabbit gives it to them
+ok   with no tap she gives it after a while-tablet
+ok   her walking is hers again
+ok   the camera is back with her
+ok   her walking is hers again-tablet
+ok   the camera is back with her-tablet
+ok   and a tap walks her
+ok   and a tap walks her-tablet
+ok   they warn before a later hunt too (9)
+ok   which has no scene
+ok   they warn before a later hunt too (1)-tablet
+ok   which has no scene-tablet
+ok   a later hunt ends in a catch, with no scene
+ok   a later hunt ends in a catch, with no scene-tablet
+
+every check passed

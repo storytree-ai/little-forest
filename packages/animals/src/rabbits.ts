@@ -1,7 +1,7 @@
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { CYCLE_SECONDS, DAWN_SECONDS, DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
 import { lushness } from "@little-forest/meadow/health";
-import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Footprint, type Meadow, type Place, type PlantKind } from "@little-forest/meadow/meadow";
+import { BURROW_RADIUS, GRASS_FLOOR, GRASS_MOST, LONG_GRASS, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Footprint, type Meadow, type Place, type PlantKind } from "@little-forest/meadow/meadow";
 import { OPEN_BELOW } from "@little-forest/meadow/water";
 
 import { forestEdge } from "./edges.ts";
@@ -27,7 +27,7 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // a rabbit, whatever it is doing, it hops away from it to dry and higher ground near by, or, with none left in reach,
 // out of the forest by the nearest edge, gently and unharmed (ADR-0039; Mick, voice.note_84d6f4bddff4: "a flooding
 // mechanic that floods the map and then the rabbits will run away"). Nothing shows how fed,
-// or watered a rabbit is but what it does (no bar, no number). They eat grass, never her flowers, and they never die.
+// or watered a rabbit is but what it does (no bar, no number). They eat grass, never her flowers. An unhappy one leaves; only a fox ever takes one (foxes.ts).
 // Two or more that have eaten, drunk, made their home and rested in it have babies, while the land round them can feed more
 // (ADR-0040 D8; Mick, voice.note_d23b835e52c7): one comes up out of its burrow from a rest or a sleep, and small ones after it,
 // that grow. No mating is shown.
@@ -155,6 +155,14 @@ export const SIT_APART = 0.6;
 export const OUT_AFTER = 1;
 export const OUT_SPREAD = 4;
 
+// A fox (foxes.ts): as it comes near, every rabbit out within its reach stops and stares at it, the warning; as it runs
+// at them, each bolts for cover no further off than COVER_REACH: its burrow, or a bush, a tree or a clump of long grass that
+// is not on the fox's side. In cover it is safe. With none so near it runs from the fox in the open, RUN_FAR cells at a
+// time, and can be caught. The fox gone, they come out again, each in its own time, no hungrier or thirstier for it.
+export const COVER_REACH = 2.6;
+const RUN_FAR = 5;
+const LONG_ENOUGH = 0.5;
+
 export const ARRIVING = 0;
 export const GRAZING = 1;
 export const HUNGRY = 2;
@@ -166,7 +174,10 @@ export const RESTING = 7;
 export const SLEEPING = 8;
 export const FLEEING = 9;
 export const SHELTERING = 10;
-export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING | typeof SHELTERING;
+// Stopped, staring at a fox; and in a fox's mouth, or lying where it was put down, still.
+export const WARY = 11;
+export const CAUGHT = 12;
+export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING | typeof SHELTERING | typeof WARY | typeof CAUGHT;
 
 // How many points round the edge a leaving rabbit looks over for the nearest it can get to.
 const EDGE_LOOKS = 400;
@@ -231,6 +242,26 @@ export interface Rabbits {
   readonly flooded: Uint8Array;
   // 1 while it sits tight out of the rain under a bush or tree, or, with none, in the open; or sleeps in the open.
   readonly tucked: Uint8Array;
+  // 1 while it is safe from a fox in cover; and, caught, how high it is held, in cells.
+  readonly covered: Uint8Array;
+  readonly aloft: Float32Array;
+  // What a fox at (x, y) does to them (foxes.ts), told each tick it goes on: those out within `reach` stop and stare at it;
+  // those staring run for cover; it is gone.
+  beware(x: number, y: number, reach: number): void;
+  bolt(x: number, y: number): void;
+  allClear(): void;
+  // Whether a rabbit is out where a fox could go for it; and whether it has no cover near.
+  outside(rabbit: number): boolean;
+  exposed(rabbit: number): boolean;
+  // The rabbit with this id, or -1. A fox has caught it; it is held or lies there now; and it is gone.
+  indexOf(id: number): number;
+  caught(rabbit: number): void;
+  carry(rabbit: number, x: number, y: number, heading: number, aloft: number): void;
+  take(rabbit: number): void;
+  // How many are within `reach` cells of (x, y), but for those leaving or caught.
+  within(x: number, y: number, reach: number): number;
+  // Tells the rabbits of the ground the foxes' dens take (whether one is within `radius` of (x, y)): none digs there.
+  denned(there: (x: number, y: number, radius: number) => boolean): void;
   // How many of them live, and stay, where the forest lives now, round her.
   readonly near: number;
   // The glade's lushness, as last measured.
@@ -279,6 +310,14 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const grown = new Float32Array(most);
   const flooded = new Uint8Array(most);
   const tucked = new Uint8Array(most);
+  const covered = new Uint8Array(most);
+  const aloft = new Float32Array(most);
+  // Whether it hides from a fox; and whether, with no cover, it runs from it in the open.
+  const scared = new Uint8Array(most);
+  const running = new Uint8Array(most);
+  // Where the fox about is, if one is; and the ground its dens take.
+  let danger: { x: number; y: number } | undefined;
+  let dens: (x: number, y: number, radius: number) => boolean = () => false;
   // Where it rests or sleeps (ON_ITS_WAY, IN_BURROW or IN_THE_OPEN).
   const restingAt = new Uint8Array(most);
   // How long it has been happy with its grass and watered, in seconds, and whether it has drunk, and
@@ -306,7 +345,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // The place each lives in; and, one leaving, the edge's move it set off by.
   const living: Place[] = Array.from({ length: most }, () => meadow.place);
   const wentBy = new Int32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy];
+  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -330,6 +369,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   let sinceNight = 0;
   // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
   meadow.walkedBy((px, py, radius) => {
+    if (dens(px, py, radius)) return true;
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
       const points = route[rabbit]!;
       const next = wayFor[rabbit]! >= 0 && along[rabbit]! + 1 < points.length;
@@ -481,6 +521,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     grown[rabbit] = 1;
     flooded[rabbit] = 0;
     tucked[rabbit] = comingUp[rabbit] = 0;
+    covered[rabbit] = aloft[rabbit] = scared[rabbit] = running[rabbit] = 0;
     restingAt[rabbit] = ON_ITS_WAY;
     content[rabbit] = 0;
     drank[rabbit] = 0;
@@ -578,7 +619,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const [cx, cy] = [Math.min(lastX, Math.max(minX + 0.6, x[rabbit]!)), Math.min(lastY, Math.max(minY + 0.6, y[rabbit]!))];
     const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
     const spot = meadow.higherGround(cx, cy, BURROW_RADIUS + 0.1, BURROW_REACH, (px, py) =>
-      px >= minX + 0.5 && py >= minY + 0.5 && px <= lastX && py <= lastY && ways.open(px, py) && ways.regionOf(px, py) === region,
+      px >= minX + 0.5 && py >= minY + 0.5 && px <= lastX && py <= lastY && !dens(px, py, BURROW_RADIUS) && ways.open(px, py) && ways.regionOf(px, py) === region,
     );
     if (spot === undefined) return false;
     state[rabbit] = DIGGING;
@@ -612,7 +653,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // Whether it could be a parent: grown, and with all of a rabbit's needs met.
   function parental(rabbit: number): boolean {
     const as = state[rabbit];
-    return grown[rabbit] === 1 && home[rabbit]! >= 0 && drank[rabbit] === 1 && rested[rabbit] === 1 && as !== HUNGRY && as !== THIRSTY && as !== LEAVING && as !== FLEEING;
+    return grown[rabbit] === 1 && home[rabbit]! >= 0 && drank[rabbit] === 1 && rested[rabbit] === 1 && as !== HUNGRY && as !== THIRSTY && as !== LEAVING && as !== FLEEING && as !== CAUGHT;
   }
 
   // The rabbit comes up out of its burrow: its babies are born there, if it has a mate in its glade and the land there can
@@ -678,7 +719,66 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     hop[rabbit] = 0;
     under[rabbit] = 0;
     tucked[rabbit] = comingUp[rabbit] = 0;
+    covered[rabbit] = scared[rabbit] = running[rabbit] = 0;
     restingAt[rabbit] = ON_ITS_WAY;
+  }
+
+  // Whether it is up on the ground and about its day, where a fox could go for it.
+  function outside(rabbit: number): boolean {
+    const as = state[rabbit];
+    if (under[rabbit]! > 0 || !lives(x[rabbit]!, y[rabbit]!)) return false;
+    if (as === RESTING) return restingAt[rabbit] === ON_ITS_WAY;
+    return as === ARRIVING || as === GRAZING || as === HUNGRY || as === THIRSTY || as === DRINKING || as === DIGGING || as === WARY;
+  }
+
+  // Its own burrow, or with none yet one with room, near enough to hide in from a fox.
+  function burrowNear(rabbit: number): number {
+    const burrow = home[rabbit]! >= 0 ? home[rabbit]! : roomyBurrow(rabbit);
+    const at = meadow.burrows[burrow];
+    if (at === undefined || Math.hypot(at.x - x[rabbit]!, at.y - y[rabbit]!) > COVER_REACH || !ways.open(at.x, at.y) || ways.regionOf(at.x, at.y) !== ways.regionOf(x[rabbit]!, y[rabbit]!)) return -1;
+    return onFoxSide(rabbit, at.x, at.y) ? -1 : burrow;
+  }
+
+  // Whether the fox would be at (px, py) before the rabbit.
+  function onFoxSide(rabbit: number, px: number, py: number): boolean {
+    return danger !== undefined && Math.hypot(px - danger.x, py - danger.y) < Math.hypot(px - x[rabbit]!, py - y[rabbit]!) + 0.5;
+  }
+
+  // From a fox it bolts: down its burrow, or to a bush, a tree or long grass near by, or else away from it in the open.
+  function hide(rabbit: number): void {
+    state[rabbit] = SHELTERING;
+    target[rabbit] = -1;
+    munching[rabbit] = drinking[rabbit] = digging[rabbit] = thirsty[rabbit] = 0;
+    tucked[rabbit] = comingUp[rabbit] = covered[rabbit] = running[rabbit] = 0;
+    scared[rabbit] = 1;
+    timer[rabbit] = outAfter(rabbit);
+    restingAt[rabbit] = ON_ITS_WAY;
+    const burrow = burrowNear(rabbit);
+    homing[rabbit] = burrow >= 0 ? 1 : 0;
+    if (burrow >= 0) {
+      home[rabbit] = burrow;
+      [spotX[rabbit], spotY[rabbit]] = [meadow.burrows[burrow]!.x, meadow.burrows[burrow]!.y];
+      return;
+    }
+    const leafy = leafySpot(rabbit, COVER_REACH);
+    if (leafy !== undefined) [spotX[rabbit], spotY[rabbit]] = [leafy.x, leafy.y];
+    else runOn(rabbit);
+  }
+
+  // On from the fox over the open ground: straight away from it, or as near that as it can go.
+  function runOn(rabbit: number): void {
+    running[rabbit] = 1;
+    const from = danger ?? { x: x[rabbit]! - 1, y: y[rabbit]! };
+    const away = Math.atan2(y[rabbit]! - from.y, x[rabbit]! - from.x);
+    const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
+    for (let turn = 0; turn < SIDES; turn += 1) {
+      const angle = away + (turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * ((2 * Math.PI) / SIDES);
+      const [px, py] = [x[rabbit]! + RUN_FAR * Math.cos(angle), y[rabbit]! + RUN_FAR * Math.sin(angle)];
+      if (!lives(px, py) || !ways.open(px, py) || ways.regionOf(px, py) !== region) continue;
+      [spotX[rabbit], spotY[rabbit]] = [px, py];
+      return;
+    }
+    [spotX[rabbit], spotY[rabbit]] = [x[rabbit]!, y[rabbit]!];
   }
 
   // Out of the rain it bolts: to its burrow, not under water and where it can get to it (homeward), or else to the nearest bush or
@@ -721,18 +821,23 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   }
 
   // Beside the nearest bush or tree, on the rabbit's side of it as near as may be, clear of the others sheltering;
-  // undefined with none it can get to.
-  function leafySpot(rabbit: number): { x: number; y: number } | undefined {
+  // undefined with none it can get to. From a fox it looks only `reach` cells off, not on the fox's side, and long grass hides
+  // it too, in among it.
+  function leafySpot(rabbit: number, reach = Infinity): { x: number; y: number } | undefined {
     const [rx, ry] = [x[rabbit]!, y[rabbit]!];
     const region = ways.regionOf(rx, ry);
     const leafy: Footprint[] = meadow.still.filter((thing) => thing.shelter === true && lives(thing.x, thing.y));
     for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
       const kind = meadow.flowerKind[plant] as PlantKind;
-      if (kind === SHRUB || kind === TREE) leafy.push({ x: meadow.flowerX[plant]!, y: meadow.flowerY[plant]!, radius: PLANT_SPREAD[kind] });
+      const at = { x: meadow.flowerX[plant]!, y: meadow.flowerY[plant]! };
+      if (kind === SHRUB || kind === TREE) leafy.push({ ...at, radius: PLANT_SPREAD[kind] });
+      else if (kind === LONG_GRASS && reach < Infinity && meadow.flowerGrowth[plant]! >= LONG_ENOUGH) leafy.push({ ...at, radius: -CLEARANCE - BESIDE });
     }
     const off = (thing: Footprint): number => Math.hypot(thing.x - rx, thing.y - ry) - thing.radius;
     leafy.sort((a, b) => off(a) - off(b));
     for (const thing of leafy) {
+      if (Math.hypot(thing.x - rx, thing.y - ry) - Math.max(0, thing.radius) > reach) continue;
+      if (reach < Infinity && onFoxSide(rabbit, thing.x, thing.y)) continue;
       const side = Math.atan2(ry - thing.y, rx - thing.x);
       const out = thing.radius + CLEARANCE + BESIDE;
       for (let turn = 0; turn < SIDES; turn += 1) {
@@ -752,7 +857,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // about in its mouth; one asleep there sleeps on; one running from a flood runs on.
   function bolts(rabbit: number): boolean {
     const as = state[rabbit];
-    if (as === SHELTERING || as === FLEEING || (as === LEAVING && flooded[rabbit] === 1)) return false;
+    if (as === SHELTERING || as === FLEEING || as === CAUGHT || (as === LEAVING && flooded[rabbit] === 1)) return false;
     if ((as !== RESTING && as !== SLEEPING) || restingAt[rabbit] !== IN_BURROW) return true;
     return as === RESTING && REST_SECONDS - timer[rabbit]! > DOWN_SECONDS;
   }
@@ -849,7 +954,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     near = 0;
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
       const at = living[rabbit]!;
-      if (state[rabbit] === LEAVING) continue;
+      if (state[rabbit] === LEAVING || state[rabbit] === CAUGHT) continue;
       if (Math.max(Math.abs(at.x - place.x), Math.abs(at.y - place.y)) <= NEAR_PLACES) staying += 1;
       if (!lives(x[rabbit]!, y[rabbit]!)) continue;
       near += 1;
@@ -900,6 +1005,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
         if (state[rabbit] === LEAVING) remove(rabbit);
         continue;
       }
+      if (state[rabbit] === CAUGHT) continue;
       const at = living[rabbit]!;
       const green = greenIn.get(at) ?? gladeGreen(meadow, at);
       const shared = Math.max(1, stayingIn.get(at) ?? 0);
@@ -912,7 +1018,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       }
       const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING || state[rabbit] === SLEEPING;
       // While it rains, or it has yet to come out after, or it sleeps, its needs hold as they were.
-      const held = raining || state[rabbit] === SHELTERING || state[rabbit] === SLEEPING;
+      const held = raining || state[rabbit] === SHELTERING || state[rabbit] === SLEEPING || state[rabbit] === WARY;
       if (settled && !held) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
       if (!held) content[rabbit] = settled && green >= HAPPY_GRASS * shared && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       if (looking && state[rabbit] !== LEAVING && state[rabbit] !== FLEEING && floodNear(rabbit)) flee(rabbit);
@@ -1077,7 +1183,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
         }
         case SHELTERING: {
           // The sun must hold a while before it comes out, so a switch turned back and forth keeps it in.
-          timer[rabbit] = raining ? outAfter(rabbit) : timer[rabbit]! - TICK_SECONDS;
+          timer[rabbit] = raining || (scared[rabbit] === 1 && danger !== undefined) ? outAfter(rabbit) : timer[rabbit]! - TICK_SECONDS;
           const sunny = timer[rabbit]! <= 0;
           // The sun come out by night, one down its burrow sleeps on there.
           if (sunny && under[rabbit] === 1 && comingUp[rabbit] === 0 && bedtime(rabbit)) {
@@ -1095,6 +1201,17 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
               break;
             }
             const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, BOLT_SPEED);
+            if (running[rabbit] === 1) {
+              // Far enough from the fox, it stops there.
+              if (went === MOVING) break;
+              if (danger !== undefined && Math.hypot(danger.x - x[rabbit]!, danger.y - y[rabbit]!) < RUN_FAR + 1) runOn(rabbit);
+              else {
+                sitTight(rabbit);
+                running[rabbit] = 0;
+              }
+              break;
+            }
+            if (went === ARRIVED) covered[rabbit] = scared[rabbit]!;
             // Its way home cut off, it makes for a bush or tree; that cut off too, it sits where it is.
             if (went === STUCK && homing[rabbit] === 1) shelter(rabbit, false);
             else if (went === STUCK || (went === ARRIVED && homing[rabbit] === 0)) sitTight(rabbit);
@@ -1107,6 +1224,11 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           else if (sunny) graze(rabbit);
           break;
         }
+        case WARY:
+          hop[rabbit] = 0;
+          if (danger === undefined) graze(rabbit);
+          else heading[rabbit] = Math.atan2(danger.y - y[rabbit]!, danger.x - x[rabbit]!);
+          break;
         case HUNGRY: {
           if (wellFed) {
             graze(rabbit);
@@ -1180,6 +1302,50 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     grown,
     flooded,
     tucked,
+    covered,
+    aloft,
+    beware(fx, fy, reach) {
+      danger = { x: fx, y: fy };
+      for (let rabbit = 0; rabbit < count; rabbit += 1) {
+        if (state[rabbit] === WARY || !outside(rabbit) || Math.hypot(x[rabbit]! - fx, y[rabbit]! - fy) > reach) continue;
+        graze(rabbit);
+        thirsty[rabbit] = 0;
+        state[rabbit] = WARY;
+        heading[rabbit] = Math.atan2(fy - y[rabbit]!, fx - x[rabbit]!);
+      }
+    },
+    bolt(fx, fy) {
+      danger = { x: fx, y: fy };
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === WARY) hide(rabbit);
+    },
+    allClear() {
+      danger = undefined;
+    },
+    outside: (rabbit) => outside(rabbit),
+    exposed: (rabbit) => burrowNear(rabbit) < 0 && leafySpot(rabbit, COVER_REACH) === undefined,
+    indexOf(wanted) {
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (id[rabbit] === wanted) return rabbit;
+      return -1;
+    },
+    caught(rabbit) {
+      graze(rabbit);
+      thirsty[rabbit] = flooded[rabbit] = 0;
+      state[rabbit] = CAUGHT;
+      wayFor[rabbit] = -1;
+    },
+    carry(rabbit, px, py, facing, up) {
+      [lastX[rabbit], lastY[rabbit]] = [x[rabbit]!, y[rabbit]!];
+      [x[rabbit], y[rabbit], heading[rabbit], aloft[rabbit]] = [px, py, facing, up];
+    },
+    take: remove,
+    within(px, py, reach) {
+      let many = 0;
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] !== LEAVING && state[rabbit] !== CAUGHT && Math.hypot(x[rabbit]! - px, y[rabbit]! - py) <= reach) many += 1;
+      return many;
+    },
+    denned(there) {
+      dens = there;
+    },
     get near() {
       return near;
     },
@@ -1203,6 +1369,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       hungryTicks = new WeakMap();
       bredAt = new WeakMap();
       parched = false;
+      danger = undefined;
       lastDepth.set(meadow.depth);
       floodLook = 0;
     },

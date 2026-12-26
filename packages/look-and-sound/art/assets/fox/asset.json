@@ -1,0 +1,114 @@
+{
+  "id": "fox",
+  "kind": "fox",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "head",
+    "tail",
+    "forel",
+    "forer",
+    "hindl",
+    "hindr"
+  ],
+  "joints": {
+    "default-head": {
+      "at": [
+        0.4,
+        0.52,
+        0
+      ]
+    },
+    "default-tail": {
+      "at": [
+        -0.27,
+        0.42,
+        0
+      ]
+    },
+    "default-forel": {
+      "at": [
+        0.25,
+        0.33,
+        -0.075
+      ]
+    },
+    "default-forer": {
+      "at": [
+        0.25,
+        0.33,
+        0.075
+      ]
+    },
+    "default-hindl": {
+      "at": [
+        -0.17,
+        0.35,
+        -0.08
+      ]
+    },
+    "default-hindr": {
+      "at": [
+        -0.17,
+        0.35,
+        0.08
+      ]
+    }
+  },
+  "size": {
+    "cells": 1.6,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "fox-blender.glb",
+        "sha256": "d1df8ee4eed0e8e73a7dc73b70edcaabed48385dd92c1eec3b87dcef5096665e"
+      },
+      "triangles": {
+        "default": 352,
+        "default-forel": 88,
+        "default-forer": 88,
+        "default-head": 608,
+        "default-hindl": 88,
+        "default-hindr": 88,
+        "default-tail": 158
+      },
+      "note": {
+        "well": "The drawn version. Metaballs give the skull, brush and back even, rounded faces, so the cream cheeks and the tail's tip meet the russet in clean lines, and the ears stay full at game size. Its counts come out as asked for, and its GLB is a quarter the size.",
+        "badly": "The library fuses one skin a model, so every soft part beyond the back is a small model of its own, turned and fitted by the script. Its fitting overcounts the small details, so the room kept for them had to be cut from 1,220 faces to 40 before the body kept enough of its own.",
+        "animates": "Head, tail and four legs turn at joints that run into the body, and no gap opens in a trot, a gallop, a leap, a crouch or a sit. The jaw does not open, so what it carries is held at its muzzle; closed eyes would need a part of their own. The cubs are the same model with a bigger head and shorter legs."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "fox-sculta.glb",
+        "sha256": "921e470fa5938e04a89c3a2fedd3340a9e44b21d54271e533666500a3ba6834c"
+      },
+      "triangles": {
+        "default": 250,
+        "default-head": 656,
+        "default-tail": 194,
+        "default-forel": 96,
+        "default-forer": 96,
+        "default-hindl": 102,
+        "default-hindr": 98
+      },
+      "note": {
+        "well": "The script reads like the blueprint, and a function makes the four legs alike. The brush and its cream tip come out crisp, and at game size it can hardly be told from Blender's.",
+        "badly": "Each colour is its own shape, and remeshing small ones costs many faces: the first tries were over the ceiling, so the ears, legs and brush were cut to few faces and show flat patches close up. The brush is thinner where it leaves the body.",
+        "animates": "The same joints and motions as Blender's, and as free of gaps. The tail's tip sways by the same rule."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_6ed071776438: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

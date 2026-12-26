@@ -16,6 +16,28 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With foxes (2026-12-27, the same box)
+
+Measured for increment_6ed071776438 (ADR-0046). `--foxes N` (`?crowd&foxes=N`) stands N families by the crowd, each a mother and three
+cubs out before their den: 4 families, the most a forest has, are 16 foxes, one instanced mesh a part. The whole run at 4x and
+6x, 8 s each, load average 14 falling to 4, passed every check:
+
+| p95 ms, work mean ms | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| 4 families, 4x | 16.7, 8.4 | 16.7, 7.9 | 16.7, 8.6 | 16.8, 10.9 |
+| 4 families, 6x | 16.7, 10.3 | 16.8, 12.8 | 33.3, 12.5 | 33.3, 12.9 |
+
+And with and without them in turn, twice, 4 s each at 4x, load average 30 falling to 4:
+
+| p95 ms, work mean ms, of the two runs | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain |
+|---|---|---|---|---|
+| 4 families | 16.8 and 16.8, 9.5 and 8.3 | 16.8 and 16.7, 9.8 and 10.1 | 16.8 and 16.8, 8.8 and 9.0 | 16.7 and 16.8, 9.2 and 8.6 |
+| none | 16.7 and 16.8, 6.4 and 7.2 | 16.8 and 16.8, 8.1 and 7.9 | 16.8 and 16.8, 10.8 and 8.4 | 16.8 and 16.7, 8.9 and 8.2 |
+
+So four families cost about 2 ms of the main thread's work a frame at 4x, and every frame time is within the budget. These foxes stand;
+one hunting was not measured. The harness's own check that she walks past a whole screen of new land fails at 4 s a run, being too short a
+walk, with foxes or without. None of this is her tablet itself.
+
 ## With the ground greening where she stands (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_52573c7134f6 (ADR-0046 D4), at 4x with 50:300. One run of 6 s each, in turn, load average 6 to 12:
