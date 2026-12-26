@@ -137,7 +137,11 @@ const badge = buildEmblemBadge(kinds, ramp);
 const crown = new Vector3();
 let badged = !bare;
 if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, flying.group, emblem.group);
-const weather = buildWeather();
+// The rain lands on the land, or on the water where it stands.
+const weather = buildWeather(kinds, (x, z) => {
+  const cell = Math.floor(z + half) * meadow.size + Math.floor(x + half);
+  return ground(x + half, z + half) + (meadow.open[cell] === 1 ? meadow.depth[cell]! : 0);
+});
 const nightSky = buildNightSky();
 stage.scene.add(weather.group, nightSky.group);
 // The forest is lit by its own time of day; but a held one, for the picture checks, is lit as at noon unless they ask for

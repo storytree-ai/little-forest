@@ -1,26 +1,37 @@
 import {
+  BufferAttribute,
+  type BufferGeometry,
   CircleGeometry,
   ConeGeometry,
+  DynamicDrawUsage,
   Group,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
-  MeshToonMaterial,
+  MeshLambertMaterial,
+  PlaneGeometry,
+  RingGeometry,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { AZIMUTH_DEGREES, CELLS_ACROSS, ELEVATION_DEGREES } from "./meadow-stage.ts";
+import type { ArtKinds } from "./art-kinds.ts";
+import { AZIMUTH_DEGREES, CELLS_ACROSS, ELEVATION_DEGREES, towardCamera } from "./meadow-stage.ts";
+import { coloured } from "./shapes.ts";
 
-// The weather as seen, over the whole map (ADR-0043 D3): while it rains, streaks fall all over what she sees, puffy clouds
-// hang along the top of her screen and the light greys (forest-mood.ts, by how overcast it is), wherever she walks. The sun
+// The weather as seen, over the whole map (ADR-0043 D3): while it rains, fine pale streaks fall all over what she sees, each
+// leaving a small ring where it lands, soft clouds (art/assets/rain-cloud) hang along the top of her screen and the light
+// greys (forest-mood.ts, by how overcast it is), wherever she walks. The clouds drift in over the top of the screen, one
+// after another, as the rain thickens, and back out as it thins. The sun
 // is the weather a forest starts in, so a clear sky is simply the forest in its low sun; but as the rain stops the sun is
 // seen to come back out, big and warm, and then keeps out of the way. The sky turns as she taps, in a moment, so cause and
 // effect are plain; what lasts is in the meadow, and comes slowly (wetter, greener, drier ground).
 
+export const CLOUD_KIND = "rain-cloud";
 // How long the weather takes to gather in, or to clear, in seconds.
-export const GATHER_SECONDS = 0.6;
+export const GATHER_SECONDS = 0.8;
 // How long the sun stays out in sight once the rain has stopped, in seconds: while the wet draws back most plainly.
 export const SUN_OUT_SECONDS = 12;
 // How high the clouds float and the rain falls from, and the sun, in cells.
@@ -33,21 +44,41 @@ const [SUN_RIGHT, SUN_BACK] = [5.4, -4];
 export const RAIN_REACH = CELLS_ACROSS / 2 + 5;
 const DROPS = 1100;
 const FALL_SPEED = 7;
+// Where a drop comes into sight, how long its streak is, and how wide to each side of its middle, in cells.
+const DROP_TOP = CLOUD_HEIGHT - 0.5;
+const [STREAK_LONG, STREAK_HALF] = [0.62, 0.032];
+const RAIN_COLOUR = "#d5e8f6";
+// The ring a drop leaves: how wide it spreads, in cells from its middle, over how much of the next drop's fall; and how far
+// it is drawn toward the camera, which moves it nowhere on her screen but keeps a slope or a pool's edge from cutting it.
+const RING_WIDE = 0.18;
+const RING_LASTS = 0.4;
+const RING_NEARER = 0.25;
+// How far, in cells, a cloud drifts down into its place from beyond the top of the screen; how much later each comes than the
+// one before it, of the gathering; and which comes when.
+const CLOUD_DRIFTS = 1.4;
+const CLOUD_AFTER = 0.08;
+const CLOUD_TURNS = [3, 0, 4, 1, 5, 2];
+// A cloud thins to nothing toward its outline, where it turns this far from facing her (0 edge on, 1 square on).
+const CLOUD_SOFT = 0.75;
+// And it is this much lighter than the rain's grey light would have it.
+const CLOUD_LIGHTER = 1.3;
 // Where the clouds float, in cells to the screen's right of what the camera looks at and away up it, and how big each is:
 // along the top of her screen, so they hide neither her nor much of the ground.
 const CLOUDS: ReadonlyArray<readonly [number, number, number]> = [
-  [-6.2, 3.1, 1.3],
-  [-3.4, 3.7, 1.5],
-  [-0.6, 3.2, 1.3],
-  [2.2, 3.8, 1.6],
-  [5, 3.2, 1.3],
-  [7.8, 3.7, 1.5],
+  [-6.9, 2.95, 1.05],
+  [-4.1, 3.2, 1.3],
+  [-1.1, 2.9, 1],
+  [1.8, 3.2, 1.25],
+  [4.8, 2.95, 1.1],
+  [7.7, 3.2, 1.3],
 ];
 
 export interface Weather {
   readonly group: Group;
   readonly clouds: Group;
   readonly drops: InstancedMesh;
+  // Where drops have just landed.
+  readonly rings: InstancedMesh;
   readonly sun: Group;
   // How far the rainy sky has drawn over, 0 clear to 1: how grey the light is.
   readonly overcast: number;
@@ -58,43 +89,138 @@ export interface Weather {
   busy(): boolean;
 }
 
-export function buildWeather(): Weather {
-  const group = new Group();
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
-  const puffs = mergeGeometries(
+// A plain cloud, while there is no cloud asset.
+function cloudGeometry(): BufferGeometry {
+  return mergeGeometries(
     [
-      [0, 0, 0, 0.62],
-      [0.55, -0.08, 0.1, 0.45],
-      [-0.55, -0.1, -0.05, 0.48],
-      [0.2, 0.25, -0.2, 0.42],
-      [-0.2, 0.2, 0.25, 0.4],
-    ].map(([x, y, z, r]) => new IcosahedronGeometry(r, 1).translate(x!, y!, z!)),
-  );
-  const cloudColour = new MeshToonMaterial({ color: "#e9eef4", transparent: true, opacity: 0.9 });
-  const clouds = new Group();
-  const cloudSize: number[] = [];
+      [0, 0, 0.5],
+      [0.55, -0.1, 0.4],
+      [-0.55, -0.1, 0.4],
+    ].map(([x, y, r]) => coloured(new IcosahedronGeometry(r!, 2).scale(1, 0.8, 0.5).translate(x!, y!, 0), "#ffffff")),
+  )!;
+}
+
+// Many of one small mark, each as plain as its own `fade` (0 to 1) and, within it, as each corner's own alpha.
+function marks(geometry: BufferGeometry, alpha: (x: number, y: number) => number, count: number): { mesh: InstancedMesh; matrices: Float32Array; fades: Float32Array } {
+  const at = geometry.getAttribute("position");
+  geometry.setAttribute("color", new BufferAttribute(Float32Array.from({ length: at.count * 4 }, (_, k) => (k % 4 === 3 ? alpha(at.getX((k - 3) / 4), at.getY((k - 3) / 4)) : 1)), 4));
+  const fade = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+  geometry.setAttribute("fade", fade);
+  const material = new MeshBasicMaterial({ color: RAIN_COLOUR, vertexColors: true, transparent: true, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float fade;\nvarying float vFade;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFade = fade;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFade;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= vFade;");
+  };
+  material.customProgramCacheKey = () => "little-forest-rain";
+  const mesh = new InstancedMesh(geometry, material, count);
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  const matrices = mesh.instanceMatrix.array as Float32Array;
+  for (let k = 0; k < count; k += 1) for (let one = 0; one < 16; one += 5) matrices[k * 16 + one] = 1;
+  return { mesh, matrices, fades: fade.array as Float32Array };
+}
+
+// The cloud's own light, thinning toward its outline, so it has no hard edge.
+function cloudMaterial(): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ vertexColors: true, transparent: true });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\ndiffuseColor.a *= smoothstep(0.0, ${CLOUD_SOFT.toFixed(2)}, normal.z);`);
+  };
+  material.color.setScalar(CLOUD_LIGHTER);
+  material.customProgramCacheKey = () => "little-forest-cloud";
+  return material;
+}
+
+// Draws the clouds from the art factory's asset, given the kinds, and lands the rain on the land's surface, the water's
+// where it stands, given its height at (x, z) in cells from the map's middle.
+export function buildWeather(kinds?: Pick<ArtKinds, "geometry">, surface: (x: number, z: number) => number = () => 0): Weather {
+  const group = new Group();
   const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
-  const cloudX: number[] = [];
-  for (const [right, away, size] of CLOUDS) {
-    const cloud = new Mesh(puffs, cloudColour);
-    cloud.position.set(right * Math.cos(azimuth) - away * Math.sin(azimuth), CLOUD_HEIGHT, -right * Math.sin(azimuth) - away * Math.cos(azimuth));
+  const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+  const away = new Vector3(-Math.sin(azimuth), 0, -Math.cos(azimuth));
+
+  // Each cloud by its middle, its front (+z) turned to the camera; the asset leans back to the camera's height by itself.
+  const front = (kinds?.geometry(CLOUD_KIND, "default", cloudGeometry) ?? cloudGeometry()).clone().center();
+  const clouds = new Group();
+  const cloudAt: Vector3[] = [];
+  for (const [across, up] of CLOUDS) {
+    const cloud = new Mesh(front, cloudMaterial());
+    cloud.rotation.y = azimuth;
+    // Over the rain, which falls from under it.
+    cloud.renderOrder = 3;
     clouds.add(cloud);
-    cloudX.push(cloud.position.x);
-    cloudSize.push(size);
+    cloudAt.push(new Vector3(0, CLOUD_HEIGHT, 0).addScaledVector(right, across).addScaledVector(away, up));
   }
-  const drops = new InstancedMesh(new ConeGeometry(0.05, 0.42, 4).rotateX(Math.PI), new MeshBasicMaterial({ color: "#6fb6ef" }), DROPS);
-  drops.frustumCulled = false;
+
+  // A drop is a streak standing square to the camera's side, brightest just over its foot, thinning up to nothing.
+  const streak = new PlaneGeometry(2 * STREAK_HALF, STREAK_LONG, 2, 2).translate(0, STREAK_LONG / 2, 0);
+  const streakAt = streak.getAttribute("position");
+  for (let k = 0; k < streakAt.count; k += 1) if (Math.abs(streakAt.getY(k) - STREAK_LONG / 2) < 1e-6) streakAt.setY(k, STREAK_LONG * 0.18);
+  const { mesh: drops, matrices, fades } = marks(streak, (x, y) => (Math.abs(x) > 1e-6 || y > STREAK_LONG * 0.9 ? 0 : y < 1e-6 ? 0.3 : 0.95), DROPS);
+  streak.rotateY(azimuth);
+  drops.renderOrder = 2;
+  // And its ring, a soft line spreading flat on the ground.
+  const ring = new RingGeometry(0.55, 1, 10, 2);
+  const { mesh: rings, matrices: ringMatrices, fades: ringFades } = marks(ring, (x, y) => (Math.abs(Math.hypot(x, y) - 0.775) < 0.01 ? 0.6 : 0), DROPS);
+  ring.rotateX(-Math.PI / 2);
+  rings.renderOrder = 1;
+
   // Where each drop falls, scattered evenly over a square of the ground (a low-discrepancy spread, the same every time) that
-  // repeats over the whole map, so as she walks the rain stays where it falls; and how far through its fall it starts.
+  // repeats over the whole map, so as she walks the rain stays where it falls, and moved on together from one fall to the next,
+  // so no spot is rained on twice running; and how far through its fall it starts.
   const side = 2 * RAIN_REACH;
-  const dropX = Float32Array.from({ length: DROPS }, (_, k) => side * ((k * 0.754877666) % 1));
-  const dropZ = Float32Array.from({ length: DROPS }, (_, k) => side * ((k * 0.569840291) % 1));
   const dropPhase = Float32Array.from({ length: DROPS }, (_, k) => (k * 0.618034) % 1);
-  const matrices = drops.instanceMatrix.array as Float32Array;
-  for (let k = 0; k < DROPS; k += 1) for (let one = 0; one < 16; one += 5) matrices[k * 16 + one] = 1;
+  // Which fall each drop is in, where it will land, and where it landed last: x, height and z.
+  const falls = new Float64Array(DROPS).fill(-1);
+  const landing = new Float32Array(DROPS * 3);
+  const landed = new Float32Array(DROPS * 3);
   // The repeat of `at` nearest `middle`.
   const near = (at: number, middle: number): number => at + side * Math.round((middle - at) / side);
-  group.add(clouds, drops);
+  const toward = towardCamera().multiplyScalar(RING_NEARER);
+  group.add(clouds, drops, rings);
+
+  // Draws the rain, `thick` of it (0 to 1): the last of the drops come in, each fading up, only as it thickens.
+  function rain(seconds: number, thick: number, looking: { readonly x: number; readonly z: number }): void {
+    drops.count = Math.min(DROPS, Math.ceil(DROPS * thick * 1.25));
+    let ringed = 0;
+    for (let k = 0; k < drops.count; k += 1) {
+      const gone = dropPhase[k]! + (seconds * FALL_SPEED) / CLOUD_HEIGHT;
+      const fall = Math.floor(gone);
+      const through = gone - fall;
+      const x = near(side * ((k * 0.754877666 + fall * 0.618034) % 1), looking.x);
+      const z = near(side * ((k * 0.569840291 + fall * 0.41421356) % 1), looking.z);
+      const own = k * 3;
+      if (falls[k] !== fall || Math.abs(landing[own]! - x) > 1 || Math.abs(landing[own + 2]! - z) > 1) {
+        // A drop just come has landed nowhere yet.
+        if (falls[k] === fall - 1) landed.set(landing.subarray(own, own + 3), own);
+        else if (falls[k] !== fall) landed[own + 1] = NaN;
+        falls[k] = fall;
+        landing[own] = x;
+        landing[own + 1] = surface(x, z);
+        landing[own + 2] = z;
+      }
+      const foot = landing[own + 1]!;
+      const shown = Math.min(1, (thick * 1.25 - k / DROPS) * 4);
+      matrices[k * 16 + 5] = 0.75 + 0.5 * dropPhase[k]!;
+      matrices[k * 16 + 12] = x;
+      matrices[k * 16 + 13] = foot + Math.max(0, DROP_TOP - foot) * (1 - through);
+      matrices[k * 16 + 14] = z;
+      fades[k] = shown * Math.min(1, through * 5);
+      if (through >= RING_LASTS || Number.isNaN(landed[own + 1]!)) continue;
+      const age = through / RING_LASTS;
+      const to = ringed * 16;
+      ringMatrices[to] = ringMatrices[to + 5] = ringMatrices[to + 10] = RING_WIDE * (0.2 + 0.8 * Math.sqrt(age));
+      ringMatrices[to + 12] = landed[own]! + toward.x;
+      ringMatrices[to + 13] = landed[own + 1]! + toward.y;
+      ringMatrices[to + 14] = landed[own + 2]! + toward.z;
+      ringFades[ringed] = shown * (1 - age);
+      ringed += 1;
+    }
+    rings.count = ringed;
+    for (const { instanceMatrix, geometry } of [drops, rings]) instanceMatrix.needsUpdate = geometry.getAttribute("fade").needsUpdate = true;
+  }
 
   // The sun faces the fixed camera: a round yellow face with rays about it, high in the top-right of the screen.
   const sun = new Group();
@@ -130,21 +256,19 @@ export function buildWeather(): Weather {
     if (raining && overcast === 0) overcast = 0.01;
     sunLeft = raining ? SUN_OUT_SECONDS : Math.max(0, sunLeft - passed);
 
-    clouds.visible = drops.visible = overcast > 0;
+    clouds.visible = drops.visible = rings.visible = overcast > 0;
     if (clouds.visible) {
       clouds.children.forEach((cloud, k) => {
-        cloud.scale.setScalar(cloudSize[k]! * (0.4 + 0.6 * overcast));
-        cloud.position.x = cloudX[k]! + Math.sin(seconds * 0.15 + k) * 0.4;
+        const come = ease(Math.min(1, Math.max(0, overcast * (1 + 5 * CLOUD_AFTER) - CLOUD_TURNS[k]! * CLOUD_AFTER)));
+        // In its place it drifts a little from side to side, and swells and sinks as slowly.
+        cloud.position.copy(cloudAt[k]!).addScaledVector(away, CLOUD_DRIFTS * (1 - come)).addScaledVector(right, Math.sin(seconds * 0.15 + k) * 0.3);
+        cloud.scale.setScalar(CLOUDS[k]![2] * (0.7 + 0.3 * come));
+        // Every other one the other way round, so no two side by side are alike.
+        if (k % 2 === 1) cloud.scale.x *= -1;
+        cloud.scale.y *= 1 + 0.02 * Math.sin(seconds * 0.5 + k * 1.9);
+        ((cloud as Mesh).material as MeshLambertMaterial).opacity = come;
       });
-      // The rain thickens as the clouds gather: only some of the drops fall at first.
-      drops.count = Math.round(DROPS * overcast);
-      for (let k = 0; k < drops.count; k += 1) {
-        const fall = (dropPhase[k]! + (seconds * FALL_SPEED) / CLOUD_HEIGHT) % 1;
-        matrices[k * 16 + 12] = near(dropX[k]!, looking.x);
-        matrices[k * 16 + 13] = (CLOUD_HEIGHT - 0.5) * (1 - fall);
-        matrices[k * 16 + 14] = near(dropZ[k]!, looking.z);
-      }
-      drops.instanceMatrix.needsUpdate = true;
+      rain(seconds, overcast, looking);
     }
 
     sun.visible = shining > 0;
@@ -159,6 +283,7 @@ export function buildWeather(): Weather {
     group,
     clouds,
     drops,
+    rings,
     sun,
     get overcast() {
       return overcast;

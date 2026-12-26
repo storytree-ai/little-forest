@@ -1,0 +1,53 @@
+{
+  "id": "rain-cloud",
+  "kind": "rain-cloud",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "faces": {
+    "default": "+Z"
+  },
+  "size": {
+    "cells": 2,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "rain-cloud-blender.glb",
+        "sha256": "e6b4709975057da9c00fdedcf88850cffead9f68c87886c09f19d754d99c0131"
+      },
+      "triangles": {
+        "default": 869
+      },
+      "note": {
+        "well": "The drawn version. Its lobes run into one another like a real cloud's, with rounded hollows between them and no creases, which is what lets the game thin its edge to nothing evenly.",
+        "badly": "The sizes asked for are not the sizes that come out: at first the metaballs swelled into one smooth hill, and once the lobes were made smaller a hole opened between the two domes and needed a lobe of its own.",
+        "animates": "It drifts in, swells and thins as one shape. It is only a front, so it can never turn from the camera, and its lobes cannot billow one by one."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "rain-cloud-sculta.glb",
+        "sha256": "51f4b3558c2c3becc08d1b80296cee9706c14f1d497d1190223fbacf6e526226"
+      },
+      "triangles": {
+        "default": 870
+      },
+      "note": {
+        "well": "It read as a cloud at the first try, two plump domes just where they were asked for.",
+        "badly": "The lobes meet in hard, slightly ragged creases, and the domes' outline shows its corners. Its GLB is four times the size.",
+        "animates": "The same drift, swell and limits as Blender's; its creases would show as the edge thins."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_5019b9fd9bb1: its first asset, made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}
