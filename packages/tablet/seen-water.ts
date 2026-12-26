@@ -1,6 +1,6 @@
 // The land and its water, as seen (ADR-0039): builds the game and opens it on a fixed seed with the meadow held still,
 // on a desktop (1280x800, a mouse) and at her tablet's size (1280x800 CSS at a 1.5 device pixel ratio, touch), and
-// plays it through Chrome's input. It shoots the right-hand panel with walk and green alone on it; sets a wide,
+// plays it through Chrome's input. It shoots the weather's switch, her only control; sets a wide,
 // soft hollow in open ground near the middle of the screen, its floor well down, and a round hill further off (no control
 // of hers shapes the land: ADR-0043 D1); walks her to the hollow; switches on the rain
 // in the top-left corner and moves the meadow on a minute and a half (window.littleForest.advance), and it runs into the
@@ -160,10 +160,9 @@ async function session(profile: Profile): Promise<void> {
   };
   const clipAt = (p: Point, width = 440, height = 280) => ({ x: Math.max(0, p.x - width / 2), y: Math.max(0, p.y - height / 2), width, height });
 
-  // 1. The panel: the weather's switch, and walk and green, with nothing to dig or raise the land.
-  check(CONTROLS.join(" ") === "weather walk green", `the panel's controls: ${CONTROLS.join(", ")}`);
-  const fresh = await shot("01-panel");
-  await shot("01-panel-close", { x: WIDTH - 200, y: 0, width: 200, height: HEIGHT });
+  // 1. Her one control: the weather's switch, with nothing to green, dig or raise the land.
+  check(CONTROLS.join(" ") === "weather", `her controls: ${CONTROLS.join(", ")}`);
+  const fresh = await shot("01-start");
   const ring = (p: Point, away: number) => [[away, 0], [-away, 0], [0, away], [0, -away]].map(([dx, dy]) => cellOf({ x: p.x + dx!, y: p.y + dy! }));
   const heights = (cells: number[]) => game<number[]>("return a.map((c) => g.meadow.height[c])", cells);
 

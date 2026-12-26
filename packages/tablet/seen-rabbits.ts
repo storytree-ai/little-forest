@@ -3,7 +3,7 @@
 // by touch, once at 1x and once at her tablet's 1.5 device pixel ratio, and moves the meadow on through the game's own
 // state (window.littleForest.advance). A fresh forest, mostly dirt as it
 // opens, draws no rabbit for a minute; a small hole is dug just off the glade, in sight, and she switches on the rain till it fills it; she
-// chooses green on the right-hand panel and taps once through Chrome's touch input, and the spirit greens there. One rabbit walks in from the forest's edge within
+// taps once through Chrome's touch input, and where the spirit then stands the ground greens (ADR-0046 D4). One rabbit walks in from the forest's edge within
 // seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
 // fed and watered a while, digs a burrow and rests at home in it; and, at night, a rabbit goes down into its burrow, out
@@ -33,7 +33,9 @@ import { forestEdge } from "@little-forest/animals/edges";
 import { ARRIVE_AFTER, DRINKING, LEAVING, RABBIT_GREENINGS, RESTING, SECOND_AFTER, SLEEPING } from "@little-forest/animals/rabbits";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { glade, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { glade, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -68,8 +70,7 @@ const screen = (x: number, y: number, lift = 0): Point => {
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const onScreen = (p: Point) => p.x > 30 && p.y > 30 && p.x < WIDTH - 30 && p.y < HEIGHT - 30;
-// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks. The
-// weather's switch, top left, turns the whole map's weather to rain and back.
+// The weather's switch, top left, turns the whole map's weather to rain and back.
 const tray = createTray().layout(WIDTH, HEIGHT);
 const middleOf = (control: string): Point => {
   const button = tray.find((each) => each.control === control)!;
@@ -85,7 +86,7 @@ const holes = holeSpots
   .filter(({ x, y }) => x < min - 1 || y < min - 1 || x > max + 1 || y > max + 1)
   .filter(({ x, y }) => {
     const at = screen(x, y);
-    return at.x > 260 && at.x < tray.find((button) => button.control === "walk")!.x - 120 && at.y > 140 && at.y < HEIGHT - 140;
+    return at.x > 260 && at.x < WIDTH - 200 && at.y > 140 && at.y < HEIGHT - 140;
   })
   .sort((a, b) => Math.hypot(a.x - min, a.y - min) - Math.hypot(b.x - min, b.y - min));
 
@@ -110,13 +111,14 @@ async function watch(name: string, scale: number): Promise<void> {
       const from = performance.now();
       for (let frame = 0; frame < 5 || performance.now() - from < 150; frame += 1) await new Promise((next) => requestAnimationFrame(next));
     });
-  // Taps where she greens, and waits till the spirit has walked there and greened.
-  async function green(at: Point): Promise<void> {
-    const before = await game<number>("return g.meadow.greened");
+  // Taps where she is to green, and waits till the spirit has walked there, stood, and greened as many times in all.
+  async function green(at: Point, times: number): Promise<void> {
     await tap(at, 0);
-    await page.waitForFunction((was) => (window as unknown as { littleForest: { meadow: { greened: number } } }).littleForest.meadow.greened > was, before, { timeout: 15_000 }).catch(() => undefined);
-    // Its dance over, so the next tap is a new one.
-    await page.waitForFunction(() => (window as unknown as { littleForest: { spirit: { dancing: number; travelling: boolean; dance?: string } } }).littleForest.spirit.dance === undefined, null, { timeout: 15_000 }).catch(() => undefined);
+    await stood(page);
+    await page.waitForFunction((least) => {
+      const { meadow, play } = (window as unknown as { littleForest: { meadow: { greened: number }; play: { greening?: number } } }).littleForest;
+      return meadow.greened >= least || play.greening! >= 10;
+    }, times, { timeout: 30_000 });
   }
 
   async function tap(at: Point, settle: number): Promise<void> {
@@ -169,7 +171,7 @@ async function watch(name: string, scale: number): Promise<void> {
         steps.push({ ...now, drank: now.rabbits.some((r) => r.drinking === 1), ticks: g.meadow.ticks, gone });
         if (stop === "rabbit" && now.rabbits.length > 0) break;
         if (stop === "second" && now.rabbits.length > 1) break;
-        if (stop === "munching" && now.rabbits.some((r) => r.munching === 1 && g.meadow.ground[r.target] > 0.95)) break;
+        if (stop === "munching" && now.rabbits.some((r) => r.munching === 1 && g.meadow.ground[r.target] >= ${GREEN_GROUND})) break;
         if (stop === "eaten" && !now.rabbits.some((r) => r.target === cell)) break;
         if (stop === "drinking" && now.rabbits.some((r) => r.drinking === 1)) break;
         if (stop === "home" && now.rabbits.some((r) => r.grown === 1 && r.state === ${RESTING} && r.home >= 0 && r.hop === 0 && Math.hypot(now.burrows[r.home].x - r.x, now.burrows[r.home].y - r.y) < 0.05)) break;
@@ -267,8 +269,8 @@ async function watch(name: string, scale: number): Promise<void> {
   await shoot("none-at-start");
 
   // 2. A small hole is dug just off the glade, in sight, where there is room clear of the forest's things, so its water
-  // greens little of the glade, and she switches on the rain till it fills the hole. She chooses green and taps once in the
-  // glade, and the spirit greens there.
+  // greens little of the glade, and she switches on the rain till it fills the hole. She taps once in the glade, and
+  // where the spirit stands the ground greens.
   const dugAt = await game<Point | undefined>("for (const at of a) if (g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y) && g.meadow.lower(at.x, at.y)) return at;", holes);
   check(dugAt !== undefined, `a small hole by the glade (${JSON.stringify(dugAt)})`);
   const holeCell = dugAt === undefined ? -1 : Math.floor(dugAt.y) * MEADOW_SIZE + Math.floor(dugAt.x);
@@ -277,9 +279,8 @@ async function watch(name: string, scale: number): Promise<void> {
   for (let left = 12; left > 0 && (await game<number>("return g.meadow.open[a]", holeCell)) !== 1; left -= 1) await advance(15 * TICK_HZ);
   await tap(middleOf("weather"), 300);
   check((await game<number>("return g.meadow.open[a]", holeCell)) === 1 && (await now()).rabbits.length === 0, "rain fills it, and still no rabbit");
-  await tap(middleOf("green"), 300);
-  await green(screen(min + 4, max - 3));
-  check((await game<number>("return g.meadow.greened")) === 1, "she greened once");
+  await green(screen(min + 4, max - 3), 1);
+  check((await game<number>("return g.meadow.greened")) === 1, "she greened once, a greening's worth of ground");
 
   // 3. One rabbit walks in from the forest's edge, soon after.
   const toFirst = await advance(1200, "rabbit");
@@ -320,7 +321,7 @@ async function watch(name: string, scale: number): Promise<void> {
     await advance(400, "eaten", cell);
     await advance(20);
     const after = await groundAt();
-    check(before > 0.95 && after < 0.5, `the cell it grazed went from grass to dirt (its ground ${before.toFixed(2)} to ${after.toFixed(2)})`);
+    check(before >= GREEN_GROUND && after < 0.5, `the cell it grazed went from grass to dirt (its ground ${before.toFixed(2)} to ${after.toFixed(2)})`);
   }
 
   // 5. Minutes on, it is still alone: the second rabbit is hard to earn.
@@ -333,9 +334,9 @@ async function watch(name: string, scale: number): Promise<void> {
   // 6. She greens more of the glade, as often as the second wants, and a while after that, a second comes.
   const more: Point[] = [];
   for (let k = 0; k < RABBIT_GREENINGS[1] - 1; k += 1) more.push({ x: min + 1.2 + ((k * 3.7) % 7.5), y: min + 1.2 + ((k * 2.3) % 7.5) });
-  for (const at of more) await green(screen(at.x, at.y));
+  for (const at of more) if ((await game<number>("return g.meadow.greened")) < RABBIT_GREENINGS[1]) await green(screen(at.x, at.y), RABBIT_GREENINGS[1]);
   const greened = await game<number>("return g.meadow.greened");
-  check(greened === RABBIT_GREENINGS[1], `she greened more of the glade (${greened} times in all)`);
+  check(greened >= RABBIT_GREENINGS[1] && greened < RABBIT_GREENINGS[2], `she greened more of the glade (${greened} greenings' worth in all)`);
   await shoot("greened-much-more");
   const toSecond = await advance(3000, "second");
   check((await now()).rabbits.length === 2 && toSecond >= (SECOND_AFTER - 5) * TICK_HZ, `then, and only a while after, a second comes (${(toSecond / TICK_HZ).toFixed(0)} s on)`);

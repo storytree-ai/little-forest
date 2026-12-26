@@ -1,6 +1,6 @@
 // The living ground as seen (ADR-0032): builds the game, opens it at 1280x800 on a fixed seed with the meadow held
 // still, and plays it through Chrome's touch input. It shoots the fresh forest, its dirt patches among the grass; taps a
-// dirt patch with green chosen and shoots the spirit having greened it, nothing planted (ADR-0039); then moves the meadow
+// dirt patch and shoots it greened round the spirit, stood there a few seconds (ADR-0046 D4), nothing planted (ADR-0039); then moves the meadow
 // on with no rain (window.littleForest.advance) and shoots the driest green in sight that no water feeds: still green while land goes without unseen, then browning, minute by minute (ADR-0041 D5). It checks
 // the meadow's ground where she tapped and there, and the pictures: the tapped patch greener on screen than before, the dry
 // green as it was at first and then browner at each step.
@@ -20,9 +20,10 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, DIRT_GROUND, DRY_AFTER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { createMeadow, DIRT_GROUND, DRY_AFTER, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { pixelsOf } from "./pixels.ts";
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -52,9 +53,6 @@ async function tap(at: Point, settle = 3000): Promise<void> {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(settle);
 }
-// Her taps green once green is chosen on the right-hand panel (ADR-0038 D2); a tap with nothing chosen only walks.
-const greenButton = createTray().layout(WIDTH, HEIGHT).find((button) => button.control === "green")!;
-await tap({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 }, 300);
 type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void; showPlants(shown: boolean): void };
 const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
 const groundAt = (cell: number) => game<number>(`g.meadow.ground[${cell}]`);
@@ -131,11 +129,12 @@ console.log(`the dirt patch at cell ${patch} (${JSON.stringify(middleOf(patch))}
 const fresh = await shot("fresh");
 check((await groundAt(patch)) < DIRT_GROUND + 0.02, `a fresh forest has brown dirt patches (${(await groundAt(patch)).toFixed(2)} at the one she will tap)`);
 
-// Her tap on the dirt patch: the spirit runs there and greens it, and plants nothing.
+// Her tap on the dirt patch: the spirit runs there, and stands and greens it, and plants nothing.
 const tapped = middleOf(patch);
-await tap(tapped);
+await tap(tapped, 0);
+await stood(page, 6);
 check((await game<number>("g.meadow.flowerCount")) === 0, "her tap planted nothing");
-check((await groundAt(patch)) === 1, `it greened the ground she tapped (${(await groundAt(patch)).toFixed(2)})`);
+check((await groundAt(patch)) >= GREEN_GROUND, `where she stands the ground greened (${(await groundAt(patch)).toFixed(2)})`);
 const greened = await shot("greened");
 const [before, after] = [greenness(fresh, tapped, 40), greenness(greened, tapped, 40)];
 check(after > before + 0.015, `the patch she tapped looks green now (${before.toFixed(3)} → ${after.toFixed(3)} green's share)`);

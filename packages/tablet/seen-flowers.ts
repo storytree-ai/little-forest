@@ -1,10 +1,10 @@
 // Flowers from lush grass as seen (ADR-0039; Mick, voice.note_b2eac94ffebe: "remove flowers ... flowers should happen
 // ... whenever the grass grows and that space becomes lush ... attract insects ... butterflies and your bees"): builds
 // the game and opens it on a fixed seed with the meadow held still, at 1280x800 on the desktop (1x, the mouse) and at
-// her tablet's size (1.5 device pixel ratio, touch). It shoots the right-hand panel, walk and green with no
-// flowers picture; chooses green and greens a small patch of dirt near the middle with four taps; then moves the meadow on
+// her tablet's size (1.5 device pixel ratio, touch). It greens a small patch of dirt near the middle by
+// standing at four spots of it (ADR-0046 D4), and rains on it; then moves the meadow on
 // (window.littleForest.advance) and shoots the patch as its grass, grown lush, comes into flower by itself, and again
-// once the bees and butterflies have come to the flowers. It checks the game's state: the panel's two actions, no
+// once the bees and butterflies have come to the flowers. It checks the game's state: no action panel, no
 // flower in the patch at first and none sown by any tap, flowers open in it in a few minutes, and bees and butterflies
 // come. Then (ADR-0043 D5) no rain comes: it shoots the flowers drooping as their ground dries, brings them back with her
 // own switch to rain, leaves them dry again till the land is desert, and checks that none ever stands in it. And on
@@ -29,6 +29,8 @@ import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { createMeadow, DIRT_GROUND, FLOWER, GREEN_GROUND, HEALTHY, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -80,14 +82,6 @@ const middleOf = (control: string): Point => {
   const b = tray.find((button) => button.control === control)!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
-const panel = tray.filter((button) => button.y > 0);
-const panelBox = {
-  x: WIDTH - 360,
-  y: Math.max(0, panel[0]!.y - 60),
-  width: 360,
-  height: Math.min(HEIGHT, panel.at(-1)!.y + panel.at(-1)!.height + 60) - Math.max(0, panel[0]!.y - 60),
-};
-
 // Free ground near the middle of the screen, clear of the forest's still things and of the controls.
 const still = [...sceneryPieces(MEADOW_SIZE), EMBLEM_AT];
 const spots: [number, number][] = [];
@@ -96,7 +90,7 @@ const free = spots
   .filter(([x, y]) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > 1.6))
   .filter(([x, y]) => {
     const at = screen(x, y);
-    return at.x > 360 && at.x < panel[0]!.x - 200 && at.y > 300 && at.y < HEIGHT - 160;
+    return at.x > 360 && at.x < WIDTH - 280 && at.y > 300 && at.y < HEIGHT - 160;
   })
   .sort(([ax, ay], [bx, by]) => Math.hypot(screen(ax, ay).x - WIDTH / 2, screen(ax, ay).y - HEIGHT / 2) - Math.hypot(screen(bx, by).x - WIDTH / 2, screen(bx, by).y - HEIGHT / 2));
 const cellOf = (x: number, y: number) => Math.floor(y) * MEADOW_SIZE + Math.floor(x);
@@ -121,10 +115,7 @@ const seen = async (name: string, scale: number): Promise<void> => {
     await page.waitForTimeout(600);
   };
 
-  // The panel: walk and green (ADR-0043 D1), and no flowers picture.
-  const actions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("[data-action]"), (button) => button.dataset.action));
-  check(JSON.stringify(actions) === JSON.stringify(["walk", "green"]), `the panel holds walk and green, no digging, raising or flowers (${actions.join(", ")})${name}`);
-  await page.screenshot({ path: path.join(out, `flowers-panel${name}.png`), clip: panelBox });
+  check((await page.evaluate(() => document.querySelectorAll("[data-action]").length)) === 0, `there is no action panel, nor any flowers picture${name}`);
 
   // A patch of four spots near the middle, round one of dirt, none of them green yet, each two and a half to five cells
   // from the first.
@@ -146,17 +137,19 @@ const seen = async (name: string, scale: number): Promise<void> => {
   const inPatch = `(() => { let n = 0; for (let p = 0; p < g.meadow.flowerCount; p += 1) if (g.meadow.flowerKind[p] === ${FLOWER} && ${JSON.stringify(patch)}.some(([x, y]) => Math.hypot(g.meadow.flowerX[p] - x, g.meadow.flowerY[p] - y) < 3)) n += 1; return n; })()`;
   const sown = "(() => { let n = 0; for (let p = 0; p < g.meadow.flowerCount; p += 1) n += g.meadow.flowerSown[p]; return n; })()";
 
-  await tap(middleOf("green"));
-  await page.waitForTimeout(300);
-  check((await game<string>("g.play.action")) === "green", `the green picture chooses green${name}`);
   for (const [x, y] of patch) {
     await tap(screen(x, y));
-    await settled();
+    await stood(page, 3);
   }
-  check((await game<number>("g.meadow.greened")) === 4, `four taps, four greened spots${name}`);
+  const ground = await game<number[]>("Array.from(g.meadow.ground)");
+  check(patch.every((spot) => ground[cellOf(...spot)]! >= GREEN_GROUND), `she stood at four spots, and each is green${name}`);
   check((await game<number>(inPatch)) === 0, `no flower in the patch she greened yet${name}`);
   await page.screenshot({ path: path.join(out, `flowers-1-greened${name}.png`), clip: close });
 
+  // Her rain takes it on past its first stage.
+  await tap(middleOf("weather"));
+  await advance(1.5 * MINUTE);
+  await tap(middleOf("weather"));
   // On a few minutes, a minute at a time: the lush grass comes into flower by itself.
   let opened = 0;
   for (let minute = 0; minute < 4 && opened < 6; minute += 1) {

@@ -1,8 +1,8 @@
 // Plants growing as seen (ADR-0032 D3): builds the game, opens it at 1280x800 on a fixed seed with the meadow held
 // still, and plays it through Chrome's touch input. No tap plants anything any more (ADR-0038, ADR-0039): flowers open
-// by themselves where her green grows lush, and shrubs and trees come up there too. So with green chosen it taps free,
-// comfortable ground near the middle of the screen and shoots the spirit running there, dancing its gesture, and
-// the ground greened; then sows a flower, a shrub and a sapling beside it through the game's own state
+// by themselves where the green grows lush, and shrubs and trees come up there too. So it taps free,
+// comfortable ground near the middle of the screen and shoots the spirit running there, dancing as it
+// stops, and the ground greened round it (ADR-0046 D4); then sows a flower, a shrub and a sapling beside it through the game's own state
 // (g.meadow.plant(x, y, kind)). Then it moves the meadow on, a few seconds at a time (window.littleForest.advance), and
 // shoots each of the three close up from its first sprout to full size, set in a strip, and the three together, full
 // grown. It checks the meadow (the kinds, their stages in order, each full grown) and the spirit (the gesture before
@@ -26,6 +26,8 @@ import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, FLOWER, FLOWER_SUN_BAND, FLOWER_WATER_BAND, GROWTH_SECONDS, MEADOW_SIZE, SHRUB, TREE } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -81,9 +83,8 @@ const box = (x: number, y: number, width: number, height: number, lift = 0) => {
   return { x: Math.round(Math.min(WIDTH - width, Math.max(0, at.x - width / 2))), y: Math.round(Math.min(HEIGHT - height, Math.max(0, at.y - height / 2))), width, height };
 };
 const tray = createTray().layout(WIDTH, HEIGHT);
-// Clear of the weather in the top-left corner and of her actions down the right-hand edge.
-const corner = Math.max(...tray.filter((button) => button.y === 0).map((button) => button.x + button.width));
-const panel = Math.min(...tray.filter((button) => button.y > 0).map((button) => button.x));
+// Clear of the weather in the top-left corner.
+const corner = Math.max(...tray.map((button) => button.x + button.width));
 
 // The same meadow, here: free ground near the middle of the screen, clear of the forest's still things by a tree's
 // width, its water and sun in the plants' comfortable band, so what is sown there grows.
@@ -101,7 +102,7 @@ const free = spots
   .filter(([x, y]) => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > 2.6) && comfortable(x, y))
   .filter(([x, y]) => {
     const at = screen(x, y);
-    return at.x > corner + 120 && at.x < panel - 60 && at.y > 260 && at.y < HEIGHT - 140;
+    return at.x > corner + 120 && at.x < WIDTH - 260 && at.y > 260 && at.y < HEIGHT - 140;
   })
   .sort(([ax, ay], [bx, by]) => Math.hypot(screen(ax, ay).x - WIDTH / 2, screen(ax, ay).y - HEIGHT / 2) - Math.hypot(screen(bx, by).x - WIDTH / 2, screen(bx, by).y - HEIGHT / 2));
 check(free.length > 0, `free, comfortable ground near the middle of the screen (${free.length} spots)`);
@@ -114,10 +115,6 @@ for (const spot of free) if (chosen.every(([x, y]) => Math.hypot(x - spot[0], y 
 const first = chosen.findIndex(([x, y]) => Math.hypot(x - MEADOW_SIZE / 2, y - MEADOW_SIZE / 2) > 4);
 chosen.unshift(...chosen.splice(first, 1));
 const [fx, fy] = chosen[0]!;
-// Green chosen first on the right-hand panel: a tap with walk chosen only walks (ADR-0038 D2).
-const greenButton = tray.find((button) => button.control === "green")!;
-await press({ x: greenButton.x + greenButton.width / 2, y: greenButton.y + greenButton.height / 2 });
-await page.waitForTimeout(300);
 console.log(`the tap at (${fx}, ${fy}), on screen (${screen(fx, fy).x.toFixed(0)}, ${screen(fx, fy).y.toFixed(0)})`);
 await press(screen(fx, fy));
 await page.waitForTimeout(250);
@@ -131,7 +128,7 @@ await page.waitForFunction(
     return true;
   },
   null,
-  { timeout: 5000 },
+  { timeout: 15_000 },
 );
 await page.waitForTimeout(300);
 check((await game<number>("g.meadow.greened")) === 0, `the spirit dances its greening dance (${(await game<number>("g.spirit.dancing")).toFixed(2)} through), and the ground is not greened yet`);
@@ -139,10 +136,7 @@ await page.screenshot({ path: path.join(out, "planting-2-dancing.png") });
 await page.screenshot({ path: path.join(out, "planting-2-dancing-close.png"), clip: box(fx, fy, 360, 240, 0.4) });
 await game("g.freeze(false)");
 // The ground greens as she dances (ADR-0040 D2): waited for till her dance is over too.
-await page.waitForFunction(() => {
-  const { meadow, spirit } = (window as unknown as { littleForest: Game }).littleForest;
-  return meadow.greened === 1 && spirit.dancing < 0;
-}, null, { timeout: 5000 });
+await stood(page, 3);
 check((await game<number>("g.spirit.dancing")) === -1 && (await game<number>("g.meadow.flowerCount")) === 0, "the gesture over, the ground is greened, and nothing is planted");
 await page.waitForTimeout(300);
 await page.screenshot({ path: path.join(out, "planting-3-sprout.png") });

@@ -3,7 +3,7 @@
 // thread CPU-throttled 4x and 6x as the research record's stand-ins for a Galaxy Tab A9+ and A8), and records it.
 //
 // The session, on a held meadow (?seed=7&ticks=0, moved on through window.littleForest.advance): she taps eight times
-// with walk chosen and the spirit runs to each tap, and as no tap plants anything (ADR-0039) a flower is sown in each
+// and the spirit runs to each tap, greening the ground where she stands a moment (ADR-0046 D4), and as no tap plants anything (ADR-0039) a flower is sown in each
 // of those cells through the game's own state (1); a barrage of stray taps lands on those plants (7); the meadow grows
 // (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against
 // the same meadow grown headlessly without bees (4); with the glade greened and a pond made for them to drink at, as she would, rabbits walk in from the
@@ -95,7 +95,7 @@ const atEdge = (at: Point, within: number): boolean => {
   const near = edge.nearest(at.x, at.y);
   return Math.hypot(near.x - at.x, near.y - at.y) < within;
 };
-const [weatherButton, walkButton] = createTray()
+const [weatherButton] = createTray()
   .layout(WIDTH, HEIGHT)
   .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
 
@@ -118,6 +118,8 @@ function keep({ meadow }: Pick<Game, "meadow">): void {
 // What the animal arrays held of each animal, by its id, over every tick the session moved on: where it was first and
 // last seen, whether it was ever hungry, and whether it is gone.
 type Seen = { first: Point & { tick: number }; last: Point & { state: number; tick: number }; hungry: boolean; gone: boolean };
+// She stands at (x, y), this many seconds by then, or, with no place, leaves.
+type Stand = { tick: number; at?: [number, number, number] };
 type Track = { bees: Record<number, Seen>; rabbits: Record<number, Seen> };
 
 async function session(profile: Profile, record: boolean): Promise<void> {
@@ -187,8 +189,14 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const { min } = createMeadow({ seed: 7 }).glade;
     const cells = Array.from({ length: 8 }, (_, k) => [min + 2.5 + (k % 4) * 2, min + 2.5 + Math.floor(k / 4) * 3] as const);
     const taps = cells.map(([x, y]) => screen(x, y));
-    // Walk chosen on the right-hand panel (it is at the start): her taps only send the spirit there (ADR-0038 D2).
-    await tap(walkButton!, 500);
+    // Where she stands and greens (ADR-0046 D4), and when, kept for the same meadow grown headlessly below.
+    await page.evaluate(() => {
+      const { meadow } = (window as unknown as { littleForest: Game }).littleForest;
+      const stands: Stand[] = ((window as unknown as { stands: Stand[] }).stands = []);
+      const { stay, leave } = meadow;
+      meadow.stay = (x, y, seconds) => (stands.push({ tick: meadow.ticks, at: [x, y, seconds] }), stay(x, y, seconds));
+      meadow.leave = () => (stands.push({ tick: meadow.ticks }), leave());
+    });
     const startAt = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     await tap(taps[0]!, 0);
     // Read in the page the moment it is seen to have set off, however slow the frames.
@@ -229,7 +237,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
     const controls = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("button, input, select, a, [data-weather], [data-action]"), (el) => el.dataset.weather ?? el.dataset.action ?? el.tagName).sort().join(" "));
-    check(1, controls === "clear green walk", `nothing on the page to steer by: the only controls are the weather's switch, walk and green pictures (${controls})`);
+    check(1, controls === "clear", `nothing on the page to steer by: the only control is the weather's switch (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
@@ -368,11 +376,14 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     // The same meadow grown headlessly: as big, the same still things standing on it, the same plants, and kept at the
     // same moment: with its bees and rabbits, without bees, without rabbits.
     const still = await game(page, (g) => g.meadow.still.map((thing) => ({ ...thing })));
+    const stands = await page.evaluate(() => (window as unknown as { stands: Stand[] }).stands);
     const twin = (sizes: { bees?: number; rabbits?: number }) => {
       const forest = createForest(7, { size: MEADOW_SIZE, ...sizes });
       forest.meadow.standStill(still);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
+      let next = 0;
       for (let t = 0; t < settled.ticks; t += 1) {
+        for (; stands[next]?.tick === t; next += 1) stands[next]!.at === undefined ? forest.meadow.leave() : forest.meadow.stay(...stands[next]!.at!);
         if (t === keptAt) keep(forest);
         forest.tick();
       }

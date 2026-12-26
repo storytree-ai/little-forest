@@ -1,5 +1,5 @@
 // Her dances as seen (ADR-0040 D2): builds the game, opens it at 1280x800 on a fixed seed with the meadow held still, and
-// plays it through Chrome's touch input. For each it taps its picture (and, for greening, the forest), holds the clock as she
+// plays it through Chrome's touch input. It taps the forest, and as she stops there she dances and greens (ADR-0046 D4); then the switch, for rain. It holds the clock as she
 // begins to dance and steps her through half the dance, a picture each step, in one strip a dance; it reads the ground green
 // as she dances, and that it rains already as she begins to dance for rain (ADR-0043 D3; seen-weather.ts shows the weather).
 //
@@ -18,7 +18,9 @@ import { build, preview } from "vite";
 import { DANCE_SECONDS, type Dance } from "@little-forest/hands/spirit";
 import { createTray, type Control } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { stood } from "./standing.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -85,11 +87,10 @@ const STEPS = 8;
 const strips: { dance: Dance; frames: Buffer[] }[] = [];
 const spots: Record<Dance, Point> = { green: { x: 27, y: 22 }, rain: { x: 24, y: 24 } };
 for (const dance of ["green", "rain"] as const) {
-  await tap(middleOf(dance === "rain" ? "walk" : dance));
   const spot = spots[dance];
   await tap(await screen(spot.x, spot.y));
   if (dance === "rain") {
-    await settled();
+    await stood(page);
     await tap(middleOf("weather"));
   }
   await page.waitForFunction((wanted) => {
@@ -114,7 +115,7 @@ for (const dance of ["green", "rain"] as const) {
   }
   const during = await read();
   check(await game<boolean>(`return g.spirit.dance === "${dance}"`), `${dance}: still dancing half way`);
-  if (dance === "green") check(during.ground === 1, "the ground greens as she dances");
+  if (dance === "green") check(during.ground >= GREEN_GROUND, "the ground greens as she dances");
   strips.push({ dance, frames });
   await game("g.freeze(false)");
   await settled();

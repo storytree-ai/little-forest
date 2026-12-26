@@ -17,8 +17,9 @@ import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+
+import { stood } from "./standing.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -66,12 +67,6 @@ const screen = async (at: Point, from: Point): Promise<Point> => {
   const p = new Vector3(at.x - size / 2, height, at.y - size / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
-const buttons = createTray().layout(WIDTH, HEIGHT);
-const choose = async (action: string): Promise<void> => {
-  const { x, y, width, height } = buttons.find((button) => button.control === action)!;
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await page.waitForTimeout(450);
-};
 // A picture, with every one of its edges looked over for the bare backdrop past the land.
 async function picture(name: string): Promise<void> {
   const shot = await page.screenshot();
@@ -99,12 +94,10 @@ async function picture(name: string): Promise<void> {
 const start = await spirit();
 check(apart(start, { x: size / 2, y: size / 2 }) < 1e-6, "she starts in the map's middle");
 await picture("start");
-await choose("green");
 await page.mouse.click(720, 330);
-await settled();
+await stood(page, 4);
 const greened = await spirit();
 const green = await game<number>(`g.meadow.ground[${Math.floor(greened.y) * size + Math.floor(greened.x)}]`);
-await choose("walk");
 
 // Off to the right, on and on, each tap before the last walk is done.
 for (let tap = 0; tap < 7; tap += 1) {
@@ -140,7 +133,6 @@ check(Math.hypot(meant.x - under.x, meant.y - under.y) < 45, `and she went to wh
 await picture("east");
 
 // Back to where she started, and on the other way.
-await choose("walk");
 const toward = async (to: Point, taps: number): Promise<void> => {
   for (let tap = 0; tap < taps && apart(await spirit(), to) > 0.5; tap += 1) {
     const from = await looking();
