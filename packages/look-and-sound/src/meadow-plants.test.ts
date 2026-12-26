@@ -63,7 +63,7 @@ test("2.1 grass tufts draw as one instanced mesh, a tuft per cell, taller where 
   meadow.sun.fill(0.6);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = 0.08 + (0.9 * cell) / meadow.grass.length;
   const plants = await drawn(meadow);
-  assert.ok([plants.tufts, plants.cracks, plants.growing].every((part) => plants.group.children.includes(part)), "tufts, cracked ground and what grows");
+  assert.ok([plants.tufts, plants.growing].every((part) => plants.group.children.includes(part)), "tufts and what grows");
   assert.equal(plants.tufts.count, meadow.grass.length, "a tuft per cell");
   const heights = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y);
   // Off the dirt patches, where tufts stand at all; each has a little height of its own, so they are taken a dozen at a time.
@@ -416,30 +416,19 @@ test("ADR-0032 grass tufts grow on the ground she greens and go as it browns", a
   assert.ok(ashore > meadow.grass.length / 2, `and on all the land once it is green (${ashore})`);
 });
 
-test("3.2 and 3.3 tufts sink under a puddle, and cracked ground shows its cracks", async () => {
+test("3.2 and 3.3 tufts sink under a puddle, and none stands in a desert", async () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
   meadow.ground.fill(1);
   // Two cells of grass, off the dirt patches: one under a puddle and one not.
   const grassy = Array.from(meadow.grass, (_, cell) => cell).filter((cell) => bareAt((cell % 8) + 0.5 - 4, Math.floor(cell / 8) + 0.5 - 4) === 0);
   const [wet, dry] = [grassy[0]!, grassy.at(-1)!];
   meadow.puddle[wet] = 1;
-  meadow.cracked[5 * 8 + 5] = 1;
-  meadow.cracked[5 * 8 + 6] = 1;
   const plants = await drawn(meadow);
   assert.ok(placed(plants.tufts, wet).scale.y < 0.02, "no grass stands up out of a puddle");
   assert.ok(placed(plants.tufts, dry).scale.y > 0.1);
-  assert.ok(plants.group.children.includes(plants.cracks));
-  assert.equal(plants.cracks.count, 2, "cracks on each cracked cell");
-  const at = placed(plants.cracks, 0).position;
-  assert.ok(Math.abs(at.x - (5.5 - 4)) < 1e-6 && Math.abs(at.z - (5.5 - 4)) < 1e-6);
-  // Turned to desert, the sand buries them, and no grass stands in it.
-  meadow.desert[5 * 8 + 5] = 1;
+  meadow.desert[dry] = 1;
   plants.update(meadow);
-  assert.equal(plants.cracks.count, 1, "no cracks show in a desert");
-  assert.equal(placed(plants.tufts, 5 * 8 + 5).scale.y, 0, "nor any tuft");
-  meadow.cracked.fill(0);
-  plants.update(meadow);
-  assert.equal(plants.cracks.count, 0, "and none once it is mended");
+  assert.equal(placed(plants.tufts, dry).scale.y, 0, "nor any in a desert");
 });
 
 test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; and in her hole they come back once she starts over", async () => {

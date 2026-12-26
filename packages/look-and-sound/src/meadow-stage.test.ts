@@ -10,6 +10,8 @@ import {
   buildMeadowStage,
   CELLS_ACROSS,
   CRACKED_COLOUR,
+  CRACKS_CLOSE,
+  CRACKS_OPEN,
   DESERT_COLOUR,
   dirtAt,
   ELEVATION_DEGREES,
@@ -273,6 +275,43 @@ test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by ce
   assert.ok(PUDDLE_COLOUR.b > PUDDLE_COLOUR.g && PUDDLE_COLOUR.g > PUDDLE_COLOUR.r, "water is blue");
   const palest = grassColour(GRASS_FLOOR);
   assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
+});
+
+test("ADR-0045 cracks open and close over some seconds, and land she comes to, or starts over, is drawn as it stands", () => {
+  const meadow = createMeadow({ seed: 5 });
+  const cell = 30 * GROUND_CELLS + 4;
+  const stage = buildMeadowStage();
+  const paint = (seconds: number): number => {
+    stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, seconds);
+    return (stage.field.image.data as Uint8Array)[cell * 4 + 2]! / 255;
+  };
+  assert.equal(paint(10), 0);
+  meadow.cracked[cell] = 1;
+  const opening = Array.from({ length: Math.ceil(CRACKS_OPEN) + 1 }, (_, k) => paint(11 + k));
+  assert.ok(opening[0]! > 0 && opening[0]! < 0.2, `it begins to crack at once, and gently (${opening[0]})`);
+  for (let k = 1; k < opening.length; k += 1) assert.ok(opening[k]! >= opening[k - 1]! && opening[k]! - opening[k - 1]! < 0.2, "bit by bit");
+  assert.equal(opening.at(-1), 1, "and is cracked wide");
+  const now = 11 + opening.length;
+  assert.equal(paint(now), 1);
+  assert.equal(paint(now), 1, "painted again at the same moment, nothing moves");
+  meadow.cracked[cell] = 0;
+  const closing = paint(now + CRACKS_CLOSE / 2);
+  assert.ok(closing > 0.3 && closing < 0.7, `mended, they draw together (${closing})`);
+  assert.equal(paint(now + CRACKS_CLOSE + 0.1), 0);
+  // Begun again, it is drawn as it stands.
+  meadow.cracked[cell] = 1;
+  assert.equal(paint(0), 1);
+
+  // Land that comes to be drawn as she walks was cracked already.
+  const forest = createMeadow({ seed: 5, size: 3 * GROUND_CELLS });
+  forest.cracked.fill(1);
+  const wide = buildMeadowStage();
+  const at = { minX: GROUND_CELLS, minY: GROUND_CELLS, maxX: 2 * GROUND_CELLS, maxY: 2 * GROUND_CELLS };
+  for (const [seconds, east] of [[1, 0], [1.1, 5]] as const) {
+    wide.over({ size: forest.size, live: { ...at, minX: at.minX + east, maxX: at.maxX + east } });
+    wide.paintGrass(forest.grass, forest.puddle, forest.cracked, forest.ground, forest.desert, forest.dry, seconds);
+    assert.ok((wide.field.image.data as Uint8Array).every((value, k) => k % 4 !== 2 || value === 255), "cracked wide at once");
+  }
 });
 
 test("ADR-0043 D4 grass on ground gone dry is drawn paler toward straw, as far as it has dried", () => {
