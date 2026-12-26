@@ -16,6 +16,27 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the thought bubbles remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_52b30a0321b6 (ADR-0045 D1). A bubble is now 782 triangles with grass in it, 893 with a drop and 897 with the
+cubs' bowl (in code it was 192 with a bowl, 332 with a drop). There is one mesh for each picture, as before, casting no shadow. Only
+an animal that wants something has one, and the harness's crowd wants nothing, so its worst case was made by hand: every one of
+the 25 rabbits hungry, each under its bubble.
+
+At 4x, 50:300, runs of 7 s in this order:
+
+| p95 ms, work mean ms | standing | walking in the sun | walking in the rain | load average |
+|---|---|---|---|---|
+| this branch | 16.7, 10.5 | **33.4**, 15.2 | 16.8, 10.7 | 12 |
+| this branch, all 25 rabbits hungry | 16.8, 9.6 | 16.7, 10.0 | 16.8, 11.9 | 9 |
+| this branch | 16.8, 6.0 | 16.8, 9.2 | **33.4**, 18.7 | 8 |
+| this branch | 33.3, 15.0 | 16.8, 11.6 | **50.0**, 20.7 | 26 |
+| this branch | 16.7, 10.1 | 33.3, 12.8 | 33.3, 12.9 | 14 |
+
+The last run passed every check. Those over the budget (bold; 33.4 is over by a hair) drew no bubbles, and the run that drew 25 kept
+within it, so they are the busy box's. A first run of 4 s, too short for the walk, read 50.0 in the rain too. Main was not measured
+beside it. 6x and 100:600 were not measured, nor was her tablet itself.
+
 ## With the emblem tree remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_c02b71c8e685 (ADR-0045 D1). There is one tree, now 874 triangles in seven meshes and its falling leaves in an

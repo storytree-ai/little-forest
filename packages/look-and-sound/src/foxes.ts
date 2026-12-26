@@ -6,13 +6,13 @@ import { TICK_SECONDS } from "@little-forest/meadow/clock";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { CUB_SHORT, type FoxDoes, foxMoves, poseFox } from "./fox-moves.ts";
-import { THOUGHT_KIND, thoughtGeometry } from "./rabbits.ts";
 import { coloured } from "./shapes.ts";
+import { placeThought, THOUGHT_KIND, thoughtGeometry } from "./thoughts.ts";
 
 // The foxes as drawn (animals' foxes.ts), through the art seam: the fox and its den from the art factory, or plain shapes in
 // code while there are none. Its cubs are the same fox, small, with a cub's big head and short legs, so all of them are one
 // instanced mesh. A fox goes into its den's dark mouth till the mound hides all of it. In the first hunt's scene the cubs
-// show their hunger as a hungry rabbit does, an empty bowl in a thought over them; and while the forest waits for her
+// show their hunger as a hungry rabbit does, in a thought over them, but of an empty bowl (thoughts.ts); and while the forest waits for her
 // tap, a soft ring breathes round the rabbit.
 export const FOX_KIND = "fox";
 export const DEN_KIND = "den";
@@ -24,7 +24,7 @@ const DENS_DRAWN = 12;
 // Going in, the last of a fox goes this far on past the den's middle, this much smaller, all of it out of sight.
 const DEEPER = 0.3;
 const SMALLER = 0.65;
-const BOWL_HIGH = 1.05;
+const BOWL_HIGH = 0.85;
 
 export interface DrawnFoxes {
   readonly group: Group;
@@ -40,7 +40,7 @@ export function buildFoxes(kinds: ArtKinds, ramp: Texture, meadowSize: number, g
   const most = FAMILIES_MOST * (1 + CUBS);
   const drawn = kinds.draw(FOX_KIND, "default", most, foxGeometry, ramp);
   const dens = kinds.draw(DEN_KIND, "default", DENS_DRAWN, denGeometry, ramp);
-  const bowls = kinds.draw(THOUGHT_KIND, "default", 1, thoughtGeometry, ramp);
+  const bowls = kinds.draw(THOUGHT_KIND, "bowl", 1, thoughtGeometry, ramp);
   const shadows = new InstancedMesh(new CircleGeometry(0.34, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }), most);
   const ring = new Mesh(new RingGeometry(0.5, 0.62, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#fdf6e3", transparent: true, opacity: 0, depthWrite: false }));
   ring.visible = false;
@@ -60,6 +60,8 @@ export function buildFoxes(kinds: ArtKinds, ramp: Texture, meadowSize: number, g
   const size = new Vector3();
   const moves = foxMoves();
   let count = 0;
+  // When the cubs' thought came, while they have it.
+  let hungrySince: number | undefined;
 
   function one(id: number, does: FoxDoes, x: number, y: number, heading: number, big: number, inside: number, up: number, tip: number, floor: number, seconds: number): void {
     const cub = big < 1;
@@ -100,9 +102,10 @@ export function buildFoxes(kinds: ArtKinds, ramp: Texture, meadowSize: number, g
     const { scene } = foxes;
     const asking = scene?.phase === "ask";
     const hungry = asking || (scene?.phase === "cubs" && scene.since > 1.8);
-    if (hungry) {
+    hungrySince = hungry ? (hungrySince ?? seconds) : undefined;
+    if (hungrySince !== undefined) {
       const { x, y } = scene!.fox.cubs[1]!;
-      bowls.setMatrixAt(0, matrix.compose(at.set(x - half, ground(x, y) + BOWL_HIGH + 0.04 * Math.sin(seconds * 2), y - half), turn.identity(), size.setScalar(1)));
+      bowls.setMatrixAt(0, placeThought(matrix, x - half, ground(x, y) + BOWL_HIGH, y - half, seconds - hungrySince, seconds));
     }
     ring.visible = asking;
     if (asking) {

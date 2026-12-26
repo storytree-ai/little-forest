@@ -1,8 +1,6 @@
 import {
   CircleGeometry,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
   Euler,
   Group,
   IcosahedronGeometry,
@@ -27,6 +25,7 @@ import { buildGoingRabbits, BURROW_SUNK, doorAt, GOING_REACH, goingPose, OUT_REA
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import { type Does, legsShort, poseRabbit, rabbitMoves } from "./rabbit-moves.ts";
 import { coloured } from "./shapes.ts";
+import { placeThought, THOUGHT_KIND, thoughtGeometry, thoughtsSince } from "./thoughts.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
 // rabbit while there is none. Its head, ears, legs and tail move at their joints (rabbit-moves.ts). A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
@@ -34,12 +33,10 @@ import { coloured } from "./shapes.ts";
 // resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
 // and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, ears drooped, nose down sniffing at the ground, its colours dulled to a sad
-// grey, and over it a thought bubble with an empty bowl in it, or a drop of water. How fed or watered a rabbit is shows
+// grey, and over it a thought of grass, or of a drop of water (thoughts.ts). How fed or watered a rabbit is shows
 // only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, with a baby's big head and short ears, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
 // the ground when it hops, and each burrow an opening dug into the slope, facing down the hill.
 export const RABBIT_KIND = "rabbit";
-export const THOUGHT_KIND = "hunger-thought";
-export const THIRST_KIND = "thirst-thought";
 export const BURROW_KIND = "burrow";
 
 // A hop's top, in cells.
@@ -56,11 +53,10 @@ const EVEN = 0.12;
 // The most burrows drawn at once: those of the few places whose rabbits live near her.
 const BURROWS_DRAWN = 4 * BURROWS_MOST;
 export const HUNGRY_TINT = new Color("#c4c0cc");
-// The thought bubble floats over the ears, bobbing slowly.
-export const THOUGHT_HEIGHT = 1.2;
+// The thought bubble floats over the ears.
+export const THOUGHT_HEIGHT = 1;
 // How high a grown rabbit's ears reach: a smaller one's bubble floats as much lower as its ears are.
 const EARS = 0.67;
-const THOUGHT_BOB = 0.04;
 
 // Within AT_DOOR cells of its burrow's middle, a rabbit is at its mouth. Which way one coming round faces is read LOOK
 // along its way. One whose way changes by a burrow moves over in MOVES_OVER seconds.
@@ -120,8 +116,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const hungry = kinds.draw(RABBIT_KIND, "default", most, () => grazing.geometry, ramp);
   const inAndOut = buildGoingRabbits(grazing, most);
   const going = inAndOut.mesh;
-  const thoughts = kinds.draw(THOUGHT_KIND, "default", most, thoughtGeometry, ramp);
-  const thirsts = kinds.draw(THIRST_KIND, "default", most, thirstGeometry, ramp);
+  const thoughts = kinds.draw(THOUGHT_KIND, "grass", most, thoughtGeometry, ramp);
+  const thirsts = kinds.draw(THOUGHT_KIND, "water", most, thoughtGeometry, ramp);
   const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_DRAWN, burrowGeometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.24, 14).rotateX(-Math.PI / 2),
@@ -149,6 +145,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const trips = new Map<number, Trip>();
   // And how each moves.
   const moves = rabbitMoves();
+  // And how long each has wanted what it does.
+  const wanting = thoughtsSince();
 
   // Which way the mouth of a burrow at (x, y) faces, turned down the hill, or on even ground toward the camera; and how
   // steep the hill is there.
@@ -217,7 +215,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = [], homes: readonly Footprint[] = dug): void {
     let well = 0;
     let sad = 0;
-    let bowls = 0;
+    let meals = 0;
     let drops = 0;
     let shadowed = 0;
     let inOut = 0;
@@ -286,9 +284,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       poseRabbit(herd, instance, pose, young);
       if (low) {
         hungry.setColorAt(sad, HUNGRY_TINT);
-        const over = matrix.compose(at.set(x, floor + THOUGHT_HEIGHT - (1 - big) * EARS + THOUGHT_BOB * Math.sin(seconds * 2 + phase), z), turn.identity(), flat);
-        if (rabbits.thirsty[rabbit] === 1) thirsts.setMatrixAt(drops++, over);
-        else thoughts.setMatrixAt(bowls++, over);
+        const thirsty = rabbits.thirsty[rabbit] === 1;
+        const age = wanting.age(rabbits.id[rabbit]!, thirsty ? "water" : "grass", seconds);
+        const over = placeThought(matrix, x, floor + THOUGHT_HEIGHT - (1 - big) * EARS, z, age, seconds, phase);
+        if (thirsty) thirsts.setMatrixAt(drops++, over);
+        else thoughts.setMatrixAt(meals++, over);
         sad += 1;
       } else well += 1;
       shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
@@ -302,10 +302,11 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       at.set(0, -sunk, 0).applyQuaternion(turn);
       burrows.setMatrixAt(burrow, matrix.compose(at.set(at.x + x - half, at.y + ground(x, y), at.z + y - half), turn, flat));
     }
+    wanting.settle();
     grazing.count = well;
     hungry.count = sad;
     going.count = inOut;
-    thoughts.count = bowls;
+    thoughts.count = meals;
     thirsts.count = drops;
     shadows.count = shadowed;
     burrows.count = shown;
@@ -349,36 +350,6 @@ export function rabbitGeometry(): BufferGeometry {
     ...[-1, 1].map((side) => coloured(new IcosahedronGeometry(0.028, 0).scale(0.6, 2.8, 1).rotateX(side * -0.25).translate(0.14, 0.54, side * 0.06), "#f2a7a0", 1)),
     ...[-1, 1].map((side) => coloured(new IcosahedronGeometry(0.022, 0).translate(0.26, 0.38, side * 0.06), "#332421")),
     coloured(new IcosahedronGeometry(0.02, 0).translate(0.3, 0.33, 0), "#e7848a"),
-  ])!;
-}
-
-// The empty-tummy thought: a white puff of a bubble, with two little puffs trailing down to the rabbit, and in front
-// of it an empty bowl, its bare inside showing. Unturned by the rabbit's heading: it always faces the fixed camera.
-export function thoughtGeometry(): BufferGeometry {
-  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
-  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
-  const camera = new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
-  // The bowl sits on the bubble's face, toward the camera, so it shows in the bubble's middle.
-  const bowl = camera.clone().multiplyScalar(0.26);
-  return mergeGeometries([
-    coloured(new IcosahedronGeometry(0.28, 1).scale(1, 0.85, 1), "#ffffff"),
-    coloured(new IcosahedronGeometry(0.07, 0).translate(0.06, -0.33, 0.06), "#ffffff"),
-    coloured(new IcosahedronGeometry(0.04, 0).translate(0.1, -0.46, 0.1), "#ffffff"),
-    coloured(new CylinderGeometry(0.16, 0.09, 0.09, 12, 1, true).translate(bowl.x, bowl.y, bowl.z), "#9a7652"),
-    coloured(new CylinderGeometry(0.09, 0.09, 0.01, 12).translate(bowl.x, bowl.y - 0.04, bowl.z), "#6b4a35"),
-  ])!;
-}
-
-// The thirsty thought: the same bubble, and in front of it a drop of water, a blue teardrop. Facing the fixed camera.
-export function thirstGeometry(): BufferGeometry {
-  const front = towardCamera().multiplyScalar(0.27);
-  return mergeGeometries([
-    coloured(new IcosahedronGeometry(0.28, 1).scale(1, 0.85, 1), "#ffffff"),
-    coloured(new IcosahedronGeometry(0.07, 0).translate(0.06, -0.33, 0.06), "#ffffff"),
-    coloured(new IcosahedronGeometry(0.04, 0).translate(0.1, -0.46, 0.1), "#ffffff"),
-    coloured(new IcosahedronGeometry(0.1, 2).translate(front.x, front.y - 0.05, front.z), "#4fa3e0"),
-    coloured(new ConeGeometry(0.087, 0.14, 12, 1, true).translate(front.x, front.y + 0.07, front.z), "#4fa3e0"),
-    coloured(new IcosahedronGeometry(0.025, 0).translate(front.x - 0.03, front.y - 0.03, front.z + 0.06), "#d8f0ff"),
   ])!;
 }
 

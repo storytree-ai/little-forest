@@ -12,7 +12,8 @@ import { BUTTERFLY_KIND, butterflyGeometry } from "../../src/bees.ts";
 import { SPIRIT_KIND } from "../../src/forest-spirit.ts";
 import { PLANT_ART } from "../../src/meadow-plants.ts";
 import { GROUND_PALETTE } from "../../src/meadow-stage.ts";
-import { BURROW_KIND, burrowGeometry, THIRST_KIND, thirstGeometry, THOUGHT_KIND, thoughtGeometry } from "../../src/rabbits.ts";
+import { BURROW_KIND, burrowGeometry } from "../../src/rabbits.ts";
+import { THOUGHT_KIND, thoughtGeometry } from "../../src/thoughts.ts";
 import { SCENERY_KINDS } from "../../src/scenery.ts";
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./checks.ts";
 import { accessor, parseGlb, writeGlb } from "./glb.ts";
@@ -247,7 +248,6 @@ const DRAWN_IN_CODE = {
   [PLANT_ART[LONG_GRASS]]: "plant",
   [BURROW_KIND]: "scenery",
   [THOUGHT_KIND]: "scenery",
-  [THIRST_KIND]: "scenery",
   "emblem-tree": "tree",
   "rain-cloud": "scenery",
   sun: "scenery",
@@ -260,7 +260,7 @@ test("the style sheet sizes and categorises every kind still drawn in code, as b
     assert.equal(categories[kind], category, kind);
   }
   const axis = { length: "x", height: "y", width: "z" } as const;
-  for (const [kind, drawn] of [[BUTTERFLY_KIND, butterflyGeometry()], [BURROW_KIND, burrowGeometry()], [THOUGHT_KIND, thoughtGeometry()], [THIRST_KIND, thirstGeometry()]] as const) {
+  for (const [kind, drawn] of [[BUTTERFLY_KIND, butterflyGeometry()], [BURROW_KIND, burrowGeometry()], [THOUGHT_KIND, thoughtGeometry()]] as const) {
     drawn.computeBoundingBox();
     const { cells, along } = sizes[kind]!;
     const measured = drawn.boundingBox!.getSize(new Vector3())[axis[along]];

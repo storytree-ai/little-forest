@@ -52,7 +52,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   worn way in;
   the bees, hovering over the flowers or low,
   drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and
-  sniffing under an empty-bowl thought when hungry, the grass painted greener or paler, cell by cell, by its biomass,
+  sniffing under a thought of grass when hungry, the grass painted greener or paler, cell by cell, by its biomass,
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth, tufts of short grass from the art factory, fuller where it is lusher, flowers that
@@ -94,7 +94,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   grass a few cells round it and munches it down, and the grass regrows from its floor. Too many for the grass (the sun
   too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
   once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
-  an empty bowl in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
+  grass in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
   eat grass, never her flowers, and hunger or thirst never kills one: only a fox takes a rabbit. Two or more that have eaten, drunk, made a burrow and rested in it have babies,
   up to two at a time and a minute and a half apart at the least, while the glade holds grass enough for one more and
   water is near; they come up out of the burrow small and are grown in two minutes. So a well-kept glade carries eight
@@ -168,6 +168,9 @@ dirt; it stays alone for minutes, until she greens much more and a second comes;
 and one digs a burrow and rests in it; then the forest is held dry and they go hungry and wander off by the nearest
 edge, the burrow staying. Each picture with rabbits is set against the same frozen frame without them, each rabbit
 where the animal arrays put it.
+
+`node packages/tablet/seen-thoughts.ts docs/seen/thoughts-remade/after` stands hungry and thirsty rabbits on grass and on
+dirt at both sizes, and shoots their thought bubbles in the game, close up and popping up.
 
 `node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
 shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.
