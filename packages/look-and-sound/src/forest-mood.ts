@@ -39,6 +39,11 @@ const RAIN_SKY_DIMS = 0.85;
 const RAIN_SUN = new Color("#cfdcec");
 const RAIN_SUN_DIMS = 0.45;
 
+// In the burst of sunshine as the rain stops, for a few seconds: warmer and brighter, at any hour and in any mood.
+const SHINE = new Color("#ffe3a0");
+const SHINE_WARMS = 0.35;
+const [SHINE_LIFTS_SKY, SHINE_LIFTS_SUN] = [0.1, 0.3];
+
 // How far the rain's grey takes the hour's own colour out of the light, by day and by night: some always shows through.
 const RAIN_GREYS = 0.75;
 const RAIN_GREYS_NIGHT = 0.4;
@@ -101,17 +106,17 @@ export function moodLevel(health: number): number {
 }
 
 // The light for a forest of this health, with the hush fallen this far (0 to 1) over a collapsed meadow, under this much of a
-// rainy sky (0 to 1), at this time of day.
-export function forestMood(health: number, hush: number, overcast = 0, time: TimeOfDay = NOON): Mood {
+// rainy sky (0 to 1), at this time of day, in this much of a burst of sunshine (0 to 1).
+export function forestMood(health: number, hush: number, overcast = 0, time: TimeOfDay = NOON, sunshine = 0): Mood {
   const level = moodLevel(health);
   const hour = hourLight(time);
   const mix = (well: number, share: number, ash: number): number => well * (share + (1 - share) * level) * (1 - hush) + ash * hush;
   const grey = overcast * (1 - hush) * (RAIN_GREYS + (RAIN_GREYS_NIGHT - RAIN_GREYS) * nightfall(time));
   return {
-    sky: muted(MUTED_SKY, hour.sky, WARM_SKY).lerp(hour.sky, level).lerp(ASH_SKY, hush).lerp(RAIN_SKY, grey),
-    skyIntensity: mix(hour.skyIntensity, MUTED_SKY_INTENSITY / WARM_SKY_INTENSITY, ASH_SKY_INTENSITY) * (1 - (1 - RAIN_SKY_DIMS) * overcast),
-    sun: muted(MUTED_SUN, hour.sun, WARM_SUN).lerp(hour.sun, level).lerp(ASH_SUN, hush).lerp(RAIN_SUN, grey),
-    sunIntensity: mix(hour.sunIntensity, MUTED_SUN_INTENSITY / WARM_SUN_INTENSITY, ASH_SUN_INTENSITY) * (1 - (1 - RAIN_SUN_DIMS) * overcast),
+    sky: muted(MUTED_SKY, hour.sky, WARM_SKY).lerp(hour.sky, level).lerp(ASH_SKY, hush).lerp(RAIN_SKY, grey).lerp(SHINE, SHINE_WARMS * sunshine),
+    skyIntensity: mix(hour.skyIntensity, MUTED_SKY_INTENSITY / WARM_SKY_INTENSITY, ASH_SKY_INTENSITY) * (1 - (1 - RAIN_SKY_DIMS) * overcast) * (1 + SHINE_LIFTS_SKY * sunshine),
+    sun: muted(MUTED_SUN, hour.sun, WARM_SUN).lerp(hour.sun, level).lerp(ASH_SUN, hush).lerp(RAIN_SUN, grey).lerp(SHINE, SHINE_WARMS * sunshine),
+    sunIntensity: mix(hour.sunIntensity, MUTED_SUN_INTENSITY / WARM_SUN_INTENSITY, ASH_SUN_INTENSITY) * (1 - (1 - RAIN_SUN_DIMS) * overcast) * (1 + SHINE_LIFTS_SUN * sunshine),
   };
 }
 

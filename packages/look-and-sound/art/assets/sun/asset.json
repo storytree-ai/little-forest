@@ -1,0 +1,58 @@
+{
+  "id": "sun",
+  "kind": "sun",
+  "category": "scenery",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "rays"
+  ],
+  "faces": {
+    "default": "+Z"
+  },
+  "size": {
+    "cells": 3.9,
+    "along": "height"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "sun-blender.glb",
+        "sha256": "8fae0ee87227dd411ad7dc5d079deb53bbf6ac1ce95e2b6ce6e400dc380bd6be"
+      },
+      "triangles": {
+        "default": 300,
+        "default-rays": 560
+      },
+      "note": {
+        "well": "The drawn version. Its rays come out as soft, rounded drops, each bead melting into the next, and its face as an even dome whose rim thins smoothly in the game.",
+        "badly": "The first rays were thin and pinched in at the tip, and read as carrots; the beads had to be made fatter than the shape they were meant to give.",
+        "animates": "The rays are a part of their own and turn slowly about the face, and the whole sun drifts in and thins as one. It is only a front, so it can never turn from the camera, and no ray can move alone."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "sun-sculta.glb",
+        "sha256": "b16bb6e5dbc14b1865c5e4dc12fbdcba1a1b9373b6a971a3e9f83d7d9dcbbf48"
+      },
+      "triangles": {
+        "default": 300,
+        "default-rays": 560
+      },
+      "note": {
+        "well": "The round face came out exactly as asked for at the first try, and the ring of rays took two short lines.",
+        "badly": "The rays keep flat chips and corners at their ends, plainest on the short ones, where Blender's are round. Its GLB is over three times the size.",
+        "animates": "The same turning rays, drift and limits as Blender's; the chipped ends would catch the eye as they turn."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_ea80e9b2aa23: its first asset, made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

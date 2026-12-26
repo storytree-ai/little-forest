@@ -1,0 +1,13 @@
+# The sun in Sculta (increment_ea80e9b2aa23, ADR-0045): a soft round face, a little domed, in a ring of twelve blunt rays,
+# long and short by turns, that stand clear of it.
+#   pnpm art make sun sculta
+# Upright, facing the game's +z (-y here); then it leans back 50 degrees, the camera's height over the forest, so that turned
+# to the camera it is square to it (sun.test.ts holds that). make.py makes the same parts. Nobody ever sees its back, so each
+# part is only its front half. The rays are a moving part: the game turns them slowly about the face.
+def front(shape) = shape | intersect(box(4, 2, 4) | move(0, -1, 0)) | rot(-50, 0, 0)
+def long(turn) = union([blob(0.104 - 0.040 * k / 6, 0.083 - 0.032 * k / 6, 0.104 - 0.040 * k / 6, 0, 0, 0.78 + 0.22 * k / 6) for k in range(7)]) | rot(0, turn, 0)
+def short(turn) = union([blob(0.084 - 0.024 * k / 4, 0.067 - 0.019 * k / 4, 0.084 - 0.024 * k / 4, 0, 0, 0.75 + 0.12 * k / 4) for k in range(5)]) | rot(0, turn, 0)
+
+face = front(blob(0.56, 0.24, 0.56, 0, 0, 0)) | decimate(faces=300) | flat() | paint("petal-yellow")
+
+rays = front(union([long(60 * k) for k in range(6)] + [short(60 * k + 30) for k in range(6)]) | remesh(voxel_size=0.018)) | decimate(faces=560) | flat() | paint("bloom-centre")

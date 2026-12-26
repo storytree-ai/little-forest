@@ -436,12 +436,12 @@ function draw(alpha = 1): void {
   const time = litAt ?? meadow.time;
   const looking = { x: follow.x - half, z: follow.y - half };
   weather.update(now, meadow.weather === "rain", looking, nightfall(time));
-  // The sun just out after rain would hang over what an event shows.
+  // The sun just out after rain, and its light, would hang over what an event shows.
   weather.sun.scale.multiplyScalar(1 - events.cue);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const hush = Math.max(health.dusk, 1 - dawn);
-  applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time));
+  applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time, weather.sunshine * (1 - events.cue)));
   nightSky.update(now, time, shown, weather.overcast, looking);
   emblem.update(shown, now);
   crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);

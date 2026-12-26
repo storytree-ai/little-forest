@@ -1,18 +1,21 @@
 import {
+  AdditiveBlending,
   BufferAttribute,
   type BufferGeometry,
   CircleGeometry,
-  ConeGeometry,
   DynamicDrawUsage,
   Group,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
+  Quaternion,
   RingGeometry,
+  Texture,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -26,19 +29,44 @@ import { coloured } from "./shapes.ts";
 // greys (forest-mood.ts, by how overcast it is), wherever she walks. The clouds drift in over the top of the screen, one
 // after another, as the rain thickens, and back out as it thins. The sun
 // is the weather a forest starts in, so a clear sky is simply the forest in its low sun; but as the rain stops the sun is
-// seen to come back out, big and warm, and then keeps out of the way. The sky turns as she taps, in a moment, so cause and
+// seen to come back out: a small soft sun (art/assets/sun) drifts in beside her switch, on the side the forest's shadows fall
+// from, and its light falls across all she sees in soft warm shafts, which thin away in a few seconds, before the sun goes
+// in again. The forest is seen through them all the while. The sky turns as she taps, in a moment, so cause and
 // effect are plain; what lasts is in the meadow, and comes slowly (wetter, greener, drier ground).
 
 export const CLOUD_KIND = "rain-cloud";
+export const SUN_KIND = "sun";
 // How long the weather takes to gather in, or to clear, in seconds.
 export const GATHER_SECONDS = 0.8;
-// How long the sun stays out in sight once the rain has stopped, in seconds: while the wet draws back most plainly.
-export const SUN_OUT_SECONDS = 12;
-// How high the clouds float and the rain falls from, and the sun, in cells.
+// How long the sun stays out in sight once the rain has stopped, in seconds.
+export const SUN_OUT_SECONDS = 8;
+// How high the clouds float and the rain falls from, in cells.
 const CLOUD_HEIGHT = 6;
-const SUN_HEIGHT = 7;
-// And where the sun hangs from what the camera looks at, in cells: high in the top-right of the screen.
-const [SUN_RIGHT, SUN_BACK] = [5.4, -4];
+// Where the sun hangs, in cells to the screen's right of its middle and up it: beside the switch, clear of the emblem tree's
+// picture in the other corner, and on a tall screen too. It drifts down into place from this far up, over the top of the screen.
+const SUN_AT = [-5.7, 5.55] as const;
+const SUN_DRIFTS = 1.6;
+// How big it is drawn, of the size it is made, which is that of the old sun: about two cells over its rays, a cloud's width.
+const SUN_DRAWN = 0.35;
+const SUN_TURNS = 0.12;
+// Its face pales this far toward its middle, its rays hardly, and both are softened at the rim over this much of their turning
+// from her (0 edge on, 1 square on). It glows by itself, whatever the light on the ground.
+const [FACE_PALES, RAYS_PALE] = [0.5, 0.08];
+const SUN_SOFT = "0.45";
+// Its light: each shaft by how far it turns from straight down the screen toward its right, in degrees, how wide it is at its
+// far end, in cells, and how plain. They stay whole this long after the rain stops, and are gone this long after that.
+const SHAFTS: ReadonlyArray<readonly [number, number, number]> = [
+  [-14, 3.2, 0.2],
+  [1, 2.2, 0.15],
+  [15, 4, 0.24],
+  [30, 2.4, 0.17],
+  [42, 4.4, 0.26],
+  [55, 2.6, 0.18],
+  [67, 3.8, 0.22],
+];
+const SHAFT_LONG = 23;
+const SHAFT_COLOUR = "#ffd98c";
+const [SHINES_FOR, SHINE_THINS] = [2.4, 3.2];
 // The rain falls over this many cells round what the camera looks at, either way: past every edge of her screen, on a tall
 // one too.
 export const RAIN_REACH = CELLS_ACROSS / 2 + 5;
@@ -79,9 +107,14 @@ export interface Weather {
   readonly drops: InstancedMesh;
   // Where drops have just landed.
   readonly rings: InstancedMesh;
+  // The sun, and in it its face and rays, and the shafts of its light.
   readonly sun: Group;
+  readonly face: Group;
+  readonly shafts: InstancedMesh;
   // How far the rainy sky has drawn over, 0 clear to 1: how grey the light is.
   readonly overcast: number;
+  // How full the burst of sunshine after the rain is, 0 to 1: how much warmer and brighter the light is.
+  readonly sunshine: number;
   // Draws the weather at this many seconds of real time, raining or clear, over what the camera looks at (in cells from the
   // map's middle, which it is unless told). By night (how far fallen, 0 to 1) no sun comes out after the rain.
   update(seconds: number, raining: boolean, looking?: { readonly x: number; readonly z: number }, night?: number): void;
@@ -102,13 +135,13 @@ function cloudGeometry(): BufferGeometry {
   )!;
 }
 
-// Many of one small mark, each as plain as its own `fade` (0 to 1) and, within it, as each corner's own alpha.
-function marks(geometry: BufferGeometry, alpha: (x: number, y: number) => number, count: number): { mesh: InstancedMesh; matrices: Float32Array; fades: Float32Array } {
+// Many of one mark, each as plain as its own `fade` (0 to 1) and, within it, as each corner's own alpha.
+function marks(geometry: BufferGeometry, alpha: (x: number, y: number) => number, count: number, colour = RAIN_COLOUR): { mesh: InstancedMesh; matrices: Float32Array; fades: Float32Array } {
   const at = geometry.getAttribute("position");
   geometry.setAttribute("color", new BufferAttribute(Float32Array.from({ length: at.count * 4 }, (_, k) => (k % 4 === 3 ? alpha(at.getX((k - 3) / 4), at.getY((k - 3) / 4)) : 1)), 4));
   const fade = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
   geometry.setAttribute("fade", fade);
-  const material = new MeshBasicMaterial({ color: RAIN_COLOUR, vertexColors: true, transparent: true, depthWrite: false });
+  const material = new MeshBasicMaterial({ color: colour, vertexColors: true, transparent: true, depthWrite: false });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float fade;\nvarying float vFade;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFade = fade;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFade;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= vFade;");
@@ -133,9 +166,24 @@ function cloudMaterial(): MeshLambertMaterial {
   return material;
 }
 
-// Draws the clouds from the art factory's asset, given the kinds, and lands the rain on the land's surface, the water's
+// The sun's own glow, in its own colours: paler toward the middle, thinning at its rim.
+function sunMaterial(pales: number): MeshLambertMaterial {
+  const pale = { value: pales };
+  const material = new MeshLambertMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.pale = pale;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float pale;")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\ndiffuseColor.a *= smoothstep(0.0, ${SUN_SOFT}, normal.z);`)
+      .replace("#include <opaque_fragment>", `outgoingLight = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.72), pale * pow(max(normal.z, 0.0), 10.0));\n#include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => "little-forest-sun";
+  return material;
+}
+
+// Draws the clouds and the sun from the art factory's assets, given the kinds, and lands the rain on the land's surface, the water's
 // where it stands, given its height at (x, z) in cells from the map's middle.
-export function buildWeather(kinds?: Pick<ArtKinds, "geometry">, surface: (x: number, z: number) => number = () => 0): Weather {
+export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surface: (x: number, z: number) => number = () => 0): Weather {
   const group = new Group();
   const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
   const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
@@ -222,30 +270,63 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry">, surface: (x: nu
     for (const { instanceMatrix, geometry } of [drops, rings]) instanceMatrix.needsUpdate = geometry.getAttribute("fade").needsUpdate = true;
   }
 
-  // The sun faces the fixed camera: a round yellow face with rays about it, high in the top-right of the screen.
+  // The sun: its face and its rays behind it, square to the camera by the asset's own lean, about the middle of its face.
   const sun = new Group();
-  const face = new Mesh(new CircleGeometry(1.1, 28), new MeshBasicMaterial({ color: "#ffd23f" }));
-  const rays = mergeGeometries(
-    Array.from({ length: 12 }, (_, k) => {
-      const turn = (k * Math.PI * 2) / 12;
-      return new ConeGeometry(0.24, 0.7, 3).translate(0, 1.6, 0).rotateZ(turn);
-    }),
-  );
-  const halo = new Mesh(rays, new MeshBasicMaterial({ color: "#ffb02e" }));
-  sun.add(halo, face);
-  const elevation = (ELEVATION_DEGREES * Math.PI) / 180;
-  const toCamera = new Vector3(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
-  sun.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), toCamera);
+  const face = new Group();
+  const [towards, up] = [towardCamera(), towardCamera().cross(right)];
+  const sunAt = right.clone().multiplyScalar(SUN_AT[0]).addScaledVector(up, SUN_AT[1]);
+  // Along the camera's own line, which moves it nowhere on her screen, up to the height of the clouds.
+  sunAt.addScaledVector(towards, (CLOUD_HEIGHT - sunAt.y) / towards.y);
+  const plain = () => coloured(new CircleGeometry(3, 28).rotateX((-ELEVATION_DEGREES * Math.PI) / 180), "#f7d45c");
+  const made = kinds?.draw(SUN_KIND, "default", 1, plain, new Texture());
+  const disc = (made?.geometry ?? plain()).clone();
+  disc.computeBoundingBox();
+  const middle = disc.boundingBox!.getCenter(new Vector3());
+  const rays = (made?.userData.parts as Record<string, InstancedMesh> | undefined)?.rays?.geometry;
+  for (const geometry of rays === undefined ? [disc] : [rays.clone(), disc]) {
+    const mesh = new Mesh(geometry.translate(-middle.x, -middle.y, -middle.z), sunMaterial(geometry === disc ? FACE_PALES : RAYS_PALE));
+    // Over its own light, and under the clouds that part before it.
+    mesh.renderOrder = 2;
+    face.add(mesh);
+  }
+  face.rotation.y = azimuth;
+  face.scale.setScalar(SUN_DRAWN);
+  const turning = rays === undefined ? undefined : face.children[0]!;
+  // The way it faces, in its own frame: what its rays turn about.
+  const facing = new Vector3(0, Math.sin((ELEVATION_DEGREES * Math.PI) / 180), Math.cos((ELEVATION_DEGREES * Math.PI) / 180));
+
+  // A shaft of its light widens as it goes, plainest down its middle, and thins to nothing at its sides and its far end.
+  const shaft = new PlaneGeometry(1, 1, 6, 8).translate(0, 0.5, 0);
+  const shaftAt = shaft.getAttribute("position");
+  const widens = (y: number): number => 0.06 + 0.94 * y;
+  for (let k = 0; k < shaftAt.count; k += 1) shaftAt.setX(k, shaftAt.getX(k) * widens(shaftAt.getY(k)));
+  const across = (x: number, y: number): number => Math.max(0, 1 - Math.abs((2 * x) / widens(y)));
+  const { mesh: shafts, fades: shaftFades } = marks(shaft, (x, y) => ease(across(x, y)) * Math.min(1, 0.35 + y * 5) * (1 - y) ** 0.8, SHAFTS.length, SHAFT_COLOUR);
+  Object.assign(shafts.material, { blending: AdditiveBlending, depthTest: false });
+  shafts.renderOrder = 1;
+  const square = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, towards));
+  const [shaftMatrix, shaftTurn, shaftSize, still, straightOut] = [new Matrix4(), new Quaternion(), new Vector3(), new Vector3(), new Vector3(0, 0, 1)];
+  sun.add(shafts, face);
   group.add(sun);
+
+  // Draws the shafts, this full of light (0 to 1), each swaying and brightening a little in its own slow time.
+  function shine(seconds: number, full: number): void {
+    SHAFTS.forEach(([turn, wide, bright], k) => {
+      shaftTurn.setFromAxisAngle(straightOut, Math.PI + ((turn + 1.5 * Math.sin(seconds * 0.5 + k * 1.7)) * Math.PI) / 180).premultiply(square);
+      shafts.setMatrixAt(k, shaftMatrix.compose(still, shaftTurn, shaftSize.set(wide, SHAFT_LONG, 1)));
+      shaftFades[k] = full * bright * (1 + 0.2 * Math.sin(seconds * 0.9 + k * 2.4));
+    });
+    shafts.instanceMatrix.needsUpdate = shafts.geometry.getAttribute("fade").needsUpdate = true;
+  }
 
   let overcast = 0;
   let shining = 0;
+  let sunshine = 0;
   // Seconds the sun has still to stay out: set by the rain, spent under a clear sky.
   let sunLeft = 0;
   let last: number | undefined;
 
   function update(seconds: number, raining: boolean, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }, night = 0): void {
-    sun.position.set(looking.x + SUN_RIGHT, SUN_HEIGHT, looking.z + SUN_BACK);
     clouds.position.set(looking.x, 0, looking.z);
     const passed = last === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     const step = passed / GATHER_SECONDS;
@@ -272,10 +353,16 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry">, surface: (x: nu
     }
 
     sun.visible = shining > 0;
-    if (sun.visible) {
-      sun.scale.setScalar(0.4 + 0.6 * shining);
-      halo.rotation.z = seconds * 0.4;
-    }
+    const come = ease(shining);
+    // The light comes with the sun, a little ahead of it, and thins away while the sun is still out.
+    sunshine = (1 - (1 - shining) ** 2) * (1 - ease(Math.min(1, Math.max(0, (SUN_OUT_SECONDS - sunLeft - SHINES_FOR) / SHINE_THINS))));
+    shafts.visible = sunshine > 0;
+    if (!sun.visible) return;
+    sun.position.set(looking.x, 0, looking.z).add(sunAt).addScaledVector(up, SUN_DRIFTS * (1 - come));
+    sun.scale.setScalar(1);
+    for (const mesh of face.children) ((mesh as Mesh).material as MeshLambertMaterial).opacity = come;
+    turning?.quaternion.setFromAxisAngle(facing, seconds * SUN_TURNS);
+    if (shafts.visible) shine(seconds, sunshine);
   }
 
   update(0, false);
@@ -285,8 +372,13 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry">, surface: (x: nu
     drops,
     rings,
     sun,
+    face,
+    shafts,
     get overcast() {
       return overcast;
+    },
+    get sunshine() {
+      return sunshine;
     },
     update,
     busy: () => overcast > 0 || shining > 0 || sunLeft > 0,
