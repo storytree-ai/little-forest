@@ -315,22 +315,22 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       await shoot(page, name);
     };
 
-    // 3. Grass and the flowers sown grow.
-    const grassMean = (): Promise<number> =>
-      game(page, (g) => {
-        const { min, max } = g.meadow.glade;
-        let sum = 0;
-        let n = 0;
-        for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) (sum += g.meadow.grass[y * g.meadow.size + x]!), (n += 1);
-        return sum / n;
-      });
+    // 3. Grass and the flowers sown grow. Where she stood the grass is up already (ADR-0046 D4), so it is read over the
+    // rest of the glade, the same cells before and after.
+    const notGreened = await game(page, (g) => {
+      const { min, max } = g.meadow.glade;
+      const cells: number[] = [];
+      for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) if (g.meadow.grass[y * g.meadow.size + x]! < 0.5) cells.push(y * g.meadow.size + x);
+      return cells;
+    });
+    const grassMean = (): Promise<number> => page.evaluate((cells) => cells.reduce((sum, cell) => sum + (window as unknown as { littleForest: Game }).littleForest.meadow.grass[cell]!, 0) / cells.length, notGreened);
     const grassBefore = await grassMean();
     await step(450, "");
     const grown = await game(page, (g) => ({ growth: Array.from(g.meadow.flowerGrowth.slice(0, 8)), blooms: Array.from({ length: 8 }, (_, k) => g.meadow.stage(k)) }));
     const grassAfter = await grassMean();
     await snapshot("03-grown");
     // Mostly dirt she has not greened, and no stream greens it any more (ADR-0043 D2).
-    check(3, grassAfter > grassBefore + 0.07, `the glade's grass grew in 45 s (mean ${grassBefore.toFixed(2)} to ${grassAfter.toFixed(2)})`);
+    check(3, grassAfter > grassBefore + 0.03, `the grass on the ${notGreened.length} cells of the glade she has not greened grew in 45 s (mean ${grassBefore.toFixed(2)} to ${grassAfter.toFixed(2)})`);
     check(3, grown.growth.every((g) => g > 0.5), `every flower sown grew (${grown.growth.map((g) => g.toFixed(2)).join(", ")})`);
     check(3, grown.blooms.filter((s) => s === BLOOM).length >= 6, `${grown.blooms.filter((s) => s === BLOOM).length} of them are in bloom`);
     result.readings.growth = { grassBefore, grassAfter, ...grown };
