@@ -1,0 +1,28 @@
+# The burrow in Sculta (increment_32dbeaaeebd1, ADR-0045): a round hole going down into the earth, wide enough for a
+# rabbit, dug into a low, wide heap of the forest's own dirt that runs out flat before it.
+#   pnpm art make burrow sculta
+# Facing +X, in cells, the ground at z = 0: the heap's foot goes 0.05 below it, so on a slope it sits into the land
+# (src/rabbits.ts sinks it by as much). The dark of the hole is an oval in one plane that leans back 57 degrees, from the
+# ground at x = 0.29 up into the heap, so the camera high over the forest looks into it; src/burrow-trip.ts's mouth is
+# that plane, behind which a rabbit going in is hidden. make.py makes the same parts at the same sizes.
+
+# What is dug out: a round shaft straight out of the hole's plane, up and forward.
+_dug = blob(0.172, 0.262, 0.40, 0, 0, 0) | rot(0, 33, 0) | move(0.147, 0, 0.093)
+
+# The heap, its middle well below the ground so it rises gently out of it; its uneven shoulders;
+# the soil thrown out round it; and the trodden earth before it.
+heap = union([
+    blob(0.350, 0.400, 0.350, -0.050, 0.000, -0.100),
+    blob(0.170, 0.180, 0.170, -0.160, 0.160, 0.000),
+    blob(0.180, 0.170, 0.160, -0.100, -0.200, -0.010),
+    blob(0.135, 0.170, 0.080, -0.310, 0.050, -0.020),
+    blob(0.140, 0.130, 0.070, -0.240, -0.290, -0.020),
+    blob(0.160, 0.120, 0.070, -0.120, 0.350, -0.020),
+    blob(0.150, 0.100, 0.060, 0.100, -0.350, -0.020),
+    blob(0.130, 0.110, 0.060, 0.150, 0.330, -0.020),
+    blob(0.165, 0.260, 0.055, 0.270, -0.040, -0.020)])
+  | cut(_dug) | intersect(box(2, 2, 1) | move(0, 0, 0.45)) | remesh(voxel_size=0.02) | decimate(faces=560) | flat() | paint("ground-dirt")
+
+# Down in it, a ring of damp, darker earth round the dark of the hole.
+damp = sphere(1, segs=24, rings=4) | scale(0.195, 0.285, 0.012) | rot(0, 33, 0) | move(0.143, 0, 0.087) | flat() | paint("bark-dark")
+hole = sphere(1, segs=24, rings=4) | scale(0.155, 0.235, 0.012) | rot(0, 33, 0) | move(0.147, 0, 0.093) | flat() | paint("eye-dark")

@@ -11,14 +11,17 @@ import { babyScale, legsShort, RABBIT_JOINTS, type RabbitPart } from "./rabbit-m
 // past the mouth is drawn flat behind the hole's dark, so none of it shows through the bank or the ground. When it goes,
 // and how long it stays, are the meadow's alone.
 
-// The burrow's mouth, in the burrow's own frame (rabbits.ts, burrowGeometry): an arch MOUTH_RADIUS wide either side, its
-// foot MOUTH_X out from the burrow's middle and MOUTH_DOWN below the ground, leaning back by MOUTH_LEAN (radians).
-export const MOUTH_RADIUS = 0.24;
-export const MOUTH_X = 0.24;
-export const MOUTH_DOWN = 0.02;
-export const MOUTH_LEAN = 0.55;
+// The burrow's mouth, in the burrow's own frame: the dark of the hole in the burrow asset (art/assets/burrow, whose test
+// holds the two together). It lies in one plane that meets the ground MOUTH_X out from the burrow's middle, MOUTH_DOWN
+// below it, and leans back by MOUTH_LEAN (radians), its top MOUTH_LONG up it.
+export const MOUTH_X = 0.29;
+export const MOUTH_DOWN = 0;
+export const MOUTH_LEAN = (57 * Math.PI) / 180;
+export const MOUTH_LONG = 0.325;
+// The asset stands on its foot; the game sinks it this far, so on a slope its edges go into the land.
+export const BURROW_SUNK = 0.05;
 // How far the bank reaches from the burrow's middle, to its sides and behind.
-export const BANK_REACH = 0.38;
+export const BANK_REACH = 0.49;
 // How near its burrow a rabbit going home begins to come round to its mouth; and how far off, leaving, it is drawn
 // just where it is again: nearer, so one grazing by its burrow is at the grass it eats.
 export const GOING_REACH = 1.6;
@@ -64,7 +67,7 @@ export function goingPose(under: number, big: number): { x: number; long: number
   const long = 1 - (1 - SMALLER) * ducked;
   const door = doorAt(big);
   // All the way in, its tail is just in past the arch's leaning top.
-  const deep = MOUTH_X - MOUTH_RADIUS * Math.sin(MOUTH_LEAN) - BEHIND - HALF_LONG * SMALLER * big;
+  const deep = MOUTH_X - MOUTH_LONG * Math.sin(MOUTH_LEAN) - BEHIND - HALF_LONG * SMALLER * big;
   return { x: door + (deep - door) * gone, long, high: long * (1 - (1 - FLATTER) * ducked), ducked, gone };
 }
 
