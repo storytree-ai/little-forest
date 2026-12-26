@@ -1,56 +1,82 @@
-# The grass tuft: a small clump of a few soft, rounded blades, the most numerous thing in the meadow and what the
-# rabbits graze. Three states: lush, grazed (short stubs) and dry (pale and drooping).
+# The short grass in Blender, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045): lush, grazed and dry. One
+# stands in every green cell, so it is ten slim blades and no more: a small soft fountain, each blade rising from one foot and
+# arching over, wide and low, so that from above she sees their lit backs and not dark spikes. Most wear the painted ground's
+# own green, so that tufts side by side read as one soft meadow.
 #   pnpm art make grass-tuft blender
-import math
+# The same blades, sizes and colours as make.sculta, in cells, each state at its true height.
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blender"))
 import lf_art as lf  # noqa: E402
 
-LUSH = lf.STYLE["sizes"]["grass-tuft"]["cells"]
+import bpy  # noqa: E402
 
-# Modelling units about 1 tall for the lush tuft; the library fits each state to its height in cells. The blades fan
-# out from a low mound, each a flat soft ellipsoid leaning out by its lean (degrees) towards its heading.
-BLADES = [
-    # heading, lean, length, colour
-    (0, 12, 0.95, "meadow-3"),
-    (60, 34, 0.78, "meadow-1"),
-    (120, 26, 0.86, "meadow-3"),
-    (180, 36, 0.74, "meadow-1"),
-    (240, 24, 0.84, "meadow-3"),
-    (300, 32, 0.76, "meadow-1"),
-]
-
-
-def tuft(state, cells, stub=1.0, droop=0.0, blade_paint=None, base_paint="meadow-1"):
-    """One state: the blades cut to stub of their length and leaning droop degrees further out."""
-    model = lf.Model(state, cells=cells, along="height", resolution=0.03)
-    model.part("base", (0, 0, 0.06), (0.22, 0.22, 0.1), base_paint)
-    for i, (heading, lean, length, paint) in enumerate(BLADES):
-        length *= stub
-        lean += droop
-        a, b = math.radians(heading), math.radians(lean)
-        out = (math.sin(b) * math.cos(a), math.sin(b) * math.sin(a), math.cos(b))
-        centre = tuple(0.05 * out[k] * (k < 2) + out[k] * length / 2 for k in range(3))
-        rotation = lf.tilt((-math.sin(a), math.cos(a), 0), lean) @ lf.tilt((0, 0, 1), heading + 90)
-        model.part(f"blade_{i}", centre, (0.17, 0.07, length * 0.46), blade_paint or paint, rotation=rotation)
-    model.fuse()
-    model.decimate(facet_area=0.0024)
-    model.paint()
-    return model, max(length * stub for _, _, length, _ in BLADES)
+SIZE = lf.STYLE["sizes"]["grass-tuft"]
+UP = (0, 0, 1)
+# How far from the middle each blade stands, and each: which way it leans (degrees), how tall it is, how far it reaches out,
+# how broad it is, and its colour. Seven arch over all round, long and short by turns, and three stand up in the middle.
+FOOT = 0.045
+BLADES = (
+    (0, 0.18, 0.3, 0.075, "kit-grass"),
+    (48, 0.23, 0.24, 0.07, "leaf"),
+    (100, 0.17, 0.31, 0.075, "kit-grass"),
+    (150, 0.22, 0.25, 0.07, "spirit-leaf"),
+    (204, 0.18, 0.3, 0.075, "kit-grass"),
+    (255, 0.23, 0.23, 0.07, "leaf"),
+    (308, 0.17, 0.3, 0.075, "kit-grass"),
+    (25, 0.28, 0.11, 0.065, "kit-grass"),
+    (140, 0.3, 0.09, 0.065, "leaf"),
+    (265, 0.27, 0.12, 0.065, "spirit-leaf"),
+)
+# A blade's slices, from its foot up, before it closes to its tip: how high up it each is, how far out along its reach, and how much of its breadth it has.
+CUTS = ((0, 0, 0.8), (0.74, 0.4, 1))
 
 
-def sway(height):
-    # The tips sway most; the mound stays put.
-    return lambda part, point: point.z / height
+class Tuft:
+    """One state: blades, each a shape of its own, round one foot."""
+
+    def __init__(self, name, height):
+        self.model, self.shapes = lf.Model(name, cells=height, along=SIZE["along"]), []
+
+    def blade(self, turn, tall, reach, wide, paint):
+        """A closed skin lofted over three-cornered slices: it rises, arches over and closes to its tip."""
+        points = []
+        for up, out, broad in CUTS:
+            x, half, thick = FOOT + reach * out, 0.5 * wide * broad, 0.12 * wide * broad
+            points += [(x + thick, 0, tall * up), (x - thick, half, tall * up), (x - thick, -half, tall * up)]
+        points.append((FOOT + reach, 0, tall))
+        faces = [(2, 1, 0)]
+        for k in range(3):
+            n = (k + 1) % 3
+            faces += [(k, n, n + 3), (k, n + 3, k + 3), (k + 3, n + 3, 6)]
+        mesh = bpy.data.meshes.new(f"{self.model.name}-{len(self.shapes)}")
+        mesh.from_pydata(points, [], faces)
+        shape = bpy.data.objects.new(mesh.name, mesh)
+        bpy.context.scene.collection.objects.link(shape)
+        shape.data.transform(lf.tilt(UP, turn).to_matrix().to_4x4())
+        self.shapes.append((shape, paint))
+
+    def finish(self):
+        # The first blade stands for the library's fused skin, and the rest are its details; each is painted its own colour.
+        (self.model.skin, paint), *self.model.details = self.shapes
+        self.model.part("blade", (0, 0, 0), (1, 1, 1), paint)
+        self.model.paint()
+        # The tips give in the wind and the foot stays still; cropped stubs hardly move.
+        return self.model.finish(sway=lambda part, point: point.z / SIZE["cells"])
 
 
-lush, lush_height = tuft("lush", LUSH)
-grazed, grazed_height = tuft("grazed", LUSH * 0.48, stub=0.48, droop=8)
-dry, dry_height = tuft("dry", LUSH * 0.75, droop=16, blade_paint="wilt", base_paint="wilt")
+def tuft(name, tall, reach, paints=None):
+    """Every blade this much of its lush height and reach."""
+    made = Tuft(name, SIZE["cells"] * tall)
+    for turn, high, out, wide, paint in BLADES:
+        made.blade(turn, high * tall, out * reach, wide, (paints or {}).get(paint, paint))
+    return made.finish()
+
+
+DRY = {"leaf": "kit-olive", "kit-grass": "kit-olive", "spirit-leaf": "ground-straw"}
 lf.export(lf.out_path("grass-tuft.glb"), {
-    "lush": lush.finish(sway=sway(lush_height)),
-    "grazed": grazed.finish(sway=sway(grazed_height)),
-    "dry": dry.finish(sway=sway(dry_height)),
+    "lush": tuft("lush", 1, 1),
+    "grazed": tuft("grazed", 0.4, 0.6),
+    "dry": tuft("dry", 0.7, 1.2, DRY),
 })

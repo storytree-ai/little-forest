@@ -1,32 +1,65 @@
-# The grass tuft in Sculta, from the same blades, sizes and colours as make.py: a few soft, rounded blades fanning
-# out of a low mound. Three states, lush, grazed (short stubs) and dry (pale and drooping); the library fits the lush
-# tuft to 0.3 cells tall and scales the other two alike, so they keep their heights beside it.
+# The short grass in Sculta, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045): lush, grazed and dry. One
+# stands in every green cell, so it is ten slim blades and no more: a small soft fountain, each blade rising from one foot and
+# arching over, wide and low, so that from above she sees their lit backs and not dark spikes. Most wear the painted ground's
+# own green, so that tufts side by side read as one soft meadow.
 #   pnpm art make grass-tuft sculta
-# Modelling units about 1 tall for the lush tuft. Each blade is a flat soft ellipsoid, standing on the mound and
-# leaning out by lean degrees towards its heading; stub cuts it short, droop leans it further out.
+# In cells, each state at its true height (0.3, 0.12, 0.21). make.py makes the same blades at the same sizes.
 
-def blade(heading, lean, length) = blob(0.07, 0.17, length * 0.46, 0, 0, length * 0.46) | rot(0, lean, heading)
-  | move(0.05 * cos(heading * pi / 180), 0.05 * sin(heading * pi / 180), 0)
-def mound() = blob(0.22, 0.22, 0.1, 0, 0, 0.06)
+# A blade, a closed skin lofted over three-cornered slices, foot to tip: it rises, arches over and ends in a small blunt tip.
+# Each slice is how high up it is, how far out along the blade's reach, and how much of its breadth it has.
+_foot = 0.045
+_cuts = [(0, 0, 0.8), (0.74, 0.4, 1), (1, 1, 0.15)]
+def slice(out, half, thick) = [(out + thick, 0), (out - thick, half), (out - thick, 0 - half)]
+def blade(turn, tall, reach, wide) = loft([(tall * up, slice(_foot + reach * out, 0.5 * wide * broad, 0.12 * wide * broad)) for (up, out, broad) in _cuts]) | rot(0, 0, turn)
 
-# Lush: tall soft blades, three light and three deep, on a mound of the darkest green.
-lush_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("meadow-1") | group("lush")
-lush_light = union([blade(0, 12, 0.95), blade(120, 26, 0.86), blade(240, 24, 0.84)])
-  | remesh(voxel_size=0.03) | decimate(faces=34) | flat() | paint("meadow-3") | group("lush")
-lush_deep = union([blade(60, 34, 0.78), blade(180, 36, 0.74), blade(300, 32, 0.76)])
-  | remesh(voxel_size=0.03) | decimate(faces=30) | flat() | paint("meadow-1") | group("lush")
+# Seven blades arch over all round, long and short by turns, and three stand up in the middle. Sculta cuts shapes of one named part where they meet,
+# which adds faces, so each blade is a part of its own. tall and reach are how much of its lush height and reach it has.
+def a_of(tall, reach) = blade(0, 0.18 * tall, 0.3 * reach, 0.075)
+def b_of(tall, reach) = blade(48, 0.23 * tall, 0.24 * reach, 0.07)
+def c_of(tall, reach) = blade(100, 0.17 * tall, 0.31 * reach, 0.075)
+def d_of(tall, reach) = blade(150, 0.22 * tall, 0.25 * reach, 0.07)
+def e_of(tall, reach) = blade(204, 0.18 * tall, 0.3 * reach, 0.075)
+def f_of(tall, reach) = blade(255, 0.23 * tall, 0.23 * reach, 0.07)
+def g_of(tall, reach) = blade(308, 0.17 * tall, 0.3 * reach, 0.075)
+def h_of(tall, reach) = blade(25, 0.28 * tall, 0.11 * reach, 0.065)
+def i_of(tall, reach) = blade(140, 0.3 * tall, 0.09 * reach, 0.065)
+def j_of(tall, reach) = blade(265, 0.27 * tall, 0.12 * reach, 0.065)
 
-# Grazed: the same blades bitten down to stubs.
-grazed_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("meadow-1") | group("grazed")
-grazed_light = union([blade(0, 20, 0.38), blade(120, 34, 0.34), blade(240, 32, 0.34)])
-  | remesh(voxel_size=0.03) | decimate(faces=24) | flat() | paint("meadow-3") | group("grazed")
-grazed_deep = union([blade(60, 42, 0.31), blade(180, 44, 0.30), blade(300, 40, 0.30)])
-  | remesh(voxel_size=0.03) | decimate(faces=22) | flat() | paint("meadow-1") | group("grazed")
+# Lush: every blade at its full height.
+lush_a = a_of(1, 1) | paint("kit-grass") | group("lush")
+lush_b = b_of(1, 1) | paint("leaf") | group("lush")
+lush_c = c_of(1, 1) | paint("kit-grass") | group("lush")
+lush_d = d_of(1, 1) | paint("spirit-leaf") | group("lush")
+lush_e = e_of(1, 1) | paint("kit-grass") | group("lush")
+lush_f = f_of(1, 1) | paint("leaf") | group("lush")
+lush_g = g_of(1, 1) | paint("kit-grass") | group("lush")
+lush_h = h_of(1, 1) | paint("kit-grass") | group("lush")
+lush_i = i_of(1, 1) | paint("leaf") | group("lush")
+lush_j = j_of(1, 1) | paint("spirit-leaf") | group("lush")
 
-# Dry: pale, the palette's drought colour, the blades flopping out.
-dry_base = mound() | remesh(voxel_size=0.03) | decimate(faces=10) | flat() | paint("wilt") | group("dry")
-dry_blades = union([blade(0, 28, 0.95), blade(60, 50, 0.78), blade(120, 42, 0.86), blade(180, 52, 0.74), blade(240, 40, 0.84), blade(300, 48, 0.76)])
-  | remesh(voxel_size=0.03) | decimate(faces=60) | flat() | paint("wilt") | group("dry")
+# Grazed: the same blades cropped to stubs.
+grazed_a = a_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
+grazed_b = b_of(0.4, 0.6) | paint("leaf") | group("grazed")
+grazed_c = c_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
+grazed_d = d_of(0.4, 0.6) | paint("spirit-leaf") | group("grazed")
+grazed_e = e_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
+grazed_f = f_of(0.4, 0.6) | paint("leaf") | group("grazed")
+grazed_g = g_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
+grazed_h = h_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
+grazed_i = i_of(0.4, 0.6) | paint("leaf") | group("grazed")
+grazed_j = j_of(0.4, 0.6) | paint("spirit-leaf") | group("grazed")
 
-# The tips sway most; the mound stays put.
-#| sway lush_light,lush_deep,grazed_light,grazed_deep,dry_blades z 0 0.95
+# Dry: gone to straw and laid out low.
+dry_a = a_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_b = b_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_c = c_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_d = d_of(0.7, 1.2) | paint("ground-straw") | group("dry")
+dry_e = e_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_f = f_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_g = g_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_h = h_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_i = i_of(0.7, 1.2) | paint("kit-olive") | group("dry")
+dry_j = j_of(0.7, 1.2) | paint("ground-straw") | group("dry")
+
+# The tips give in the wind and the foot stays still; cropped stubs hardly move.
+#| sway lush_a,lush_b,lush_c,lush_d,lush_e,lush_f,lush_g,lush_h,lush_i,lush_j,grazed_a,grazed_b,grazed_c,grazed_d,grazed_e,grazed_f,grazed_g,grazed_h,grazed_i,grazed_j,dry_a,dry_b,dry_c,dry_d,dry_e,dry_f,dry_g,dry_h,dry_i,dry_j z 0 0.3

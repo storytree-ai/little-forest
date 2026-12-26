@@ -29,7 +29,7 @@ const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
 
 // The meadow's plants drawn with the code-drawn placeholders, or with the art factory's own assets.
 async function drawn(meadow: Meadow, art = false): Promise<MeadowPlants> {
-  const plants = buildMeadowPlants(meadow, await loadArtKinds(art ? ["flower", "shrub", "round-tree", "long-grass"].map(asset) : []), buildMeadowStage().ramp);
+  const plants = buildMeadowPlants(meadow, await loadArtKinds(art ? ["flower", "shrub", "round-tree", "long-grass", "grass-tuft"].map(asset) : []), buildMeadowStage().ramp);
   plants.update(meadow);
   return plants;
 }
@@ -66,10 +66,11 @@ test("2.1 grass tufts draw as one instanced mesh, a tuft per cell, taller where 
   assert.ok([plants.tufts, plants.cracks, plants.growing].every((part) => plants.group.children.includes(part)), "tufts, cracked ground and what grows");
   assert.equal(plants.tufts.count, meadow.grass.length, "a tuft per cell");
   const heights = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale.y);
-  // Off the dirt patches, where tufts stand at all.
+  // Off the dirt patches, where tufts stand at all; each has a little height of its own, so they are taken a dozen at a time.
   const standing = heights.filter((height) => height > 0);
   assert.ok(standing.length > heights.length / 2, "most of the cells have grass standing");
-  for (let k = 1; k < standing.length; k += 1) assert.ok(standing[k]! > standing[k - 1]!, "lusher grass stands taller");
+  const dozens = Array.from({ length: Math.floor(standing.length / 12) }, (_, k) => standing.slice(k * 12, k * 12 + 12).reduce((sum, height) => sum + height, 0));
+  for (let k = 1; k < dozens.length; k += 1) assert.ok(dozens[k]! > dozens[k - 1]!, "lusher grass stands taller");
   const tuft = placed(plants.tufts, 3 * 8 + 5).position;
   assert.ok(Math.abs(tuft.x - (5.5 - 4)) < 0.5 && Math.abs(tuft.z - (3.5 - 4)) < 0.5, "a tuft stands in its own cell");
 });
@@ -464,4 +465,29 @@ test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; 
   meadow.ground.fill(1);
   plants.update(meadow);
   assert.ok(placed(plants.tufts, 24 * meadow.size + 24).scale.y > 0.1, "with the water gone, grass stands there again");
+});
+
+test("ADR-0045 D1 the grass is drawn from the art factory's tuft, fuller and taller where it is lusher, each a little its own size", async () => {
+  const meadow = createMeadow({ seed: 2 });
+  meadow.ground.fill(1);
+  const plants = await drawn(meadow, true);
+  assert.equal(plants.tufts.userData.fromAsset, true, "the factory's own asset");
+  assert.ok(plants.tufts.geometry.getAttribute("sway"), "which sways");
+  assert.equal(plants.tufts.frustumCulled, false, "and is not lost as she walks away from where the forest opened");
+  const drawnAs = (lush: number): { scale: Vector3; tall: number }[] => {
+    meadow.grass.fill(lush);
+    plants.update(meadow);
+    plants.tufts.geometry.computeBoundingBox();
+    const top = plants.tufts.geometry.boundingBox!.max.y;
+    return Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale)
+      .filter((scale) => scale.y > 0)
+      .map((scale) => ({ scale, tall: scale.y * top }));
+  };
+  const [bare, lush] = [drawnAs(0), drawnAs(1)];
+  assert.ok(lush.length > 1000 && lush.length === bare.length);
+  lush.forEach(({ scale, tall }, k) => {
+    assert.ok(tall > 2 * bare[k]!.tall && scale.x > bare[k]!.scale.x, "each taller and broader than when it was grazed bare");
+    assert.ok(tall >= 0.3 && tall <= 0.5, `under her knees and the long grass (${tall.toFixed(2)})`);
+  });
+  assert.ok(new Set(lush.map(({ tall }) => tall.toFixed(2))).size > 5, "not one stamp repeated");
 });

@@ -55,7 +55,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   sniffing under an empty-bowl thought when hungry, the grass painted greener or paler, cell by cell, by its biomass,
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
-  on it), puddles as water and cracked ground as pale baked earth, grass tufts, flowers that
+  on it), puddles as water and cracked ground as pale baked earth, tufts of short grass from the art factory, fuller where it is lusher, flowers that
   droop violet in a puddle, and in drought keel over, brown and hang their heads, the rain clouds and the sun that comes out after them, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
