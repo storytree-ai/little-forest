@@ -19,7 +19,6 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { COLLAPSE_AFTER } from "@little-forest/meadow/health";
 import { CRACKS_FROM, DESERT_SECONDS, DRY_AFTER } from "@little-forest/meadow/meadow";
 
 import { stood } from "./standing.ts";
@@ -79,10 +78,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     await settled();
   };
   const advance = async (seconds: number): Promise<void> => {
-    // A forest with nothing left alive in it ends in COLLAPSE_AFTER seconds, and starts over (contract 4.2). Its health is
-    // started afresh more often than that, to hold the ending off while the desert is looked at.
-    const most = (COLLAPSE_AFTER / 2) * TICK_HZ;
-    for (let left = Math.round(seconds * TICK_HZ); left > 0; left -= most) await game(`(g.health.reset(), g.advance(${Math.min(most, left)}))`);
+    await game(`g.advance(${Math.round(seconds * TICK_HZ)})`);
   };
   const picture = async (stageName: string): Promise<void> => {
     await page.waitForTimeout(400);

@@ -1,13 +1,13 @@
 import { TICK_HZ, TICK_SECONDS } from "./clock.ts";
-import { BLOOM, HEALTHY, type Meadow, type Place } from "./meadow.ts";
+import { BLOOM, GREEN_GROUND, HEALTHY, type Meadow, type Place } from "./meadow.ts";
 
 // Forest health: how balanced the meadow is, read from the simulation and never shown as a number. A reading is a pure
 // function of the meadow and its animals (the glade's grass, its plants and how many are wilting or drowning, the
 // blooms for each bee, the grass for each rabbit, how many animals are hungry); balance folds it into one level, 0 to
 // 1. Health is that level smoothed by a moving average, with its trend (a fast average against the slow one), so noise
 // never reads as wobble: stable and wobbling are told apart with hysteresis, two lines rather than one. And when the
-// meadow has been bare and empty of animals for a sustained time, it has collapsed: dusk falls gently, until she starts
-// over.
+// meadow has been bare and empty of animals for a sustained time, untended, it has collapsed: dusk falls gently, until she
+// starts over.
 
 // The glade's lushness at which its grass reads bare, and at which it reads lush (all the meadow needs).
 export const BARE_LUSHNESS = 0.15;
@@ -24,10 +24,12 @@ export const FAST_SECONDS = 5;
 export const WOBBLE_BELOW = 0.5;
 export const STEADY_ABOVE = 0.65;
 export const FALLING = 0.05;
-// Collapse: the glade's grass under COLLAPSE_LUSHNESS, no living plant and no animal, held for COLLAPSE_AFTER seconds.
-// Dusk then falls over DUSK_SECONDS.
+// Collapse: the glade's grass under COLLAPSE_LUSHNESS, no living plant, no animal and no green ground, and no rain falling,
+// held for COLLAPSE_AFTER seconds. So long, because a desert can be brought back (contract 3.5): left alone, a forest is
+// sand by about a quarter of an hour, and lies so for some minutes more before it ends. Any rain, or any green she makes,
+// starts the wait again. Dusk then falls over DUSK_SECONDS.
 export const COLLAPSE_LUSHNESS = 0.25;
-export const COLLAPSE_AFTER = 20;
+export const COLLAPSE_AFTER = 300;
 export const DUSK_SECONDS = 4;
 
 // What the health reads of the bees or the rabbits: how many there are, and how many of those are hungry or leaving.
@@ -49,8 +51,12 @@ export interface ForestReading {
   readonly rabbits: number;
   // The hungry animals, bees and rabbits together.
   readonly hungry: number;
-  // The healthy plants and the animals living elsewhere in the forest, far from her.
+  // The animals living elsewhere in the forest, far from her. Plants off the living land are not counted: nothing there
+  // grows or dies till she comes back.
   readonly away?: number;
+  // Whether any of the living land is green, and whether it is raining: she is bringing it back.
+  readonly green?: boolean;
+  readonly raining?: boolean;
 }
 
 export interface HealthState {
@@ -74,6 +80,18 @@ export function gladeGrass(meadow: Meadow): number {
   return sum;
 }
 
+// Whether any of the living land is green ground, open water aside.
+function anyGreen(meadow: Meadow): boolean {
+  const { minX, minY, maxX, maxY } = meadow.live;
+  for (let y = minY; y < maxY; y += 1) {
+    for (let x = minX; x < maxX; x += 1) {
+      const cell = y * meadow.size + x;
+      if (meadow.ground[cell]! >= GREEN_GROUND && meadow.open[cell] === 0) return true;
+    }
+  }
+  return false;
+}
+
 // The glade's lushness: the mean grass over its cells.
 export function lushness(meadow: Meadow): number {
   return gladeGrass(meadow) / ((meadow.place.maxX - meadow.place.minX) * (meadow.place.maxY - meadow.place.minY));
@@ -83,20 +101,16 @@ export function readForest(meadow: Meadow, bees: Visitors, rabbits: Visitors): F
   let flowers = 0;
   let harmed = 0;
   let blooms = 0;
-  let away = (bees.away ?? 0) + (rabbits.away ?? 0);
+  const away = (bees.away ?? 0) + (rabbits.away ?? 0);
   const { minX, minY, maxX, maxY } = meadow.live;
   for (let flower = 0; flower < meadow.flowerCount; flower += 1) {
     const [x, y] = [meadow.flowerX[flower]!, meadow.flowerY[flower]!];
-    const healthy = meadow.harm(flower) === HEALTHY;
-    if (x < minX || y < minY || x >= maxX || y >= maxY) {
-      if (healthy) away += 1;
-      continue;
-    }
+    if (x < minX || y < minY || x >= maxX || y >= maxY) continue;
     flowers += 1;
-    if (!healthy) harmed += 1;
+    if (meadow.harm(flower) !== HEALTHY) harmed += 1;
     else if (meadow.stage(flower) === BLOOM) blooms += 1;
   }
-  return { lushness: lushness(meadow), flowers, harmed, blooms, bees: bees.count, rabbits: rabbits.count, hungry: bees.hungry + rabbits.hungry, away };
+  return { lushness: lushness(meadow), flowers, harmed, blooms, bees: bees.count, rabbits: rabbits.count, hungry: bees.hungry + rabbits.hungry, away, green: anyGreen(meadow), raining: meadow.weather === "rain" };
 }
 
 // How balanced a reading is, 0 to 1: the grass is the ground of it (a bare glade is no forest, whatever else is so), and
@@ -112,8 +126,9 @@ export function balance(reading: ForestReading): number {
   return grass * [plants, forage, graze, calm].reduce((level, factor) => level * (0.5 + 0.5 * factor), 1);
 }
 
-// Whether a reading is of a bare meadow, empty of animals.
+// Whether a reading is of a bare meadow, empty of animals, that nothing is bringing back.
 export function bare(reading: ForestReading): boolean {
+  if (reading.green || reading.raining) return false;
   return reading.lushness < COLLAPSE_LUSHNESS && reading.flowers === reading.harmed && reading.bees + reading.rabbits + (reading.away ?? 0) === 0;
 }
 
