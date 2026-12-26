@@ -230,6 +230,9 @@ function restart(): void {
 // The moments that take her walking from her for a while (ADR-0047 D3): the first fox. None of her taps in one is kept, nor one
 // begun in it.
 const eventsView = mountEvents(document.body);
+// How much nearer the camera comes to what an event shows.
+const EVENT_NEARER = 0.6;
+const nearer = (): number => 1 + EVENT_NEARER * events.cue;
 let foxEvent: FoxEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
 let touched = { x: half, y: half };
@@ -261,6 +264,8 @@ const events = createEvents(
   },
   () => {
     foxEvent = undefined;
+    // Wherever it had her running to, she is there now.
+    spirit.stand(spirit.x, spirit.y);
     reader.sceneChanged(performance.now());
   },
 );
@@ -278,6 +283,7 @@ if (still !== undefined) {
       rabbits,
       foxes,
       events,
+      nearer,
       health,
       restart,
       spirit,
@@ -414,7 +420,7 @@ function draw(alpha = 1): void {
   eventsView.show(events.shown);
   trayView.visible(controls && !events.shown);
   meadow.follow(follow.x, follow.y);
-  stage.look(follow.x - half, follow.y - half);
+  stage.look(follow.x - half, follow.y - half, nearer());
   setOut();
   figure.place(spirit.x, spirit.y, now, spirit.travelling, foxEvent?.moment ?? spirit.dance, foxEvent?.moment === undefined ? spirit.dancing : foxEvent.through);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
@@ -426,6 +432,8 @@ function draw(alpha = 1): void {
   const time = litAt ?? meadow.time;
   const looking = { x: follow.x - half, z: follow.y - half };
   weather.update(now, meadow.weather === "rain", looking, nightfall(time));
+  // The sun just out after rain would hang over what an event shows.
+  weather.sun.scale.multiplyScalar(1 - events.cue);
   const dawn = Math.min(1, Math.max(0, (now - dawnAt) / DAWN_SECONDS));
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const hush = Math.max(health.dusk, 1 - dawn);
@@ -433,7 +441,7 @@ function draw(alpha = 1): void {
   nightSky.update(now, time, shown, weather.overcast, looking);
   emblem.update(shown, now);
   crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);
-  badge.update(badged ? emblemAway(crown, stage.camera) : 0, shown, now);
+  badge.update(badged && !events.shown ? emblemAway(crown, stage.camera) : 0, shown, now);
   // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
   sound.hear({
     rain: heardRain(meadow.weather === "rain"),

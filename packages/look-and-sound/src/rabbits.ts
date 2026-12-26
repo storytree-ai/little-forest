@@ -326,7 +326,7 @@ function hopAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
 
 // What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
 function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {
-  if (rabbits.state[rabbit] === CAUGHT) return "limp";
+  if (rabbits.state[rabbit] === CAUGHT) return rabbits.aloft[rabbit]! > 0.12 ? "limp" : "lie";
   if (rabbits.state[rabbit] === WARY) return "stare";
   if (low) return "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";

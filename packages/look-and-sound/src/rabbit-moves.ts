@@ -45,7 +45,7 @@ export interface RabbitPose {
 }
 const KEYS = ["pitch", "sunk", "high", "wide", "nod", "look", "earL", "earR", "droop", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
 
-export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp"] as const;
+export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp", "lie"] as const;
 export type Does = (typeof DOES)[number];
 
 // 1 for a moment now and then (every `every` seconds or so), 0 between.
@@ -76,8 +76,10 @@ const POSES: Readonly<Record<Does, (t: number) => Partial<RabbitPose>>> = {
   tuck: (t) => ({ sunk: 0.085, high: -0.04 + 0.012 * Math.sin(t * 5), wide: 0.05, nod: -0.02 + 0.03 * Math.sin(t * 13), look: 0.25 * Math.sin(t * 0.8), earL: 1.1, earR: 1.1, droop: -0.15, foreL: -1.3, foreR: -1.3, hindL: 0.2, hindR: 0.2, tail: -0.4 }),
   // Frozen, staring at a fox: up tall, its ears straight up, not a whisker moving but for the thump of a hind foot.
   stare: (t) => ({ pitch: 0.16, high: 0.05, nod: 0.02, earL: -0.16, earR: -0.16, foreL: -0.1, foreR: -0.1, hindL: -0.15 + 0.7 * nowAndThen(t, 1.3), hindR: -0.15, tail: 0.4 }),
-  // Caught, or lying where a fox put it down: quite still, everything of it hanging.
+  // Caught, in a mouth: quite still, everything of it hanging.
   limp: () => ({ nod: -0.75, earL: 0.7, earR: 0.7, droop: 0.9, foreL: -0.45, foreR: -0.3, hindL: -0.6, hindR: -0.45, tail: -0.5 }),
+  // Lying where a fox put it down, on its side: stretched out long and still, its head level and its ears back along the ground.
+  lie: () => ({ nod: -0.1, earL: 1.45, earR: 1.3, foreL: 0.75, foreR: 0.55, hindL: -0.8, hindR: -0.6, tail: -0.5 }),
 };
 
 // A hop, `through` of the way along (0 and 1 on the ground): it pushes off with its hind legs, nose up, its front ones
@@ -132,7 +134,7 @@ export function rabbitMoves(): RabbitMoves {
     },
     pose(id, does, through, strength, faces, seconds) {
       let was = all.get(id);
-      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, want: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0 }, faces, seconds: -Infinity }));
+      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, want: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0, lie: 0 }, faces, seconds: -Infinity }));
       const passed = seconds - was.seconds;
       const left = passed > 0 ? Math.exp(-passed * PASSES) : 0;
       const turnLeft = passed > 0 ? Math.exp(-passed * TURNS) : 0;

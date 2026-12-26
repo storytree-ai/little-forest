@@ -48,6 +48,7 @@ interface Seen {
   shown: boolean;
   spirit: { x: number; y: number };
   camera: { x: number; y: number };
+  nearer: number;
   rabbit: { x: number; y: number } | undefined;
   rabbits: number;
   wary: number;
@@ -65,7 +66,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   const size = await game<number>("return g.meadow.size;");
   const now = (): Promise<Seen> =>
     game<Seen>(`const s = g.foxes.scene, f = g.foxes.foxes[0], r = g.rabbits;
-      return { phase: s?.phase, since: s?.since ?? 0, locked: g.events.locked, shown: g.events.shown, spirit: { x: g.spirit.x, y: g.spirit.y }, camera: { x: g.follow.x, y: g.follow.y },
+      return { phase: s?.phase, since: s?.since ?? 0, locked: g.events.locked, shown: g.events.shown, spirit: { x: g.spirit.x, y: g.spirit.y }, camera: { x: g.follow.x, y: g.follow.y }, nearer: g.nearer(),
         rabbit: s?.rabbit, rabbits: r.count, wary: Array.from(r.state.slice(0, r.count)).filter((state) => state === 11).length, weather: g.meadow.weather, fox: f && { x: f.x, y: f.y, state: f.state } };`);
   // Keeps the forest well, unseen, till this holds, for at most this many minutes.
   const keep = (minutes: number, until: string): Promise<number> =>
@@ -85,7 +86,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     return at;
   };
   const point = (at: Seen, x: number, y: number): { x: number; y: number } => {
-    stage.look(at.camera.x - size / 2, at.camera.y - size / 2);
+    stage.look(at.camera.x - size / 2, at.camera.y - size / 2, at.nearer);
     const p = new Vector3(x - size / 2, 0.1, y - size / 2).project(stage.camera);
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };
@@ -177,9 +178,18 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await runTill((at) => at.fox?.state === 3, 4);
   await game("g.run(1);");
   await shoot("16-later-hunt");
-  await runTill((at) => at.fox?.state === 6 || at.fox?.state === 7, 12);
+  let ended = await runTill((at) => at.fox?.state === 6 || at.fox?.state === 7, 12);
   await game("g.run(0.6);");
   await shoot("17-later-end");
+  // And on till one of its hunts ends in a catch, seen plainly and with no scene.
+  for (let hunts = 0; hunts < 8 && ended.fox?.state !== 6; hunts += 1) {
+    await game("g.foxes.foxes[0].hunger = 1000; g.foxes.foxes[0].rests = 0;");
+    await keep(6, "f.foxes[0].state === 3");
+    ended = await runTill((at) => at.fox?.state === 6 || at.fox?.state === 7, 12);
+  }
+  check(ended.fox?.state === 6 && ended.phase === undefined && !ended.locked, `a later hunt ends in a catch, with no scene${name}`);
+  await game("const f = g.foxes.foxes[0]; g.spirit.stand(f.x - 2, f.y + 1); g.follow.jump(f.x, f.y); g.run(0.4);");
+  await shoot("18-later-catch");
   await page.close();
 }
 

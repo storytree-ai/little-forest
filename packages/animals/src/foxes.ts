@@ -69,6 +69,11 @@ const PEEK_FOR = 12;
 // The scene: she must be this near the rabbit, the first hunt then waiting for her; and each phase's seconds. She has
 // GIVE_AFTER seconds to tap.
 const SEEN_WITHIN = 9;
+// A rabbit put down lies this way, aslant on her screen so it plainly lies and does not stand; held up, it comes round to go
+// crosswise, by the time it is this high.
+const LIES = Math.PI * 0.42;
+const HELD = Math.PI * 0.75;
+const LEVEL = 0.2;
 export const DROP = 3.1;
 export const GIVE_AFTER = 12;
 const LASTS = { drop: 2, cubs: 3.6, ask: GIVE_AFTER, give: 2.8, take: 2.6, thanks: 3, others: 3 } as const;
@@ -470,7 +475,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
         if (!mine) become(fox, GOING_IN);
         else {
           const at = before(fox.den, DROP);
-          rabbits.carry(prey, at.x, at.y, Math.PI * 0.75, 0);
+          rabbits.carry(prey, at.x, at.y, LIES, 0);
           scene!.rabbit = at;
           become(fox, SITTING);
           setPhase("drop");
@@ -568,7 +573,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
     const prey = rabbits.indexOf(fox.prey);
     const carry = (at: { x: number; y: number }, up: number): void => {
       scene!.rabbit = at;
-      if (prey >= 0) rabbits.carry(prey, at.x, at.y, Math.PI * 0.75, up);
+      if (prey >= 0) rabbits.carry(prey, at.x, at.y, LIES + (HELD - LIES) * Math.min(1, up / LEVEL), up);
     };
     if (phase === "give") {
       // She lifts it, brings it to the cubs and lays it down.

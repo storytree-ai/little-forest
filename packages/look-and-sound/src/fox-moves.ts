@@ -65,6 +65,8 @@ interface Was {
   faces: number;
   seconds: number;
   stride: number;
+  // How fast it goes, in its own lengths' worth of cells a second, passing smoothly as its poses do: its legs never stop dead.
+  speed: number;
   x: number;
   y: number;
 }
@@ -89,12 +91,13 @@ export function foxMoves(): FoxMoves {
     },
     pose(id, does, x, y, big, faces, seconds) {
       let was = all.get(id);
-      if (was === undefined) all.set(id, (was = { share: Object.fromEntries(FOX_DOES.map((thing) => [thing, 0])) as Record<FoxDoes, number>, faces, seconds: -Infinity, stride: 0, x, y }));
+      if (was === undefined) all.set(id, (was = { share: Object.fromEntries(FOX_DOES.map((thing) => [thing, 0])) as Record<FoxDoes, number>, faces, seconds: -Infinity, stride: 0, speed: 0, x, y }));
       const passed = seconds - was.seconds;
       const left = passed > 0 ? Math.exp(-passed * PASSES) : 0;
       const turnLeft = passed > 0 ? Math.exp(-passed * TURNS) : 0;
       const went = Math.hypot(x - was.x, y - was.y);
-      const speed = passed > 0 && passed < 1 ? went / passed / big : 0;
+      const goes = passed > 0 && passed < 1 ? went / passed / big : 0;
+      const speed = (was.speed = goes + (was.speed - goes) * left);
       const round = Math.PI * 2;
       const away = was.faces - faces;
       was.faces = faces + (away - round * Math.round(away / round)) * turnLeft;

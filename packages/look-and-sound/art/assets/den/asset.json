@@ -23,9 +23,9 @@
         "default": 895
       },
       "note": {
-        "well": "todo",
-        "badly": "todo",
-        "animates": "todo"
+        "well": "The drawn version. The doorway is truly cut into the mound, a round shaft with an even rim of damp earth, so a fox is seen to go into the dark and not through a wall. The mound is one soft form.",
+        "badly": "Digging the shaft out with an exact boolean left the rim uneven until a separate ring of dark earth was laid in it, and the foot had to be cut flat and fitted again by hand.",
+        "animates": "It stands still. A fox or a cub walks in at the mouth, out of sight behind the mound's own rim."
       }
     },
     "sculta": {
@@ -38,9 +38,9 @@
         "default": 892
       },
       "note": {
-        "well": "todo",
-        "badly": "todo",
-        "animates": "todo"
+        "well": "The same mound in a third of the script: a union, a difference and a remesh. The big soft form is as smooth as Blender's in the game's light.",
+        "badly": "Remeshed and cut down after the digging, the doorway's edge comes out ragged, and the ring of dark earth shows only in places. More faces there would take it over the ceiling.",
+        "animates": "It stands still, and a fox goes in at it as at Blender's."
       }
     }
   },
