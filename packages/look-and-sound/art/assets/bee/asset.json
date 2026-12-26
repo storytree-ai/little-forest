@@ -6,48 +6,79 @@
     "default"
   ],
   "parts": [
-    "wings"
+    "wingl",
+    "wingr",
+    "tail"
   ],
+  "joints": {
+    "default-wingl": {
+      "at": [
+        0,
+        0.105,
+        -0.0135
+      ]
+    },
+    "default-wingr": {
+      "at": [
+        0,
+        0.105,
+        0.0135
+      ]
+    },
+    "default-tail": {
+      "at": [
+        -0.005,
+        0.065,
+        0
+      ]
+    }
+  },
   "size": {
     "cells": 0.18,
     "along": "length"
   },
-  "drawn": "sculta",
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
   "versions": {
     "blender": {
       "make": "make.py",
       "glb": {
         "file": "bee-blender.glb",
-        "sha256": "9b549e55f7d8651a4e1503fa2f9c44fc623a02824af893132d97cbd96cd72397"
+        "sha256": "7add8f8ab898426f9e068d16f1043e7154fd730234c7c7756dd67c928457e8ce"
       },
       "triangles": {
-        "default": 456,
-        "default-wings": 160
+        "default": 826,
+        "default-tail": 358,
+        "default-wingl": 96,
+        "default-wingr": 96
       },
       "note": {
-        "well": "Metaballs fuse the body and head into one smooth plump bean, and its ico-sphere details (eyes, shines, blush, the oval wings) come out round and clean. At the bee's small size the skin needs only about 150 faces, so it sits far under the animal ceiling.",
-        "badly": "Painting the bands onto the skin face by face gave ragged, zigzag stripes at the bee's few large faces, so the bands became flattened discs standing just proud of the body instead. Those read thinner than Sculta's at game scale. A detail cannot be rotated, so the wings stand straight up rather than leaning back.",
-        "animates": "Moves by its instance transform. Hop and squash look as good as the rabbit's, and nothing parts. The wings carry the sway (0 at the root, about 0.6 at the tip) and stay on through the hop. The band discs are separate shapes on the skin, so a squash that bends the body would show their edges. The wings are details given part=\"wings\", so they come out as their own mesh (default-wings) where they sit on the back, and the game can flap them by transform; the remake changed nothing else (616 triangles, body and wings together)."
+        "well": "The drawn version. Metaballs run each big and small wing blade into one soft leaf with no notch, and the head, ruff and tail end come out evenly round. Cutting one smooth egg straight across for the stripes gives clean edges with no faces hidden under them.",
+        "badly": "The library fuses one skin a model and has no way to cut a shape, so the script fuses each soft piece on its own and cuts the stripes itself. At this size the sheet's face area would leave the ruff about eighteen faces, so it is asked for far finer.",
+        "animates": "Each wing beats at its shoulder and the tail end hangs and trails from the ruff, all with no gap opening. The wings are stiff blades, so a beat has no bend at the tip; legs would need parts of their own."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "bee-sculta.glb",
-        "sha256": "d7c3afcb69d15f70a4bf257a680e06bc99ebfc06ca8aebf5efa7627aaa3658b9"
+        "sha256": "6062176986e481988aee0a0f39098c756f4072ed35ed5bbb43c24b35fac399bc"
       },
       "triangles": {
-        "default": 232,
-        "default-wings": 160
+        "default": 628,
+        "default-wingl": 96,
+        "default-wingr": 96,
+        "default-tail": 346
       },
       "note": {
-        "well": "Its bands come from slicing a slightly larger body, so they are crisp, even and bold, and they make the bee readable as a bee at about 20 px. The wings are their own named part, tilted shapes would be one rot() away, and the script reads like the blueprint.",
-        "badly": "The voxel remesh leaves the gold body a little lumpier than Blender's metaballs, with a flat spot over the head. A gold speck showed through the first band until the band shapes were made a little larger. As with the rabbit, faces are spent on surfaces hidden under the bands.",
-        "animates": "Moves by its instance transform as well as Blender's, and the hop and its squash read cleanly. Its wings are a separate named part with their own sway line, still at the root and moving most at the tip, so they flutter on the body's own sway with no gaps. With \"wings\" named in asset.json's parts, the library writes them as their own mesh (default-wings) where they sit on the back, so the game can flap them by transform. That needed only the factory change, not a remodel (392 triangles, body and wings together)."
+        "well": "The stripes are one line each (the egg crossed with a box), and a function makes the left and right wing and feeler alike. From the same sizes it comes out all but the same as Blender's at game size, in fewer faces.",
+        "badly": "The remesh keeps a notch where a wing's two blades meet, so the wing reads as two lumps, and pinches the tail end's tip to a point where Blender's is round. That is why Blender's is drawn. Its GLB is three times the size.",
+        "animates": "The same joints and motions as Blender's, as free of gaps. Its stripes are closed slices, so nothing shows inside as the tail end swings."
       }
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_ee6ed15dbe64; its gold softened and its bands put in the kit's shadow green, toward the pine-kit pictures' family, by increment_2edeac68bf14",
+  "maker": "increment_ff9bf1591f5a: remade on Claude Opus 5.6 from new parts (ADR-0045); the one before it was made by increment_ee6ed15dbe64",
   "status": "accepted"
 }

@@ -350,7 +350,7 @@ test("a layout must name the asset's own states and give each a pitch", () => {
   fails(cornerless);
 });
 
-// The bee's wings are a named moving part (asset.json's "parts"): each its own mesh, "<state>-<part>", in the body's
+// The bee's wings and its tail end are named moving parts (asset.json's "parts"): each its own mesh, "<state>-<part>", in the body's
 // frame, so the game can move them by transform.
 function bee(): Asset {
   const folder = path.join(art, "assets", "bee");
@@ -359,10 +359,10 @@ function bee(): Asset {
   return { record, glbs };
 }
 
-test("the bee carries its wings as a named part, their own mesh in both tools' versions", () => {
+test("the bee carries each wing and its tail end as a named part, its own mesh in both tools' versions", () => {
   const { record, glbs } = bee();
-  assert.deepEqual(record.parts, ["wings"]);
-  for (const tool of TOOLS) assert.deepEqual(Object.keys(triangleCounts(glbs[tool]!)).sort(), ["default", "default-wings"], tool);
+  assert.deepEqual(record.parts, ["wingl", "wingr", "tail"]);
+  for (const tool of TOOLS) assert.deepEqual(Object.keys(triangleCounts(glbs[tool]!)).sort(), ["default", "default-tail", "default-wingl", "default-wingr"], tool);
 });
 
 test("a state is held together with its parts: the ceiling is over both", () => {
@@ -377,11 +377,11 @@ test("a state is held together with its parts: the ceiling is over both", () => 
 
 test("a mesh that is neither a state nor one of the asset's named parts fails, and so does a part named nowhere", () => {
   const { record, glbs } = bee();
-  const without = checkAsset({ id: "bee", record: { ...record, parts: undefined }, glbs }, factory);
+  const without = checkAsset({ id: "bee", record: { ...record, parts: undefined, joints: undefined }, glbs }, factory);
   for (const tool of TOOLS) assert.ok(without.some((problem) => problem.startsWith(`states: bee (${tool}):`)), without.join(" | "));
-  const extra = checkAsset({ id: "bee", record: { ...record, parts: ["wings", "tail"] }, glbs }, factory);
+  const extra = checkAsset({ id: "bee", record: { ...record, parts: [...record.parts!, "sting"] }, glbs }, factory);
   for (const tool of TOOLS) assert.ok(extra.some((problem) => problem.startsWith(`states: bee (${tool}):`)), extra.join(" | "));
-  const clash = checkAsset({ id: "bee", record: { ...record, states: ["default", "default-wings"] }, glbs }, factory);
+  const clash = checkAsset({ id: "bee", record: { ...record, states: ["default", "default-wingl"] }, glbs }, factory);
   assert.ok(clash.some((problem) => problem.startsWith("record:")), clash.join(" | "));
   const odd = checkAsset({ id: "bee", record: { ...record, parts: ["Wings!"] }, glbs }, factory);
   assert.ok(odd.some((problem) => problem.startsWith("record:")), odd.join(" | "));
@@ -390,18 +390,18 @@ test("a mesh that is neither a state nor one of the asset's named parts fails, a
 test("a joint names a part's mesh, sits by that part in both versions, and may hang on another part of its state", () => {
   const { record, glbs } = bee();
   const problems = (joints: unknown) => checkAsset({ id: "bee", record: { ...record, joints } as AssetRecord, glbs }, factory);
-  assert.deepEqual(problems({ "default-wings": { at: [0, 0.12, 0] } }), [], "where the wings meet the back");
+  assert.deepEqual(problems({ "default-wingl": { at: [0, 0.12, 0] } }), [], "where the wing meets the back");
   const fails = (joints: unknown, check: string, says: string) => {
     const found = problems(joints);
     assert.ok(found.some((problem) => problem.startsWith(`${check}:`) && problem.includes(says)), `${JSON.stringify(joints)}: ${found.join(" | ")}`);
   };
   fails([], "record", "joints");
-  fails({ wings: { at: [0, 0.12, 0] } }, "record", '"wings"');
-  fails({ "default-tail": { at: [0, 0.12, 0] } }, "record", '"default-tail"');
-  fails({ "default-wings": { at: [0, 0.12] } }, "record", "three numbers");
-  fails({ "default-wings": { at: [0, 0.12, 0], on: "tail" } }, "record", '"tail"');
-  fails({ "default-wings": { at: [0, 0.12, 0], on: "wings" } }, "record", "round to itself");
-  for (const tool of TOOLS) fails({ "default-wings": { at: [0, 2, 0] } }, "joints", `bee (${tool})`);
+  fails({ wingl: { at: [0, 0.12, 0] } }, "record", '"wingl"');
+  fails({ "default-sting": { at: [0, 0.12, 0] } }, "record", '"default-sting"');
+  fails({ "default-wingl": { at: [0, 0.12] } }, "record", "three numbers");
+  fails({ "default-wingl": { at: [0, 0.12, 0], on: "sting" } }, "record", '"sting"');
+  fails({ "default-wingl": { at: [0, 0.12, 0], on: "wingl" } }, "record", "round to itself");
+  for (const tool of TOOLS) fails({ "default-wingl": { at: [0, 2, 0] } }, "joints", `bee (${tool})`);
 });
 
 test("an asset's light is the game's banded toon or the scenery's smooth light, nothing else", () => {

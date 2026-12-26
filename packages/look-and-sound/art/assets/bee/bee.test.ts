@@ -1,21 +1,17 @@
-// The bee wears the family of Mick's pictures of storytree 0.2's pine-kit forest (ADR-0030 D1): its bands take the kit's
-// darkest shade, and its gold, which the kit has none of, is its own softer and less saturated than its earlier bright
-// gold, so it sits in the flattened kit pieces' light and still reads as a bee at a glance. Beside those, only its face
-// (the dark eyes and their shines every animal has, its blush) and its pale wings keep colours of their own.
+// The bee keeps the colours Mick's pine-kit pictures gave it where they are dark (its bands and feelers are the kit's
+// darkest shade, ADR-0030 D1), and is bright and pale everywhere else, so that a thing eleven pixels long still reads as a
+// bee and not as a dark dot (increment_ff9bf1591f5a, ADR-0045).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Color, SRGBColorSpace } from "three";
-
 import { TOOLS, loadFactory } from "../../check/checks.ts";
 import { parseGlb, stateMeshes } from "../../check/glb.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const factory = loadFactory(path.join(here, "..", ".."));
-const OWN = ["bee-gold", "wing", "eye-dark", "shine", "cheek-blush"];
 
 // Each palette name the GLB's corner colours use, with how many corners take it.
 function coloursOf(file: string): Map<string, number> {
@@ -37,20 +33,27 @@ function srgb(value: number): number {
   return value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
 }
 
-test("the bee's gold is soft, a little less saturated, and still a gold", () => {
-  const gold = { h: 0, s: 0, l: 0 };
-  new Color(factory.palette.colours["bee-gold"]!).getHSL(gold, SRGBColorSpace);
-  assert.ok(gold.s <= 0.65, `softer than the earlier bright gold (saturation ${gold.s.toFixed(2)})`);
-  assert.ok(gold.h >= 35 / 360 && gold.h <= 50 / 360, `still a gold (hue ${(gold.h * 360).toFixed(0)})`);
-  assert.ok(gold.l >= 0.5, `light enough for its dark bands to show (lightness ${gold.l.toFixed(2)})`);
-});
-
 for (const tool of TOOLS) {
-  test(`the bee's ${tool} version is coloured from the kit's family, save its gold, wings and face`, () => {
+  test(`the bee's ${tool} version is yellow and pale, with bands in the kit's darkest shade and a simple face`, () => {
     const used = coloursOf(`bee-${tool}.glb`);
-    const kit = factory.palette.kit ?? [];
-    const strangers = [...used.keys()].filter((name) => !kit.includes(name) && !OWN.includes(name));
-    assert.deepEqual(strangers, [], `colours outside the kit family and the bee's own: ${strangers.join(", ")}`);
-    assert.ok((used.get("kit-shadow") ?? 0) > 0, "its bands are the kit's darkest shade");
+    assert.deepEqual([...used.keys()].sort(), ["cream", "eye-dark", "kit-shadow", "petal-yellow", "shine", "wing"]);
+  });
+
+  test(`the bee's ${tool} version shows far more bright than dark from above`, () => {
+    // How much of the ground each colour covers, seen from straight above, over every face turned up.
+    let [bright, dark] = [0, 0];
+    for (const mesh of stateMeshes(parseGlb(readFileSync(path.join(here, `bee-${tool}.glb`))))) {
+      mesh.positions.forEach((at, k) => {
+        const corners = mesh.triangles[k]!;
+        for (let i = 0; i < corners.length; i += 3) {
+          const [a, b, c] = [corners[i]!, corners[i + 1]!, corners[i + 2]!];
+          const up = ((at.get(b, 2) - at.get(a, 2)) * (at.get(c, 0) - at.get(a, 0)) - (at.get(b, 0) - at.get(a, 0)) * (at.get(c, 2) - at.get(a, 2))) / 2;
+          if (up <= 0) continue;
+          if (srgb(mesh.colours[k]!.get(a, 0)) > 0.5) bright += up;
+          else dark += up;
+        }
+      });
+    }
+    assert.ok(bright > dark * 4, `bright ${bright.toFixed(4)}, dark ${dark.toFixed(4)} square cells`);
   });
 }

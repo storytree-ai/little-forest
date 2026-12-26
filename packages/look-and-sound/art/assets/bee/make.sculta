@@ -1,36 +1,41 @@
-# The bee in Sculta, from the same parts, sizes and colours as make.py, on the library (sculta/lf_art.sculta).
+# The bee in Sculta, remade on the 5.6 models (increment_ff9bf1591f5a, ADR-0045): a round, fluffy bee with a big yellow
+# head, a cream ruff, a striped tail end and two broad pale wings, in four pieces that meet at joints, so the game beats
+# each wing at its shoulder and lets the tail end hang and trail.
 #   pnpm art make bee sculta
-# Facing +X, in modelling units about 0.8 long; the library fits it to 0.18 cells.
+# Facing +X, in modelling units about 0.8 long; the library fits it to 0.18 cells. make.py makes the same parts at the
+# same sizes. Each moving part (asset.json's "parts") runs a little way into the ruff, so no gap opens as it turns.
 
-# The gold of it, softer than it was (the kit has no gold): a plump body and a big round head as one soft shape.
-gold = union([blob(0.30, 0.25, 0.25, -0.08, 0, 0.27), blob(0.19, 0.19, 0.18, 0.23, 0, 0.31)])
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("bee-gold")
+# The cream ruff round its chest, which the head and the tail end run into.
+ruff = blob(0.155, 0.196, 0.190, 0.050, 0, 0.300) | remesh(voxel_size=0.016) | decimate(faces=130) | flat() | paint("cream")
 
-# Two dark bands, the kit's shadow green: slices of a body a little larger than the gold one, standing just proud of it.
-_coat = blob(0.32, 0.272, 0.272, -0.08, 0, 0.27)
-stripes = [_coat | intersect(box(0.10, 1, 1) | move(0.01, 0, 0.27)),
-           _coat | intersect(box(0.10, 1, 1) | move(-0.19, 0, 0.27))]
-  | remesh(voxel_size=0.02)
-  | facets()
-  | flat()
-  | paint("kit-shadow")
+# The head: round and big, with two lit eyes and two short feelers.
+head = blob(0.165, 0.175, 0.165, 0.235, 0, 0.330) | remesh(voxel_size=0.016) | decimate(faces=170) | flat() | paint("petal-yellow")
+_eye = sphere(1, segs=10, rings=6) | scale(0.044, 0.038, 0.062)
+_shine = sphere(1, segs=6, rings=4) | scale(0.017, 0.014, 0.020)
+eyes = [_eye | move(0.322, 0.116, 0.345), _eye | move(0.322, -0.116, 0.345)] | flat() | paint("eye-dark")
+shines = [_shine | move(0.348, 0.141, 0.374), _shine | move(0.348, -0.141, 0.374)] | flat() | paint("shine")
+def feeler(side) = union([blob(0.014, 0.014, 0.050, 0, 0, 0.040), blob(0.024, 0.024, 0.024, 0, 0, 0.090)])
+  | remesh(voxel_size=0.006) | decimate(faces=28) | flat() | paint("kit-shadow")
+  | rot(-20 * side, 45, 0) | move(0.270, 0.055 * side, 0.465)
+feelers = [feeler(1), feeler(-1)] | move(0, 0, 0)
 
-# Big dark eyes, each with a white shine, and a little blush below each.
-eyes = [blob(0.035, 0.052, 0.075, 0.375, 0.088, 0.36), blob(0.035, 0.052, 0.075, 0.375, -0.088, 0.36)]
-  | decimate(faces=60) | flat() | paint("eye-dark")
-shines = [blob(0.012, 0.018, 0.018, 0.405, 0.094, 0.39), blob(0.012, 0.018, 0.018, 0.405, -0.094, 0.39)]
-  | decimate(faces=30) | flat() | paint("shine")
-cheeks = [blob(0.022, 0.04, 0.024, 0.365, 0.14, 0.26), blob(0.022, 0.04, 0.024, 0.365, -0.14, 0.26)]
-  | decimate(faces=30) | flat() | paint("cheek-blush")
+# The tail end: a plump egg, yellow, one broad dark band, yellow again and a dark tip.
+_egg = union([blob(0.200, 0.190, 0.185, -0.170, 0, 0.270), blob(0.120, 0.110, 0.105, -0.290, 0, 0.250)])
+  | remesh(voxel_size=0.014) | decimate(faces=170)
+def stripe(from, to) = _egg | intersect(box(to - from, 1, 1) | move((from + to) / 2, 0, 0.27))
+tail = [
+    [stripe(-0.145, 0.200), stripe(-0.325, -0.235)] | flat() | paint("petal-yellow"),
+    [stripe(-0.235, -0.145), stripe(-0.600, -0.325)] | flat() | paint("kit-shadow")]
+  | move(0, 0, 0)
 
-# Two small rounded wings standing up off the back, a little apart: the moving part "wings" (asset.json's parts),
-# their own mesh where they sit on the back, so the game can flap them by transform.
-wings = [blob(0.13, 0.025, 0.18, -0.10, 0.13, 0.62), blob(0.13, 0.025, 0.18, -0.10, -0.13, 0.62)]
-  | decimate(faces=160) | flat() | paint("wing")
+# Each wing: a broad blade and a small one behind it, joined into one, lying out to its side, swept back and lifted a little.
+def wing(side) = union([
+    blob(0.098, 0.190, 0.022, 0.010, 0.190 * side, 0),
+    blob(0.075, 0.130, 0.020, -0.090, 0.130 * side, 0)])
+  | remesh(voxel_size=0.010) | decimate(faces=96) | flat() | paint("wing")
+  | rot(22 * side, 0, 16 * side) | move(0.030, 0.060 * side, 0.465)
+wingl = wing(1)
+wingr = wing(-1)
 
-# The wings flutter by their sway: still at the root, most at the tip (about 0.6). The body moves by its instance
-# transform.
-#| sway wings z 0.44 1.04
+# Its feelers give a little in the air.
+#| sway feelers x 0.33 0.53

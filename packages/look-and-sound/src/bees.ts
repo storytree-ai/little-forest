@@ -18,13 +18,14 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BEES_MOST, BUTTERFLY, HUNGRY, LEAVING, type Bees } from "@little-forest/animals/bees";
 
 import type { ArtKinds } from "./art-kinds.ts";
+import { beeMoves, poseBee } from "./bee-moves.ts";
 import { coloured } from "./shapes.ts";
 
 // The bees and butterflies as drawn, through the art seam: the accepted bee asset, or a code-drawn bee while there is
 // none, and a code-drawn butterfly. They are the forest's background (Mick, voice.note_a9ce9328cb56: "almost a
 // background thing that looks nice"): drawn in the smooth light the scenery and the rabbits take, so they sit in the
-// scene rather than read as bright sprites over it, each with only a faint shadow. A bee doing well hovers over the
-// flowers, bobbing quickly, facing the way it flies; a butterfly drifts a little higher, bobbing slowly, its wings
+// scene rather than read as bright sprites over it, each with only a faint shadow. A bee beats its wings, sways over its
+// bloom, leans along its way as it flies, and hangs low and tired when hungry (bee-moves.ts); a butterfly drifts a little higher, bobbing slowly, its wings
 // beating. A hungry one (and one on its way out, which left because it was hungry) shows it without words: it flies
 // low and slow, its nose drooping, its colours dulled to a sad grey. One instanced mesh for each kind and state.
 export const BEE_KIND = "bee";
@@ -36,9 +37,10 @@ export const BUTTERFLY_HEIGHT = 1.3;
 export const HUNGRY_HEIGHT = 0.4;
 // Drawn at its own size (the style sheet's 0.18 cells long): a little thing beside a bloom and a rabbit. It was drawn
 // 1.8 times larger than its asset, and Mick found even the asset too large (2026-12-16).
-// A well bee bobs quickly; a hungry one slowly, its nose down.
-const BOB = 0.05;
-const BOB_SPEED = 8;
+// A bee that has gone further than this since the last tick, in cells, is flying; one that has not is hovering.
+const FLYING = 0.03;
+// A hungry butterfly bobs slowly, its nose down.
+const HUNGRY_BOB = 0.03;
 const HUNGRY_BOB_SPEED = 2.5;
 const DROOP = -0.5;
 // A butterfly's lazier bob, and its wingbeat: its span closes to WINGS_SHUT of open and opens again, FLAP times a second
@@ -47,7 +49,7 @@ const BUTTERFLY_BOB = 0.12;
 const BUTTERFLY_BOB_SPEED = 2.2;
 const FLAP = 9;
 const WINGS_SHUT = 0.45;
-export const HUNGRY_TINT = new Color("#9aa0b8");
+export const HUNGRY_TINT = new Color("#a9adbd");
 
 export interface DrawnBees {
   readonly group: Group;
@@ -89,32 +91,47 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
   const unscaled = new Vector3(1, 1, 1);
   const span = new Vector3(1, 1, 1);
 
+  const moves = beeMoves();
+  const here = new Set<number>();
+
   function place(bees: Bees, alpha: number, seconds: number): void {
     // How many of each mesh are placed so far: bees well and hungry, butterflies well and hungry.
     const placed = [0, 0, 0, 0];
     const into = [flying, hungry, butterflies, hungryButterflies];
+    here.clear();
     for (let bee = 0; bee < bees.count; bee += 1) {
-      const x = bees.lastX[bee]! + (bees.x[bee]! - bees.lastX[bee]!) * alpha - half;
-      const z = bees.lastY[bee]! + (bees.y[bee]! - bees.lastY[bee]!) * alpha - half;
-      const phase = bees.id[bee]! * 1.7;
+      const goneX = bees.x[bee]! - bees.lastX[bee]!;
+      const goneY = bees.y[bee]! - bees.lastY[bee]!;
+      let x = bees.lastX[bee]! + goneX * alpha - half;
+      let z = bees.lastY[bee]! + goneY * alpha - half;
       const floor = ground(x + half, z + half);
       const low = bees.state[bee] === HUNGRY || bees.state[bee] === LEAVING;
       const butterfly = bees.kind[bee] === BUTTERFLY;
-      const height = low
-        ? HUNGRY_HEIGHT + BOB * 0.6 * Math.sin(seconds * HUNGRY_BOB_SPEED + phase)
-        : butterfly
-          ? BUTTERFLY_HEIGHT + BUTTERFLY_BOB * Math.sin(seconds * BUTTERFLY_BOB_SPEED + phase)
-          : FLY_HEIGHT + BOB * Math.sin(seconds * BOB_SPEED + phase);
-      turn.setFromEuler(euler.set(0, -bees.heading[bee]!, low ? DROOP : 0));
-      // A butterfly's wings beat, slowly when it is hungry.
-      span.z = butterfly ? WINGS_SHUT + (1 - WINGS_SHUT) * Math.abs(Math.cos(seconds * (low ? FLAP / 3 : FLAP) + phase)) : 1;
-      matrix.compose(at.set(x, floor + height, z), turn, span);
       const mesh = (butterfly ? 2 : 0) + (low ? 1 : 0);
-      into[mesh]!.setMatrixAt(placed[mesh]!, matrix);
-      if (low) into[mesh]!.setColorAt(placed[mesh]!, HUNGRY_TINT);
+      const index = placed[mesh]!;
+      if (butterfly) {
+        const phase = bees.id[bee]! * 1.7;
+        const height = low ? HUNGRY_HEIGHT + HUNGRY_BOB * Math.sin(seconds * HUNGRY_BOB_SPEED + phase) : BUTTERFLY_HEIGHT + BUTTERFLY_BOB * Math.sin(seconds * BUTTERFLY_BOB_SPEED + phase);
+        turn.setFromEuler(euler.set(0, -bees.heading[bee]!, low ? DROOP : 0));
+        // Its wings beat, slowly when it is hungry.
+        span.z = WINGS_SHUT + (1 - WINGS_SHUT) * Math.abs(Math.cos(seconds * (low ? FLAP / 3 : FLAP) + phase));
+        into[mesh]!.setMatrixAt(index, matrix.compose(at.set(x, floor + height, z), turn, span));
+      } else {
+        here.add(bees.id[bee]!);
+        const pose = moves.pose(bees.id[bee]!, low ? "want" : Math.hypot(goneX, goneY) > FLYING ? "fly" : "hover", bees.heading[bee]!, seconds);
+        const [ahead, across] = [Math.cos(bees.heading[bee]!), Math.sin(bees.heading[bee]!)];
+        x += ahead * pose.along - across * pose.aside;
+        z += across * pose.along + ahead * pose.aside;
+        const height = FLY_HEIGHT + (HUNGRY_HEIGHT - FLY_HEIGHT) * pose.low + pose.up;
+        turn.setFromEuler(euler.set(pose.roll, -pose.faces, pose.pitch));
+        into[mesh]!.setMatrixAt(index, matrix.compose(at.set(x, floor + height, z), turn, unscaled));
+        poseBee(into[mesh]!, index, pose);
+      }
+      if (low) into[mesh]!.setColorAt(index, HUNGRY_TINT);
       placed[mesh]! += 1;
       shadows.setMatrixAt(bee, matrix.compose(at.set(x, floor + 0.1, z), turn.identity(), unscaled));
     }
+    moves.keep(here);
     into.forEach((mesh, k) => (mesh.count = placed[k]!));
     shadows.count = bees.count;
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
