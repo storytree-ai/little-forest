@@ -16,6 +16,35 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With long grass remade (2026-12-26, the same box, loaded by other work)
+
+Measured for increment_5807ed55b053 (ADR-0045 D1), at 4x with 50:300. Long grass is still one instanced mesh a stage, of 390
+triangles full grown. One run of 6 s of this branch, load average about 7:
+
+| fps, p95 ms, work mean ms | standing | walking in the sun | walking in the rain |
+|---|---|---|---|
+| this branch | 60.0, 16.8, 9.5 | 58.1, 16.8, 10.4 | 55.8, 33.2, 11.9 |
+
+That crowd's plants are all flowers, so it draws no long grass. With all 300 made full grown long grass instead, by a change
+to `crowd.ts` that was not kept, standing, against the same branch drawing the old code-made clump. First, load average 4 to 6,
+two readings of 6 s a run, in the order new, old, old, new:
+
+| 300 long grass, standing | fps | p95 ms | work mean ms |
+|---|---|---|---|
+| remade | 59.3, 59.8, 59.8, 51.6 | 16.8 three times, 33.4 | 9.5, 9.1, 9.1, 13.6 |
+| old | 59.3, 59.7, 59.8, 59.7 | 16.8, 16.8, 16.7, 16.7 | 10.1, 8.9, 8.5, 9.3 |
+
+The remade one's last reading was slower, so it was run again, but the box was then far busier (load average 7 to 23) and both
+went over the budget at times. Eight runs of 4 s, turn about, at load averages of 16 to 23:
+
+| 300 long grass, standing, busy box | fps | mean | p95 ms | work mean ms |
+|---|---|---|---|---|
+| remade | 39.9, 45.3, 54.5, 51.5 | 47.8 | 50.1, 49.9, 33.3, 33.4 | 17.0 |
+| old | 40.6, 50.7, 48.7, 56.5 | 49.1 | 50.0, 33.4, 33.4, 16.8 | 16.4 |
+
+On the quieter box all are within the budget. On the busy one the two slow down alike, their gap far smaller than the spread of
+either, so no cost of the remade clump can be told from the noise.
+
 ## With the growing tree remade (2026-12-26, the same box, loaded by other work)
 
 Measured for increment_e50757c36ea0 (ADR-0045 D1), at 4x with 50:300. A tree is still one instanced mesh a stage, of 879

@@ -27,9 +27,9 @@ function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale:
 // The kinds the art factory draws: a flower, a shrub and a tree.
 const PLANT_KINDS = [FLOWER, SHRUB, TREE] as const;
 
-// The meadow's plants drawn with the code-drawn placeholders, or with the art factory's flower, shrub and tree.
+// The meadow's plants drawn with the code-drawn placeholders, or with the art factory's own assets.
 async function drawn(meadow: Meadow, art = false): Promise<MeadowPlants> {
-  const plants = buildMeadowPlants(meadow, await loadArtKinds(art ? ["flower", "shrub", "round-tree"].map(asset) : []), buildMeadowStage().ramp);
+  const plants = buildMeadowPlants(meadow, await loadArtKinds(art ? ["flower", "shrub", "round-tree", "long-grass"].map(asset) : []), buildMeadowStage().ramp);
   plants.update(meadow);
   return plants;
 }

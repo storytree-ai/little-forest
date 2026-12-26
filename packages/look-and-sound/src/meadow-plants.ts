@@ -11,8 +11,8 @@ import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } fr
 // The meadow's plants: a grass tuft, drawn in code, in every cell of green ground (none in the water she made),
 // standing taller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
 // themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
-// by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (long grass, as yet, in code: a
-// clump of tall blades, its look varied by where it stands), growing in sight from a small first sprout to full size:
+// by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (each clump of long grass a
+// little its own size by where it stands), growing in sight from a small first sprout to full size:
 // within each stage it grows a little every tick, and each stage takes over from the last at the height that one
 // reached, so it never jumps. A plant in trouble leans over and fades into its
 // trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
@@ -309,8 +309,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         }
         continue;
       }
-      // Each shrub, tree and clump of long grass is given its own turn, so a patch is not one stamp repeated; and long grass,
-      // drawn in code, a little of its own width and height.
+      // Each shrub, tree and clump of long grass is given its own turn, so a patch is not one stamp repeated; and long
+      // grass a little of its own width and height.
       const turned = jitter(state.flowerX[flower]!, state.flowerY[flower]!);
       const own = kind === LONG_GRASS ? turned : 1;
       const twist = clump.setFromAxisAngle(up, turned * Math.PI * 2).premultiply(stands);
