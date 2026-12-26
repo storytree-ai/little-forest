@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { Box3, Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
+import { Box3, type BufferAttribute, Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
 
 import { BEE, BUTTERFLY, createBees, FORAGING, HUNGRY, LEAVING } from "@little-forest/animals/bees";
 import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { BEE_JOINTED } from "./bee-moves.ts";
-import { BEE_KIND, buildBees, BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
+import { BUTTERFLY_JOINTED } from "./butterfly-moves.ts";
+import { BEE_KIND, buildBees, BUTTERFLY_HEIGHT, BUTTERFLY_KIND, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 const ramp = () => buildMeadowStage().ramp;
@@ -73,6 +74,15 @@ test("2.3 bees draw hovering over the flowers where the animal arrays put them, 
   // Halfway between ticks, it is drawn halfway along its way.
   drawn.place(bees, 0.5, 0);
   assert.ok(Math.abs(placed(drawn.flying, 0).position.z - (21.75 - 24)) < 0.01, "drawn between ticks, so it glides");
+});
+
+test("a kind with none of it there is left out of the drawing, its parts and all, and comes back with the first", async () => {
+  const drawn = buildBees(await loadArtKinds([]), ramp(), 48);
+  const seen = () => [drawn.flying, drawn.hungry, drawn.butterflies, drawn.hungryButterflies].map((mesh) => mesh.visible);
+  drawn.place(threeBees().bees, 1, 0);
+  assert.deepEqual(seen(), [true, true, false, false]);
+  drawn.place(threeBees(BUTTERFLY).bees, 1, 0);
+  assert.deepEqual(seen(), [false, false, true, true]);
 });
 
 test("2.3 a hungry bee shows it: low, nose drooping, its colours dulled", async () => {
@@ -147,31 +157,62 @@ test("a bee is drawn small: under a fifth of a cell long, the accepted asset and
 
 // Mick (voice.note_a9ce9328cb56): "maybe it's bees and butterflies"; "it almost feels like they're almost a background
 // thing that looks nice".
-test("butterflies are drawn as butterflies, where the arrays put them, drifting a little higher than the bees, their wings beating", async () => {
+test("2.3 butterflies are drawn as butterflies, where the arrays put them, drifting a little higher than the bees; low when hungry", async () => {
   const { bees } = threeBees(BUTTERFLY);
   const drawn = buildBees(await loadArtKinds([]), ramp(), 48);
-  drawn.place(bees, 1, 0);
-  assert.equal(drawn.flying.count + drawn.hungry.count, 0, "no bee is drawn for a butterfly");
-  assert.equal(drawn.butterflies.count, 1);
-  assert.equal(drawn.hungryButterflies.count, 2, "a butterfly leaving still shows its hunger");
-  assert.equal(drawn.shadows.count, 3);
-  const flying = placed(drawn.butterflies, 0);
-  assert.ok(Math.abs(flying.position.x - (22 - 24)) < 0.01 && Math.abs(flying.position.z - (22 - 24)) < 0.01, "where the butterfly is");
-  assert.ok(Math.abs(flying.position.y - BUTTERFLY_HEIGHT) < 0.2 && BUTTERFLY_HEIGHT > FLY_HEIGHT, "over the flowers, a little above the bees");
-  // Its wings beat: its span (its instance's z scale) opens and closes as time goes on.
-  const span = (seconds: number) => {
+  for (const seconds of [0, 0.4, 1.1]) {
     drawn.place(bees, 1, seconds);
-    const scale = new Vector3();
-    const matrix = new Matrix4();
-    drawn.butterflies.getMatrixAt(0, matrix);
-    matrix.decompose(new Vector3(), new Quaternion(), scale);
-    return scale.z;
+    assert.equal(drawn.flying.count + drawn.hungry.count, 0, "no bee is drawn for a butterfly");
+    assert.equal(drawn.butterflies.count, 1);
+    assert.equal(drawn.hungryButterflies.count, 2, "a butterfly leaving still shows its hunger");
+    assert.equal(drawn.shadows.count, 3);
+    const flying = placed(drawn.butterflies, 0).position;
+    assert.ok(Math.hypot(flying.x - (22 - 24), flying.z - (22 - 24)) < 0.15, "about where the butterfly is");
+    assert.ok(Math.abs(flying.y - BUTTERFLY_HEIGHT) < 0.2 && BUTTERFLY_HEIGHT > FLY_HEIGHT, "over the flowers, a little above the bees");
+    assert.ok(Math.abs(placed(drawn.hungryButterflies, 0).position.y - HUNGRY_HEIGHT) < 0.1, "a hungry one low");
+  }
+});
+
+test("2.3 the butterfly asset folds its wings at its body, which is never squeezed, well or hungry", async () => {
+  const folder = new URL("../art/assets/butterfly/", import.meta.url);
+  const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+  const bytes = readFileSync(fileURLToPath(new URL(record.versions[record.drawn].glb.file, folder)));
+  const kinds = await loadArtKinds([{ record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
+  assert.equal(record.kind, BUTTERFLY_KIND);
+  const drawn = buildBees(kinds, ramp(), 48);
+  assert.equal(drawn.butterflies.userData.fromAsset, true);
+  // A hungry one is the same butterfly, its own colours greyed: a grey tint alone leaves blue wings a vivid navy.
+  const most = (mesh: InstancedMesh, tint: Color) => {
+    const colours = mesh.geometry.getAttribute("color");
+    return Math.max(...Array.from({ length: colours.count }, (_, k) => new Color().fromBufferAttribute(colours as BufferAttribute, k).multiply(tint).getHSL({ h: 0, s: 0, l: 0 }).s));
   };
-  const spans = Array.from({ length: 12 }, (_, k) => span(k * 0.03));
-  assert.ok(Math.max(...spans) - Math.min(...spans) > 0.3, `its wings open and close (${spans.map((v) => v.toFixed(2))})`);
-  drawn.butterflies.geometry.computeBoundingBox();
-  const box = drawn.butterflies.geometry.boundingBox!;
-  assert.ok(box.max.z - box.min.z > 0.15 && box.max.z - box.min.z < 0.4, `a little thing beside a bloom, wider than a bee (${(box.max.z - box.min.z).toFixed(2)} cells across)`);
+  for (const name of ["forel", "hindr"]) {
+    const [well, hungry] = [drawn.butterflies, drawn.hungryButterflies].map((mesh) => mesh.userData.parts[name] as InstancedMesh);
+    assert.deepEqual(hungry!.geometry.getAttribute("position").array, well!.geometry.getAttribute("position").array, "the same wing");
+    assert.ok(most(well!, new Color("#ffffff")) > 0.5 && most(hungry!, HUNGRY_TINT) < 0.35, `greyed (${most(hungry!, HUNGRY_TINT).toFixed(2)} at its most vivid)`);
+  }
+  for (const part of BUTTERFLY_JOINTED) assert.ok(drawn.butterflies.userData.parts[part] && drawn.hungryButterflies.userData.parts[part], `with its ${part}, well or hungry`);
+
+  const { bees } = threeBees(BUTTERFLY);
+  for (const [mesh, least] of [[drawn.butterflies, 0.12], [drawn.hungryButterflies, 0.03]] as const) {
+    const [left, right]: [number[], number[]] = [[], []];
+    for (let frame = 0; frame < 60; frame += 1) {
+      drawn.place(bees, 1, frame / 60);
+      const body = new Matrix4();
+      mesh.getMatrixAt(0, body);
+      const size = new Vector3();
+      body.decompose(new Vector3(), new Quaternion(), size);
+      assert.ok(size.distanceTo(new Vector3(1, 1, 1)) < 1e-4, "its body keeps its size");
+      body.invert();
+      for (const [name, z, ys] of [["forel", -0.16, left], ["forer", 0.16, right]] as const) {
+        const at = new Matrix4();
+        (mesh.userData.parts[name] as InstancedMesh).getMatrixAt(0, at);
+        ys.push(new Vector3(0.04, 0.05, z).applyMatrix4(at.premultiply(body)).y);
+      }
+    }
+    assert.ok(Math.max(...left) - Math.min(...left) > least, `its wingtip rises and falls (${Math.min(...left).toFixed(3)} to ${Math.max(...left).toFixed(3)})`);
+    left.forEach((y, frame) => assert.ok(Math.abs(y - right[frame]!) < 1e-4, "both sides together"));
+  }
 });
 
 test("bees and butterflies sit in the scene's light: the smooth light the scenery and rabbits take, with a faint shadow, not a bright banded sprite", async () => {

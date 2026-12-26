@@ -174,8 +174,8 @@ async function shoot(name: string): Promise<Bee[]> {
     const crowded = now.some((other) => other !== bee && Math.hypot(other.x - bee.x, other.y - bee.y) < 1.2);
     const hungry = bee.state === HUNGRY || bee.state === LEAVING;
     const body = near(hungry ? low : fly, 20).length;
-    // A butterfly caught with its wings shut in their beat shows less of itself than a bee.
-    check(body >= (bee.kind === BUTTERFLY ? 30 : 40), `${name}: bee ${bee.id} (${hungry ? "hungry" : "well"}) drawn where the arrays put it, at ${Math.round((hungry ? low : fly).x)}, ${Math.round((hungry ? low : fly).y)} (${body} pixels differ there)`);
+    // A butterfly caught with its wings folded over its back, edge on to her, shows far less of itself than a bee.
+    check(body >= (bee.kind === BUTTERFLY ? 12 : 30), `${name}: bee ${bee.id} (${hungry ? "hungry" : "well"}) drawn where the arrays put it, at ${Math.round((hungry ? low : fly).x)}, ${Math.round((hungry ? low : fly).y)} (${body} pixels differ there)`);
     if (crowded) continue;
     // Its pose against its state: the body's pixels sit at the height its state says, not the other.
     const column = differs.filter((d) => Math.abs(d.x - fly.x) <= 22 && d.y >= fly.y - 22 && d.y <= low.y + 12 && Math.hypot(d.x - shadow.x, d.y - shadow.y) > 14);

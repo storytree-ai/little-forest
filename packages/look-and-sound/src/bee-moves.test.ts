@@ -2,17 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { BEE_JOINTED, beeMoves, type BeePose, type Does } from "./bee-moves.ts";
+import { BEE_JOINTED, beeMoves } from "./bee-moves.ts";
+import type { Does, FlierPose } from "./flier-moves.ts";
 
 // One bee doing one thing for two seconds, sixty frames a second, its poses in order.
-function watch(does: Does, facing = 0): BeePose[] {
+function watch(does: Does, facing = 0): FlierPose[] {
   const moves = beeMoves();
   return Array.from({ length: 120 }, (_, frame) => ({ ...moves.pose(3, does, facing, frame / 60) }));
 }
-const range = (poses: BeePose[], key: keyof BeePose): number => Math.max(...poses.map((pose) => pose[key])) - Math.min(...poses.map((pose) => pose[key]));
-const mean = (poses: BeePose[], key: keyof BeePose): number => poses.reduce((sum, pose) => sum + pose[key], 0) / poses.length;
+const range = (poses: FlierPose[], key: keyof FlierPose): number => Math.max(...poses.map((pose) => pose[key])) - Math.min(...poses.map((pose) => pose[key]));
+const mean = (poses: FlierPose[], key: keyof FlierPose): number => poses.reduce((sum, pose) => sum + pose[key], 0) / poses.length;
 // How many times its wings come up in the two seconds.
-const beats = (poses: BeePose[]): number => {
+const beats = (poses: FlierPose[]): number => {
   const middle = mean(poses, "wing");
   return poses.filter((pose, k) => k > 0 && poses[k - 1]!.wing <= middle && pose.wing > middle).length;
 };

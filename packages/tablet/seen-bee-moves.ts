@@ -2,12 +2,12 @@
 // with the meadow held still, and puts one bee to each thing a bee does, over grass and over bare dirt: hovering over a
 // bloom, flying to the right, toward her and away, and flying low and tired when hungry. It shoots them all in the game
 // at 1280x800 and at her tablet's 1.5 device pixel ratio, cuts a piece of each out as big as it is and bigger, and lays
-// each bee out close up, moment by moment, in a strip.
+// each bee out close up, moment by moment, in a strip. With --butterfly, the same of a butterfly (increment_98f734e0b138).
 //
-//   node packages/tablet/seen-bee-moves.ts [out dir] [chrome path]
+//   node packages/tablet/seen-bee-moves.ts [out dir] [chrome path] [--butterfly]
 //
-// Writes bee-game.jpg, bee-game-near.png (the same picture's middle, three times as big), both again with -tablet, and
-// bee-moves.jpg; exits non-zero if a bee is not drawn.
+// Writes bee-game-<grass|dirt>.jpg, bee-near-<grass|dirt>.jpg (the same picture's middle, three times as big), both again
+// with -tablet, and bee-moves.jpg (or butterfly-*); exits non-zero if one is not drawn.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,20 +17,22 @@ import { chromium, type Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
-import { BEE, FORAGING, HUNGRY, HUNGRY_SPEED, FLY_SPEED } from "@little-forest/animals/bees";
-import { FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
+import { BEE, BUTTERFLY, FORAGING, HUNGRY, HUNGRY_SPEED, FLY_SPEED } from "@little-forest/animals/bees";
+import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { FOREST_SIZE } from "@little-forest/meadow/meadow";
 
 const [WIDTH, HEIGHT] = [1280, 800];
-const out = process.argv[2] ?? ".";
-const chrome = process.argv[3] ?? "/usr/bin/google-chrome";
+const [out = ".", chrome = "/usr/bin/google-chrome"] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const BUTTERFLIES = process.argv.includes("--butterfly");
+const CALLED = BUTTERFLIES ? "butterfly" : "bee";
+const HEIGHT_WELL = BUTTERFLIES ? BUTTERFLY_HEIGHT : FLY_HEIGHT;
 // The strips are cut from a screen this many times bigger, which shows the same forest, only nearer.
 const NEARER = 4;
 const DENSITY = 2;
 const FRAMES = 8;
-const SIDE = 30;
+const SIDE = BUTTERFLIES ? 40 : 30;
 
 // Each thing a bee does: its state, how fast it goes, and which way it faces on the screen (right, and toward her).
 const DOES: { name: string; state: number; speed: number; faces: [number, number]; bloom?: boolean }[] = [
@@ -90,7 +92,7 @@ const put = (page: Page): Promise<number[]> =>
     return a.map((s) => {
       const k = b.crowdIn(s.x, s.y);
       if (k < 0) return -1;
-      b.kind[k] = ${BEE};
+      b.kind[k] = ${BUTTERFLIES ? BUTTERFLY : BEE};
       b.lastX[k] = s.lastX;
       b.lastY[k] = s.lastY;
       b.heading[k] = s.heading;
@@ -114,7 +116,7 @@ async function raise(page: Page, row: number): Promise<number[]> {
 
 const seenAt = (row: number, k: number, heights: number[]): { x: number; y: number } => {
   const spot = rows[row]![k]!;
-  const at = new Vector3(spot.x - half, heights[k]! + (spot.state === HUNGRY ? HUNGRY_HEIGHT : FLY_HEIGHT), spot.y - half).project(stage.camera);
+  const at = new Vector3(spot.x - half, heights[k]! + (spot.state === HUNGRY ? HUNGRY_HEIGHT : HEIGHT_WELL), spot.y - half).project(stage.camera);
   return { x: ((at.x + 1) / 2) * WIDTH, y: ((1 - at.y) / 2) * HEIGHT };
 };
 
@@ -122,13 +124,13 @@ async function shootGame(name: string, scale: number, touch: boolean, row: numbe
   const page = await open(scale, 1, touch);
   const heights = await raise(page, row);
   const shot = await page.screenshot({ type: "jpeg", quality: 92 });
-  writeFileSync(path.join(out, `bee-game-${ROW[row]}${name}.jpg`), shot);
+  writeFileSync(path.join(out, `${CALLED}-game-${ROW[row]}${name}.jpg`), shot);
   const at = DOES.map((_, k) => seenAt(row, k, heights));
   const [x0, x1, y0, y1] = [Math.min(...at.map((p) => p.x)) - 50, Math.max(...at.map((p) => p.x)) + 50, Math.min(...at.map((p) => p.y)) - 50, Math.max(...at.map((p) => p.y)) + 60];
   const clip = await page.screenshot({ clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
   const big = await browser.newPage({ viewport: { width: Math.round((x1 - x0) * 3), height: Math.round((y1 - y0) * 3) } });
   await big.setContent(`<style>body{margin:0}img{width:100vw;height:100vh;image-rendering:pixelated}</style><img src="data:image/png;base64,${clip.toString("base64")}">`);
-  writeFileSync(path.join(out, `bee-near-${ROW[row]}${name}.jpg`), await big.screenshot({ type: "jpeg", quality: 90 }));
+  writeFileSync(path.join(out, `${CALLED}-near-${ROW[row]}${name}.jpg`), await big.screenshot({ type: "jpeg", quality: 90 }));
   await big.close();
   await page.close();
 }
@@ -166,7 +168,7 @@ const strips = (await Promise.all([shootMoves(0), shootMoves(1)])).flat();
 const sheet = await browser.newPage({ viewport: { width: FRAMES * side, height: DOES.length * 2 * side } });
 await sheet.setContent(`<style>body{margin:0;display:flex;flex-wrap:wrap}div{width:${side}px;height:${side}px;background-size:cover;font:bold 14px sans-serif;color:#fff;text-shadow:0 0 4px #000}</style>${strips.join("")}`);
 await sheet.waitForTimeout(500);
-writeFileSync(path.join(out, "bee-moves.jpg"), await sheet.screenshot({ type: "jpeg", quality: 88 }));
+writeFileSync(path.join(out, `${CALLED}-moves.jpg`), await sheet.screenshot({ type: "jpeg", quality: 88 }));
 
 await browser.close();
 await new Promise<void>((resolve) => server.httpServer.close(() => resolve()));
