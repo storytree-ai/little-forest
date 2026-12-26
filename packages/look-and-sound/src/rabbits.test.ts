@@ -11,7 +11,7 @@ import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { BURROW_SUNK } from "./burrow-trip.ts";
 import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT, THIRST_KIND, THOUGHT_KIND } from "./rabbits.ts";
+import { BABY_SIZE, BURROW_HOLE, burrowGeometry, buildRabbits, HOP_HEIGHT, HUNGRY_TINT, RABBIT_KIND, THOUGHT_HEIGHT } from "./rabbits.ts";
 
 const ramp = () => buildMeadowStage().ramp;
 
@@ -152,14 +152,39 @@ test("a thirsty rabbit shows it as a hungry one does, but over it a pictured dro
   const { meadow, rabbits } = fourMore();
   const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
   drawn.place(rabbits, 1, 0, meadow.burrows);
-  assert.notEqual(THIRST_KIND, THOUGHT_KIND);
   assert.equal(drawn.hungry.count, 3, "thin and dulled: the hungry, the thirsty and the one leaving");
-  assert.equal(drawn.thoughts.count, 2, "an empty bowl over each hungry one");
+  assert.equal(drawn.thoughts.count, 2, "a thought of grass over each hungry one");
   assert.equal(drawn.thirsts.count, 1, "a drop of water over the thirsty one");
   const thirsty = placed(drawn.hungry, 2);
   assert.ok(Math.abs(thirsty.position.x - 2) < 0.01 && Math.abs(thirsty.position.z - 2) < 0.01, "the thirsty rabbit, drawn sad");
   const drop = placed(drawn.thirsts, 0);
   assert.ok(Math.hypot(drop.position.x - 2, drop.position.z - 2) < 0.5 && drop.position.y > THOUGHT_HEIGHT - 0.1, "the drop is over it");
+});
+
+test("ADR-0045 a hungry rabbit thinks of grass and a thirsty one of water, each thought popping up as the want comes", async () => {
+  const folder = new URL("../art/assets/thought/", import.meta.url);
+  const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
+  const bytes = readFileSync(fileURLToPath(new URL(record.versions[record.drawn].glb.file, folder)));
+  const kinds = await loadArtKinds([{ record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
+  const { meadow, rabbits } = fourMore();
+  const drawn = buildRabbits(kinds, ramp(), 48);
+  const none = () => assert.fail("drawn from the asset");
+  assert.equal(drawn.thoughts.geometry, kinds.geometry(record.kind, "grass", none));
+  assert.equal(drawn.thirsts.geometry, kinds.geometry(record.kind, "water", none));
+  const big = (mesh: InstancedMesh, seconds: number) => {
+    drawn.place(rabbits, 1, seconds, meadow.burrows);
+    return placed(mesh, 0).scale.x;
+  };
+  big(drawn.thirsts, 5);
+  const coming = big(drawn.thirsts, 5.03);
+  const full = big(drawn.thirsts, 8);
+  assert.ok(full > 1 && coming < full / 2, `it comes up from nothing, and stays (${coming}, then ${full})`);
+  assert.ok(big(drawn.thoughts, 8.5) === full, "a hungry one's is as big");
+  // The thirsty one is hungry now instead: that is a new thought.
+  rabbits.thirsty[4] = 0;
+  drawn.place(rabbits, 1, 9, meadow.burrows);
+  drawn.place(rabbits, 1, 9.03, meadow.burrows);
+  assert.ok(placed(drawn.thoughts, 2).scale.x < full / 2 && placed(drawn.thoughts, 0).scale.x === full);
 });
 
 test("drinking, digging and resting at home are told by what the rabbit does", async () => {
