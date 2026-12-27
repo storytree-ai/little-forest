@@ -16,6 +16,23 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the plants' moves remade (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_8a1ecaccb0ec (ADR-0045 D1). Each plant's bending, withering and colour are worked out in its own shader, and its
+shadow's, from eight numbers more an instance; as one stage opens out of the last, for up to 1.4 seconds, that plant is drawn twice.
+Between the meadow's ticks, while a plant springs or opens, only the plants are drawn anew, no longer the ground and the tufts too. At 4x:
+
+| p95 ms, work mean ms | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine | load average at the start |
+|---|---|---|---|---|---|---|
+| this branch | 16.8, 10.1 | 16.8, 10.9 | 33.4, 14.6 | 33.3, 14.0 | 33.3, 12.3 | 19 |
+| main | 16.8, 7.2 | **33.4**, 20.9 | **50.0**, 22.5 | **50.0**, 22.1 | **50.0**, 22.1 | 11 |
+| main | 16.8, 13.2 | - | 33.3, 13.5 | 16.8, 9.6 | 16.7, 8.9 | 15 |
+| this branch | 16.7, 5.4 | - | 16.8, 8.4 | 16.7, 8.8 | 33.4, 15.8 | 10 |
+
+This branch passed every check in both runs. The box's other work moves these numbers more than the change does, so they say it holds the
+budget, not that it is faster or slower than main. The crowd is well and full grown: many plants opening at once was not measured, nor were
+6x and her tablet itself.
+
 ## With the cracked ground remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_65eb472ddaaf (ADR-0045 D1). The cracks are read by the ground's own shader from one more texture (384 texels a
