@@ -128,5 +128,8 @@ moving part is drawn as its own InstancedMesh riding on its body's (`userData.pa
 instances, so it goes wherever the body goes. The game turns one creature's part with
 `posePart(body, "<part>", instance, turn)`, about its joint and from rest, each frame after it sets that instance's
 matrix on the body, and from the body outward (the head, then the ears on it). A part it does not pose rides on what it
-hangs on. A mesh the game makes from the body's `geometry` alone (as `src/rabbits.ts` does for a hungry rabbit and one
-going into its burrow) has none of its parts, so an asset that gains parts must give them to those too.
+hangs on. A mesh made from the body's `geometry` alone has none of its parts, so where the game draws a creature a second
+way it takes them too: `src/rabbits.ts` draws a hungry rabbit as the same asset again, with every part posed, and
+`src/burrow-trip.ts` merges every part into the one mesh of a rabbit going into its burrow or coming out. A part the
+rabbit gains is drawn in both, but at rest: to move it, give it its joint and pose in `src/rabbit-moves.ts`, and its
+turn at the burrow's mouth in `src/burrow-trip.ts`.
