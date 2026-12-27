@@ -15,6 +15,8 @@ const STARS = 16;
 const FADE_CLOUDS = 0.5;
 // Along the top of the screen, in cells to its right and up it from its middle: where the moon hangs, and the band of stars.
 const MOON = [6.6, 4.9] as const;
+// How far down the screen an event's bars push it, in cells.
+const LOWER = 0.9;
 const [BAND_LEFT, BAND_WIDE, BAND_LOW, BAND_HIGH] = [-8, 13, 4, 6.4];
 
 export interface NightSky {
@@ -22,8 +24,9 @@ export interface NightSky {
   readonly moon: Group;
   readonly stars: InstancedMesh;
   // Draws it at this many seconds of real time, this time of day, over a forest of this health and this much of a rainy sky
-  // (0 to 1), above what the camera looks at.
-  update(seconds: number, time: TimeOfDay, health: number, overcast: number, looking?: { readonly x: number; readonly y?: number; readonly z: number }): void;
+  // (0 to 1), above what the camera looks at; as big and as high on the screen however much `nearer` an event brings the camera, and
+  // `lower` down it, 0 to 1, clear of the event's bars.
+  update(seconds: number, time: TimeOfDay, health: number, overcast: number, looking?: { readonly x: number; readonly y?: number; readonly z: number }, nearer?: number, lower?: number): void;
 }
 
 export function buildNightSky(): NightSky {
@@ -78,11 +81,12 @@ export function buildNightSky(): NightSky {
     group,
     moon,
     stars,
-    update(seconds, time, health, overcast, looking = { x: 0, z: 0 }) {
+    update(seconds, time, health, overcast, looking = { x: 0, z: 0 }, nearer = 1, lower = 0) {
       const out = nightfall(time) * Math.max(0, 1 - overcast / FADE_CLOUDS);
       group.visible = out > 0;
       if (!group.visible) return;
-      group.position.set(looking.x, looking.y ?? 0, looking.z);
+      group.scale.setScalar(1 / nearer);
+      group.position.set(looking.x, looking.y ?? 0, looking.z).addScaledVector(up, (-LOWER * lower) / nearer);
       face.opacity = out;
       glow.opacity = 0.22 * out;
       const starry = out * moodLevel(health);

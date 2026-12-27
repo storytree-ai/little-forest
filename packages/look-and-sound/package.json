@@ -22,6 +22,7 @@
     "./island": "./src/island.ts",
     "./forest-mood": "./src/forest-mood.ts",
     "./night-sky": "./src/night-sky.ts",
+    "./home": "./src/home.ts",
     "./emblem-tree": "./src/emblem-tree.ts",
     "./emblem-badge": "./src/emblem-badge.ts",
     "./sound": "./src/sound.ts",

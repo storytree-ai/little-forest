@@ -284,8 +284,26 @@ export interface Scenery extends Omit<FlatPieces, "drown"> {
   // Draws its ferns and bushes as far gone in a flood as `washed` gives at their (x, y) in meadow cells (the meadow's washed),
   // slumping, then gone; and gives how many of all that stands on the cells set out last are gone.
   flood(washed: (x: number, y: number) => number): number;
+  // The trees and all else that would hide her door at the foot of her home at (x, y) step aside for it (ADR-0048 D4), this share of the
+  // way, as they are next set out (over): whether any does. None is lost. Given no home, all stand where they were.
+  makeRoom(home?: { readonly x: number; readonly y: number }, share?: number): boolean;
   // Another forest, from this seed, with this river.
   reseed(seed: number, river?: River): void;
+}
+
+// How far to the side of her home, across the screen, something of each kind keeps to leave her door in sight, and how far
+// before it down the screen it would still hide it, in cells at a scale of 1.
+const HIDES: Record<SceneryKind, readonly [aside: number, before: number]> = { pine: [0.95, 2.7], boulder: [0.6, 1.3], "stone-heap": [0.6, 1.3], log: [0.75, 1.1], fern: [0.5, 1], bush: [0.75, 1.5] };
+
+// Where a piece stands once it has stepped this share of the way aside from before her home; itself, if it hides nothing.
+export function steppedAside(piece: SceneryPiece, home: { readonly x: number; readonly y: number }, share = 1): SceneryPiece {
+  const [dx, dy] = [piece.x - home.x, piece.y - home.y];
+  const [across, down] = [(dx - dy) * Math.SQRT1_2, (dx + dy) * Math.SQRT1_2];
+  const [aside, before] = HIDES[piece.kind];
+  const most = aside * (piece.scale / KIND_SCALE[piece.kind]);
+  if (piece.step === true || down <= 0.02 || down > before || Math.abs(across) >= most) return piece;
+  const by = ((across < 0 ? -most : most) - across) * share * Math.SQRT1_2;
+  return { ...piece, x: piece.x + by, y: piece.y - by };
 }
 
 // Room for this many of each piece at once on a bigger map; and how far from the middle of the cells set out a piece is
@@ -300,6 +318,7 @@ export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0,
   const big = meadowSize > MEADOW_SIZE;
   let round = sceneryRound(meadowSize, seed, river);
   const flat = buildFlatPieces(big ? [] : sceneryPieces(meadowSize).map(placed), sources, big ? ROOM : 0);
+  let [home, share]: [{ readonly x: number; readonly y: number } | undefined, number] = [undefined, 1];
   let set: SceneryPiece[] = big ? [] : round({ minX: 0, minY: 0, maxX: meadowSize, maxY: meadowSize });
   return {
     ...flat,
@@ -311,11 +330,15 @@ export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0,
       return set.reduce((gone, { kind, x, y }) => gone + (floodClears(kind) && washedAt(washed, x, y) >= 1 ? 1 : 0), 0);
     },
     over(area) {
-      const pieces = (set = round(area));
+      const pieces = (set = home === undefined ? round(area) : round(area).map((piece) => steppedAside(piece, home!, share)));
       const [x, y] = [(area.minX + area.maxX) / 2, (area.minY + area.maxY) / 2];
       const near = ({ x: px, y: py }: SceneryPiece): boolean => Math.abs(px - x - py + y) * Math.SQRT1_2 < DRAWN_ROUND && Math.abs(px - x + py - y) * Math.SQRT1_2 < DRAWN_ROUND;
-      if (big) flat.place(pieces.filter(near).map(placed));
+      if (big || home !== undefined) flat.place(pieces.filter((piece) => !big || near(piece)).map(placed));
       return pieces;
+    },
+    makeRoom(at, by = 1) {
+      [home, share] = [at, by];
+      return at !== undefined && set.some((piece) => steppedAside(piece, at) !== piece);
     },
     reseed(fresh, its) {
       round = sceneryRound(meadowSize, fresh, its);

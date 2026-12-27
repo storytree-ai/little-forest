@@ -1,0 +1,32 @@
+ok   a pine with another before it-tablet
+ok   a pine with another before it
+ok   sun left on: a tree stands at the first night, 6.6 cells off
+ok   sun left on: a tree stands at the first night, 6.6 cells off-tablet
+ok   rain left on: a tree stands at the first night, 0.8 cells off
+ok   rain left on: a tree stands at the first night, 0.8 cells off-tablet
+ok   sun: her taps do nothing, the switch's among them
+ok   sun: her taps do nothing, the switch's among them-tablet
+ok   rain: her taps do nothing, the switch's among them
+ok   sun: she is in before night falls
+ok   sun: she is in before night falls-tablet
+ok   rain: she is in before night falls
+ok   rain: her taps do nothing, the switch's among them-tablet
+ok   rain: she is in before night falls-tablet
+ok   sun: her walking is hers again
+ok   sun: her walking is hers again-tablet
+ok   it is the closest
+ok   it is the closest-tablet
+ok   rain: her walking is hers again
+ok   a tap walks her again
+ok   a tap walks her again-tablet
+ok   it is the closest
+ok   rain: her walking is hers again-tablet
+ok   it is the closest-tablet
+ok   another tree is nearer on the second night
+ok   another tree is nearer on the second night-tablet
+ok   she sleeps in the same tree
+ok   she sleeps in the same tree-tablet
+ok   after the page was hidden her walking comes back too
+ok   after the page was hidden her walking comes back too-tablet
+
+every check passed

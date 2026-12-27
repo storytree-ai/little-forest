@@ -2,6 +2,8 @@
 // opens and draw back as it ends. They never take a touch themselves (the canvas's tap reader reads every touch).
 export interface EventsView {
   show(shown: boolean): void;
+  // Dims the whole screen this far, 0 to 1, in the same violet: for the moment an event cuts from one place to another.
+  dim(share: number): void;
 }
 
 export function mountEvents(parent: HTMLElement): EventsView {
@@ -12,8 +14,19 @@ export function mountEvents(parent: HTMLElement): EventsView {
     parent.append(bar);
     return bar;
   });
+  const veil = document.createElement("div");
+  veil.dataset.eventVeil = "";
+  veil.style.cssText = "position:fixed;inset:0;background:#2a2440;pointer-events:none;opacity:0;visibility:hidden;";
+  parent.append(veil);
   let shown = false;
+  let dimmed = 0;
   return {
+    dim(share) {
+      if (share === dimmed) return;
+      dimmed = share;
+      veil.style.opacity = String(share);
+      veil.style.visibility = share > 0 ? "visible" : "hidden";
+    },
     show(on) {
       if (on === shown) return;
       shown = on;
