@@ -30,7 +30,9 @@ import {
   createTrail,
   DANCES,
   goingPose,
+  handAt,
   idlePose,
+  IDLES,
   JOINTS,
   LAYERS,
   MOMENTS,
@@ -41,11 +43,12 @@ import {
   type Pose,
   posePiece,
   type SpiritDance,
+  type SpiritIdle,
   type SpiritMoment,
   type View,
 } from "./spirit-puppet.ts";
 
-export { DANCES, type SpiritDance, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
+export { DANCES, type SpiritDance, type SpiritIdle, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
 
 // The forest spirit as drawn: the living shadow of a small girl (ADR-0040 D10). She is a shadow puppet: the art
 // factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances
@@ -92,8 +95,21 @@ export interface ForestSpirit {
   readonly pose: Pose;
   readonly facingLeft: boolean;
   // Puts her at (x, y) in meadow cells at this many seconds of real time, running on her way somewhere or standing, or
-  // dancing this dance or in this moment of an event, this far through it (0 to 1).
-  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number): void;
+  // dancing this dance or in this moment of an event, this far through it (0 to 1); or with none of
+  // those, idling at this.
+  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number, idling?: SpiritIdling): void;
+  // Where in the scene her nearer hand is, written into `out`: for a butterfly to come to.
+  hand(out: Vector3): Vector3;
+}
+
+// What she is at, left alone (hands' idles.ts): how long she has been and how long she will be, in seconds; toward which side of
+// the screen, 1 the right; and how far her hand is held out, 0 to 1.
+export interface SpiritIdling {
+  readonly doing: SpiritIdle;
+  readonly seconds: number;
+  readonly left: number;
+  readonly side: 1 | -1;
+  readonly held: number;
 }
 
 export interface Outline {
@@ -150,8 +166,8 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   let from: Pose | undefined;
   let since = 0;
 
-  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0): void {
-    const doing = running ? "going" : (dance ?? "standing");
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0, idling?: SpiritIdling): void {
+    const doing = running ? "going" : (dance ?? idling?.doing ?? "standing");
     // A dance stepped on while the clock is held (a picture check) moves her hair on with it.
     const danced = last !== undefined && doing === last.doing && dance !== undefined ? Math.max(0, through - last.through) * 2 : 0;
     const passed = last === undefined ? 0 : Math.min(LONGEST, Math.max(0, seconds - last.seconds) || danced);
@@ -165,6 +181,11 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
         facingLeft = over < 0;
       }
     }
+    // Idling, she is turned to the thing.
+    if (!running && dance === undefined && idling !== undefined && idling.side < 0 !== facingLeft) {
+      if (shown.view === "side") turnTrail(trail.now);
+      facingLeft = idling.side < 0;
+    }
     const run = Math.min(1, Math.max(0, (speed - WALKS) / (RUNS - WALKS)));
     if (running) cycle += passed * Math.min(speed / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * run), QUICKEST.walk + (QUICKEST.run - QUICKEST.walk) * run);
     else cycle = 0;
@@ -173,7 +194,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       from = shown;
       since = 0;
     } else since += passed;
-    const target = running ? goingPose(cycle + 0.1, run) : dance === undefined ? idlePose(seconds) : { ...DANCES, ...MOMENTS }[dance](through);
+    const target = running ? goingPose(cycle + 0.1, run) : dance !== undefined ? { ...DANCES, ...MOMENTS }[dance](through) : idling !== undefined ? IDLES[idling.doing](idling.seconds, idling.left, idling.held) : idlePose(seconds);
     pose = from === undefined || since >= EASE ? target : between(from, target, since / EASE);
 
     // Seen from the front she swings the way she swung in profile, to the screen's left or right.
@@ -183,7 +204,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       const over = same ? (pose.x + 0.3 * pose.lean - shown.x - 0.3 * shown.lean) / passed : 0;
       const rose = same ? (pose.lift + pose.y - shown.lift - shown.y) / passed : 0;
       const spun = same ? (pose.spin - shown.spin) / passed : 0;
-      trail.step(passed, over * 1.6 + (running ? speed * 0.55 : 0), rose, Math.abs(spun) > 40 ? 0 : spun, pose.lean + pose.head);
+      trail.step(passed, over * 1.6 + (running ? speed * 0.55 : 0), rose, Math.abs(spun) > 40 ? 0 : spun, pose.lean + pose.head + pose.hair);
     }
     shown = pose;
     last = { x, y, seconds, through, doing };
@@ -216,6 +237,10 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       return facingLeft;
     },
     place,
+    hand(out) {
+      const [u, v] = handAt(shown);
+      return out.setFromMatrixPosition(figure.matrix).addScaledVector(right, (shown.view === "side" && facingLeft ? -u : u) * SPIRIT_SCALE).addScaledVector(up, v * SPIRIT_SCALE);
+    },
   };
 }
 

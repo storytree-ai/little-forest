@@ -76,6 +76,11 @@ export interface Pose {
   readonly up: number;
   // Her mouth: 1 her small smile, -1 as far turned down.
   readonly smile: number;
+  // Her skirt, on the ground or under her as she sits and lies: how long and how wide, 1 as it hangs; and how far her hair is
+  // swept to the right (in profile, forward), in radians, from where it would hang.
+  readonly skirtLong: number;
+  readonly skirtWide: number;
+  readonly hair: number;
 }
 
 const FOOT = JOINTS.stand.ankle;
@@ -83,7 +88,7 @@ const FOOT = JOINTS.stand.ankle;
 const ARM = [0.62, 0.5] as const;
 export const STAND: Pose = {
   view: "stand", x: 0, y: 0, lean: 0, head: 0, upperL: ARM[0], foreL: ARM[1], upperR: ARM[0], foreR: ARM[1], reach: 1,
-  footLu: FOOT[0], footLv: FOOT[1], footL: 0, footRu: -FOOT[0], footRv: FOOT[1], footR: 0, lift: 0, spin: 0, glow: 0, eyes: 1, gaze: 0, up: 0, smile: 1,
+  footLu: FOOT[0], footLv: FOOT[1], footL: 0, footRu: -FOOT[0], footRv: FOOT[1], footR: 0, lift: 0, spin: 0, glow: 0, eyes: 1, gaze: 0, up: 0, smile: 1, skirtLong: 1, skirtWide: 1, hair: 0,
 };
 
 const TURN = Math.PI * 2;
@@ -260,6 +265,110 @@ function wakes(through: number): Pose {
 export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes";
 export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes };
 
+// Left alone (ADR-0047 D2; hands' idles.ts, which says which of these and when): each a pose at so many seconds into it, with so many
+// left, her hand held out for a butterfly from 0 to 1. All but looking about and playing are in profile, toward the thing.
+export type SpiritIdle = "about" | "offers" | "smells" | "trails" | "plays" | "sits" | "lies";
+const LOW = JOINTS.side.ankle;
+const eased = (seconds: number, left: number, over = 0.8): number => smooth(seconds / over) * smooth(left / over);
+
+// Looking round: far to one side and the other, swaying from foot to foot, and once with a hand up to shade her eyes.
+function about(seconds: number, left: number): Pose {
+  const e = eased(seconds, left);
+  const way = Math.sin((seconds * TURN) / 4);
+  const far = Math.sign(way) * smooth(Math.abs(way) * 1.5) * e;
+  const shades = smooth((seconds - 2.1) / 0.5) * smooth((4.4 - seconds) / 0.5) * e;
+  return {
+    ...STAND, x: 0.014 * far, lean: 0.06 * far, head: 0.1 * far, gaze: 0.62 * far, up: 0.3 * e,
+    upperL: ARM[0] + 0.16 * far, foreL: ARM[1] + 0.2 * far, upperR: mix(ARM[0] - 0.16 * far, 1.75, shades), foreR: mix(ARM[1] - 0.2 * far, 3.95, shades),
+    footLv: FOOT[1] + 0.014 * Math.max(0, -far), footRv: FOOT[1] + 0.014 * Math.max(0, far), footL: 0.3 * Math.max(0, -far), footR: -0.3 * Math.max(0, far),
+  };
+}
+
+// Nothing near: a little stepping game by herself, hopping from one foot to the other with her arms out.
+function plays(seconds: number, left: number): Pose {
+  const e = eased(seconds, left);
+  const c = Math.sin((seconds * TURN) / 1.5) * e;
+  const up = Math.abs(Math.cos((seconds * TURN) / 1.5)) * e;
+  return {
+    ...STAND, x: 0.02 * c, lean: 0.12 * c, head: 0.1 * c,
+    upperL: mix(ARM[0], 1.25 - 0.35 * c, e), foreL: mix(ARM[1], 1.55 - 0.45 * c, e), upperR: mix(ARM[0], 1.25 + 0.35 * c, e), foreR: mix(ARM[1], 1.55 + 0.45 * c, e),
+    footLu: FOOT[0] + 0.03 * Math.max(0, -c), footRu: -FOOT[0] - 0.03 * Math.max(0, c), footLv: FOOT[1] + 0.06 * Math.max(0, -c), footRv: FOOT[1] + 0.06 * Math.max(0, c),
+    footL: -0.4 * Math.max(0, -c), footR: 0.4 * Math.max(0, c), lift: 0.035 * up * up,
+  };
+}
+
+// She crouches and holds a hand out low, still but for her fingers, for a rabbit to come to.
+function offers(seconds: number, left: number): Pose {
+  const e = eased(seconds, left);
+  const beckons = Math.sin(seconds * 5) * smooth((Math.sin(seconds * 1.3) + 0.2) * 2);
+  return {
+    ...STAND, view: "side", x: -0.03 * e, y: -0.09 * e, lean: 0.42 * e, head: -0.1 * e + 0.05 * Math.sin(seconds * 1.7) * e,
+    upperL: mix(0.1, 1.35, e), foreL: mix(0.2, 1.42 + 0.14 * beckons, e), upperR: mix(-0.05, 0.6, e), foreR: mix(0.1, 0.95, e), reach: 1 + 0.35 * e,
+    footLu: LOW[0] + 0.06 * e, footRu: LOW[0] - 0.07 * e, footRv: LOW[1] + 0.014 * e, footR: -0.45 * e,
+  };
+}
+
+// She bends right down to a flower with her hands behind her, shuts her eyes and breathes it in, twice.
+function smells(seconds: number, left: number): Pose {
+  const e = eased(seconds, left);
+  const breathes = smooth(0.5 - 1.2 * Math.cos((Math.max(0, seconds - 0.8) * TURN) / 2.3));
+  const down = e * (0.8 + 0.2 * breathes);
+  return {
+    ...STAND, view: "side", x: -0.045 * down, y: -0.02 * down, lean: 0.8 * down, head: 0.12 * down - 0.1 * breathes * e,
+    upperL: mix(0.1, 0.1, e), foreL: mix(0.2, 0.35, e), upperR: mix(-0.05, 0.2, e), foreR: mix(0.1, 0.5, e),
+    footLu: LOW[0] + 0.02 * e, footRu: LOW[0] - 0.05 * e, footRv: LOW[1] + 0.016 * e, footR: -0.5 * e, eyes: 1 - 0.9 * breathes * e, hair: -0.3 * down,
+  };
+}
+
+// She takes a little step to the water's edge, crouches there and trails her fingers through it, to and fro.
+function trails(seconds: number, left: number): Pose {
+  const e = eased(seconds, left);
+  const to = Math.sin(seconds * 2.4);
+  return {
+    ...STAND, view: "side", x: 0.05 * e, y: -0.125 * e, lean: (0.78 + 0.05 * to) * e, head: -0.12 * e,
+    upperL: mix(0.1, 1.86 + 0.14 * to, e), foreL: mix(0.2, 1.62 + 0.24 * to, e), upperR: mix(-0.05, 0.9, e), foreR: mix(0.1, 1.5, e), reach: 1 + 0.65 * e,
+    footLu: LOW[0] + 0.13 * e, footRu: LOW[0] + 0.02 * e, footRv: LOW[1] + 0.016 * e, footR: -0.5 * e, skirtLong: 1 - 0.35 * e, hair: -0.2 * e,
+  };
+}
+
+// Sitting in the grass, her legs out before her, leaning back on one hand, her feet wagging, looking about her.
+function sits(seconds: number, _left = Infinity, held = 0): Pose {
+  const d = smooth(seconds / 1.2);
+  const drift = Math.sin(seconds * 0.9);
+  const wag = Math.sin(seconds * 2.6) * smooth((Math.sin(seconds * 0.7) + 0.3) * 2);
+  const holds = smooth(held);
+  return {
+    ...STAND, view: "side", x: -0.05 * d, y: -0.205 * d, lean: (-0.14 + 0.03 * drift) * d, head: (0.06 * Math.sin(seconds * 0.6) + 0.12 * holds) * d, up: 0.5 * d * Math.max(0, drift) * (1 - holds),
+    upperL: mix(0.1, mix(0.62, 1.32, holds), d), foreL: mix(0.2, mix(0.95, 1.75, holds), d), upperR: mix(-0.05, -0.8, d), foreR: mix(0.1, -0.6, d), reach: 1 + 0.12 * holds,
+    footLu: LOW[0] + 0.13 * d, footLv: LOW[1] - 0.004 * d, footL: (0.85 + 0.2 * wag) * d, footRu: LOW[0] + 0.1 * d, footRv: LOW[1] - 0.004 * d, footR: (0.85 - 0.2 * wag) * d,
+    skirtLong: 1 - 0.62 * d, skirtWide: 1 + 0.2 * d, hair: 0.1 * d,
+  };
+}
+
+// On her tummy in the grass, her chin on her hands and her feet kicking behind her; she comes to it from sitting, and back.
+function lies(seconds: number, left: number): Pose {
+  const d = eased(seconds, left, 1.4);
+  const kick = Math.sin(seconds * 2.2);
+  const down: Pose = {
+    ...STAND, view: "side", x: -0.11, y: -0.205, lean: 1.2, head: -1.12 + 0.06 * Math.sin(seconds * 1.1),
+    upperL: 1.95, foreL: 3.75, upperR: 1.9, foreR: 3.7, eyes: seconds % BLINK_EVERY < BLINK ? 0.1 : 1, up: 0.3 * Math.sin(seconds * 0.8),
+    footLu: LOW[0] - 0.25 + 0.03 * kick, footLv: 0.115 + 0.025 * kick, footL: -1.5, footRu: LOW[0] - 0.25 - 0.03 * kick, footRv: 0.115 - 0.025 * kick, footR: -1.5,
+    skirtLong: 0.8, skirtWide: 0.5, hair: -1.2,
+  };
+  if (d >= 1) return down;
+  // Over her knees on the way, her feet low till she is down, so her legs come round under her.
+  const over = between(sits(seconds + 2), down, d);
+  const kicks = smooth((d - 0.6) / 0.4);
+  return { ...over, y: over.y + 0.115 * Math.sin(Math.PI * d), footLv: mix(LOW[1], down.footLv, kicks), footRv: mix(LOW[1], down.footRv, kicks) };
+}
+
+export const IDLES: Readonly<Record<SpiritIdle, (seconds: number, left: number, held: number) => Pose>> = { about, offers, smells, trails, plays, sits, lies };
+
+// Where the palm of her nearer hand is, in her own plane.
+export function handAt(pose: Pose): Point {
+  return put(placePieces(pose).forearml, JOINTS[pose.view].wrist);
+}
+
 // What trails behind her: how far each side of her loose hair and her skirt have swung (radians, to the right), and how far
 // her skirt has flown out and up.
 export interface Trailing {
@@ -418,8 +527,10 @@ export function posePiece(piece: Piece, corners: Float32Array, pose: Pose, place
     if (piece === "skirt") {
       // It flies out wider and higher, its hem swinging behind her.
       const centre = JOINTS[pose.view].pelvis[0];
-      u = centre + (u - centre) * (1 + 0.6 * trailing.puff * sway) + trailing.skirt * 0.32 * sway * sway;
+      u = centre + (u - centre) * (1 + (pose.skirtWide - 1) * sway) * (1 + 0.6 * trailing.puff * sway) + trailing.skirt * 0.32 * sway * sway;
       v += (0.075 * Math.max(0, trailing.puff) + 0.05 * Math.abs(trailing.skirt)) * sway;
+      const waist = JOINTS[pose.view].pelvis[1];
+      if (v < waist) v = waist - (waist - v) * pose.skirtLong;
     } else if (hair) [u, v] = hangs([u, v], JOINTS[pose.view].hair, trailing);
     if (piece === "eyes") v = EYES_AT + (v - EYES_AT) * Math.max(0.16, pose.eyes);
     else if (piece === "shines") v = EYES_AT + (v - EYES_AT) * (pose.eyes > 0.6 ? 1 : 0);

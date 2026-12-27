@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { BUTTERFLY } from "@little-forest/animals/bees";
+import { GRAZING, SLEEPING } from "@little-forest/animals/rabbits";
+import { FLOWER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+
+import { aroundHer } from "./around-her.ts";
+import { createForest } from "./forest.ts";
+
+// The screen's right, over the ground.
+const RIGHT = [Math.SQRT1_2, -Math.SQRT1_2] as const;
+const at = (across: number): [number, number] => [24 + RIGHT[0] * across, 24 + RIGHT[1] * across];
+const forest = () => createForest(7, { size: MEADOW_SIZE, foxes: false, landWater: false });
+
+test("ADR-0047 D2 she finds the rabbit beside her, on the side of the screen it is on, awake and near enough for her hand", () => {
+  const { rabbits, ...rest } = forest();
+  const around = aroundHer({ rabbits, ...rest });
+  assert.equal(around.rabbit(24, 24), undefined);
+  const rabbit = rabbits.crowdIn(...at(-1));
+  assert.equal(rabbits.state[rabbit], GRAZING);
+  assert.equal(around.rabbit(24, 24), -1);
+  assert.equal(around.rabbit(24, 24, 1), undefined, "none on the other side");
+  rabbits.state[rabbit] = SLEEPING;
+  assert.equal(around.rabbit(24, 24), undefined, "nor one asleep in its burrow");
+  rabbits.state[rabbit] = GRAZING;
+  [rabbits.x[rabbit], rabbits.y[rabbit]] = at(-4);
+  assert.equal(around.rabbit(24, 24), undefined, "nor one far off");
+});
+
+test("ADR-0047 D2 she finds a flower in bloom within reach, and water at her side, and neither where there is none", () => {
+  const { meadow, ...rest } = forest();
+  const around = aroundHer({ meadow, ...rest });
+  assert.equal(around.flower(24, 24), undefined);
+  assert.equal(around.water(24, 24), undefined);
+  const flower = meadow.crowdIn(...at(0.6), FLOWER);
+  assert.equal(around.flower(24, 24), undefined, "a seedling is nothing to smell");
+  meadow.flowerGrowth[flower] = 1;
+  assert.equal(around.flower(24, 24), 1);
+  const [wx, wy] = at(-0.7);
+  meadow.open[Math.floor(wy) * meadow.size + Math.floor(wx)] = 1;
+  assert.equal(around.water(24, 24), -1);
+});
+
+test("ADR-0047 D2 only a butterfly that is near and well comes to her hand", () => {
+  const { bees, ...rest } = forest();
+  const butterflies = { ...bees, count: 2, id: Int32Array.of(4, 5), kind: Uint8Array.of(BUTTERFLY, BUTTERFLY + 1), x: Float32Array.of(27, 24), y: Float32Array.of(24, 24), state: new Uint8Array(2).fill(1) };
+  const around = aroundHer({ bees: butterflies, ...rest });
+  assert.equal(around.butterfly(24, 24), 4);
+  assert.equal(around.butterfly(24, 24, 4), 4);
+  assert.equal(around.butterfly(24, 24, 9), undefined, "that one is gone");
+  assert.equal(around.butterfly(40, 40), undefined);
+});
