@@ -61,7 +61,7 @@ test("3.5 after the rain stops nothing visibly dries for a minute; by about two 
       run(meadow, DRY_HOLDS - 21);
       const said = `seed ${seed}, rained ${rained} s`;
       assert.ok(meadow.dry.every((now, cell) => now <= dry[cell]! + 1e-6), `${said}: for a minute no land dries`);
-      assert.ok(meadow.ground.every((now, cell) => now >= ground[cell]! - 0.01), `${said}: nor browns`);
+      assert.ok(meadow.ground.every((now, cell) => meadow.open[cell] === 1 || now >= ground[cell]! - 0.01), `${said}: nor browns, but under the water`);
       assert.ok(mean(meadow, meadow.depth, 24, 24, 24) >= water * 0.999, `${said}: and no water draws back`);
       const start = mean(meadow, meadow.dry, 24, 24, 24);
       run(meadow, 2 * MINUTE + 10 - DRY_HOLDS);

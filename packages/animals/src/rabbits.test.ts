@@ -415,11 +415,14 @@ test("3.2 rabbits eat grass, never her flowers", () => {
   const meadow = lushMeadow();
   for (let k = 0; k < 20; k += 1) meadow.flowerGrowth[meadow.plant(meadow.glade.min + 0.7 + (k % 5) * 2, meadow.glade.min + 0.7 + Math.floor(k / 5) * 2.4)] = 1;
   const rabbits = createRabbits(meadow, { seed: 5 });
-  const flowers = meadow.flowerCount;
+  // But for those in her water hole and its shower, which drown (Meadow's contract 3.2).
+  const hole = meadow.glade.min + 2;
+  const dry = (): number[] => Array.from({ length: meadow.flowerCount }, (_, flower) => flower).filter((flower) => Math.hypot(meadow.flowerX[flower]! - hole, meadow.flowerY[flower]! - hole) > 3);
+  const flowers = dry().length;
   run(meadow, rabbits, 3 * MINUTE);
   assert.ok(rabbits.count >= 2);
-  assert.ok(meadow.flowerCount >= flowers, "no flower lost");
-  for (let flower = 0; flower < meadow.flowerCount; flower += 1) assert.equal(meadow.flowerHealth[flower], 1);
+  assert.ok(flowers >= 14 && dry().length >= flowers, "no flower lost");
+  for (const flower of dry()) assert.equal(meadow.flowerHealth[flower], 1);
 });
 
 test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the glade goes bare and they wander off one by one; she greens it and one comes again", () => {

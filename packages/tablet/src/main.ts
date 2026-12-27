@@ -26,7 +26,7 @@ import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildNightSky } from "@little-forest/look-and-sound/night-sky";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
-import { buildScenery, footprint } from "@little-forest/look-and-sound/scenery";
+import { buildScenery, floodClears, footprint, type SceneryPiece, washedAt } from "@little-forest/look-and-sound/scenery";
 import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
@@ -106,6 +106,18 @@ let over: Area | undefined;
 const standScenery = (): void => scenery.stand((x, z) => ground(x + half, z + half));
 // Its leaves dry as the ground under each piece goes to desert, and green again as that comes back.
 const dryScenery = (): void => scenery.dry((x, z) => meadow.desert[Math.floor(z + half) * meadow.size + Math.floor(x + half)] ?? 0);
+// Its ferns and bushes slump in a flood, and once it has cleared them nothing of them is left to go round, shelter by or grow
+// clear of (ADR-0046 D5). How many of those here have gone, as last looked at.
+const washed = (x: number, y: number): number => meadow.washed[Math.floor(y) * meadow.size + Math.floor(x)] ?? 0;
+let pieces: SceneryPiece[] = [];
+let cleared = 0;
+const standStill = (): void => meadow.standStill([...pieces.filter(({ kind, x, y }) => !(floodClears(kind) && washedAt(washed, x, y) >= 1)).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT, shelter: true }]);
+const floodScenery = (): void => {
+  const gone = scenery.flood(washed);
+  if (gone === cleared) return;
+  cleared = gone;
+  standStill();
+};
 // The ticks the ground and the plants were last drawn at; and the land as the ground was last shaped to it: shaped again, and
 // all that stands on it set on it again, when it changes.
 let drawn = -1;
@@ -121,7 +133,9 @@ function setOut(): void {
   }
   behind = over === undefined ? 0 : 2;
   over = meadow.live;
-  meadow.standStill([...scenery.over(over).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT, shelter: true }]);
+  pieces = scenery.over(over);
+  cleared = scenery.flood(washed);
+  standStill();
   standScenery();
   dryScenery();
   shaped = drawn = grown = -1;
@@ -483,6 +497,7 @@ function draw(alpha = 1): void {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, meadow.ticks * TICK_SECONDS);
     else stage.paintGrass(everywhere);
     dryScenery();
+    floodScenery();
     stage.paintWater(meadow);
     drawn = meadow.ticks;
   }

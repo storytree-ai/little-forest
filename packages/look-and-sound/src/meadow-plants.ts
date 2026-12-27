@@ -9,8 +9,8 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
 import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
 
-// The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (none in the
-// water she made), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
+// The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (in a flood
+// it thins and sinks as its ground goes bare, ADR-0046 D5), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
 // themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
 // by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (each clump of long grass a
 // little its own size by where it stands), growing in sight from a small first sprout to full size:
@@ -214,7 +214,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         tuftDrift[tuft] = groundDrift(tuftX[tuft]!, tuftZ[tuft]!);
       }
     }
-    watered = shaped = -1;
+    shaped = -1;
   }
   // A plant in trouble leans across her view, not toward it, which from so high above would hardly show.
   const acrossView = new Vector3(-1, 0, -1).normalize();
@@ -229,11 +229,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const look: Look = { kind: FLOWER, x: 0, y: 0, height: 0, dry: 0, soaked: 0, hung: 0 };
   const move: PlantMove = { tip: 0, middle: 0, foot: 0, tall: 0, dry: 0, soaked: 0, gives: 0, phase: 0 };
 
-  // Which tufts stand in the water, worked out again only when it changes; and
-  // how high the land stands under each, again only when the land changes.
-  const drowned = new Uint8Array(cells);
+  // How high the land stands under each tuft, worked out again only when the land changes.
   const tuftY = new Float32Array(cells);
-  let watered = -1;
   let shaped = -1;
 
   // Each plant drawn, by where it stands, which is its own for good: the stage it was last drawn in and the one before,
@@ -250,7 +247,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   function drawTufts(state: Meadow): void {
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
-      const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
+      const grows = ashore[tuft] === 1 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
       const lush = state.grass[cell]!;
       const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * (TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush)) / tuftTall;
       const breadth = ownSize[tuft]! * (TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush);
@@ -311,11 +308,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
 
   function update(state: Meadow, seconds?: number): void {
     if (state.live !== live) plantTufts(state.live);
-    const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.waterChanges === watered && state.landChanges === shaped;
-    if (state.waterChanges !== watered) {
-      watered = state.waterChanges;
-      for (let tuft = 0; tuft < cells; tuft += 1) drowned[tuft] = state.open[tuftCell[tuft]!]!;
-    }
+    const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.landChanges === shaped;
     if (state.landChanges !== shaped) {
       shaped = state.landChanges;
       for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);

@@ -2,6 +2,7 @@ import { type Area, glade, type Footprint, MEADOW_SIZE } from "@little-forest/me
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
+import { illness } from "./plant-moves.ts";
 import { islandEdge } from "./island.ts";
 
 // The meadow's still scenery, as in Mick's two pictures of storytree 0.2's pine-kit forest: pines in small groves,
@@ -95,6 +96,18 @@ const MOST_SCALE = 1.15;
 export function footprint(piece: SceneryPiece): Footprint {
   return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern", shelter: piece.kind === "pine" || piece.kind === "bush" };
 }
+
+// What of it a flood clears, as it clears every plant that is not a tree (ADR-0046 D5): the ferns and bushes, and nothing else.
+export function floodClears(kind: SceneryKind): boolean {
+  return kind === "fern" || kind === "bush";
+}
+// How far gone in a flood one standing at (x, y) is, given how far each place is (the meadow's washed): as far as the worst of
+// the ground under it, so that none stands with its edge in the water.
+const FLOOD_REACH = 0.25;
+export function washedAt(washed: (x: number, y: number) => number, x: number, y: number): number {
+  return Math.max(washed(x, y), washed(x - FLOOD_REACH, y), washed(x + FLOOD_REACH, y), washed(x, y - FLOOD_REACH), washed(x, y + FLOOD_REACH));
+}
+const CLEARED_BY_FLOOD = new Set(SCENERY_KINDS.filter(floodClears).flatMap((kind) => PIECES[kind]));
 
 // How many of each other low thing is scattered over the land round the glade, at the density of Mick's pictures.
 const SCATTER: [SceneryKind, number][] = [
@@ -231,10 +244,13 @@ export function sceneryRound(size: number, seed: number): (area: Area) => Scener
 }
 
 // The scenery, drawn from the flattened pieces: one instanced card (and shape) a piece.
-export interface Scenery extends FlatPieces {
+export interface Scenery extends Omit<FlatPieces, "drown"> {
   // Sets out what stands on these cells of the map, drawing what of it can be in her sight (stand it on the land after);
   // and all that stands there.
   over(area: Area): SceneryPiece[];
+  // Draws its ferns and bushes as far gone in a flood as `washed` gives at their (x, y) in meadow cells (the meadow's washed),
+  // slumping, then gone; and gives how many of all that stands on the cells set out last are gone.
+  flood(washed: (x: number, y: number) => number): number;
   // Another forest, from this seed.
   reseed(seed: number): void;
 }
@@ -251,10 +267,18 @@ export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0)
   const big = meadowSize > MEADOW_SIZE;
   let round = sceneryRound(meadowSize, seed);
   const flat = buildFlatPieces(big ? [] : sceneryPieces(meadowSize).map(placed), sources, big ? ROOM : 0);
+  let set: SceneryPiece[] = big ? [] : round({ minX: 0, minY: 0, maxX: meadowSize, maxY: meadowSize });
   return {
     ...flat,
+    flood(washed) {
+      flat.drown((x, z) => {
+        const lost = washedAt(washed, x + half, z + half);
+        return lost <= 0 ? 0 : lost >= 1 ? 1 : Math.min(0.99, illness(lost));
+      }, (id) => CLEARED_BY_FLOOD.has(id));
+      return set.reduce((gone, { kind, x, y }) => gone + (floodClears(kind) && washedAt(washed, x, y) >= 1 ? 1 : 0), 0);
+    },
     over(area) {
-      const pieces = round(area);
+      const pieces = (set = round(area));
       const [x, y] = [(area.minX + area.maxX) / 2, (area.minY + area.maxY) / 2];
       const near = ({ x: px, y: py }: SceneryPiece): boolean => Math.abs(px - x - py + y) * Math.SQRT1_2 < DRAWN_ROUND && Math.abs(px - x + py - y) * Math.SQRT1_2 < DRAWN_ROUND;
       if (big) flat.place(pieces.filter(near).map(placed));

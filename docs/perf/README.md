@@ -16,6 +16,21 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With floods that clear plants (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_40c360f0ffa2 (ADR-0046 D5): each fern and bush of the scenery carries one number more, how far gone in a flood
+it is, and the tufts are no longer looked up against the water. At 4x, 5 s a run:
+
+| p95 ms, work mean ms | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine | load average at the start |
+|---|---|---|---|---|---|---|
+| this branch | 33.4, 15.9 | **49.9**, 20.3 | **50.1**, 25.0 | **50.0**, 21.8 | **66.7**, 28.1 | over 20 |
+| this branch | 16.8, 11.5 | 16.8, 12.0 | 33.4, 14.6 | 33.3, 14.2 | 33.3, 13.6 | 36, falling to 18 |
+| main | 16.8, 10.3 | 16.8, 12.1 | 33.4, 14.7 | 16.8, 12.1 | 16.7, 11.3 | 18, falling to 11 |
+
+The first run failed its checks at 4x under the box's other work; the second, unchanged but for how a drowning bush is drawn, was within
+the budget throughout, as main was after it. Unthrottled, the first run held 60 fps. Not measured: 6x, her tablet itself, or a flood
+under way in a crowd.
+
 ## With the plants' moves remade (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_8a1ecaccb0ec (ADR-0045 D1). Each plant's bending, withering and colour are worked out in its own shader, and its
