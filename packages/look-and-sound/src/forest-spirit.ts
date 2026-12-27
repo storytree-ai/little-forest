@@ -15,6 +15,7 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  Sphere,
   type Texture,
   Vector3,
   Vector4,
@@ -243,6 +244,8 @@ function readOutline(view: View, kinds: ArtKinds, ramp: Texture): Outline {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(posed, 2));
   geometry.setAttribute("light", new BufferAttribute(light, 1));
+  // Round her whole picture: three would measure her corners to sort her, and with no third number to read it finds NaN.
+  geometry.boundingSphere = new Sphere(new Vector3(0, PICTURE.low + PICTURE.half, 0), PICTURE.half * Math.SQRT2);
   const mesh = new Mesh(geometry, outlineMaterial());
   mesh.frustumCulled = false;
   mesh.userData.fromAsset = drawn !== undefined;
