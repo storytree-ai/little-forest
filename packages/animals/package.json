@@ -8,7 +8,9 @@
     "./bees": "./src/bees.ts",
     "./rabbits": "./src/rabbits.ts",
     "./foxes": "./src/foxes.ts",
-    "./frogs": "./src/frogs.ts"
+    "./frogs": "./src/frogs.ts",
+    "./fish": "./src/fish.ts",
+    "./herons": "./src/herons.ts"
   },
   "dependencies": {
     "@little-forest/meadow": "workspace:*"

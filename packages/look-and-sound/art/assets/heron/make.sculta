@@ -1,0 +1,54 @@
+# The heron in Sculta (increment_57501cd71d2c, ADR-0040 D7, ADR-0045): a tall, calm wading bird, soft blue-grey with darker
+# long feathers, a pale S of a neck, a dark plume trailing from its head and a long, round-tipped gold bill. Two states at one
+# scale: `stand`, on two long legs with its wings folded, its whole neck turning at the chest to reach the water before its
+# feet; and `fly`, its neck tucked, its legs trailing and its broad wings spread, each turning at its shoulder.
+#   pnpm art make heron sculta
+# Facing +X, in modelling units of about a cell. make.py makes the same parts at the same sizes.
+
+def shaped(shape, voxel, count) = shape | remesh(voxel_size=voxel) | decimate(faces=count) | flat()
+# A soft ellipsoid turned about its own middle: dip lowers its back, roll lifts its side, turn swings it round.
+def leaning(sx, sy, sz, x, y, z, roll, dip, turn) = sphere(1, segs=24, rings=16) | scale(sx, sy, sz) | rot(roll, dip, turn) | move(x, y, z)
+# One straight run of a cord, its balls narrowing from ar to br, close enough to remesh into one even tapering shape;
+# a curve is several, end to end (make.py bends one curve through the same points).
+def run(ax, az, ar, bx, bz, br, y=0) = [blob(ar + (br - ar) * i / 5, ar + (br - ar) * i / 5, ar + (br - ar) * i / 5, ax + (bx - ax) * i / 5, y, az + (bz - az) * i / 5) for i in range(6)]
+
+_eye = sphere(1, segs=8, rings=5)  | scale(0.019, 0.014, 0.021)
+_shine = sphere(1, segs=5, rings=4) | scale(0.008, 0.006, 0.008)
+
+# Its small pale head, about its own middle: two lit eyes, a dark crown running back into the plume, and its bill.
+def head() = [
+    shaped(blob(0.092, 0.068, 0.066, 0, 0, 0), 0.012, 58) | paint("petal-white"),
+    shaped(union(run(0.050, -0.012, 0.040, 0.200, -0.028, 0.031) + run(0.200, -0.028, 0.031, 0.385, -0.052, 0.026)), 0.008, 56) | paint("bee-gold"),
+    shaped(union([blob(0.075, 0.046, 0.030, -0.020, 0, 0.046)] + run(-0.070, 0.040, 0.032, -0.160, 0.000, 0.028) + run(-0.160, 0.000, 0.028, -0.260, -0.080, 0.022)), 0.010, 50) | paint("kit-stone-dark"),
+    [_eye | move(0.042, 0.056, 0.012), _eye | move(0.042, -0.056, 0.012)] | flat() | paint("eye-dark"),
+    [_shine | move(0.050, 0.067, 0.021), _shine | move(0.050, -0.067, 0.021)] | flat() | paint("shine")]
+
+# Standing: its body held up at the breast, sloping back to its tail, its folded wings along its sides.
+stand_body = shaped(union([leaning(0.265, 0.150, 0.155, 0, 0, 0.695, 0, -20, 0), blob(0.130, 0.115, 0.130, 0.130, 0, 0.730)]
+    + [leaning(0.215, 0.060, 0.120, -0.030, 0.112 * side, 0.715, 0, -20, 0) for side in [1, -1]]), 0.016, 250) | paint("cloud-shade") | group("stand")
+stand_long = [shaped(leaning(0.230, 0.062, 0.075, -0.170, 0.095 * side, 0.640, 0, -26, 0), 0.014, 60) for side in [1, -1]] | paint("kit-stone") | group("stand")
+stand_tail = shaped(leaning(0.140, 0.080, 0.042, -0.330, 0, 0.575, 0, -26, 0), 0.010, 50) | paint("kit-stone-dark") | group("stand")
+neck = [
+    shaped(union(run(0.170, 0.670, 0.092, 0.227, 0.729, 0.089) + run(0.227, 0.729, 0.089, 0.275, 0.790, 0.084) + run(0.275, 0.790, 0.084, 0.306, 0.855, 0.074) + run(0.306, 0.855, 0.074, 0.315, 0.920, 0.064) + run(0.315, 0.920, 0.064, 0.288, 0.981, 0.057) + run(0.288, 0.981, 0.057, 0.250, 1.040, 0.052) + run(0.250, 1.040, 0.052, 0.221, 1.095, 0.049) + run(0.221, 1.095, 0.049, 0.205, 1.150, 0.048) + run(0.205, 1.150, 0.048, 0.219, 1.213, 0.048) + run(0.219, 1.213, 0.048, 0.250, 1.270, 0.048) + run(0.250, 1.270, 0.048, 0.292, 1.308, 0.050) + run(0.292, 1.308, 0.050, 0.340, 1.340, 0.052)), 0.014, 104) | paint("petal-white"),
+    head() | move(0.395, 0, 1.358)] | group("stand")
+
+def leg(y) = [
+    shaped(blob(0.062, 0.050, 0.110, 0.010, y, 0.560), 0.014, 30) | paint("cloud-shade"),
+    shaped(tube([(0.010, y, 0.510), (-0.005, y, 0.285), (0.010, y, 0.020)], r=0.028), 0.011, 34) | paint("earth"),
+    shaped(union([blob(0.092, 0.034, 0.020, 0.055, y, 0.020), leaning(0.070, 0.030, 0.020, 0.045, y + 0.028, 0.020, 0, 0, 28), leaning(0.070, 0.030, 0.020, 0.045, y - 0.028, 0.020, 0, 0, -28)]), 0.010, 36) | paint("earth")]
+legl = leg(0.068) | group("stand")
+legr = leg(-0.068) | group("stand")
+
+# Flying: the same body held level, its neck folded back on itself, its legs trailing behind.
+fly_body = shaped(union([blob(0.265, 0.150, 0.145, 0, 0, 0), blob(0.130, 0.115, 0.120, 0.130, 0, 0.010)]), 0.016, 150) | paint("cloud-shade") | group("fly")
+fly_tail = shaped(blob(0.170, 0.095, 0.038, -0.300, 0, 0.005), 0.010, 56) | paint("kit-stone") | group("fly")
+fly_neck = shaped(union(run(0.190, 0.000, 0.090, 0.264, -0.029, 0.086) + run(0.264, -0.029, 0.086, 0.330, -0.045, 0.082) + run(0.330, -0.045, 0.082, 0.381, -0.020, 0.075) + run(0.381, -0.020, 0.075, 0.405, 0.020, 0.068) + run(0.405, 0.020, 0.068, 0.371, 0.059, 0.062) + run(0.371, 0.059, 0.062, 0.330, 0.095, 0.058) + run(0.330, 0.095, 0.058, 0.327, 0.122, 0.056) + run(0.327, 0.122, 0.056, 0.345, 0.140, 0.055) + run(0.345, 0.140, 0.055, 0.387, 0.143, 0.055) + run(0.387, 0.143, 0.055, 0.440, 0.140, 0.055)), 0.014, 110) | paint("petal-white") | group("fly")
+fly_head = head() | move(0.500, 0, 0.140) | group("fly")
+fly_legs = [shaped(union([tube([(-0.180, y, -0.055), (-0.500, y, -0.045), (-0.800, y, -0.040)], r=0.027), blob(0.105, 0.036, 0.018, -0.840, y, -0.040)]), 0.011, 56) for y in [0.045, -0.045]] | paint("earth") | group("fly")
+
+# A broad wing, pale before and dark behind, rising from its shoulder and levelling out to a round tip.
+def wing(side) = [
+    shaped(union([leaning(0.165, 0.340, 0.040, 0.065, 0.370 * side, 0.112, 10 * side, 0, 0), leaning(0.160, 0.390, 0.038, 0.055, 0.690 * side, 0.144, -3 * side, 0, 0)]), 0.012, 100) | paint("cloud-shade"),
+    shaped(union([leaning(0.195, 0.330, 0.022, -0.070, 0.380 * side, 0.092, 10 * side, 0, 0), leaning(0.190, 0.410, 0.021, -0.055, 0.710 * side, 0.125, -3 * side, 0, 0)]), 0.010, 100) | paint("kit-stone-dark")]
+wingl = wing(1) | group("fly")
+wingr = wing(-1) | group("fly")

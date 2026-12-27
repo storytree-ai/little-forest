@@ -59,7 +59,7 @@ const WARMUP = 2;
 const litAt = flag("at", "");
 const joints = flag("joints", "0");
 const foxes = flag("foxes", "0");
-// --swamp 1 adds a full swamp's lilies and frogs to the crowd.
+// --swamp 1 adds a full swamp's lilies, frogs and fish to the crowd, and a heron.
 const swamp = flag("swamp", "0") === "1" ? "&swamp" : "";
 
 const root = fileURLToPath(new URL(".", import.meta.url));

@@ -99,6 +99,8 @@ outline still reads smooth. A ceiling is the most a state may have, not a target
 | den | 2.4 | length (x) | `scenery` |
 | frog (sitting) | 0.5 | length (x) | `animal` |
 | lily (its leaf, from side to side) | 0.66 | width (z) | `plant` |
+| fish | 0.44 | length (x) | `animal` |
+| heron (standing, to the top of its head) | 1.4 | height (y) | `animal` |
 
 The rabbit, bee, flower and tree come from the investigation; the spirit and the grass tuft are this factory's first
 guesses, for their sessions to try against the line-up. The bee was 0.25 until Mick found it too large beside the
@@ -120,6 +122,8 @@ one's remake starts, not where it must end. A size that proves wrong is a change
   foxes go in at it (`src/foxes.ts`).
 - The frog is made sitting, its hind legs folded, and about as long as three quarters of a lily's leaf, which it sits on. The lily's
   leaf lies on the water; its flower is a moving part, which the game leaves out of a lily that has none (`src/lilies.ts`).
+- The heron has two states: `stand`, which it is sized by, tall on its two long legs with its wings folded, and `fly`, its wings spread
+  and its legs trailing (`src/herons.ts`). The fish swims with its back at the top of the water (`src/fish.ts`).
 - The game draws its six clouds at 1.3 to 1.6 times this size.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
