@@ -201,3 +201,59 @@ test("ADR-0040 D5 the scenery drawn goes with her, each piece standing on the la
     }
   }
 });
+
+test("ADR-0046 D1 nothing of the scenery stands in the river but the stones across it, and its mountains are rocky", () => {
+  for (const seed of [2, 7]) {
+    const { river } = createMeadow({ seed, size: FOREST_SIZE });
+    const all = sceneryRound(FOREST_SIZE, seed, river)({ minX: 0, minY: 0, maxX: FOREST_SIZE, maxY: FOREST_SIZE });
+    const stones = all.filter((piece) => piece.step === true);
+    assert.ok(stones.length > 40 && stones.every((stone) => river!.crossing(stone.x, stone.y) && footprint(stone).solid === false), `stones to cross by (${stones.length}), in nobody's way`);
+    for (const piece of all) if (piece.step !== true) assert.ok(!river!.within(piece.x, piece.y, footprint(piece).radius), `${piece.id} at (${piece.x.toFixed(1)}, ${piece.y.toFixed(1)}) is clear of the river`);
+    const rocks = (from: number, to: number): number => all.filter(({ kind, step, y }) => step !== true && (kind === "boulder" || kind === "stone-heap") && y >= from && y < to).length;
+    assert.ok(rocks(0, 36) > 3 * rocks(180, 216), `rocks (${rocks(0, 36)} by the mountains, ${rocks(180, 216)} far down)`);
+  }
+});
+
+test("ADR-0046 D1 the camera goes up and down the slope with her, so she is mid-screen by the mountains and at the low end alike", () => {
+  const meadow = createMeadow({ seed: 7, size: FOREST_SIZE });
+  const stage = buildMeadowStage();
+  const { min, max } = meadow.reach;
+  for (const y of [min, MIDDLE, max]) {
+    const x = meadow.river!.courseAt(y);
+    walk(meadow, x, y);
+    stage.look(x - MIDDLE, y - MIDDLE, 1, meadow.slopeAt(y));
+    const at = new Vector3(x - MIDDLE, meadow.heightAt(x, y), y - MIDDLE).project(stage.camera);
+    assert.ok(Math.hypot(at.x, at.y) < 0.15, `at ${y}: ${at.x.toFixed(2)}, ${at.y.toFixed(2)}`);
+  }
+});
+
+test("ADR-0046 D1 the river is drawn at its own height, its bed as gravel between its banks, its ripples running down it, and another forest's river in its own place", () => {
+  const meadow = createMeadow({ seed: 7, size: FOREST_SIZE });
+  const stage = buildMeadowStage();
+  for (const seed of [7, 8]) {
+    if (seed !== 7) meadow.reset(seed);
+    stage.over(meadow);
+    stage.shapeLand(meadow);
+    stage.paintWater(meadow);
+    for (let frame = 0; frame < 60; frame += 1) stage.over(meadow);
+    const { live, size } = meadow;
+    const river = meadow.river!;
+    const [position, course] = [stage.water.geometry.getAttribute("position"), stage.water.geometry.getAttribute("course")];
+    const paths = stage.paths.image;
+    let running = 0;
+    for (let vertex = 0; vertex < position.count; vertex += 1) {
+      const [x, y] = [live.minX + (vertex % GROUND_CELLS), live.minY + Math.floor(vertex / GROUND_CELLS)];
+      const { away, half, at, along } = river.near(x + 0.5, y + 0.5);
+      const texel = (((y * 8 + 4) % paths.height) * paths.width + ((x * 8 + 4) % paths.width)) * 4;
+      // The middle map's cells repeat from its own corner, a whole number of times.
+      const bed = (paths.data as Uint8Array)[texel]! / 255;
+      if (away < half - 0.3) assert.ok(bed > 0.5, `seed ${seed}: gravel at (${x}, ${y})`);
+      if (away > half + 0.3) assert.ok(bed < 0.5, `seed ${seed}: none at (${x}, ${y})`);
+      if (away > half) continue;
+      if (meadow.open[y * size + x] === 1) assert.ok(Math.abs(position.getY(vertex) - river.surface(at, meadow.riverLevel)) < 0.02, "at its height");
+      assert.ok(Math.abs(course.getX(vertex) - along) < 1e-3);
+      running += course.getZ(vertex) > 0 ? 1 : 0;
+    }
+    assert.ok(running > 80, `it runs (${running} cells)`);
+  }
+});

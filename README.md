@@ -17,8 +17,15 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   Rain runs down the land's heights and pools in its hollows (`water.ts`, `flow.ts`): the pools keep the ground round them
   wet and green out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the
   meadow holds the nearest shore for the rabbits to drink at.
-  There is no river, stream or spring (ADR-0043 D2): the only water is what the rain leaves in the land's hollows, and a
-  thirsty rabbit waits two minutes, showing its thirst, for her to make it rain before it wanders off.
+  The forest lies on one long slope, uphill toward mountains on one side, and a natural river that is there from the start
+  comes in from off the map on that side and winds down across it and off its low edge (`river.ts`, ADR-0046 D1), at its
+  nearest some eleven cells from where she starts, on one side of her or the other by the forest's seed. It has no spring, nor is there any
+  other stream. It stands at one level all along, worked out from the weather alone, so it is the same wherever she comes to it:
+  her rain fills it in about four minutes, a little over its banks, and the sun lets it fall back, nearly dry after some ten,
+  when it no longer feeds its banks. Near her its channel is held at that level as the other water runs, so rain running down to it is
+  carried off. Nothing grows or is dug in its bed; stones across it every fifteen cells or so let the animals over. The
+  one-screen meadow of the checks (`?map=48`, and `?land=dry`) has no slope and no river: there the only water is what the rain leaves.
+  A thirsty rabbit with no water near waits two minutes, showing its thirst, for her to make it rain before it wanders off.
   Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), ten minutes in all: a forest opens in
   the morning, its day turns to three minutes of golden dusk, then full night for ten seconds, dawn, and day again.
   One switch turns the whole map's weather, sun or rain, till she taps it again (ADR-0043 D3), and the land answers slowly
@@ -152,9 +159,14 @@ dirt patch through Chrome's touch input and checks the ground greened where the 
 the meadow on with no rain and checks the driest green that no water feeds holds for four minutes and then browns, minute
 by minute, in both.
 
-`node packages/tablet/seen-land.ts docs/seen/land` shows a fresh forest on the same fixed meadow, with some green and no stream;
+`node packages/tablet/seen-land.ts docs/seen/land` shows a fresh forest on the same fixed meadow, with some green and no water;
 then she walks to low ground and switches on the rain, and it pools there, blue on screen, and has shrunk but not gone
-five minutes later. Last, on the bigger map, it shoots the land where the stream's valley and spring were.
+five minutes later. Last, on the bigger map, it shoots the land where the old stream's valley and spring were.
+
+`node packages/tablet/seen-river.ts docs/seen/river` shows the river on two seeds at 1280x800 and at her tablet's size: where she starts,
+the river nearest there on an ordinary day, in rain, full and after a long drought, its uphill end by the mountains, its low end, the stones across it,
+and a long walk along it, a picture every screen or so; and checks it is higher after rain, nearly dry after the drought, and that a tap up in the
+mountains still walks her where she tapped. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
 `node packages/tablet/seen-water.ts docs/seen/water` lowers a hollow and raises a hill on the same fixed meadow, then
 she switches on the rain: it runs down and pools in the hollow and the low ground, and left on it widens

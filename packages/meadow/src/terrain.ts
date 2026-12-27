@@ -1,11 +1,14 @@
 import { SimplexNoise } from "three/examples/jsm/math/SimplexNoise.js";
 
+import { type River, valleyAt } from "./river.ts";
+
 // The land with real height (ADR-0039; research_d7bf9e6fe83a (a) and (b), what standard games do): a height for every
 // cell of the meadow, in world cells up, that the ground is drawn at and everything stands on.
 //
 // Each new forest opens on its own gentle natural heights: fractal simplex noise (three.js's SimplexNoise, MIT, seeded
 // from the meadow's seed), a few octaves pushed down into wider lowland and smoothed once (Red Blob Games, "Making maps
-// with noise"), its glade held nearly even where she starts.
+// with noise"), its glade held nearly even where she starts. On the bigger map they lie on one long slope down from the
+// mountains, with the river's valley cut through them (river.ts).
 //
 // No control of hers shapes it (ADR-0043 D1). One wide, soft brush still can, for tests and picture checks to make a
 // hollow or a hill, the same shape up and down (Unreal's and Unity's raise and lower, with a smoothstep falloff). Each use
@@ -60,8 +63,8 @@ export function naturalLand(seed: number, size: number): Float32Array {
 }
 
 // The same land a cell at a time, as she comes to it: whichever cells are asked for, and in whatever order, each is the
-// same. Its relief is set by the land she starts on; what the waves raise or sink past that further off is held to it.
-export function naturalHeights(seed: number, size: number): (cell: number) => number {
+// same; on the river's slope and in its valley, given one. Its relief is set by the land she starts on; what the waves raise or sink past that further off is held to it.
+export function naturalHeights(seed: number, size: number, river?: River): (cell: number) => number {
   const noise = new SimplexNoise({ random: mulberry32(seed ^ LAND_SEED) });
   const total = OCTAVES.reduce((sum, strength) => sum + strength, 0);
   const raws = new Float32Array(size * size).fill(NaN);
@@ -104,7 +107,7 @@ export function naturalHeights(seed: number, size: number): (cell: number) => nu
     const held = GLADE_HOLD * (1 - smooth((Math.max(Math.abs(u), Math.abs(v)) - GLADE_FLAT) / GLADE_BLEND));
     h += (MIDDLING - h) * held;
     h += (RISE_TOP - h) * (1 - smooth(Math.hypot(u - riseU, v - riseV) / RISE_REACH));
-    return h;
+    return river === undefined ? h : valleyAt(river, size, u + size / 2, v + size / 2, h);
   };
 }
 

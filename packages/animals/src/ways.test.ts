@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { createMeadow, FLOWER, PLANT_SPREAD, SHRUB, TREE, TREE_AFTER, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { createMeadow, FLOWER, FOREST_SIZE, PLANT_SPREAD, SHRUB, TREE, TREE_AFTER, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { createRabbits, GRAZING, LEAVING, RABBIT_GREENINGS, type Rabbits } from "./rabbits.ts";
@@ -217,4 +217,40 @@ test("the green grows nothing solid by itself round a rabbit: a field of rabbits
   }
   for (let plant = 0; plant < meadow.flowerCount; plant += 1) if (meadow.flowerKind[plant] === SHRUB || meadow.flowerKind[plant] === TREE) elsewhere += 1;
   assert.ok(elsewhere > 0, `the green grew shrubs round them (${elsewhere})`);
+});
+
+// ADR-0046 D1: the river must not cut the rabbits off from food or home, though they cannot cross water: stones stand across it.
+test("ADR-0046 D1 the river's stones join its banks, wherever she is along it, whether it is full or nearly dry", () => {
+  for (const seed of [1, 2, 3, 5, 7]) {
+    const meadow = createMeadow({ seed, size: FOREST_SIZE, growing: false, flowering: false });
+    const river = meadow.river!;
+    const ways = createWays(meadow);
+    const joined = (y: number, said: string): void => {
+      // Either side of the river nearest her, out past its valley floor.
+      const [west, east] = [-7, 7].map((off) => ways.nearestOpen(river.courseAt(y) + off, y)!) as [{ x: number; y: number }, { x: number; y: number }];
+      assert.equal(ways.regionOf(west.x, west.y), ways.regionOf(east.x, east.y), `seed ${seed}, ${said} at ${y}: one bank can be reached from the other`);
+      const way = ways.way(west.x, west.y, east.x, east.y);
+      assert.ok(way !== undefined, `seed ${seed}, ${said} at ${y}: and a way across is found`);
+      let [px, py, stones] = [west.x, west.y, false];
+      for (let k = 0; k < way.length; k += 2) {
+        for (let t = 0; t <= 1; t += 0.02) {
+          const [x, y] = [px + (way[k]! - px) * t, py + (way[k + 1]! - py) * t];
+          if (meadow.open[Math.floor(y) * meadow.size + Math.floor(x)] !== 1) continue;
+          assert.ok(river.crossing(Math.floor(x) + 0.5, Math.floor(y) + 0.5), "over the water only by the stones");
+          stones = true;
+        }
+        [px, py] = [way[k]!, way[k + 1]!];
+      }
+      assert.ok(stones);
+    };
+    const { min, max } = meadow.reach;
+    meadow.follow(river.courseAt(min), min);
+    for (let y = min; y <= max; y += 11) {
+      meadow.follow(river.courseAt(y), y);
+      joined(y, "as it opens");
+    }
+    meadow.switchTo("rain");
+    for (let tick = 0; tick < 5 * 60 * TICK_HZ; tick += 1) meadow.tick();
+    joined(meadow.focus.y, "full");
+  }
 });

@@ -80,6 +80,13 @@ const stage = buildMeadowStage(pictures);
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
 const half = meadow.size / 2;
 const ground = (x: number, y: number): number => meadow.heightAt(x, y);
+// But the animals cross the river on its stones, over the water (river.ts), which stand a little out of it.
+const STONES_UNDER = 0.12;
+const onStones = (x: number, y: number): number => {
+  const river = meadow.river;
+  if (river?.crossing(x, y) !== true || !river.within(x, y)) return ground(x, y);
+  return Math.max(ground(x, y), river.surface(river.near(x, y).at, meadow.riverLevel) + 0.04);
+};
 // ?crowd&joints=8 gives the crowd's rabbits that many moving parts, each posed every frame, to measure what they cost.
 const joints = readJoints(query);
 const jointed = joints > 0 ? jointedCrowd(await gameArtKinds(), joints) : undefined;
@@ -97,13 +104,18 @@ if (!bare) stage.scene.add(figure.group);
 // The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
 // the glade, set out once, so a start-over keeps it, and further off from the forest's own seed as she comes to it.
 // Nothing at the forest's edge reads as a gateway (ADR-0036 D3).
-const scenery = buildScenery(flatSources, meadow.size, forest.seed);
+const scenery = buildScenery(flatSources, meadow.size, forest.seed, meadow.river);
 const emblemStands = emblemAt(meadow.size);
 // The land living round her as the stage last drew it. As it moves on with her, the ground, the scenery and all else are
 // drawn over it instead, and what she plants and makes keeps clear of the footprints there and the emblem tree's, and the
 // rabbits go round them.
 let over: Area | undefined;
-const standScenery = (): void => scenery.stand((x, z) => ground(x + half, z + half));
+const standScenery = (): void =>
+  scenery.stand((x, z) => {
+    const [px, py] = [x + half, z + half];
+    const river = meadow.river;
+    return river?.within(px, py) === true ? Math.max(ground(px, py), river.surface(py, 0.5) - STONES_UNDER) : ground(px, py);
+  });
 // Its leaves dry as the ground under each piece goes to desert, and green again as that comes back.
 const dryScenery = (): void => scenery.dry((x, z) => meadow.desert[Math.floor(z + half) * meadow.size + Math.floor(x + half)] ?? 0);
 // Its ferns and bushes slump in a flood, and once it has cleared them nothing of them is left to go round, shelter by or grow
@@ -141,8 +153,8 @@ function setOut(): void {
   shaped = drawn = grown = -1;
 }
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
-const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, ground);
-const prowling = buildFoxes(kinds, ramp, meadow.size, ground);
+const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, onStones);
+const prowling = buildFoxes(kinds, ramp, meadow.size, onStones);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size, kinds, ramp);
@@ -193,7 +205,7 @@ const sound = createSoundscape(() => new AudioContext(), fetchGameSound);
 listenForUnlock(window, sound);
 const viewed = new Vector3();
 const view = (x: number, y: number): { x: number; y: number } => {
-  viewed.set(x - half, 0.3, y - half).project(stage.camera);
+  viewed.set(x - half, 0.3 + ground(x, y), y - half).project(stage.camera);
   return { x: viewed.x, y: viewed.y };
 };
 // A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
@@ -235,7 +247,7 @@ function restart(): void {
   events.stop();
   healthBefore = health.health;
   forest.restart();
-  scenery.reseed(forest.seed);
+  scenery.reseed(forest.seed, meadow.river);
   spirit.stand(half, half);
   play.startOver();
   follow.jump(half, half);
@@ -437,7 +449,10 @@ function draw(alpha = 1): void {
   eventsView.show(events.shown);
   trayView.visible(controls && !events.shown);
   meadow.follow(follow.x, follow.y);
-  stage.look(follow.x - half, follow.y - half, nearer());
+  // Up and down the long slope with her, not over every hill.
+  const slope = meadow.slopeAt(follow.y);
+  stage.look(follow.x - half, follow.y - half, nearer(), slope);
+  stage.run(now);
   setOut();
   figure.place(spirit.x, spirit.y, now, spirit.travelling, foxEvent?.moment ?? spirit.dance, foxEvent?.moment === undefined ? spirit.dancing : foxEvent.through);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
@@ -447,7 +462,7 @@ function draw(alpha = 1): void {
   jointed?.pose(now);
   kinds.tick(now);
   const time = litAt ?? meadow.time;
-  const looking = { x: follow.x - half, z: follow.y - half };
+  const looking = { x: follow.x - half, y: slope, z: follow.y - half };
   weather.update(now, meadow.weather === "rain", looking, nightfall(time));
   // The sun just out after rain, and its light, would hang over what an event shows.
   weather.sun.scale.multiplyScalar(1 - events.cue);

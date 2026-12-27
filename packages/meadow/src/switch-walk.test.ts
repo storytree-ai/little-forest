@@ -41,7 +41,9 @@ test("ADR-0043 D3 land she walks to looks as the whole map's weather has left it
       }
     }
     walk(came, x, y);
-    for (const [name, off] of [["water", 0.06], ["dry", 0.12], ["desert", 0.05], ["ground", 0.14], ["grass", 0.12], ["depth", 0.02]] as const) {
+    // What the pools feed is the loosest: on the river's slope (ADR-0046 D1) rain runs off as it falls, so its pools are smaller
+    // and each lies less surely where it is brought on.
+    for (const [name, off] of [["water", 0.06], ["dry", 0.18], ["desert", 0.05], ["ground", 0.17], ["grass", 0.13], ["depth", 0.02]] as const) {
       // Patch by patch, four cells square: a pool's edge may fall a cell off.
       let [sum, n] = [0, 0];
       for (let j = y - 20; j < y + 20; j += 4) for (let i = x - 20; i < x + 20; i += 4) [sum, n] = [sum + Math.abs(patch(there, name, i, j) - patch(came, name, i, j)), n + 1];
@@ -60,8 +62,10 @@ test("ADR-0043 D3 the pools rain left on land she walks to lie in its hollows, a
   for (let j = y - 20; j < y + 20; j += 1) for (let i = x - 20; i < x + 20; i += 1) cells.push(j * meadow.size + i);
   const open = cells.filter((cell) => meadow.open[cell] === 1);
   assert.ok(open.length > 30, `pools (${open.length} cells)`);
-  const middling = cells.map((cell) => meadow.height[cell]!).sort((a, b) => a - b)[cells.length / 2]!;
-  assert.ok(open.filter((cell) => meadow.height[cell]! <= middling).length > 0.9 * open.length, "in the low ground");
+  // Low for where it is on the long slope down the map.
+  const over = (cell: number): number => meadow.height[cell]! - meadow.slopeAt(Math.floor(cell / meadow.size) + 0.5);
+  const middling = cells.map(over).sort((a, b) => a - b)[cells.length / 2]!;
+  assert.ok(open.filter((cell) => over(cell) <= middling).length > 0.9 * open.length, "in the low ground");
   run(meadow, 20);
   const stayed = open.filter((cell) => meadow.open[cell] === 1).length;
   assert.ok(stayed > 0.7 * open.length, `the most of them there still as the water settles (${stayed} of ${open.length})`);

@@ -39,6 +39,9 @@ export interface Flow {
   step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void;
   // Runs the water in this part of the land alone from now on (all of it, until told).
   within(area: FlowArea): void;
+  // Holds these cells at these depths from now on, whatever runs in or out: the river (river.ts), which brings water in at one
+  // side of the part running and carries it off at the other.
+  hold(cells: Int32Array, depths: Float32Array): void;
   // Dries all the water and stills every flow.
   clear(): void;
 }
@@ -48,6 +51,8 @@ export function createFlow(size: number): Flow {
   const depth = new Float32Array(cells);
   const [left, right, up, down] = [0, 1, 2, 3].map(() => new Float32Array(cells)) as [Float32Array, Float32Array, Float32Array, Float32Array];
   let area: FlowArea = { minX: 0, minY: 0, maxX: size, maxY: size };
+  let held: Int32Array = new Int32Array(0);
+  let heldAt: Float32Array = new Float32Array(0);
 
   function step(height: ArrayLike<number>, rain: number, drying: number, sinking?: Sinking): void {
     const pull = GRAVITY * FLOW_STEP;
@@ -93,6 +98,7 @@ export function createFlow(size: number): Flow {
         depth[cell] = next < GONE ? 0 : next > over ? next - (next - over) * sunk : next;
       }
     }
+    for (let k = 0; k < held.length; k += 1) depth[held[k]!] = heldAt[k]!;
   }
 
   return {
@@ -105,6 +111,10 @@ export function createFlow(size: number): Flow {
         if (x < area.minX || x >= area.maxX || y < area.minY || y >= area.maxY) left[cell] = right[cell] = up[cell] = down[cell] = 0;
       }
       area = part;
+    },
+    hold(cells, depths) {
+      [held, heldAt] = [cells, depths];
+      for (let k = 0; k < held.length; k += 1) depth[held[k]!] = heldAt[k]!;
     },
     clear() {
       for (const column of [depth, left, right, up, down]) column.fill(0);

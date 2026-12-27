@@ -16,6 +16,24 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the river (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_ec29eee170ba (ADR-0046 D1). The land lies on a slope, the river's channel is held at its level as the water near her
+runs, and the ground's shader draws its bed and the mountains' rock. The measured walk crosses the river some 10 cells out, and has it in
+sight for most of the way. At 4x, 5 s a run, in the order they were run:
+
+| p95 ms, work mean ms | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine | load average at the start |
+|---|---|---|---|---|---|---|
+| this branch | 16.7, 8.6 | **33.4**, 18.2 | **66.7**, 23.6 | **33.4**, 15.2 | **50.0**, 20.8 | 13 |
+| main | 16.7, 9.7 | 16.8, 11.5 | 33.3, 13.2 | 16.8, 10.2 | 16.8, 12.0 | 14, falling to 9 |
+| this branch | 16.7, 8.2 | 16.8, 8.9 | 16.8, 9.8 | 16.8, 9.7 | 16.8, 9.2 | 9 |
+| main | 16.8, 7.8 | 16.8, 8.1 | 16.8, 8.7 | 16.8, 9.8 | 16.8, 9.5 | 5 |
+| this branch | 16.8, 7.0 | 16.8, 7.8 | 16.8, 10.4 | 16.8, 8.9 | 16.8, 9.5 | 4 |
+
+The first run failed its checks under the box's other work; the two after it, of the same code, were within the budget throughout, level
+with main. Without a browser, unthrottled, a tick took 0.4 ms in the sun and 0.8 to 1.2 in the rain (main 0.3, and 0.8 to 0.9), and a step of
+her walk 0.4 to 0.6 ms on average (main 0.2 to 0.4). Not measured: unthrottled frames, 6x, or her tablet itself.
+
 ## With floods that clear plants (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_40c360f0ffa2 (ADR-0046 D5): each fern and bush of the scenery carries one number more, how far gone in a flood

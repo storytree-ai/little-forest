@@ -42,7 +42,7 @@ function walking() {
       spirit.step(1 / 60);
       follow.step(1 / 60, spirit.x, spirit.y);
       meadow.follow(follow.x, follow.y);
-      stage.look(follow.x - MIDDLE, follow.y - MIDDLE);
+      stage.look(follow.x - MIDDLE, follow.y - MIDDLE, 1, meadow.slopeAt(follow.y));
     }
   };
   // Where on the screen (x, y) in the forest is seen now.
@@ -98,4 +98,26 @@ test("ADR-0040 D5 tap after tap she walks several screens, and stops short of th
   for (let tap = 0; tap < 25; tap += 1) tapRight();
   assert.ok(spirit.x <= meadow.reach.max && spirit.y >= meadow.reach.min);
   assert.ok(Math.hypot(follow.x - spirit.x, follow.y - spirit.y) < 0.01, "still in the middle of what she sees");
+});
+
+test("ADR-0046 D1 her taps land on what is under her finger by the mountains and at the low end, high or low as the land is, the view still moving", () => {
+  const { meadow, spirit, follow, reader, went, frames, seen } = walking();
+  for (const y of [meadow.reach.min, meadow.reach.max]) {
+    const x = Math.min(meadow.reach.max - 8, Math.max(meadow.reach.min + 8, meadow.river!.courseAt(y)));
+    spirit.stand(x, y);
+    follow.jump(x, y);
+    frames(0.1);
+    for (const [dx, dy] of [[-4, 3], [5, -2], [2, 5], [-3, -5]] as const) {
+      const at = seen(x + dx, y + dy);
+      reader.down({ id: 1, x: at.x, y: at.y, time: 5000 + went.length * 3000 });
+      spirit.stand(x, y + (y > MIDDLE ? -1 : 1));
+      frames(0.3);
+      reader.up({ id: 1, x: at.x, y: at.y, time: 5300 + went.length * 3000 });
+      const landed = went.at(-1)!;
+      assert.ok(Math.hypot(landed.x - x - dx, landed.y - y - dy) < 0.8, `at ${y}: (${(landed.x - x).toFixed(1)}, ${(landed.y - y).toFixed(1)}) for (${dx}, ${dy})`);
+      spirit.stand(x, y);
+      follow.jump(x, y);
+      frames(0.1);
+    }
+  }
 });

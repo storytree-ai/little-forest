@@ -18,6 +18,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { slopeAt } from "@little-forest/meadow/river";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const positional = process.argv.slice(2).filter((arg, k, all) => !arg.startsWith("--") && all[k - 1] !== "--only");
@@ -86,7 +87,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     return at;
   };
   const point = (at: Seen, x: number, y: number): { x: number; y: number } => {
-    stage.look(at.camera.x - size / 2, at.camera.y - size / 2, at.nearer);
+    stage.look(at.camera.x - size / 2, at.camera.y - size / 2, at.nearer, slopeAt(size, at.camera.y));
     const p = new Vector3(x - size / 2, 0.1, y - size / 2).project(stage.camera);
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };

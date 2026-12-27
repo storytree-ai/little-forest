@@ -27,6 +27,7 @@ import {
 import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { type Area, BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { type River, rockAt, upMountains } from "@little-forest/meadow/river";
 
 import { CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
@@ -87,6 +88,9 @@ export const GROUND_PALETTE = {
   baked: new Color("#efe3b8"),
   desert: new Color("#e2b878"),
 } as const;
+// The river's bed where it is dry: pale, wet-edged gravel; and the mountains' bare stone.
+const GRAVEL_COLOUR = GROUND_PALETTE.sand.clone().lerp(new Color("#8f8d86"), 0.45);
+const ROCK_COLOUR = new Color("#9a9b9c");
 // Bare ground, in the dirt patches: the worn dirt warmed a little toward the kit's bark (palette.json's
 // kit-bark), so it reads as brown earth beside the grass.
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
@@ -94,10 +98,10 @@ export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const CRACKED_COLOUR = GROUND_PALETTE.baked;
 export const DESERT_COLOUR = GROUND_PALETTE.desert;
 // The water deepens from the palette's water in the shallows to this where it stands deep, the blue of the water
-// control's picture, in flat bands: pale at its shallow edge, the palette's water, then deep.
+// control's picture: pale at its shallow edge, the palette's water by the first of these depths, deep by the second.
 const DEEP_WATER = new Color("#3f86c4");
-const SHALLOW_WATER = GROUND_PALETTE.water.clone().lerp(new Color("#ffffff"), 0.35);
-const WATER_BANDS = [0.08, 0.25] as const;
+const SHALLOW_WATER = GROUND_PALETTE.water.clone().lerp(new Color("#ffffff"), 0.22);
+const WATER_BANDS = [0.12, 0.36] as const;
 // Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
@@ -113,6 +117,9 @@ export interface Land {
   readonly height: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
   readonly open: ArrayLike<number>;
+  // The river running over it, if one does.
+  readonly river?: River;
+  readonly riverLevel?: number;
 }
 
 export interface MeadowStage {
@@ -132,10 +139,11 @@ export interface MeadowStage {
   readonly ramp: Texture;
   resize(width: number, height: number): void;
   // Looks at (x, z) on the ground, in world cells (the map's middle at 0), and shines the sun over what is seen there;
-  // from `nearer` times as near as she plays, as an event does to show her what it is about.
-  look(x: number, z: number, nearer?: number): void;
+  // from `nearer` times as near as she plays, as an event does to show her what it is about; the land there about `height` up
+  // (the slope the river runs down).
+  look(x: number, z: number, nearer?: number, height?: number): void;
   // Draws these cells of the land from now on (the middle ones, until told): shape, paint and water them after.
-  over(land: Pick<Land, "size" | "live">): void;
+  over(land: Pick<Land, "size" | "live" | "river">): void;
   // Paints each ground cell drawn by its grass biomass, from all the meadow's, row by row (cell = j * its size + i),
   // and as water where it holds a puddle, as baked earth where its ground is cracked, as brown dirt as far as its ground
   // has browned (all green, given no ground), and as sand as far as it has turned to desert; its grass paled toward straw as
@@ -146,6 +154,8 @@ export interface MeadowStage {
   shapeLand(land: Land): void;
   // Lays the standing water over the land, from how deep it stands on each cell.
   paintWater(land: Land): void;
+  // Runs the river's ripples on to this many seconds.
+  run(seconds: number): void;
 }
 
 // How lush a cell's grass is, 0 grazed bare to 1 full.
@@ -208,12 +218,14 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const paths = bareGround();
   const holds = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
   let unfilled = false;
+  let river: River | undefined;
   fillPaths();
   const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, crackPicture()));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
-  const water = new Mesh(waterSheet(), new MeshLambertMaterial({ vertexColors: true }));
+  const running = { value: 0 };
+  const water = new Mesh(waterSheet(), waterMaterial(running));
   water.receiveShadow = true;
   scene.add(water);
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
@@ -240,16 +252,17 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const sunUp = shining.clone().cross(sunRight);
   const texel = (2 * SHADOW_REACH) / sun.shadow.mapSize.x;
 
-  function look(x: number, z: number, nearer = 1): void {
+  function look(x: number, z: number, nearer = 1, height = 0): void {
     if (camera.zoom !== nearer) {
       camera.zoom = nearer;
       camera.updateProjectionMatrix();
     }
     camera.position.copy(towardCamera().multiplyScalar(60));
     camera.position.x += x;
+    camera.position.y += height;
     camera.position.z += z;
     camera.updateMatrixWorld();
-    const at = new Vector3(x, 0, z);
+    const at = new Vector3(x, height, z);
     const [across, up, along] = [Math.round(at.dot(sunRight) / texel) * texel, Math.round(at.dot(sunUp) / texel) * texel, at.dot(shining)];
     sun.target.position.copy(sunRight).multiplyScalar(across).addScaledVector(sunUp, up).addScaledVector(shining, along);
     sun.position.copy(sun.target.position).addScaledVector(shining, 30);
@@ -269,9 +282,18 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   }
   resize(1280, 800);
 
-  function over(land: Pick<Land, "size" | "live">): void {
-    if (unfilled) fillPaths(FILL_A_FRAME);
-    if (land.size === size && land.live.minX === area.minX && land.live.minY === area.minY) return;
+  function over(land: Pick<Land, "size" | "live" | "river">): void {
+    // Another forest has another river.
+    if (land.river !== river) {
+      river = land.river;
+      holds.fill(NaN);
+      runs.fill(NaN);
+      unfilled = true;
+    }
+    if (land.size === size && land.live.minX === area.minX && land.live.minY === area.minY) {
+      if (unfilled) fillPaths(FILL_A_FRAME);
+      return;
+    }
     size = land.size;
     area = land.live;
     unfilled = true;
@@ -306,10 +328,14 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         if (inSight) shown = true;
         else spare -= 1;
         holds[at] = cell;
+        const there = river?.near(x + 0.5, y + 0.5);
+        const banked = there !== undefined && there.away < there.half + BED_SEEN + 1;
         for (let row = 0; row < PATH_TEXELS; row += 1) {
           for (let column = 0; column < PATH_TEXELS; column += 1) {
             const [u, v] = [left + (column + 0.5) / PATH_TEXELS, top + (row + 0.5) / PATH_TEXELS];
             const texel = ((slot(y) * PATH_TEXELS + row) * side + slot(x) * PATH_TEXELS + column) * 4;
+            data[texel] = banked ? Math.round(255 * bedAt(river!, u + size / 2, v + size / 2)) : 0;
+            data[texel + 3] = river === undefined ? 0 : Math.round(255 * rockAt(river, u + size / 2, v + size / 2));
             data[texel + 1] = Math.round(dirtAt(u, v) * 255);
             data[texel + 2] = Math.round(groundDrift(u, v) * 255);
           }
@@ -413,16 +439,58 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     const geometry = water.geometry;
     const position = geometry.getAttribute("position") as Float32BufferAttribute;
     const colours = geometry.getAttribute("color") as Float32BufferAttribute;
+    const colour = new Color();
+    if (river !== undefined) runWater(river);
     for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
       const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
       const deep = land.depth[cell]!;
       const surface = land.height[cell]! + deep;
-      position.setY(vertex, land.open[cell] === 1 ? surface : land.height[cell]! - SHEET_SUNK);
-      const colour = deep < WATER_BANDS[0] ? SHALLOW_WATER : deep < WATER_BANDS[1] ? GROUND_PALETTE.water : DEEP_WATER;
+      position.setY(vertex, land.open[cell] === 1 || deep > SHEET_THIN ? surface - shrinks(land, vertex) : Math.min(beside(land, cell, vertex), land.height[cell]! - SHEET_UNDER));
+      colour.copy(SHALLOW_WATER).lerp(GROUND_PALETTE.water, smooth(deep / WATER_BANDS[0])).lerp(DEEP_WATER, smooth((deep - WATER_BANDS[0]) / (WATER_BANDS[1] - WATER_BANDS[0])));
       colours.setXYZ(vertex, colour.r, colour.g, colour.b);
     }
-    position.needsUpdate = colours.needsUpdate = true;
+        position.needsUpdate = colours.needsUpdate = true;
     geometry.computeBoundingSphere();
+  }
+
+  // How much lower than it stands the river is drawn as it runs dry, so the last of it is a thin thread, not cells wide.
+  function shrinks(land: Land, vertex: number): number {
+    return river === undefined || Number.isNaN(downAt[vertex]!) ? 0 : RIVER_THINS * (1 - (land.riverLevel ?? 1)) ** 3;
+  }
+
+  // The water's level just off a cell with none over it, the mean of the open cells' round it, so the sheet runs on level under
+  // the bank and its shore is a clean line; by the river, the river's own; well under the ground with none.
+  function beside(land: Land, cell: number, vertex: number): number {
+    if (river !== undefined && !Number.isNaN(downAt[vertex]!)) return river.surface(downAt[vertex]!, land.riverLevel ?? 1) - shrinks(land, vertex);
+    let [sum, many] = [0, 0];
+    const [x, y] = [cell % size, Math.floor(cell / size)];
+    for (let b = Math.max(0, y - 1); b <= Math.min(size - 1, y + 1); b += 1) {
+      for (let a = Math.max(0, x - 1); a <= Math.min(size - 1, x + 1); a += 1) {
+        const near = b * size + a;
+        if (land.open[near] === 1) [sum, many] = [sum + land.height[near]! + land.depth[near]!, many + 1];
+      }
+    }
+    return many === 0 ? land.height[cell]! - SHEET_SUNK : sum / many;
+  }
+
+  // Which way the river runs over the cells drawn: how far along its course each vertex of the sheet is, how far across it, and
+  // how strongly it runs there. Worked out only for cells newly drawn.
+  const runs = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
+  // And, by its banks, how far down the map the river is nearest: NaN further off.
+  const downAt = new Float64Array(GROUND_CELLS * GROUND_CELLS).fill(NaN);
+  function runWater(of: River): void {
+    const course = water.geometry.getAttribute("course") as Float32BufferAttribute;
+    let moved = false;
+    for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
+      const [x, y] = [area.minX + (vertex % GROUND_CELLS), area.minY + Math.floor(vertex / GROUND_CELLS)];
+      if (runs[vertex] === y * size + x) continue;
+      runs[vertex] = y * size + x;
+      const { away, side, along, half, at } = of.near(x + 0.5, y + 0.5);
+      downAt[vertex] = away < half + 1.6 ? at : NaN;
+      course.setXYZ(vertex, along, side * away, smooth((half + 0.6 - away) / 0.9) * (1 + upMountains(at)));
+      moved = true;
+    }
+    if (moved) course.needsUpdate = true;
   }
 
   return {
@@ -440,6 +508,9 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     paintGrass,
     shapeLand,
     paintWater,
+    run(seconds) {
+      running.value = seconds;
+    },
   };
 }
 
@@ -523,8 +594,19 @@ function smooth(t: number): number {
 const HILLSHADE = 1.6;
 // Where the water stands no deeper than a cell's open-water line, the sheet sinks this far under the ground.
 const SHEET_SUNK = 0.15;
-// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the cells drawn: green the dirt
-// patches, blue the drift browning ground goes dirt by.
+const SHEET_UNDER = 0.02;
+// Water this deep is drawn though its cell is not open water yet, so a flood's shore is no row of teeth.
+const SHEET_THIN = 0.015;
+const RIVER_THINS = 0.05;
+// How far either side of the river's banks its bed's picture tells how far off they are, in cells.
+const BED_SEEN = 2;
+// How far (x, y) lies inside the river's banks, as that picture holds it: a half at the bank, 1 well inside and 0 well out.
+export function bedAt(river: River, x: number, y: number): number {
+  const { away, half } = river.near(x, y);
+  return Math.min(1, Math.max(0, 0.5 + (half - away) / (2 * BED_SEEN)));
+}
+// The bare ground as the ground's shader reads it, a texel every eighth of a cell over the cells drawn: red the river's bed
+// (bedAt), green the dirt patches, blue the drift browning ground goes dirt by, alpha the mountains' rock (river.ts's rockAt).
 const PATH_TEXELS = 8;
 // How far from the middle of the cells drawn she may see, in cells either way; and how many of the cells newly living
 // past that are drawn into it a frame: all of them long before she comes to see them.
@@ -576,8 +658,35 @@ function waterSheet(): BufferGeometry {
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   geometry.setAttribute("color", new Float32BufferAttribute(new Float32Array(positions.length), 3));
+  geometry.setAttribute("course", new Float32BufferAttribute(new Float32Array(positions.length), 3));
   geometry.setIndex(index);
   return geometry;
+}
+
+// The water: flat colours by its depth, and where the river runs, soft pale streaks drifting down it, so she sees which way it
+// goes; more and whiter in the mountains, where it runs steep.
+function waterMaterial(running: { value: number }): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.running = running;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 course;\nvarying vec3 vCourse;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCourse = course;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCourse;\nuniform float running;").replace(
+      "#include <color_fragment>",
+      /* glsl */ `#include <color_fragment>
+      if (vCourse.z > 0.0) {
+        float along = vCourse.x - running * (0.7 + 0.5 * vCourse.z);
+        float across = vCourse.y + 0.25 * sin(along * 0.8) + 0.12 * sin(along * 1.9 + 1.3);
+        // Long, thin and uneven: three sizes of streak over one another, thick in one stretch and thin in the next.
+        float streaks = sin(across * 7.3 + 1.1 * sin(along * 0.43)) * sin(along * 0.95 + across * 2.9) + 0.6 * sin(across * 12.7 + 2.0) * sin(along * 1.7 - across * 3.1) + 0.35 * sin(along * 0.31 + across * 1.3);
+        float white = smoothstep(0.88, 1.2, streaks);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.86, 0.95), (0.14 + 0.2 * vCourse.z) * white * min(1.0, vCourse.z));
+      }`,
+    );
+  };
+  material.customProgramCacheKey = () => "little-forest-water";
+  return material;
 }
 
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
@@ -598,6 +707,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundBaked: { value: GROUND_PALETTE.baked },
       groundDesert: { value: desert },
       groundCracks: { value: cracks },
+      riverGravel: { value: tint(GRAVEL_COLOUR) },
+      mountainRock: { value: tint(ROCK_COLOUR) },
       desertSand: { value: GROUND_PALETTE.desert },
     });
     shader.vertexShader = shader.vertexShader
@@ -628,6 +739,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform sampler2D groundDesert;",
           "uniform vec3 desertSand;",
           "uniform sampler2D groundCracks;",
+          "uniform vec3 riverGravel;",
+          "uniform vec3 mountainRock;",
           CRACKS_GLSL,
         ].join("\n"),
       )
@@ -642,7 +755,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         float lush = field.r;
         // Grazed or dried, the grass pales to straw but keeps its strokes.
         vec3 grass = mix(groundStraw * paintLuma, paint, lush);
-        vec3 bareGround = texture2D(groundPaths, meadowUv).rgb;
+        vec4 bareGround = texture2D(groundPaths, meadowUv);
         float jitter = paintLuma - ${PAINT_LUMA.toFixed(4)};
         // The living ground: a dirt patch shows until its ground is greened; browning ground goes dirt where its drift
         // stands above how green it is. Their edges are broken up by the strokes.
@@ -667,6 +780,15 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         grass = mix(grass, desertGround, sandy);
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
+        // The mountains' stone, breaking through the grass in ragged slabs, more of it the higher.
+        float rock = smoothstep(0.0, 0.1, bareGround.a * 1.35 - 0.25 - bareGround.b * 0.75 - jitter * 0.4);
+        vec3 slabs = texture2D(groundCracks, vGround / ${(NET_CELLS * 2.3).toFixed(1)}).rgb;
+        grass = mix(grass, mountainRock * (0.35 * paintLuma + 0.65 * ${PAINT_LUMA.toFixed(4)}) * (0.8 + 0.4 * slabs.g), rock);
+        // The river's bed: gravel between its banks, each stone its own shade, and a line of wet earth along them.
+        float bed = bareGround.r + jitter * 0.05;
+        vec3 stones = texture2D(groundCracks, vGround / ${(NET_CELLS / 3).toFixed(2)}).rgb;
+        grass = mix(grass, groundDirt * paintLuma * 0.72, 0.85 * smoothstep(0.42, 0.45, bed));
+        grass = mix(grass, riverGravel * (0.4 * paintLuma + 0.6 * ${PAINT_LUMA.toFixed(4)}) * (0.72 + 0.5 * stones.g), smoothstep(0.49, 0.53, bed));
         // The land's shape (research_d7bf9e6fe83a (a)), in flat bands: earthier on its steeper sides and bare earth on
         // the steepest. Low ground keeps its grass, with nothing marking it as dug (ADR-0040 D1).
         float up = normalize(vLand).y;

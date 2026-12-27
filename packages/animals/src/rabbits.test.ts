@@ -961,15 +961,16 @@ test("ADR-0039 D5 on her own forest, no hill raised, a happy rabbit digs its bur
   }
 });
 
-// ADR-0043 D2: with no stream, the only water is what her rain leaves. However late in an ordinary game she first
-// switches it on, no rabbit is driven off by thirst.
-test("ADR-0043 D2 with no stream: a first rabbit comes in good time, waits for her first rain, and drinks at its pools, and more come and breed", () => {
+// ADR-0046 D1: the river is there from the start, in reach of where she starts, so however late in an ordinary game she first
+// switches the rain on, no rabbit goes thirsty.
+test("ADR-0046 D1 by the river: a first rabbit comes in good time and drinks from it before any rain, none goes thirsty, and more come and breed", () => {
   for (const seed of [1, 7, 9]) {
     const meadow = createMeadow({ seed, size: FOREST_SIZE });
     const rabbits = createRabbits(meadow, { seed });
     const { min } = meadow.glade;
     const seen = new Set<number>();
     let [first, greenings, waited, drank, born] = [-1, 0, 0, 0, 0];
+    let river = 0;
     for (let tick = 0; tick < 8 * MINUTE; tick += 1) {
       const seconds = tick / SECOND;
       if (seconds >= 5 + greenings * 20) {
@@ -987,10 +988,13 @@ test("ADR-0043 D2 with no stream: a first rabbit comes in good time, waits for h
         assert.notEqual(rabbits.state[rabbit], LEAVING, `seed ${seed}: none wanders off (rabbit ${rabbits.id[rabbit]} at ${seconds} s)`);
         if (rabbits.state[rabbit] === THIRSTY) waited += 1;
         if (rabbits.state[rabbit] === DRINKING) drank += 1;
+        const { away, half } = meadow.river!.near(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
+        if (rabbits.state[rabbit] === DRINKING && rabbits.drinking[rabbit] === 1 && seconds < 150) river = Math.max(river, away < half + 1.5 ? 1 : 0);
       }
     }
     assert.ok(first >= 0 && first < 30, `seed ${seed}: the first comes soon after she first greens (${first} s)`);
-    assert.ok(waited > 0 && drank > 0, `seed ${seed}: it waits thirsty for the rain, then drinks`);
+    assert.ok(river === 1, `seed ${seed}: it drinks at the river, before any rain`);
+    assert.ok(waited === 0 && drank > 0, `seed ${seed}: and none goes thirsty (${waited})`);
     assert.ok(born > 0, `seed ${seed}: and they have babies`);
   }
 });
