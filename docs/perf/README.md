@@ -16,6 +16,25 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the swamp, its lilies and frogs (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_1bee12497a5d (ADR-0040 D7). `--swamp 1` (`?crowd&swamp`) floats the most lilies there are near her, 90, all in
+flower, and the most frogs, 5, amid the crowd. Main and this branch's swamp in turn, 5 s a run at 4x, each begun once the processor was
+at least 60% idle:
+
+| p95 ms, work mean ms | processor idle during, mean (least) | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain | as the rain stops |
+|---|---|---|---|---|---|---|
+| swamp | 62% (38%) | 16.8, 10.2 | 16.8, 10.2 | 33.2, 11.7 | 16.8, 10.4 | 16.8, 10.6 |
+| main | 61% (39%) | 16.8, 7.4 | 16.8, 9.0 | 16.8, 11.0 | 16.8, 10.2 | 16.8, 10.5 |
+| swamp | 45% (9%) | 16.7, 9.5 | 16.8, 11.2 | 50.0, 21.4 | 16.8, 11.1 | 16.8, 12.1 |
+| main | 50% (7%) | 16.7, 8.2 | 16.7, 9.4 | 33.3, 12.6 | 16.8, 11.9 | 33.3, 14.4 |
+
+So a full swamp costs about 1 to 3 ms of the main thread's work a frame at 4x, standing, and in the quieter pair every frame time is
+within the budget. In the second swamp run the walk in the sun missed it (50.0), while other work took up to nine tenths of the
+processor. Five earlier pairs under a load average of 11 to 38 say little: the target crowd standing held 33.4 in every run of both,
+and the walk in the sun missed in every swamp run and in four of main's five. The walk is the tightest of these, and worth
+measuring again on a quiet box. The 6x runs were not made, and none of this is her tablet itself.
+
 ## With the river (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_ec29eee170ba (ADR-0046 D1). The land lies on a slope, the river's channel is held at its level as the water near her
