@@ -1,22 +1,24 @@
 import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
-import { BLOOM, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, WILTING, type Area, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { BLOOM, DROWNING, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, WILTING, type Area, type Harm, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 
 import { type ArtKinds, posePart } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
+import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
 
 // The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (none in the
 // water she made), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
 // themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
 // by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (each clump of long grass a
 // little its own size by where it stands), growing in sight from a small first sprout to full size:
-// within each stage it grows a little every tick, and each stage takes over from the last at the height that one
-// reached, so it never jumps. A plant in trouble leans over and fades into its
-// trouble's colour as its health falls, a soggy violet drooping in a puddle, a dry autumn brown wilting in drought, and
-// straightens again as it recovers. A flower stands with its open face turned toward her, and in trouble keeps its stem
+// within each stage it grows a little every tick, and each stage opens out of the last at the height that one
+// reached, as that draws in, so it never jumps. All of them move as living things, bent softly from the foot up
+// (plant-moves.ts): a tap sets one springing; as its health falls in drought it curls in and pales to straw, and in a puddle it
+// slumps and splays, a watery blue; it gets up again as it recovers, with a glad little spring once it is well; and at the
+// very end of its health it sinks small. A flower stands with its open face turned toward her, and in trouble keeps its stem
 // standing while its neck bows and its head sinks and hangs, whichever stage it is at (ADR-0043 D5, ADR-0045 D1). One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
 // living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
@@ -58,37 +60,32 @@ export function drawnScale(art: string, state: string): number {
 // it shows at once.
 export const FIRST_SPROUT = 0.5;
 const SPROUT_LEAST = 0.2;
-// How far each kind leans when in trouble, of a flower's lean: a shrub stiffer, a tree hardly at all.
-const DROOP: Record<PlantKind, number> = { [FLOWER]: 1, [SHRUB]: 0.6, [TREE]: 0.25, [LONG_GRASS]: 0.8 };
-// Each harm's colour, by the meadow's harm (HEALTHY, DROWNING, WILTING): nothing else in the meadow wears either.
-export const HARM_TINT = [undefined, new Color("#7d6fa8"), new Color("#8a6238")] as const;
-// A plant in trouble leans this far at once, and up to DROOP_MOST as its health runs out; it wears its harm's colour
-// fully by FADED health lost.
-const DROOP_FIRST = 0.25;
-const DROOP_MOST = 1.2;
-const FADED = 0.25;
-// How a flower droops: it nods this much of the way at once, hangs most of the way by the time it has lost HUNG_BY of its
-// health, and sinks the last of it to its end. Hung all the way, its whole stem leans, its neck bows on that and its
+// How far each kind's tip nods over when in trouble, of its height: a shrub is stiffer, a tree hardly bows.
+const NODS: Record<PlantKind, number> = { [FLOWER]: 0, [SHRUB]: 0.16, [TREE]: 0.12, [LONG_GRASS]: 0.34 };
+// How a flower droops, as far as it is ill (illness): hung all the way, its whole stem leans, its neck bows on that and its
 // head on its neck, this far each, in radians, to one side across her view: a crook, with the head at the end of it. As it
 // goes over, the head turns about its own stem by HEAD_TURNS, so that it hangs with its back to her, like a bell. A
 // seedling's two leaves just flop over, this far.
-const NODS = 0.35;
-const HUNG = 0.85;
-const HUNG_BY = 0.35;
 const STEM_LEANS = 0.12;
 const NECK_BOWS = 1.1;
 const HEAD_HANGS = 1.4;
 const HEAD_TURNS = 1.8;
 const LEAVES_FLOP = 1.75;
-// Its colour as it dries: paler and straw-coloured, its petals still telling which flower it was.
-const FLOWER_DRY = new Color(0.8, 0.73, 0.58);
+// Dry, it goes this much of the way to straw, its petals still telling which flower it was, and its head shrivels by this much.
+const FLOWER_PALES = 0.6;
+const SHRIVELS = 0.22;
+// Soaked, it squats, this much broader and lower, and its head hangs this much less far over.
+const SQUATS = { broad: 0.3, tall: 0.3 };
+const LIGHTER = 0.45;
+// A bud draws in this many times as fast as any other last stage.
+const BUD_SOONER = 1.7;
 // Which way a flower's open face (its +x) is turned: toward her, a little to one side or the other.
 const FACES_HER = (AZIMUTH_DEGREES * Math.PI) / 180 - Math.PI / 2;
 const FACES_ASIDE = 0.45;
-// A plant she taps wiggles: a quick sway from its root that dies away, in seconds, and how far it leans at first.
-const WIGGLE_SECONDS = 0.8;
-const WIGGLE_LEAN = 0.35;
-const WIGGLE_SPEED = 18;
+// How much of a tapped plant's spring one gives as it gets well again.
+const GLAD = 0.6;
+// A plant not drawn for this many of the meadow's ticks is drawn next as it is, with no change still to be seen.
+const UNSEEN_TICKS = 20;
 
 // The most of any one kind and stage drawn at once: well past what the limits on what grows near her let stand there, and
 // the performance harness's fullest crowd.
@@ -100,11 +97,14 @@ export interface MeadowPlants {
   // What grows, one instanced mesh per kind and stage, each named "<art>/<state>".
   readonly growing: Group;
   readonly meshes: readonly InstancedMesh[];
-  // Draws the meadow as it is, with any wiggles as they stand at this many seconds of real time.
+  // Draws the meadow as it is, with every spring and every stage's opening as it stands at this many seconds of real time; given
+  // none, with all of them over.
   update(meadow: Meadow, seconds?: number): void;
   // Starts a plant wiggling now: what a tap on something she planted does.
   wiggle(flower: number, seconds: number): void;
-  // Whether any plant is still wiggling, so the drawing must update between the meadow's ticks.
+  // How many plants are drawn: one still opening out of its last stage is one, though both are in the meshes.
+  count(): number;
+  // Whether any plant is still springing or opening, so the drawing must update between the meadow's ticks.
   wiggling(seconds: number): boolean;
   // Where a plant is drawn: its mesh and its instance there.
   drawnAt(flower: number): { mesh: InstancedMesh; index: number };
@@ -136,6 +136,9 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   // and each stage's height at full size, the asset's own times the kind's drawn size.
   const growing = new Group();
   const meshes: InstancedMesh[] = [];
+  // How tall each mesh's model stands, its parts with it, and what tells its shader how each plant moves.
+  const modelTall: number[] = [];
+  const moves: MovingPlants[] = [];
   const stageMesh = new Map<string, number>();
   const heights = {} as Record<PlantKind, [number, number, number]>;
   for (const kind of PLANT_KINDS) {
@@ -147,17 +150,16 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       mesh.count = 0;
       mesh.frustumCulled = false;
       stageMesh.set(mesh.name, meshes.length);
-      meshes.push(mesh);
-      growing.add(mesh);
-    }
-    heights[kind] = PLANT_STATES[kind].map((state, stage) => {
-      const body = meshes[stageMesh.get(`${art}/${state}`)!]!;
-      const tops = [body, ...partsOf(body)].map(({ geometry }) => {
+      const tops = [mesh, ...partsOf(mesh)].map(({ geometry }) => {
         geometry.computeBoundingBox();
         return geometry.boundingBox!.max.y;
       });
-      return Math.max(...tops) * DRAWN[kind][stage]!;
-    }) as [number, number, number];
+      modelTall.push(Math.max(...tops));
+      moves.push(movingPlants(mesh, partsOf(mesh), pool));
+      meshes.push(mesh);
+      growing.add(mesh);
+    }
+    heights[kind] = PLANT_STATES[kind].map((state, stage) => modelTall[stageMesh.get(`${art}/${state}`)!]! * DRAWN[kind][stage]!) as [number, number, number];
   }
   // The parts of a flower's drawing that bend, by the start of their names (each ends in its state's, as the art names them).
   const bending = meshes.map((mesh) => {
@@ -214,13 +216,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     }
     watered = shaped = -1;
   }
-  const still = new Quaternion();
-  const lean = new Quaternion();
-  const sideways = new Vector3(1, 0, -1).normalize();
   // A plant in trouble leans across her view, not toward it, which from so high above would hardly show.
   const acrossView = new Vector3(-1, 0, -1).normalize();
-  const wiggledAt = new Float32Array(meadow.flowerX.length).fill(-Infinity);
-  let lastWiggle = -Infinity;
   const matrix = new Matrix4();
   const at = new Vector3();
   const scale = new Vector3();
@@ -229,7 +226,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const facing = new Quaternion();
   const bows = new Quaternion();
   const hinge = new Vector3();
-  const tint = new Color();
+  const look: Look = { kind: FLOWER, x: 0, y: 0, height: 0, dry: 0, soaked: 0, hung: 0 };
+  const move: PlantMove = { tip: 0, middle: 0, foot: 0, tall: 0, dry: 0, soaked: 0, gives: 0, phase: 0 };
 
   // Which tufts stand in the water, worked out again only when it changes; and
   // how high the land stands under each, again only when the land changes.
@@ -238,16 +236,18 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   let watered = -1;
   let shaped = -1;
 
-  function update(state: Meadow, seconds = 0): void {
-    if (state.live !== live) plantTufts(state.live);
-    if (state.waterChanges !== watered) {
-      watered = state.waterChanges;
-      for (let tuft = 0; tuft < cells; tuft += 1) drowned[tuft] = state.open[tuftCell[tuft]!]!;
-    }
-    if (state.landChanges !== shaped) {
-      shaped = state.landChanges;
-      for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);
-    }
+  // Each plant drawn, by where it stands, which is its own for good: the stage it was last drawn in and the one before,
+  // when that gave way, what last harmed it, and when it was last set swaying and by how much of a tap's.
+  const known = new Map<number, Known>();
+  let drawing = 0;
+  let drawnTicks = -1;
+  let stirredTill = -Infinity;
+  let standing = 0;
+
+  // Whether nothing under the tufts has changed since they were last drawn, as between the meadow's ticks.
+  let tuftsAt: { ticks: number } | undefined;
+
+  function drawTufts(state: Meadow): void {
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
       const grows = ashore[tuft] === 1 && drowned[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
@@ -258,70 +258,149 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     }
     tufts.count = cells;
     tufts.instanceMatrix.needsUpdate = true;
+  }
+
+  // Draws one plant in one of its stages, `broad` and `tall` of its own size there, and gives its instance; -1 if there is no room.
+  function drawPlant(which: number, look: Look, broad: number, tall: number): number {
+    const mesh = meshes[which]!;
+    const index = mesh.count;
+    if (index === pool) return -1;
+    mesh.count += 1;
+    const { kind, x, y, dry, soaked, hung } = look;
+    const size = look.height / modelTall[which]!;
+    move.tall = look.height * tall;
+    if (kind === FLOWER) {
+      // Each flower turned a little its own way, and hanging to the side it is turned to. A stem keeps its breadth as its head
+      // opens; dried, its head shrivels, and soaked it squats.
+      const aside = jitter(y, x) * 2 - 1;
+      const side = aside < 0 ? -1 : 1;
+      const { neck, head } = bending[which]!;
+      facing.setFromAxisAngle(up, FACES_HER + aside * FACES_ASIDE);
+      droop.setFromAxisAngle(acrossView, STEM_LEANS * side * hung);
+      // A soaked seedling, all leaves, gives as the other plants do.
+      const squat = neck === undefined ? 0 : soaked;
+      move.gives = neck === undefined && soaked > 0 ? 1 : 0;
+      const wide = size * (head === undefined ? broad : 1) * (1 + SQUATS.broad * squat);
+      move.tall *= 1 - SQUATS.tall * squat;
+      mesh.setMatrixAt(index, matrix.compose(at, clump.copy(facing).premultiply(droop), scale.set(wide, size * tall * (1 - SQUATS.tall * squat), wide)));
+      const opened = broad * (1 - SHRIVELS * dry);
+      if ((hung !== 0 && move.gives === 0) || opened !== 1) {
+        // Across her view as it stands, seen from the flower as it is turned.
+        hinge.copy(acrossView).applyQuaternion(facing.invert());
+        const over = move.gives === 1 ? 0 : side * hung * (1 - LIGHTER * soaked);
+        if (neck !== undefined) posePart(mesh, neck, index, bows.setFromAxisAngle(hinge, NECK_BOWS * over));
+        if (head !== undefined) {
+          bows.setFromAxisAngle(hinge, (neck === undefined ? LEAVES_FLOP : HEAD_HANGS) * over);
+          if (neck !== undefined) bows.multiply(clump.setFromAxisAngle(up, HEAD_TURNS * over));
+          posePart(mesh, head, index, bows, opened);
+        }
+      }
+    } else {
+      // Each shrub, tree and clump of long grass is given its own turn, so a patch is not one stamp repeated; and long
+      // grass a little of its own width and height.
+      const turned = jitter(x, y);
+      const own = kind === LONG_GRASS ? turned : 1;
+      const wide = size * broad * (0.85 + 0.15 * own);
+      move.tall *= 0.8 + 0.2 * own;
+      move.gives = 1;
+      mesh.setMatrixAt(index, matrix.compose(at, clump.setFromAxisAngle(up, turned * Math.PI * 2), scale.set(wide, size * tall * (0.8 + 0.2 * own), wide)));
+    }
+    moves[which]!.set(index, move);
+    return index;
+  }
+
+  function update(state: Meadow, seconds?: number): void {
+    if (state.live !== live) plantTufts(state.live);
+    const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.waterChanges === watered && state.landChanges === shaped;
+    if (state.waterChanges !== watered) {
+      watered = state.waterChanges;
+      for (let tuft = 0; tuft < cells; tuft += 1) drowned[tuft] = state.open[tuftCell[tuft]!]!;
+    }
+    if (state.landChanges !== shaped) {
+      shaped = state.landChanges;
+      for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);
+    }
+    if (!same) drawTufts(state);
+    tuftsAt = { ticks: state.ticks };
 
     for (const mesh of meshes) mesh.count = 0;
+    // Drawn after a long while (a page just opened, or run on), all stands as it is, with no change still to be seen.
+    const now = seconds ?? 0;
+    const watched = seconds !== undefined && state.ticks >= drawnTicks && state.ticks - drawnTicks <= UNSEEN_TICKS;
+    drawnTicks = state.ticks;
+    drawing += 1;
+    standing = 0;
     const { minX, minY, maxX, maxY } = state.live;
     for (let flower = 0; flower < state.flowerCount; flower += 1) {
       drawnMesh[flower] = -1;
-      if (state.flowerX[flower]! < minX || state.flowerY[flower]! < minY || state.flowerX[flower]! >= maxX || state.flowerY[flower]! >= maxY) continue;
+      const [x, y] = [state.flowerX[flower]!, state.flowerY[flower]!];
+      if (x < minX || y < minY || x >= maxX || y >= maxY) continue;
       const kind = state.flowerKind[flower] as PlantKind;
-      const stage = state.stage(flower);
       const harm = state.harm(flower);
-      const lost = 1 - state.flowerHealth[flower]!;
-      const which = meshOf(flower, kind, stage);
-      const mesh = meshes[which]!;
-      const index = mesh.count;
-      if (index === pool) continue;
-      mesh.count += 1;
+      const which = meshOf(flower, kind, state.stage(flower));
+      let own = known.get(placeOf(x, y));
+      if (own === undefined) known.set(placeOf(x, y), (own = { which, last: -1, changedAt: -Infinity, harm, stirredAt: -Infinity, stirred: 0, drawing }));
+      const seen = watched && own.drawing === drawing - 1;
+      own.drawing = drawing;
+      if (own.which !== which) {
+        own.last = own.which;
+        own.which = which;
+        own.changedAt = seen ? now : -Infinity;
+        if (seen) stirredTill = Math.max(stirredTill, now + UNFOLD_SECONDS);
+      }
+      if (seen && own.harm !== HEALTHY && harm === HEALTHY) stir(own, now, GLAD);
+      own.harm = harm;
+
+      const lost = harm === HEALTHY ? 0 : 1 - state.flowerHealth[flower]!;
+      const ill = illness(lost);
+      const spring = springAt(kind, now - own.stirredAt);
+      const unfolds = unfolding(now - own.changedAt);
+      const leaning = (jitter(y, x) < 0.5 ? -1 : 1) * (kind === FLOWER ? 0 : NODS[kind] * ill);
+      const sunk = sinking(lost);
+      const land = state.heightAt(x, y);
+      at.set(x - size / 2, land, y - size / 2);
+      look.kind = kind;
+      look.x = x;
+      look.y = y;
+      look.height = grownHeight(state.flowerGrowth[flower]!, heights[kind]) * sunk;
+      look.hung = ill;
+      look.dry = harm === WILTING ? ill : 0;
+      look.soaked = harm === DROWNING ? ill : 0;
+      move.tip = spring.tip * own.stirred + leaning;
+      move.middle = spring.middle * own.stirred;
+      move.foot = land;
+      // A dried flower keeps enough of its petals' colour to tell which it was.
+      move.dry = look.dry * (kind === FLOWER ? FLOWER_PALES : 1);
+      move.soaked = look.soaked;
+      move.phase = x + y;
+      const index = drawPlant(which, look, unfolds.broad, unfolds.tall);
+      if (index < 0) continue;
       drawnMesh[flower] = which;
       drawnIndex[flower] = index;
-      const stageHeight = heights[kind][stage] / DRAWN[kind][stage]!;
-      const grown = grownHeight(state.flowerGrowth[flower]!, heights[kind]) / (stageHeight > 0 ? stageHeight : 1);
-      at.set(state.flowerX[flower]! - size / 2, state.heightAt(state.flowerX[flower]!, state.flowerY[flower]!), state.flowerY[flower]! - size / 2);
-      const since = seconds - wiggledAt[flower]!;
-      const turn = since >= 0 && since < WIGGLE_SECONDS ? lean.setFromAxisAngle(sideways, WIGGLE_LEAN * (1 - since / WIGGLE_SECONDS) * Math.sin(since * WIGGLE_SPEED)) : still;
-      tint.setRGB(1, 1, 1);
-      // Each flower turned a little its own way, and hanging to the side it is turned to.
-      const aside = jitter(state.flowerY[flower]!, state.flowerX[flower]!) * 2 - 1;
-      const hung = kind === FLOWER && harm !== HEALTHY ? (aside < 0 ? -1 : 1) * hanging(lost) : 0;
-      if (harm !== HEALTHY) {
-        const leans = kind === FLOWER ? STEM_LEANS * hung : DROOP[kind] * (DROOP_FIRST * Math.min(1, lost * 20) + (DROOP_MOST - DROOP_FIRST) * lost);
-        droop.setFromAxisAngle(acrossView, leans).multiply(turn);
-        tint.lerp(kind === FLOWER && harm === WILTING ? FLOWER_DRY : HARM_TINT[harm]!, Math.min(1, lost / FADED));
+      standing += 1;
+      // The last stage, as tall as it stood, drawing in as the next opens out of it; a bud the sooner, lost behind its petals.
+      const bud = own.last >= 0 && bending[own.last]!.neck !== undefined;
+      const last = bud ? unfolding((now - own.changedAt) * BUD_SOONER).last : unfolds.last;
+      if (unfolds.last === undefined || own.last < 0) own.lastHeight = look.height / sunk;
+      else if (last !== undefined) {
+        if (own.lastHeight !== undefined) look.height = own.lastHeight * sunk;
+        drawPlant(own.last, look, bud ? last.broad ** 2 : last.broad, last.tall);
       }
-      const stands = harm === HEALTHY ? turn : droop;
-      if (kind === FLOWER) {
-        facing.setFromAxisAngle(up, FACES_HER + aside * FACES_ASIDE);
-        mesh.setMatrixAt(index, matrix.compose(at, clump.copy(facing).premultiply(stands), scale.setScalar(grown)));
-        mesh.setColorAt(index, tint);
-        if (hung !== 0) {
-          // Across her view as it stands, seen from the flower as it is turned.
-          facing.invert();
-          hinge.copy(acrossView).applyQuaternion(facing);
-          const { neck, head } = bending[which]!;
-          if (neck !== undefined) posePart(mesh, neck, index, bows.setFromAxisAngle(hinge, NECK_BOWS * hung));
-          if (head !== undefined) {
-            bows.setFromAxisAngle(hinge, (neck === undefined ? LEAVES_FLOP : HEAD_HANGS) * hung);
-            if (neck !== undefined) bows.multiply(clump.setFromAxisAngle(up, HEAD_TURNS * hung));
-            posePart(mesh, head, index, bows);
-          }
-        }
-        continue;
-      }
-      // Each shrub, tree and clump of long grass is given its own turn, so a patch is not one stamp repeated; and long
-      // grass a little of its own width and height.
-      const turned = jitter(state.flowerX[flower]!, state.flowerY[flower]!);
-      const own = kind === LONG_GRASS ? turned : 1;
-      const twist = clump.setFromAxisAngle(up, turned * Math.PI * 2).premultiply(stands);
-      mesh.setMatrixAt(index, matrix.compose(at, twist, scale.set(grown * (0.85 + 0.15 * own), grown * (0.8 + 0.2 * own), grown * (0.85 + 0.15 * own))));
-      mesh.setColorAt(index, tint);
     }
-    for (const mesh of meshes) {
+    for (const [place, own] of known) if (own.drawing !== drawing) known.delete(place);
+    for (const [which, mesh] of meshes.entries()) {
       mesh.visible = mesh.count > 0;
-      send(mesh);
+      sendOnly(mesh.instanceMatrix, mesh.count);
+      for (const attribute of moves[which]!.attributes) sendOnly(attribute, mesh.count);
       // A part that has been bent has instances of its own.
       for (const part of partsOf(mesh)) if (part.instanceMatrix !== mesh.instanceMatrix) sendOnly(part.instanceMatrix, mesh.count);
     }
+  }
+
+  function stir(own: Known, seconds: number, much: number): void {
+    own.stirredAt = seconds;
+    own.stirred = much;
+    stirredTill = Math.max(stirredTill, seconds + SPRING_SECONDS);
   }
 
   update(meadow);
@@ -331,20 +410,42 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     growing,
     meshes,
     update,
+    count: () => standing,
     drawnAt: (flower) => ({ mesh: meshes[drawnMesh[flower]!]!, index: drawnIndex[flower]! }),
     wiggle(flower, seconds) {
-      wiggledAt[flower] = seconds;
-      lastWiggle = seconds;
+      const own = known.get(placeOf(meadow.flowerX[flower]!, meadow.flowerY[flower]!));
+      if (own !== undefined) stir(own, seconds, 1);
     },
-    wiggling: (seconds) => seconds - lastWiggle <= WIGGLE_SECONDS,
+    wiggling: (seconds) => seconds <= stirredTill,
   };
 }
 
-// Sends the GPU only the instances a mesh draws, not all it has room for.
-function send(mesh: InstancedMesh): void {
-  for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
-    if (attribute !== null) sendOnly(attribute, mesh.count);
-  }
+// What is remembered of a plant from one drawing to the next.
+interface Known {
+  which: number;
+  last: number;
+  lastHeight?: number;
+  changedAt: number;
+  harm: Harm;
+  stirredAt: number;
+  stirred: number;
+  drawing: number;
+}
+
+// How one plant looks now, whichever of its stages it is drawn in.
+interface Look {
+  kind: PlantKind;
+  x: number;
+  y: number;
+  height: number;
+  dry: number;
+  soaked: number;
+  hung: number;
+}
+
+// One number for a place on the meadow.
+function placeOf(x: number, y: number): number {
+  return x * 65536 + y;
 }
 
 function sendOnly(attribute: BufferAttribute, count: number): void {
@@ -356,11 +457,6 @@ function sendOnly(attribute: BufferAttribute, count: number): void {
 // A drawn thing's moving parts, each its own mesh.
 function partsOf(mesh: InstancedMesh): InstancedMesh[] {
   return Object.values((mesh.userData.parts ?? {}) as Record<string, InstancedMesh>);
-}
-
-// How far a flower that has lost this much of its health hangs, 0 upright to 1 hung.
-function hanging(lost: number): number {
-  return NODS * Math.min(1, lost * 20) + (HUNG - NODS) * Math.min(1, lost / HUNG_BY) + (1 - HUNG) * lost;
 }
 
 // The short grass's placeholder while it has no accepted asset: three flat blades leaning out from the middle, one unit

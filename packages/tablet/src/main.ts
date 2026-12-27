@@ -343,7 +343,7 @@ if (still !== undefined) {
         return {
           bees: flying.flying.count + flying.hungry.count + flying.butterflies.count + flying.hungryButterflies.count,
           rabbits: hopping.grazing.count + hopping.hungry.count + hopping.going.count,
-          flowers: plants.meshes.reduce((sum, mesh) => sum + mesh.count, 0),
+          flowers: plants.count(),
         };
       },
       // And the emblem tree alone, in the forest and in the corner.
@@ -479,7 +479,7 @@ function draw(alpha = 1): void {
   }
   const wiggling = plants.wiggling(now);
   const again = wiggling || wiggled;
-  if (behind < 2 && (drawn !== meadow.ticks || again)) {
+  if (behind < 2 && drawn !== meadow.ticks) {
     if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, meadow.ticks * TICK_SECONDS);
     else stage.paintGrass(everywhere);
     dryScenery();

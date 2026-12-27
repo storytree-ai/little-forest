@@ -123,7 +123,7 @@
       "note": {
         "well": "The drawn version. The six petals fuse into one soft cup with a rounded edge and no seam, and the golden middle stays a smooth dome, so the open face reads at game size. A bloom is under 400 triangles with its bending stem.",
         "badly": "The stem had to be built from a row of small balls to come out even, and how broad the petals look had to be found by looking: the metaballs swallow the gaps between them.",
-        "animates": "The neck bows and the head hangs off it with the last of the stem, a crook with no gap at the bends, and the same mesh stands up again when rain comes. The petals are stiff, so a drying bloom does not close or crumple. Growing is still a swap from one state's mesh to the next."
+        "animates": "The neck bows and the head hangs off it with the last of the stem, a crook with no gap at the bends, and the same mesh stands up again when rain comes. The petals are stiff, so a drying bloom does not close or crumple. Growing, the game opens each state's mesh out of the last."
       }
     },
     "sculta": {

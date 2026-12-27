@@ -172,7 +172,7 @@ export interface MovingPart {
 export function addParts(body: InstancedMesh, moving: Record<string, MovingPart>): void {
   const parts: Record<string, InstancedMesh> = (body.userData.parts = {});
   // How to pose what hangs on each part, by its name, and on the body, by "".
-  const hanging = new Map<string, ((instance: number, turn?: Quaternion) => void)[]>();
+  const hanging = new Map<string, ((instance: number, turn?: Quaternion, size?: number) => void)[]>();
   for (const [name, { geometry, joint }] of Object.entries(moving)) {
     const part = new InstancedMesh(geometry, body.material as Material, 0);
     const base = (): InstancedMesh => (joint?.on === undefined ? body : parts[joint.on]!);
@@ -184,19 +184,19 @@ export function addParts(body: InstancedMesh, moving: Record<string, MovingPart>
     part.frustumCulled = false;
     part.name = name;
     const at = new Vector3().fromArray(joint?.at ?? [0, 0, 0]);
-    const set = (instance: number, turn?: Quaternion): void => {
+    const set = (instance: number, turn?: Quaternion, size = 1): void => {
       if (own === undefined) {
         if (turn === undefined) return;
         own = new InstancedBufferAttribute(base().instanceMatrix.array.slice(), 16);
       }
       base().getMatrixAt(instance, posed);
-      if (turn !== undefined) posed.multiply(about.makeRotationFromQuaternion(turn).setPosition(hinge.copy(at).applyQuaternion(turn).negate().add(at)));
+      if (turn !== undefined) posed.multiply(about.compose(hinge.copy(at).multiplyScalar(size).applyQuaternion(turn).negate().add(at), turn, sized.setScalar(size)));
       part.setMatrixAt(instance, posed);
       own.needsUpdate = true;
     };
     // The parts hanging on this one go with it, at rest until they are posed again.
-    const pose = (instance: number, turn?: Quaternion): void => {
-      set(instance, turn);
+    const pose = (instance: number, turn?: Quaternion, size?: number): void => {
+      set(instance, turn, size);
       for (const rest of hanging.get(name) ?? []) rest(instance);
     };
     part.userData.pose = pose;
@@ -219,12 +219,13 @@ export function addParts(body: InstancedMesh, moving: Record<string, MovingPart>
 const posed = new Matrix4();
 const about = new Matrix4();
 const hinge = new Vector3();
+const sized = new Vector3();
 
-/** Turns one creature's part about its joint, from rest, in the body's frame; the parts hanging on it go with it. Set the
+/** Turns one creature's part about its joint, from rest, in the body's frame, and draws it this much of its size there; the parts hanging on it go with it. Set the
  * body's matrix first (that lays every part at rest), then pose from the body outward, each frame. A kind without the part is left as it is. */
-export function posePart(body: InstancedMesh, part: string, instance: number, turn: Quaternion): void {
+export function posePart(body: InstancedMesh, part: string, instance: number, turn: Quaternion, size?: number): void {
   const parts = body.userData.parts as Record<string, InstancedMesh> | undefined;
-  (parts?.[part]?.userData.pose as ((instance: number, turn: Quaternion) => void) | undefined)?.(instance, turn);
+  (parts?.[part]?.userData.pose as ((instance: number, turn: Quaternion, size?: number) => void) | undefined)?.(instance, turn, size);
 }
 
 function key(kind: string, state: string): string {

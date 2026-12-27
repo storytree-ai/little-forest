@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
+import { InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
 import { createMeadow, DROWNING, FLOWER, LONG_GRASS, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildMeadowPlants, drawnScale, HARM_TINT, type MeadowPlants } from "./meadow-plants.ts";
+import { buildMeadowPlants, drawnScale, type MeadowPlants } from "./meadow-plants.ts";
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
@@ -232,26 +232,25 @@ test("4.1 a plant she taps wiggles in place and settles back, never moved or shr
   const flower = meadow.plant(3.5, 3.5);
   const plants = await drawn(meadow);
   plants.update(meadow, 10);
-  const matrixOf = (): Matrix4 => {
+  // Where it stands and how it bends, as its shader is told.
+  const standsAs = (): number[] => {
     const { mesh, index } = plants.drawnAt(flower);
     const matrix = new Matrix4();
     mesh.getMatrixAt(index, matrix);
-    return matrix;
+    return [...matrix.elements, mesh.geometry.getAttribute("plantBend").getX(index)];
   };
-  const still = matrixOf();
+  const still = standsAs();
 
   plants.wiggle(flower, 10);
   assert.ok(plants.wiggling(10.1));
   plants.update(meadow, 10.1);
-  const moving = matrixOf();
-  assert.ok(!moving.equals(still), "it wiggles");
-  const position = new Vector3();
-  moving.decompose(position, new Quaternion(), new Vector3());
+  assert.notDeepEqual(standsAs(), still, "it wiggles");
+  const { position } = plantAt(plants, flower);
   assert.ok(Math.abs(position.x - (3.5 - 4)) < 1e-6 && Math.abs(position.z - (3.5 - 4)) < 1e-6, "rooted where it was");
 
   assert.equal(plants.wiggling(12), false);
   plants.update(meadow, 12);
-  assert.ok(matrixOf().equals(still), "and settles back as it was");
+  assert.deepEqual(standsAs(), still, "and settles back as it was");
   assert.equal(meadow.flowerCount, 1);
 });
 
@@ -263,7 +262,7 @@ function lean(plants: MeadowPlants, flower: number): number {
   return Math.acos(Math.min(1, up.y));
 }
 
-test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's colour as its health falls", async () => {
+test("3.2 and 3.3 a drooping or wilting plant leans and takes on its harm's look as its health falls", async () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -277,30 +276,31 @@ test("3.2 and 3.3 a drooping or wilting plant leans and fades into its harm's co
   for (let t = 0; t < 120; t += 1) meadow.tick();
   assert.equal(meadow.harm(drowning), DROWNING);
   const plants = await drawn(meadow);
-  const tint = (flower: number) => {
+  // How dry and how soaked its shader is told it is.
+  const ills = (flower: number): [number, number] => {
     const { mesh, index } = plants.drawnAt(flower);
-    return [mesh.instanceColor!.getX(index), mesh.instanceColor!.getY(index), mesh.instanceColor!.getZ(index)];
+    const ill = mesh.geometry.getAttribute("plantIll");
+    return [ill.getX(index), ill.getY(index)];
   };
   const leanAt: number[] = [];
-  const fade: number[] = [];
+  const soaked: number[] = [];
   for (let t = 0; t < 200; t += 1) {
     meadow.tick();
     plants.update(meadow);
     if (t % 50 === 0) {
       leanAt.push(lean(plants, drowning));
-      const [r, g, b] = tint(drowning);
-      fade.push(Math.hypot(r! - HARM_TINT[DROWNING]!.r, g! - HARM_TINT[DROWNING]!.g, b! - HARM_TINT[DROWNING]!.b));
+      soaked.push(ills(drowning)[1]);
     }
   }
   assert.ok(meadow.flowerHealth[drowning]! < 0.6);
   assert.ok(lean(plants, well) < 1e-6, "a healthy plant stands straight");
   for (let k = 1; k < leanAt.length; k += 1) {
     assert.ok(leanAt[k]! > leanAt[k - 1]!, `it leans further as its health falls (${leanAt.map((a) => a.toFixed(2))})`);
-    assert.ok(fade[k]! <= fade[k - 1]! + 1e-6, "and wears more of its harm's colour");
+    assert.ok(soaked[k]! > soaked[k - 1]!, "and looks more soaked");
   }
   assert.ok(lean(plants, wilting) > 0.05, "a wilting plant leans too");
-  assert.notDeepEqual(tint(wilting), tint(drowning), "drooping in a puddle and wilting in drought look different");
-  assert.notDeepEqual(tint(well), tint(drowning));
+  assert.ok(ills(wilting)[0] > 0 && ills(wilting)[1] === 0 && ills(drowning)[0] === 0, "drooping in a puddle and wilting in drought look different");
+  assert.deepEqual(ills(well), [0, 0]);
 });
 
 // Which way a flower's part points up its stem as drawn: straight up at rest, toward the ground for a head that hangs.
@@ -333,7 +333,7 @@ test("3.3 a flower whose ground is drying is seen to droop within seconds: its h
   }
   assert.ok(head < 0.5, `ten seconds on its head has sunk well over (${head.toFixed(2)})`);
   const { mesh, index } = plants.drawnAt(flower);
-  assert.ok(mesh.instanceColor!.getZ(index) < 0.8, "and it has begun to fade");
+  assert.ok(mesh.geometry.getAttribute("plantIll").getX(index) > 0.2, "and it has begun to fade");
   assert.ok(meadow.flowerHealth[flower]! > 0.8, "with most of its life left for rain to save");
   while (meadow.flowerHealth[flower]! > 0.5) meadow.tick();
   plants.update(meadow);
