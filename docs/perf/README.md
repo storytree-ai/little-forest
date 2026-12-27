@@ -16,6 +16,23 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With all the remade art, foxes and a full swamp (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_93c394ebb05e, main at `bcc068a`: `--swamp 1 --foxes 4`, at 4x, in the order run, and once without either.
+
+| p95 ms | load average at the start | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| everything, 8 s a run | 4, rising to 44 | 33.3 | 16.8 | **99.9** | **83.4** | **133.4** |
+| everything, 5 s | 18 | **50.0** | 33.4 | **50.0** | **49.9** | 33.3 |
+| everything, 5 s | 14 | 33.3 | 16.8 | **50.0** | 33.3 | **33.4** |
+| no foxes, no swamp, 4 s | 14 | 16.8 | - | 16.8 | 33.3 | 33.4 |
+| everything, 4 s | 14 | **49.9** | - | 33.4 | 33.3 | **50.0** |
+
+Bold failed its check, or is over the budget. So the budget is not shown to hold with everything in. The one run without the foxes and the
+swamp was within it, which points at them, but one pair on a busy box does not prove it (increment_b44528c07310). The first run also measured
+unthrottled, 58.9 to 60 fps, and 6x: p95 66.7 at 50:300, 133.3 at 100:600, and 150 to 217 walking. The 4 s walks went 19 cells, short of
+the whole screen of new land the check wants, so theirs are the kinder readings. Not measured: her tablet itself.
+
 ## With her long loose hair (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_e226081e20d5: her hair bends along its length, and her face turns, each frame. Setting her in a pose took a median
