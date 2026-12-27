@@ -204,7 +204,9 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [hopping.group, prowling.group, floating.group, leaping.group, swimming.group, wading.group, flying.group, emblem.group, plants.growing]) shadowed(group);
+for (const group of [hopping.group, prowling.group, floating.group, leaping.group, wading.group, flying.group, emblem.group, plants.growing]) shadowed(group);
+// The fish are in the water, and cast none on it.
+shadowed(swimming.group, false);
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);

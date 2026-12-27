@@ -158,7 +158,8 @@ async function profile(tablet: boolean): Promise<void> {
   }
   check(sad !== undefined, `${said()}: a fish whose water is going shows it`);
   if (sad !== undefined) {
-    await page.waitForTimeout(1500);
+    // The drawing's clock is held by run() since the leap: on a little, so its colours have dulled.
+    await game("(g.run(2.5), 0)");
     await shot("9-fish-sad", await screen(sad));
   }
   await live(4 * MINUTE, false);
