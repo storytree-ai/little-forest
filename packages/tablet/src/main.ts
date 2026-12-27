@@ -6,6 +6,7 @@ import { HUNGRY as HUNGRY_RABBIT, WARY } from "@little-forest/animals/rabbits";
 import { createAim } from "@little-forest/hands/aim";
 import { createEvents, EVENT_BEHIND } from "@little-forest/hands/events";
 import { mountEvents } from "@little-forest/hands/events-view";
+import { createIdles } from "@little-forest/hands/idles";
 import { createPlay } from "@little-forest/hands/play";
 import { createSpirit } from "@little-forest/hands/spirit";
 import { startOverButton, startOverFirst } from "@little-forest/hands/start-over";
@@ -37,6 +38,7 @@ import { createClock, TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock"
 import { type TimeOfDay, timeOfDay } from "@little-forest/meadow/day";
 import { type Area, type Footprint, FOREST_SIZE } from "@little-forest/meadow/meadow";
 
+import { aroundHer } from "./around-her.ts";
 import { crowdForest, readCrowd } from "./crowd.ts";
 import { createForest } from "./forest.ts";
 import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
@@ -253,6 +255,9 @@ const play = createPlay(
     if (still !== undefined) drawn = grown = -1;
   },
 );
+// What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to.
+const idles = createIdles(aroundHer(forest));
+const hand = new Vector3();
 const tray = createTray();
 const trayView = mountTray(document.body);
 let controls = !bare;
@@ -353,6 +358,8 @@ if (still !== undefined) {
       follow,
       tray,
       play,
+      idles,
+      hand,
       sound,
       lightAt,
       advance(ticks: number) {
@@ -486,6 +493,7 @@ function draw(alpha = 1): void {
   events.step(passed);
   spirit.step(passed);
   if (!events.locked) play.step(passed);
+  idles.step(passed, !events.locked && !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
   const { x: lookX, y: lookY } = events.look ?? spirit;
   follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
   eventsView.show(events.shown);
@@ -496,9 +504,9 @@ function draw(alpha = 1): void {
   stage.look(follow.x - half, follow.y - half, nearer(), slope);
   stage.run(now);
   setOut();
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, scene?.moment ?? spirit.dance, scene?.moment === undefined ? spirit.dancing : scene.through);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, scene?.moment ?? spirit.dance, scene?.moment === undefined ? spirit.dancing : scene.through, idles.now);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
-  flying.place(bees, still === undefined ? alpha : drawnAlpha, now);
+  flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand));
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);
   prowling.place(foxes, still === undefined ? alpha : drawnAlpha, now);
   floating.place(meadow.lilies, meadow.live, now);
