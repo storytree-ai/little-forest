@@ -9,8 +9,9 @@ import { FLOODED } from "./water.ts";
 
 // The land and its water (ADR-0038 D5, ADR-0039; Mick, voice.note_84d6f4bddff4: "when we get rain ... you could flood
 // the map and the water will naturally go down into the lower bits of the map"): each forest opens on its own natural
-// heights, rain runs down them and pools in the low ground, and rain kept up floods the land. There is no river, stream or
-// spring (ADR-0043 D2; Mick, voice.note_bd292b3e751f: "we can also remove the river and stream").
+// heights, rain runs down them and pools in the low ground, and rain kept up floods the land. There is no stream or
+// spring (ADR-0043 D2; Mick, voice.note_bd292b3e751f: "we can also remove the river and stream"): the bigger map has a natural
+// river, there from the start (ADR-0046 D1; river.test.ts), and a meadow of one screen only what the rain leaves.
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -49,20 +50,20 @@ test("each new forest opens on its own natural heights, and starting over opens 
   assert.equal(createMeadow({ seed: 4 }).height.join(), meadow.height.join(), "the same as a fresh forest from that seed");
 });
 
-test("ADR-0043 D2 a new forest has no river, stream or spring: no water stands or runs anywhere in it, and nothing marks where one was", () => {
+test("ADR-0043 D2, ADR-0046 D1 a new forest has no stream or spring: the river is all its water till it rains, and a meadow of one screen has none", () => {
   for (const seed of [1, 2, 5, 7]) {
     const meadow = createMeadow({ seed, size: FOREST_SIZE });
     for (const gone of ["stream", "bed", "streamLevel"]) assert.equal(gone in meadow, false, `no ${gone}`);
     run(meadow, MINUTE);
-    assert.ok(meadow.depth.every((depth) => depth === 0) && meadow.pools.length === 0, `seed ${seed}: dry till it rains`);
-    assert.equal(meadow.nearestWater(meadow.focus.x, meadow.focus.y), undefined);
-    // No valley or spring's hill: along where it ran, from beyond the left of her first screen to the glade, the land is
-    // its seed's natural waves alone, within their relief.
-    const { minX, minY, maxX, maxY } = meadow.live;
-    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) {
-      const height = meadow.height[y * meadow.size + x]!;
-      assert.ok(height >= 0 && height <= RELIEF + 1e-6, `seed ${seed}: natural land at (${x}, ${y}) (${height.toFixed(2)})`);
+    const { live, size } = meadow;
+    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
+      if (meadow.depth[y * size + x]! > 0) assert.ok(meadow.river!.within(x + 0.5, y + 0.5, 1.5), `seed ${seed}: water at (${x}, ${y}), off the river`);
     }
+    const one = createMeadow({ seed });
+    run(one, MINUTE);
+    assert.ok(one.depth.every((depth) => depth === 0) && one.pools.length === 0, `seed ${seed}: dry till it rains`);
+    assert.equal(one.nearestWater(one.focus.x, one.focus.y), undefined);
+    assert.ok(one.height.every((height) => height >= 0 && height <= RELIEF + 1e-6), `seed ${seed}: its seed's natural waves alone`);
   }
 });
 

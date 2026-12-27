@@ -1,4 +1,5 @@
 import { type Area, glade, type Footprint, MEADOW_SIZE } from "@little-forest/meadow/meadow";
+import { type River, rockAt } from "@little-forest/meadow/river";
 
 import { CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { buildFlatPieces, type FlatPieces, type FlatSources } from "./flattened.ts";
@@ -36,6 +37,8 @@ export interface SceneryPiece {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
+  // A stone laid in the river for the animals to cross by: in nothing's way.
+  readonly step?: boolean;
 }
 
 // The groves: where each stands, in cells across her screen (u, rightward) and down it (v, toward her) from the
@@ -94,7 +97,7 @@ const MOST_SCALE = 1.15;
 
 // A piece's footprint, by its kind and size.
 export function footprint(piece: SceneryPiece): Footprint {
-  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern", shelter: piece.kind === "pine" || piece.kind === "bush" };
+  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern" && piece.step !== true, shelter: piece.kind === "pine" || piece.kind === "bush" };
 }
 
 // What of it a flood clears, as it clears every plant that is not a tree (ADR-0046 D5): the ferns and bushes, and nothing else.
@@ -191,9 +194,32 @@ const WOOD_SCATTER: [SceneryKind, number][] = [
 const START_ACROSS = 14;
 const START_DOWN = 11.7;
 
-// The forest's scenery over any cells of a map this big, from this seed: whatever stands on them, the same each time.
-export function sceneryRound(size: number, seed: number): (area: Area) => SceneryPiece[] {
-  const start = sceneryPieces(size);
+// How far everything keeps from the river's banks, but for the rocks, which lie along them; how many rocks more than elsewhere a
+// wood high in the mountains has; and how the stones of a crossing are laid: this far apart across it, about this big.
+const RIVER_CLEAR = 0.35;
+const MOUNTAIN_ROCKS = 16;
+const MOUNTAIN_ROCK_BIG = 1.5;
+const STONES_APART = 0.8;
+const STONE_SCALE = 1.15;
+
+// The stones across the river, a line of them bank to bank at each crossing, each a little out of line.
+function crossingStones(river: River, seed: number): SceneryPiece[] {
+  const random = mulberry32(seed ^ 0x51ed270b);
+  return river.crossings.flatMap(({ x, y, acrossX, acrossY, half }) => {
+    const many = Math.ceil((2 * half) / STONES_APART) + 1;
+    return Array.from({ length: many }, (_, k): SceneryPiece => {
+      const [off, aside] = [(k - (many - 1) / 2) * STONES_APART, (random() - 0.5) * 0.4];
+      return { kind: "boulder", id: PIECES.boulder[Math.floor(random() * PIECES.boulder.length)]!, x: x + acrossX * off - acrossY * aside, y: y + acrossY * off + acrossX * aside, scale: STONE_SCALE * (0.85 + random() * 0.3), step: true };
+    });
+  });
+}
+
+// The forest's scenery over any cells of a map this big, from this seed: whatever stands on them, the same each time. By its
+// river, if it has one, nothing stands in the channel but the crossings' stones, and its mountains are rocky.
+export function sceneryRound(size: number, seed: number, river?: River): (area: Area) => SceneryPiece[] {
+  const dry = (piece: SceneryPiece): boolean => river === undefined || !river.within(piece.x, piece.y, footprint(piece).radius + RIVER_CLEAR);
+  const start = sceneryPieces(size).filter(dry);
+  const stones = river === undefined ? [] : crossingStones(river, seed);
   if (size <= MEADOW_SIZE) return () => start;
   const woods = new Map<number, SceneryPiece[]>();
   const side = Math.ceil(size / WOOD);
@@ -203,11 +229,11 @@ export function sceneryRound(size: number, seed: number): (area: Area) => Scener
     const [left, top] = [column * WOOD, row * WOOD];
     const pieces: SceneryPiece[] = [];
     const pick = (kind: SceneryKind): string => PIECES[kind][Math.floor(random() * PIECES[kind].length)]!;
-    const free = (x: number, y: number, kind: SceneryKind): boolean => {
+    const free = (x: number, y: number, kind: SceneryKind, big = 1): boolean => {
       if (x < left + WOOD_EDGE || y < top + WOOD_EDGE || x > left + WOOD - WOOD_EDGE || y > top + WOOD - WOOD_EDGE) return false;
       const [u, v] = [x - size / 2, y - size / 2];
       if (Math.abs(u - v) * Math.SQRT1_2 < START_ACROSS && Math.abs(u + v) * Math.SQRT1_2 < START_DOWN) return false;
-      const wide = FOOTPRINT[kind] * MOST_SCALE;
+      const wide = FOOTPRINT[kind] * MOST_SCALE * big;
       return pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) >= footprint(piece).radius + wide);
     };
     const [fewest, most] = random() < OPEN_SHARE ? OPEN : THICK;
@@ -227,11 +253,18 @@ export function sceneryRound(size: number, seed: number): (area: Area) => Scener
         if (random() < 0.75 && free(x, y, kind)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) });
       }
     }
-    return pieces;
+    // Rocks, thicker the higher, and some of them bigger.
+    const high = river === undefined ? 0 : rockAt(river, left + WOOD / 2, top + WOOD / 2);
+    for (let k = 0; k < Math.round(high * MOUNTAIN_ROCKS); k += 1) {
+      const [x, y, kind] = [left + random() * WOOD, top + random() * WOOD, random() < 0.7 ? "boulder" : "stone-heap"] as const;
+      const big = 1 + random() ** 2 * (MOUNTAIN_ROCK_BIG - 1);
+      if (free(x, y, kind, big)) pieces.push({ kind, id: pick(kind), x, y, scale: KIND_SCALE[kind] * (0.85 + random() * 0.3) * big });
+    }
+    return pieces.filter(dry);
   }
 
   return ({ minX, minY, maxX, maxY }) => {
-    const found = [...start];
+    const found = [...start, ...stones];
     for (let row = Math.max(0, Math.floor(minY / WOOD)); row < Math.min(side, Math.ceil(maxY / WOOD)); row += 1) {
       for (let column = Math.max(0, Math.floor(minX / WOOD)); column < Math.min(side, Math.ceil(maxX / WOOD)); column += 1) {
         const key = row * side + column;
@@ -251,8 +284,8 @@ export interface Scenery extends Omit<FlatPieces, "drown"> {
   // Draws its ferns and bushes as far gone in a flood as `washed` gives at their (x, y) in meadow cells (the meadow's washed),
   // slumping, then gone; and gives how many of all that stands on the cells set out last are gone.
   flood(washed: (x: number, y: number) => number): number;
-  // Another forest, from this seed.
-  reseed(seed: number): void;
+  // Another forest, from this seed, with this river.
+  reseed(seed: number, river?: River): void;
 }
 
 // Room for this many of each piece at once on a bigger map; and how far from the middle of the cells set out a piece is
@@ -261,11 +294,11 @@ export interface Scenery extends Omit<FlatPieces, "drown"> {
 const ROOM = 160;
 const DRAWN_ROUND = 18;
 
-export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0): Scenery {
+export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0, river?: River): Scenery {
   const half = meadowSize / 2;
   const placed = ({ id, x, y, scale }: SceneryPiece) => ({ id, x: x - half, z: y - half, scale });
   const big = meadowSize > MEADOW_SIZE;
-  let round = sceneryRound(meadowSize, seed);
+  let round = sceneryRound(meadowSize, seed, river);
   const flat = buildFlatPieces(big ? [] : sceneryPieces(meadowSize).map(placed), sources, big ? ROOM : 0);
   let set: SceneryPiece[] = big ? [] : round({ minX: 0, minY: 0, maxX: meadowSize, maxY: meadowSize });
   return {
@@ -284,8 +317,8 @@ export function buildScenery(sources: FlatSources, meadowSize: number, seed = 0)
       if (big) flat.place(pieces.filter(near).map(placed));
       return pieces;
     },
-    reseed(fresh) {
-      round = sceneryRound(meadowSize, fresh);
+    reseed(fresh, its) {
+      round = sceneryRound(meadowSize, fresh, its);
     },
   };
 }

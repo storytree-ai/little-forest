@@ -20,10 +20,10 @@ export interface Aim {
   flower: number;
 }
 
-// The land's heights a touch is looked for between, in cells: over the highest hill, under the deepest
-// hollow; and how finely, in cells along the ray, before closing in on the ground.
-const ABOVE = 3;
-const BELOW = -2;
+// The land's heights a touch is looked for between, in cells over or under the slope where she is (ADR-0046 D1): over the highest
+// hill in sight, in the mountains too, and under the deepest hollow; and how finely, in cells along the ray, before closing in on the ground.
+const ABOVE = 8;
+const BELOW = -7;
 const MARCH = 0.1;
 
 // Aims through the stage's camera onto the land as it stands (the meadow's heights), centred on the meadow's middle: the
@@ -31,7 +31,7 @@ const MARCH = 0.1;
 // `moved` over the land since she touched (ADR-0040 D5, in cells), it aims at what was under her finger then.
 export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number, width: number, height: number, moved?: { readonly x: number; readonly y: number }) => Aim | undefined {
   const ray = new Raycaster();
-  const top = new Plane(new Vector3(0, 1, 0), -ABOVE);
+  const top = new Plane(new Vector3(0, 1, 0), 0);
   const ndc = new Vector2();
   const hit = new Vector3();
   const seen = new Vector3();
@@ -48,10 +48,15 @@ export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number
     ray.setFromCamera(ndc, camera);
     ray.ray.origin.x -= moved.x;
     ray.ray.origin.z -= moved.y;
+    const slope = meadow.slopeAt(meadow.focus.y);
+    // The view goes up and down the slope with her too.
+    const climbed = slope - meadow.slopeAt(meadow.focus.y - moved.y);
+    ray.ray.origin.y -= climbed;
+    top.constant = -(slope + ABOVE);
     if (ray.ray.intersectPlane(top, hit) === null) return undefined;
     let [above, below] = [ray.ray.origin.distanceTo(hit), Infinity];
     const step = MARCH / Math.max(0.1, -ray.ray.direction.y);
-    for (let along = above; hit.y > BELOW; along += step) {
+    for (let along = above; hit.y > slope + BELOW; along += step) {
       if (over(along) <= 0) {
         below = along;
         break;
@@ -71,7 +76,7 @@ export function createAim(camera: Camera, meadow: Meadow): (x: number, y: number
     for (let flower = 0; flower < meadow.flowerCount; flower += 1) {
       const [fx, fz] = [meadow.flowerX[flower]! - half + moved.x, meadow.flowerY[flower]! - half + moved.y];
       const tall = Math.max(PLANT_MIDDLE, PLANT_TOP[meadow.flowerKind[flower] as PlantKind] * meadow.flowerGrowth[flower]!);
-      const ground = meadow.heightAt(meadow.flowerX[flower]!, meadow.flowerY[flower]!);
+      const ground = meadow.heightAt(meadow.flowerX[flower]!, meadow.flowerY[flower]!) + climbed;
       seen.set(fx, ground + PLANT_MIDDLE, fz).project(camera);
       high.set(fx, ground + tall, fz).project(camera);
       const off = toSegment(x, y, ((seen.x + 1) / 2) * width, ((1 - seen.y) / 2) * height, ((high.x + 1) / 2) * width, ((1 - high.y) / 2) * height);

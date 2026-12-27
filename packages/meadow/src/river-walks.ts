@@ -1,0 +1,61 @@
+import { TICK_HZ } from "./clock.ts";
+import { createMeadow, FOREST_SIZE, type Meadow } from "./meadow.ts";
+
+// What the river's tests share (river.test.ts, river-weather.test.ts, river-flood.test.ts).
+
+export const MINUTE = 60;
+export const MIDDLE = FOREST_SIZE / 2;
+
+export function run(meadow: Meadow, seconds: number): void {
+  for (let t = 0; t < seconds * TICK_HZ; t += 1) meadow.tick();
+}
+export const forest = (seed: number): Meadow => createMeadow({ seed, size: FOREST_SIZE, growing: false, flowering: false });
+
+// She walks straight to (x, y), a cell at a time.
+export function walk(meadow: Meadow, x: number, y: number): void {
+  const { x: fromX, y: fromY } = meadow.focus;
+  const steps = Math.ceil(Math.hypot(x - fromX, y - fromY));
+  for (let step = 1; step <= steps; step += 1) meadow.follow(fromX + ((x - fromX) * step) / steps, fromY + ((y - fromY) * step) / steps);
+}
+
+// The cells living now.
+export function living({ live, size }: Meadow): number[] {
+  const cells: number[] = [];
+  for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) cells.push(y * size + x);
+  return cells;
+}
+
+// The river's cells living now, by how far down the map they lie: those in its channel.
+export const channel = (meadow: Meadow): number[] => living(meadow).filter((cell) => meadow.river!.within((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5));
+export const riverOpen = (meadow: Meadow): number => channel(meadow).filter((cell) => meadow.open[cell] === 1).length;
+
+// Whether open water runs unbroken, cell to next cell, from the uphill side of what lives to its downhill side.
+export function unbroken(meadow: Meadow): boolean {
+  const { live, size } = meadow;
+  const reached = new Set<number>();
+  const next: number[] = [];
+  const reach = (x: number, y: number): void => {
+    const cell = y * size + x;
+    if (x < live.minX || x >= live.maxX || y < live.minY || y >= live.maxY || meadow.open[cell] !== 1 || reached.has(cell)) return;
+    reached.add(cell);
+    next.push(cell);
+  };
+  for (let x = live.minX; x < live.maxX; x += 1) if (meadow.river!.within(x + 0.5, live.minY + 0.5)) reach(x, live.minY);
+  while (next.length > 0) {
+    const cell = next.pop()!;
+    const [x, y] = [cell % size, Math.floor(cell / size)];
+    if (y === live.maxY - 1) return true;
+    for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) reach(x + i, y + j);
+  }
+  return false;
+}
+
+// She walks down the whole river from as near the mountains as she can come to its low end, `each` told every few cells.
+export function alongTheRiver(meadow: Meadow, each: () => void): void {
+  const { min, max } = meadow.reach;
+  walk(meadow, meadow.river!.courseAt(min), min);
+  for (let y = min; y <= max; y += 12) {
+    walk(meadow, meadow.river!.courseAt(y), y);
+    each();
+  }
+}

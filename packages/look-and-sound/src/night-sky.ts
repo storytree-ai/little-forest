@@ -23,7 +23,7 @@ export interface NightSky {
   readonly stars: InstancedMesh;
   // Draws it at this many seconds of real time, this time of day, over a forest of this health and this much of a rainy sky
   // (0 to 1), above what the camera looks at.
-  update(seconds: number, time: TimeOfDay, health: number, overcast: number, looking?: { readonly x: number; readonly z: number }): void;
+  update(seconds: number, time: TimeOfDay, health: number, overcast: number, looking?: { readonly x: number; readonly y?: number; readonly z: number }): void;
 }
 
 export function buildNightSky(): NightSky {
@@ -82,7 +82,7 @@ export function buildNightSky(): NightSky {
       const out = nightfall(time) * Math.max(0, 1 - overcast / FADE_CLOUDS);
       group.visible = out > 0;
       if (!group.visible) return;
-      group.position.set(looking.x, 0, looking.z);
+      group.position.set(looking.x, looking.y ?? 0, looking.z);
       face.opacity = out;
       glow.opacity = 0.22 * out;
       const starry = out * moodLevel(health);

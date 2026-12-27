@@ -2,7 +2,7 @@ import { PLANT_SPREAD, SHRUB, TREE, type Meadow, type PlantKind } from "@little-
 
 // The ways round things (Mick's voice note, 2026-12-17): an animal on the ground goes round every solid thing, the
 // forest's trees, rocks, logs and bushes, the shrubs and saplings the green grows (by the tree each grows into) and her
-// ponds and rivers, never through one. Flowers, long grass and ferns are low and soft, and an animal passes among them.
+// ponds and river, never through one but where stones cross it. Flowers, long grass and ferns are low and soft, and an animal passes among them.
 //
 // The ground the animals walk (the meadow's living cells, round where she is: ADR-0040 D5) is read onto a fine grid,
 // STEPS points to a cell's side, each blocked if it is within CLEARANCE of a solid
@@ -91,7 +91,8 @@ export function createWays(meadow: Meadow): Ways {
       const kind = meadow.flowerKind[plant] as PlantKind;
       if (kind === SHRUB || kind === TREE) stamp(meadow.flowerX[plant]!, meadow.flowerY[plant]!, PLANT_SPREAD[kind]);
     }
-    for (const pool of meadow.pools) stamp(pool.x, pool.y, pool.radius);
+    // The river's crossings are stones across it, which an animal hops over by (river.ts).
+    for (const pool of meadow.pools) if (meadow.river?.crossing(pool.x, pool.y) !== true) stamp(pool.x, pool.y, pool.radius);
     // The regions: each open point not yet in one floods a new one, over its open neighbours, diagonals too.
     region.fill(0);
     let regions = 0;

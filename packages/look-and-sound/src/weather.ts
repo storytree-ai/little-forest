@@ -101,6 +101,13 @@ const CLOUDS: ReadonlyArray<readonly [number, number, number]> = [
   [7.7, 3.2, 1.3],
 ];
 
+// What the camera looks at on the ground: y how high the land's slope stands there (0 if not told).
+export interface Looking {
+  readonly x: number;
+  readonly y?: number;
+  readonly z: number;
+}
+
 export interface Weather {
   readonly group: Group;
   readonly clouds: Group;
@@ -117,7 +124,7 @@ export interface Weather {
   readonly sunshine: number;
   // Draws the weather at this many seconds of real time, raining or clear, over what the camera looks at (in cells from the
   // map's middle, which it is unless told). By night (how far fallen, 0 to 1) no sun comes out after the rain.
-  update(seconds: number, raining: boolean, looking?: { readonly x: number; readonly z: number }, night?: number): void;
+  update(seconds: number, raining: boolean, looking?: Looking, night?: number): void;
   // Whether anything is showing, so the drawing must go on between the meadow's ticks.
   busy(): boolean;
 }
@@ -230,7 +237,8 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
   group.add(clouds, drops, rings);
 
   // Draws the rain, `thick` of it (0 to 1): the last of the drops come in, each fading up, only as it thickens.
-  function rain(seconds: number, thick: number, looking: { readonly x: number; readonly z: number }): void {
+  function rain(seconds: number, thick: number, looking: Looking): void {
+    const top = DROP_TOP + (looking.y ?? 0);
     drops.count = Math.min(DROPS, Math.ceil(DROPS * thick * 1.25));
     let ringed = 0;
     for (let k = 0; k < drops.count; k += 1) {
@@ -253,7 +261,7 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
       const shown = Math.min(1, (thick * 1.25 - k / DROPS) * 4);
       matrices[k * 16 + 5] = 0.75 + 0.5 * dropPhase[k]!;
       matrices[k * 16 + 12] = x;
-      matrices[k * 16 + 13] = foot + Math.max(0, DROP_TOP - foot) * (1 - through);
+      matrices[k * 16 + 13] = foot + Math.max(0, top - foot) * (1 - through);
       matrices[k * 16 + 14] = z;
       fades[k] = shown * Math.min(1, through * 5);
       if (through >= RING_LASTS || Number.isNaN(landed[own + 1]!)) continue;
@@ -326,8 +334,8 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
   let sunLeft = 0;
   let last: number | undefined;
 
-  function update(seconds: number, raining: boolean, looking: { readonly x: number; readonly z: number } = { x: 0, z: 0 }, night = 0): void {
-    clouds.position.set(looking.x, 0, looking.z);
+  function update(seconds: number, raining: boolean, looking: Looking = { x: 0, z: 0 }, night = 0): void {
+    clouds.position.set(looking.x, looking.y ?? 0, looking.z);
     const passed = last === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     const step = passed / GATHER_SECONDS;
     last = seconds;
@@ -358,7 +366,7 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
     sunshine = (1 - (1 - shining) ** 2) * (1 - ease(Math.min(1, Math.max(0, (SUN_OUT_SECONDS - sunLeft - SHINES_FOR) / SHINE_THINS))));
     shafts.visible = sunshine > 0;
     if (!sun.visible) return;
-    sun.position.set(looking.x, 0, looking.z).add(sunAt).addScaledVector(up, SUN_DRIFTS * (1 - come));
+    sun.position.set(looking.x, looking.y ?? 0, looking.z).add(sunAt).addScaledVector(up, SUN_DRIFTS * (1 - come));
     sun.scale.setScalar(1);
     for (const mesh of face.children) ((mesh as Mesh).material as MeshLambertMaterial).opacity = come;
     turning?.quaternion.setFromAxisAngle(facing, seconds * SUN_TURNS);

@@ -17,6 +17,7 @@ import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
+import { slopeAt } from "@little-forest/meadow/river";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -68,7 +69,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     await page.screenshot({ path: path.join(out, `babies-${called}${name}.jpg`), type: "jpeg", quality: 85 });
     if (at === undefined) return;
     const from = await game<{ x: number; y: number }>("return { x: g.follow.x, y: g.follow.y };");
-    stage.look(from.x - size / 2, from.y - size / 2);
+    stage.look(from.x - size / 2, from.y - size / 2, 1, slopeAt(size, from.y));
     const p = new Vector3(at.x - size / 2, at.land, at.y - size / 2).project(stage.camera);
     const [x, y] = [((p.x + 1) / 2) * WIDTH, ((1 - p.y) / 2) * HEIGHT];
     const clip = { x: Math.max(0, Math.min(WIDTH - 420, x - 210)), y: Math.max(0, Math.min(HEIGHT - 280, y - 150)), width: 420, height: 280 };

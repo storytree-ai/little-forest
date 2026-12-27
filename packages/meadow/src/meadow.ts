@@ -3,6 +3,7 @@ import { type TimeOfDay, timeOfDay } from "./day.ts";
 import { DIRT_HALF, dirtAt } from "./dirt.ts";
 import { createSpatialGrid } from "./spatial-grid.ts";
 import { createFlow, FLOW_STEP } from "./flow.ts";
+import { createRiver, FOOTHILLS, type River, RIVER_EMPTIES, RIVER_FILLS, RIVER_OPENS, slopeAt, TRICKLE, VALLEY } from "./river.ts";
 import { landAt, lower, naturalHeights, raise } from "./terrain.ts";
 import {
   FLOOD_SINKS,
@@ -45,6 +46,12 @@ const PLANTS_MOST = 256;
 const FOREST_PLANTS_MOST = 2048;
 // Nothing grows this near the map's edge, in cells.
 const RIM = MEADOW_SIZE / 2 - DIRT_HALF;
+// The river's banks open green (ADR-0046 D1), but for lush, so nothing grows there till her rain has fallen or the water has
+// fed them a while: this green at the water, to none this many cells off.
+const BANKS_GREEN = 0.92;
+const BANKS_REACH = 5;
+// And it drains the land this near it, in cells, so that holds less of her rain than the rest of the map does.
+const DRAINS_REACH = 13;
 
 // Grazed or dried, grass never falls below its floor (roots survive), so bare ground regrows. Rounded to
 // what a Float32Array holds, so a cell at the floor is exactly the floor.
@@ -367,7 +374,7 @@ export interface MeadowOptions {
   // only the flowers it sets and their seeds stand.
   flowering?: boolean;
   // Whether the land's own water comes (ADR-0038 D5): her weather's rain running down into its low
-  // ground. Always in the game; a test of something else may do without it, so only the water it pours stands.
+  // ground, and on the bigger map the river, with the slope it runs down (ADR-0046 D1). Always in the game; a test of something else may do without it, so only the water it pours stands.
   landWater?: boolean;
   // Whether land left without water dries (ADR-0041 D5): always in the game; a test of something else over many minutes
   // may turn it off, so its ground keeps the water it was given.
@@ -405,6 +412,11 @@ export interface Meadow {
   // How far a flood has gone toward clearing the ferns and bushes the forest was set out with, 0 to 1, by the cell they
   // stand on: as a plant's health it mends if the water goes in time, but once 1 they are gone, till a start-over.
   readonly washed: Float32Array;
+  // The river, on the bigger map (river.ts); how high it stands now, 0 nearly dry to 1 full; and how high the long slope it
+  // runs down stands at y, hills and hollows left out (0 all over a meadow with no river).
+  readonly river: River | undefined;
+  readonly riverLevel: number;
+  slopeAt(y: number): number;
   // The land's height at each cell in cells up (terrain.ts), as she has dug and raised it, and as this forest opened.
   readonly height: Float32Array;
   readonly natural: Float32Array;
@@ -539,6 +551,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const height = new Float32Array(cells);
   const natural = new Float32Array(cells);
   const flow = createFlow(size);
+  // The river of this forest, and its level; the cells of its channel among those living, how high its bed's water surface stands
+  // at each when it is empty of level, and how deep it is held there. And which cells are its channel (2), its valley floor (1) or other land it drains (3).
+  const rivered = size > MEADOW_SIZE && landWater;
+  let river: River | undefined;
+  let riverLevel = 0;
+  let riverCells = new Int32Array(0);
+  let riverFrom = new Float32Array(0);
+  let riverDepths = new Float32Array(0);
+  const valley = new Uint8Array(cells);
   // How far each cell's middle lies from the nearest standing water.
   const fromPools = new Float32Array(cells);
   let pools: WaterBody[] = [];
@@ -611,7 +632,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     blossom = mulberry32(fresh ^ 0x85ebca6b);
     for (const column of [puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
-    heights = naturalHeights(fresh, size);
+    river = rivered ? createRiver(fresh, size) : undefined;
+    riverLevel = RIVER_OPENS;
+    valley.fill(0);
+    heights = naturalHeights(fresh, size, river);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
     const from = Math.max(0, (size - MEADOW_SIZE) / 2);
     for (let y = from; y < size - from; y += 1) for (let x = from; x < size - from; x += 1) make(x, y, random);
@@ -649,6 +673,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const grown = 0.65 + 0.35 * wave(6, 7, 8) + (draw() - 0.5) * 0.1;
     grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
     natural[cell] = height[cell] = heights(cell);
+    if (river === undefined) return;
+    const { away, half } = river.near(x + 0.5, y + 0.5);
+    const off = away - half;
+    valley[cell] = off < 0 ? 2 : off < VALLEY / 2 ? 1 : off < DRAINS_REACH ? 3 : 0;
+    if (off < 0) [ground[cell], grass[cell]] = [0, GRASS_FLOOR];
+    else if (off < BANKS_REACH) {
+      ground[cell] = Math.max(ground[cell]!, BANKS_GREEN * (1 - smooth(off / BANKS_REACH)));
+      grass[cell] = Math.max(grass[cell]!, capacity(cell) * Math.min(1, grown + 0.2));
+    }
   }
 
   // Makes whatever is not made yet of the chunks reaching into these cells, `most` of them at once.
@@ -680,6 +713,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     live = area;
     makeNear(area);
     flow.within(area);
+    channelRound(area);
     const come: number[] = [];
     if (ticks > 0) for (let y = area.minY; y < area.maxY; y += 1) for (let x = area.minX; x < area.maxX; x += 1) if (livedAt[y * size + x]! < ticks) come.push(y * size + x);
     if (come.length > 0) pour(come, stands);
@@ -699,9 +733,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
 
   // How deep the rain has left water standing on the land that lives, all of it evened out.
   function standing(): number {
-    let sum = 0;
-    for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) sum += flow.depth[y * size + x]!;
-    return sum / ((live.maxX - live.minX) * (live.maxY - live.minY));
+    let [sum, many] = [0, 0];
+    // But for the river's own and the land it drains, and only on land level enough to hold any.
+    for (let y = Math.max(live.minY, FOOTHILLS); y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) if (valley[y * size + x] === 0) [sum, many] = [sum + flow.depth[y * size + x]!, many + 1];
+    return many === 0 ? 0 : sum / many;
   }
 
   // The weather between two ticks: how many seconds of it rained, and how many the sun was drying the land's water.
@@ -728,6 +763,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // and where it has rained since as much as stands on the rest of the land, lying level in their hollows.
   function pour(come: readonly number[], stands: number): void {
     const { minX, minY, maxX, maxY } = live;
+    // Each cell's height over the long slope, or it would all lie at the low side.
+    const over = (cell: number): number => height[cell]! - (rivered ? slopeAt(size, Math.floor(cell / size) + 0.5) : 0);
     const levels = new Map<number, number>();
     const level = (x: number, y: number): number => {
       const [left, top] = [Math.floor(x / CATCH_TILE) * CATCH_TILE, Math.floor(y / CATCH_TILE) * CATCH_TILE];
@@ -735,7 +772,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       if (known !== undefined) return known;
       const round: number[] = [];
       for (let j = Math.max(minY, top - CATCH_ROUND); j < Math.min(maxY, top + CATCH_TILE + CATCH_ROUND); j += 1) {
-        for (let i = Math.max(minX, left - CATCH_ROUND); i < Math.min(maxX, left + CATCH_TILE + CATCH_ROUND); i += 1) round.push(height[j * size + i]!);
+        for (let i = Math.max(minX, left - CATCH_ROUND); i < Math.min(maxX, left + CATCH_TILE + CATCH_ROUND); i += 1) round.push(over(j * size + i));
       }
       round.sort((a, b) => a - b);
       // The lowest cells filled one after another till they hold it all.
@@ -747,13 +784,35 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       return found;
     };
     for (const cell of come) {
+      if (valley[cell] === 2) continue;
       const { rained, dried } = weathered(livedAt[cell]!, ticks);
       let deep = Math.max(0, flow.depth[cell]! - POOL_DRYING * dried);
       if (deep > POOL_KEEPS) deep = POOL_KEEPS + (deep - POOL_KEEPS) * Math.exp(-FLOOD_SINKS * dried);
-      if (landWater && rained > 0 && stands > 0) deep = Math.max(deep, level(cell % size, Math.floor(cell / size)) - height[cell]!);
+      // Off the mountains, and off the river's valley floor, it runs.
+      if (landWater && rained > 0 && stands > 0 && valley[cell] !== 1 && (!rivered || cell >= FOOTHILLS * size)) deep = Math.max(deep, level(cell % size, Math.floor(cell / size)) - over(cell));
       flow.depth[cell] = deep;
       open[cell] = deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : open[cell]!;
     }
+  }
+
+  // Finds the river's channel among these cells, and holds it at its level.
+  function channelRound({ minX, minY, maxX, maxY }: Area): void {
+    if (river === undefined) return;
+    const found: number[] = [];
+    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) if (valley[y * size + x] === 2) found.push(y * size + x);
+    riverCells = Int32Array.from(found);
+    riverFrom = Float32Array.from(found, (cell) => river!.surface(river!.near((cell % size) + 0.5, Math.floor(cell / size) + 0.5).at, 0));
+    riverDepths = new Float32Array(found.length);
+    holdRiver();
+    for (const cell of found) open[cell] = flow.depth[cell]! >= OPEN_BELOW ? 1 : 0;
+  }
+
+  // Holds the river's water at its level, over its bed as the land now lies.
+  function holdRiver(): void {
+    if (river === undefined) return;
+    const risen = river.surface(0, riverLevel) - river.surface(0, 0);
+    for (let k = 0; k < riverCells.length; k += 1) riverDepths[k] = Math.max(0, riverFrom[k]! + risen - height[riverCells[k]!]!);
+    flow.hold(riverCells, riverDepths);
   }
 
   // Brings these cells and the plants on them on from when they last lived to this tick.
@@ -825,7 +884,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     patch.before = radius;
     let fresh = 0;
     disc(x, y, radius, (cell, amount) => {
-      if (open[cell] === 1) return;
+      if (open[cell] === 1 || valley[cell] === 2) return;
       // All of it to a cell from the edge, then less and less.
       const inside = (amount - 0.5) * 2 * radius;
       const share = Math.min(1, inside);
@@ -881,7 +940,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
 
   function fits(x: number, y: number, radius: number, plants = true): boolean {
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
-    if (wetWithin(x, y, radius)) return false;
+    // Nothing goes in the river's bed, dry or not.
+    if (wetWithin(x, y, radius) || river?.within(x, y, radius) === true) return false;
     for (const thing of still) if (Math.abs(thing.x - x) < thing.radius + radius && Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
     for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
     if (!plants) return true;
@@ -1002,6 +1062,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (dryFor[cell]! >= CRACK_AFTER) cracked[cell] = 1;
     else if (wet > CRACK_GONE) cracked[cell] = 0;
 
+    // Nothing greens in the river's bed.
+    if (valley[cell] === 2) ground[cell] = 0;
     const now = grass[cell]!;
     const held = capacity(cell);
     const next = now < held ? (seconds > 1 ? held / (1 + (held / now - 1) * Math.exp(-GRASS_GROWTH * seconds)) : now + GRASS_GROWTH * seconds * now * (1 - now / held)) : now - (now - held) * toward(GRASS_DIEBACK);
@@ -1040,6 +1102,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     before.set(ground);
     // The water runs: the rain falls on it, and once the sun has been out a while dries it (water.ts).
     const dries = !raining && sunny >= DRY_HOLDS;
+    // Her rain gathers in the river, and the sun lets it fall back (river.ts).
+    const trickled = riverLevel < TRICKLE;
+    if (raining && landWater) riverLevel = Math.min(1, riverLevel + TICK_SECONDS / RIVER_FILLS);
+    else if (dries) riverLevel = Math.max(0, riverLevel - TICK_SECONDS / RIVER_EMPTIES);
+    holdRiver();
+    if (riverLevel < TRICKLE !== trickled) rewater();
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
@@ -1229,7 +1297,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
       const cell = y * size + x;
       const deep = flow.depth[cell]!;
-      const wet = deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : open[cell]!;
+      const wet = deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : valley[cell] === 2 ? 1 : open[cell]!;
       if (wet !== open[cell]) [open[cell], moved] = [wet, true];
     }
     if (moved) rewater();
@@ -1243,7 +1311,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let y = minY; y < maxY; y += 1) {
       for (let x = minX; x < maxX; x += 1) {
         const cell = y * size + x;
-        fromPools[cell] = open[cell] === 1 ? 0 : Infinity;
+        // The river, nearly dry, feeds nothing.
+        fromPools[cell] = open[cell] === 1 && (valley[cell] !== 2 || riverLevel >= TRICKLE) ? 0 : Infinity;
         if (open[cell] === 1) pools.push({ x: x + 0.5, y: y + 0.5, radius: POOL_CELL });
       }
     }
@@ -1291,6 +1360,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     washed,
     height,
     natural,
+    get river() {
+      return river;
+    },
+    get riverLevel() {
+      return riverLevel;
+    },
+    slopeAt: (y) => (rivered ? slopeAt(size, y) : 0),
     heightAt: (x, y) => landAt(height, size, x, y),
     get landChanges() {
       return landChanges;

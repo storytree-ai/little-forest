@@ -25,6 +25,7 @@ import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { DESERT_SECONDS, FADE_SECONDS, FLOWER, GREEN_GROUND, LUSH_GROUND, PATCH_MOST, PATCH_SECONDS } from "@little-forest/meadow/meadow";
+import { slopeAt } from "@little-forest/meadow/river";
 
 import { stood } from "./standing.ts";
 
@@ -72,7 +73,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   };
   const onScreen = async (at: Point, lift = 0): Promise<Point> => {
     const [height, x, y] = await game<[number, number, number]>(`[g.meadow.heightAt(${at.x}, ${at.y}), g.follow.x, g.follow.y]`);
-    stage.look(x - middle, y - middle);
+    stage.look(x - middle, y - middle, 1, slopeAt(2 * middle, y));
     const p = new Vector3(at.x - middle, height + lift, at.y - middle).project(stage.camera);
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };

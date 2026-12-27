@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { TICK_HZ } from "./clock.ts";
 import { COLLAPSE_AFTER, createForestHealth } from "./health.ts";
 import { createMeadow, FOREST_SIZE, GREENING_CELLS, MEADOW_SIZE, type Meadow } from "./meadow.ts";
+import { FOOTHILLS, VALLEY } from "./river.ts";
 
 // A much bigger map that opens as she walks (ADR-0040 D5; Mick, voice.note_8dcf10197daa: "the map is much bigger so as
 // you walk around, you actually explore more of the map"), with water moving only near her.
@@ -29,7 +30,7 @@ function around(meadow: Meadow, x: number, y: number, reach: number): Record<"he
   return found as ReturnType<typeof around>;
 }
 
-test("ADR-0040 D5 the map is several screens across each way from where she starts, and opens there as it always has", () => {
+test("ADR-0040 D5 the map is several screens across each way from where she starts, and opens there as it always has, on the river's slope and clear of its valley", () => {
   const forest = createMeadow({ seed: 7, size: FOREST_SIZE });
   assert.ok(MIDDLE - MEADOW_SIZE / 2 >= 3 * 22, "three screens and more to walk each way");
   const small = createMeadow({ seed: 7 });
@@ -37,13 +38,19 @@ test("ADR-0040 D5 the map is several screens across each way from where she star
   for (let y = 2; y < MEADOW_SIZE - 2; y += 1) {
     for (let x = 2; x < MEADOW_SIZE - 2; x += 1) {
       for (const [name, column] of Object.entries(columns(small))) {
-        const there = columns(forest)[name as "height"][(y + OFF) * FOREST_SIZE + x + OFF]!;
+        const cell = (y + OFF) * FOREST_SIZE + x + OFF;
+        // The slope and the river (ADR-0046 D1) are the bigger map's alone.
+        const { away, half } = forest.river!.near(x + OFF + 0.5, y + OFF + 0.5);
+        if (away - half < VALLEY + 1) continue;
+        const land = name === "height" || name === "natural";
+        const there = columns(forest)[name as "height"][cell]! - (land ? forest.slopeAt(y + OFF + 0.5) : 0);
         assert.ok(Math.abs(there - column[y * MEADOW_SIZE + x]!) < 1e-6, `${name} at ${x}, ${y}`);
       }
-      same += 1;
+      const { away, half } = forest.river!.near(x + OFF + 0.5, y + OFF + 0.5);
+      if (away - half >= VALLEY + 1) same += 1;
     }
   }
-  assert.ok(same > 1700);
+  assert.ok(same > 1000, `${same} cells`);
 });
 
 test("ADR-0040 D5 new land comes from the seed alone: the same whichever way she comes to it, and other land from another seed", () => {
@@ -71,7 +78,9 @@ test("ADR-0040 D5 the ground is there before she reaches it, everywhere she can 
         for (let i = live.minX; i < live.maxX; i += 1) {
           const cell = j * FOREST_SIZE + i;
           if (!(forest.sun[cell]! > 0)) assert.fail(`(${i}, ${j}) is not made yet`);
-          if (i > live.minX && Math.abs(forest.height[cell]! - forest.height[cell - 1]!) > 0.35) assert.fail(`a step in the land at (${i}, ${j})`);
+          // The river's banks and the mountains (ADR-0046 D1) are steeper.
+          const steep = j < FOOTHILLS || forest.river!.within(i, j + 0.5, 1) ? 0.75 : 0.35;
+          if (i > live.minX && Math.abs(forest.height[cell]! - forest.height[cell - 1]!) > steep) assert.fail(`a step in the land at (${i}, ${j})`);
         }
       }
     }
