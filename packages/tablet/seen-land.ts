@@ -14,11 +14,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -64,7 +65,7 @@ const rain: Point = { x: rainButton.x + rainButton.width / 2, y: rainButton.y + 
 type Game = { follow: Point; meadow: import("@little-forest/meadow/meadow").Meadow; spirit: import("@little-forest/hands/spirit").Spirit; advance(ticks: number): void };
 
 async function play(name: string, tablet: boolean): Promise<void> {
-  const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+  const browser = await openChrome(chrome);
   const page: Page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: tablet ? 1.5 : 1, hasTouch: tablet, isMobile: tablet });
   await page.goto(`${url}?map=48&seed=${SEED}&ticks=60`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });

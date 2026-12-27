@@ -12,10 +12,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { build, preview } from "vite";
 
 import { BONDED, TRUST_STEPS, TRUSTING } from "@little-forest/animals/rabbits";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 // What each picture shows of the screen, about her in its middle, and how many stand in a row.
@@ -30,7 +30,7 @@ await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 const failures: string[] = [];
 

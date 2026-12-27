@@ -9,8 +9,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { build, preview } from "vite";
+
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -24,7 +25,7 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 for (const [name, query] of [["scenery-0", "seed=7&ticks=0"], ["scenery-600", "seed=7&ticks=600"]] as const) {
   await page.goto(`${url}?map=48&${query}`);

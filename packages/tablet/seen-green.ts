@@ -14,11 +14,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type CDPSession, type Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
@@ -82,7 +83,7 @@ const inSight = (x: number, y: number): boolean => {
 const clear = (x: number, y: number, by: number): boolean => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > by);
 
 // Drawn by the box's GPU (as capture.ts): in software a frame takes half a second and more, and her walk and dance outlast the waits.
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const tablet = scale > 1;

@@ -24,13 +24,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
 import { forestEdge } from "@little-forest/animals/edges";
 import { ARRIVE_AFTER, DRINKING, LEAVING, RABBIT_GREENINGS, RESTING, SECOND_AFTER, SLEEPING } from "@little-forest/animals/rabbits";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { glade, GREEN_GROUND, MEADOW_SIZE, PATCH_SECONDS } from "@little-forest/meadow/meadow";
@@ -51,7 +51,7 @@ const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
 // Drawn by the box's GPU (as capture.ts): in software a frame takes half a second and more, and her walk and dance outlast the waits.
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 type Point = { x: number; y: number };
 type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number; under: number; grown: number };

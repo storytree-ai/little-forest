@@ -12,11 +12,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { HUNGRY, THIRSTY } from "@little-forest/animals/rabbits";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { FOREST_SIZE } from "@little-forest/meadow/meadow";
 
@@ -37,7 +38,7 @@ await build({ root, configFile: path.join(root, "vite.config.ts"), logLevel: "si
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=vulkan"] });
+const browser = await openChrome(chrome);
 
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);

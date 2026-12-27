@@ -16,12 +16,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { DANCE_SECONDS } from "@little-forest/hands/spirit";
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { DESERT_SECONDS, FADE_SECONDS, FLOWER, GREEN_GROUND, LUSH_GROUND, PATCH_MOST, PATCH_SECONDS } from "@little-forest/meadow/meadow";
@@ -40,7 +40,7 @@ await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 const failures: string[] = [];
 interface Point {

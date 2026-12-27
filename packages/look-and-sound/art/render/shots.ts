@@ -27,6 +27,11 @@ export function holdSteady(renderer: string): void {
   if (renderer.includes("OpenGL")) throw new Error(`Chrome is drawing with ${renderer}, which leaves things out of pictures: it must draw through Vulkan`);
 }
 
+/** Whether a browser draws in software (SwiftShader), by the renderer's name as WebGL gives it. */
+export function drawsInSoftware(renderer: string): boolean {
+  return renderer.includes("SwiftShader");
+}
+
 /** Which way each of an asset's flat states faces, by state, as its asset.json declares it (a paper-thin drawing: the
  * spirit). A state it does not name is not flat. */
 export type Faces = Record<string, "+X" | "+Z">;
