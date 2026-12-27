@@ -50,7 +50,8 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+// Drawn by the box's GPU (as capture.ts): in software a frame takes half a second and more, and her walk and dance outlast the waits.
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
 
 type Point = { x: number; y: number };
 type Rabbit = { id: number; x: number; y: number; lastX: number; lastY: number; state: number; heading: number; drinking: number; home: number; hop: number; target: number; munching: number; under: number; grown: number };
@@ -255,8 +256,8 @@ async function watch(name: string, scale: number): Promise<void> {
       await settled();
       const hidden = await page.screenshot();
       await game("g.showRabbits(true)");
-      // One going in at home is drawn at the burrow's mouth, a little off its middle.
-      const differs = await differing(shown, hidden, await seenAt(about, 0.2), what === "burrow" ? 44 : 22);
+      // One going in at home, or on its way down, is drawn at the burrow's mouth, a little off its middle.
+      const differs = await differing(shown, hidden, await seenAt(about, 0.2), what === "burrow" || what === "going-down" ? 44 : 22);
       if (gone) check(differs <= 5, `${what}: rabbit ${about.id} is down its burrow, out of sight (${differs} pixels differ there)`);
       else check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
     }
