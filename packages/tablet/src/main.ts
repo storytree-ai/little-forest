@@ -25,6 +25,7 @@ import { buildFrogs } from "@little-forest/look-and-sound/frogs";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { createFollow } from "@little-forest/look-and-sound/follow";
 import { buildHerons } from "@little-forest/look-and-sound/herons";
+import { buildHome } from "@little-forest/look-and-sound/home";
 import { buildLilies } from "@little-forest/look-and-sound/lilies";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
@@ -44,6 +45,7 @@ import { createForest } from "./forest.ts";
 import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
+import { createHomeTree, type HomeEvent, livingTrees, type Tree } from "./home-event.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createOpening, type Opening } from "./opening.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
@@ -59,6 +61,7 @@ guardPage(window);
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks). A held meadow opens green, as if her opening were long past, but with &opening, which opens it
 // as the game does: all desert, and the opening's cutscene (opening.ts) first, its clock held till the check runs it.
+// She goes home at dusk (home-event.ts) in a held meadow only with &opening or &home, so that no check of something else is taken away to it.
 const query = new URLSearchParams(location.search);
 const seed = query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 31);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
@@ -69,6 +72,7 @@ const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 // animals and plants at once, and ?perf shows the frame rate in a corner.
 const crowd = readCrowd(query);
 const opens = crowd === undefined && (still === undefined || query.has("opening"));
+const goesHome = opens || query.has("home");
 const perf = wantsPerf(query);
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
@@ -133,8 +137,27 @@ const dryScenery = (): void => scenery.dry((x, z) => meadow.desert[Math.floor(z 
 // clear of (ADR-0046 D5). How many of those here have gone, as last looked at.
 const washed = (x: number, y: number): number => meadow.washed[Math.floor(y) * meadow.size + Math.floor(x)] ?? 0;
 let pieces: SceneryPiece[] = [];
+// Her home tree, whichever stood closest to her on the first night: a pine, the emblem tree or one that grew here.
+const trees = (): Tree[] => [...pieces.filter(({ kind }) => kind === "pine"), emblemStands, ...livingTrees(meadow)];
+const home = createHomeTree(
+  meadow,
+  spirit,
+  trees,
+  (x, y) => {
+    follow.jump(x, y);
+    over = undefined;
+  },
+);
+const homeDoor = buildHome(meadow.size);
+// How far what stood before its door has stepped aside, as last set out.
+let asideFor = 0;
+function makeRoom(): void {
+  if (home.grown === asideFor) return;
+  asideFor = home.grown;
+  if (scenery.makeRoom(home.grown > 0 ? home.tree : undefined, home.grown) || home.grown === 1) over = undefined;
+}
 let cleared = 0;
-const standStill = (): void => meadow.standStill([...pieces.filter(({ kind, x, y }) => !(floodClears(kind) && washedAt(washed, x, y) >= 1)).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT, shelter: true }]);
+const standStill = (): void => meadow.standStill([...pieces.filter(({ kind, x, y }) => !(floodClears(kind) && washedAt(washed, x, y) >= 1)).map(footprint), { ...emblemStands, radius: EMBLEM_FOOTPRINT, shelter: true }, ...(home.dooryard === undefined ? [] : [home.dooryard])]);
 const floodScenery = (): void => {
   const gone = scenery.flood(washed);
   if (gone === cleared) return;
@@ -183,7 +206,7 @@ const emblem = buildEmblemTree(meadow.size, kinds, ramp);
 const badge = buildEmblemBadge(kinds, ramp);
 const crown = new Vector3();
 let badged = !bare;
-if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, floating.group, leaping.group, swimming.group, wading.group, flying.group, emblem.group);
+if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, floating.group, leaping.group, swimming.group, wading.group, flying.group, emblem.group, homeDoor.group);
 // The rain lands on the land, or on the water where it stands.
 const weather = buildWeather(kinds, (x, z) => {
   const cell = Math.floor(z + half) * meadow.size + Math.floor(x + half);
@@ -274,6 +297,10 @@ function restart(): void {
   healthBefore = health.health;
   forest.restart();
   scenery.reseed(forest.seed, meadow.river);
+  // The home was that forest's: this one's first night finds her another.
+  home.startOver();
+  scenery.makeRoom();
+  asideFor = 0;
   spirit.stand(half, half);
   play.startOver();
   follow.jump(half, half);
@@ -285,14 +312,14 @@ function restart(): void {
 }
 // Whether this forest has its opening still to play (opening.ts): once, before anything else in it.
 let toOpen = opens;
-// The moments that take her walking from her for a while (ADR-0047 D3): a forest's opening, and the first fox. None of her taps in one is kept, nor one
+// The moments that take her walking from her for a while (ADR-0047 D3): a forest's opening, the first fox, and her going home each night. None of her taps in one is kept, nor one
 // begun in it.
 const eventsView = mountEvents(document.body);
 // How much nearer the camera comes to what an event shows.
 const EVENT_NEARER = 0.6;
 const nearer = (): number => 1 + EVENT_NEARER * events.nearer;
 // The one that has her now.
-let scene: Opening | FoxEvent | undefined;
+let scene: Opening | FoxEvent | HomeEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
 let touched = { x: half, y: half };
 const aimed = (x: number, y: number) => aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
@@ -345,6 +372,8 @@ if (still !== undefined) {
       fish,
       herons,
       events,
+      home,
+      trees,
       nearer,
       // What she is doing in an event; and where on the screen, in pixels, a place in the meadow shows.
       moment: () => scene?.moment,
@@ -490,6 +519,10 @@ function draw(alpha = 1): void {
     const { x, y } = opening.look();
     follow.jump(x, y);
   } else if (foxes.scene !== undefined && !events.locked) events.begin((scene = createFoxEvent(foxes, rabbits, spirit)));
+  else if (goesHome && !events.locked && !health.collapsed) {
+    const goes = home.due();
+    if (goes !== undefined) events.begin((scene = goes));
+  }
   events.step(passed);
   spirit.step(passed);
   if (!events.locked) play.step(passed);
@@ -497,13 +530,16 @@ function draw(alpha = 1): void {
   const { x: lookX, y: lookY } = events.look ?? spirit;
   follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
   eventsView.show(events.shown);
+  eventsView.dim(home.dim);
   trayView.visible(controls && !events.shown);
   meadow.follow(follow.x, follow.y);
   // Up and down the long slope with her, not over every hill.
   const slope = meadow.slopeAt(follow.y);
   stage.look(follow.x - half, follow.y - half, nearer(), slope);
   stage.run(now);
+  makeRoom();
   setOut();
+  figure.before(homeDoor.covers(spirit.x, spirit.y));
   figure.place(spirit.x, spirit.y, now, spirit.travelling, scene?.moment ?? spirit.dance, scene?.moment === undefined ? spirit.dancing : scene.through, idles.now);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand));
@@ -524,7 +560,8 @@ function draw(alpha = 1): void {
   const shown = healthBefore + (health.health - healthBefore) * dawn;
   const hush = Math.max(health.dusk, 1 - dawn);
   applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time, weather.sunshine * (1 - events.cue)));
-  nightSky.update(now, time, shown, weather.overcast, looking);
+  nightSky.update(now, time, shown, weather.overcast, looking, nearer(), events.cue);
+  homeDoor.update(home.tree === undefined ? undefined : { ...home.tree, floor: ground(home.tree.x, home.tree.y) }, now, home.grown, home.open, Math.max(nightfall(time), home.inside), home.inside);
   emblem.update(shown, now);
   crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);
   badge.update(badged && !events.shown ? emblemAway(crown, stage.camera) : 0, shown, now);
@@ -551,7 +588,7 @@ function draw(alpha = 1): void {
       if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.rustle(at.x);
     }
   }
-  startOver.show(resting());
+  startOver.show(resting() && !events.shown);
   trayView.show(meadow.weather);
   if (behind < 2) stage.over(meadow);
   if (behind < 2 && shaped !== meadow.landChanges) {
@@ -570,6 +607,7 @@ function draw(alpha = 1): void {
     stage.paintWater(meadow);
     drawn = meadow.ticks;
   }
+  plants.swell(home.grown);
   if (behind === 0 && (grown !== meadow.ticks || again)) {
     plants.update(meadow, now);
     grown = meadow.ticks;

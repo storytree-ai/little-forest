@@ -48,7 +48,7 @@ import {
   type View,
 } from "./spirit-puppet.ts";
 
-export { DANCES, type SpiritDance, type SpiritIdle, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
+export { DANCES, MOMENTS, type SpiritDance, type SpiritIdle, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
 
 // The forest spirit as drawn: the living shadow of a small girl (ADR-0040 D10). She is a shadow puppet: the art
 // factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances
@@ -100,6 +100,8 @@ export interface ForestSpirit {
   place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number, idling?: SpiritIdling): void;
   // Where in the scene her nearer hand is, written into `out`: for a butterfly to come to.
   hand(out: Vector3): Vector3;
+  // Draws her this many cells nearer the camera than her feet: a little, unless she is before her home (home.ts).
+  before(cells?: number): void;
 }
 
 // What she is at, left alone (hands' idles.ts): how long she has been and how long she will be, in seconds; toward which side of
@@ -155,6 +157,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   const up = new Vector3(0, 1, 0).applyAxisAngle(right, -LEAN_BACK);
   const square = new Matrix4().makeBasis(right, up, new Vector3().crossVectors(right, up));
 
+  const sized = new Vector3();
   const trail = createTrail();
   let pose = idlePose(0);
   let shown = pose;
@@ -215,13 +218,15 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
 
     const floor = ground(x, y);
     const [atX, atZ] = [x - half, y - half];
-    figure.matrix.copy(square).setPosition(atX, floor + pose.lift * SPIRIT_SCALE, atZ);
+    figure.matrix.copy(square).scale(sized.setScalar(pose.size)).setPosition(atX, floor + pose.lift * SPIRIT_SCALE, atZ);
     figure.matrixWorldNeedsUpdate = true;
+    material.uniforms.shown!.value = pose.shown;
+    figure.visible = shadow.visible = pose.shown > 0;
     material.uniforms.glow!.value = pose.glow;
     material.uniforms.seconds!.value = seconds % 1000;
     // Her soft spot stays on the ground, smaller and fainter as she leaves it.
     shadow.position.set(atX, floor + 0.1, atZ);
-    shadow.scale.setScalar(1 / (1 + pose.lift * 1.6));
+    shadow.scale.setScalar((pose.size * pose.shown) / (1 + pose.lift * 1.6) || 1e-3);
   }
 
   place(half, half, 0, false);
@@ -237,6 +242,9 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       return facingLeft;
     },
     place,
+    before(cells = FEET_NEARER) {
+      material.uniforms.nearer!.value = cells;
+    },
     hand(out) {
       const [u, v] = handAt(shown);
       return out.setFromMatrixPosition(figure.matrix).addScaledVector(right, (shown.view === "side" && facingLeft ? -u : u) * SPIRIT_SCALE).addScaledVector(up, v * SPIRIT_SCALE);
@@ -393,15 +401,18 @@ function shadowMaterial(picture: Texture): ShaderMaterial {
       light: { value: new Color(SPIRIT_COLOURS.light) },
       glow: { value: 0 },
       seconds: { value: 0 },
+      shown: { value: 1 },
+      nearer: { value: FEET_NEARER },
     },
     // Lying back, her head is over the ground behind her, where a flower there would poke through: drawn at the depth of
     // her feet (a little nearer the camera, clear of the ground), she sorts like a drawing standing where her feet are.
-    vertexShader: `varying vec2 at;
+    vertexShader: `uniform float nearer;
+varying vec2 at;
 void main() {
   at = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
   vec4 feet = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
-  feet.z += ${FEET_NEARER.toFixed(2)};
+  feet.z += nearer;
   feet = projectionMatrix * feet;
   gl_Position.z = feet.z / feet.w * gl_Position.w;
 }`,
@@ -411,6 +422,7 @@ uniform vec3 halo;
 uniform vec3 light;
 uniform float glow;
 uniform float seconds;
+uniform float shown;
 varying vec2 at;
 float ring( float away, float blur ) {
   float sum = 0.0;
@@ -432,7 +444,7 @@ void main() {
   vec3 colour = mix( mix( halo, light, 0.22 + 0.3 * glow ), body, her.r );
   colour = mix( colour, light, her.g );
   float alpha = mix( min( moon, 0.85 ), solid, her.r );
-  gl_FragColor = vec4( colour, alpha );
+  gl_FragColor = vec4( colour, alpha * shown );
   #include <colorspace_fragment>
 }`,
   });

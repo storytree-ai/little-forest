@@ -60,6 +60,8 @@ export function drawnScale(art: string, state: string): number {
 // it shows at once.
 export const FIRST_SPROUT = 0.5;
 const SPROUT_LEAST = 0.2;
+// How much bigger a living tree is drawn once her magic has made it her home (ADR-0048 D3): as big as its asset, with room for a door.
+const HOME_SWELLS = 0.75;
 // How far each kind's tip nods over when in trouble, of its height: a shrub is stiffer, a tree hardly bows.
 const NODS: Record<PlantKind, number> = { [FLOWER]: 0, [SHRUB]: 0.16, [TREE]: 0.12, [LONG_GRASS]: 0.34 };
 // How a flower droops, as far as it is ill (illness): hung all the way, its whole stem leans, its neck bows on that and its
@@ -100,6 +102,8 @@ export interface MeadowPlants {
   // Draws the meadow as it is, with every spring and every stage's opening as it stands at this many seconds of real time; given
   // none, with all of them over.
   update(meadow: Meadow, seconds?: number): void;
+  // How far her magic has swollen the living tree that is her home, if one is (meadow.ts's home), 0 to 1: drawn so at its next update.
+  swell(share: number): void;
   // Starts a plant wiggling now: what a tap on something she planted does.
   wiggle(flower: number, seconds: number): void;
   // How many plants are drawn: one still opening out of its last stage is one, though both are in the meshes.
@@ -306,6 +310,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     return index;
   }
 
+  let swollen = 0;
   function update(state: Meadow, seconds?: number): void {
     if (state.live !== live) plantTufts(state.live);
     const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.landChanges === shaped;
@@ -355,7 +360,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       look.kind = kind;
       look.x = x;
       look.y = y;
-      look.height = grownHeight(state.flowerGrowth[flower]!, heights[kind]) * sunk;
+      const swells = kind === TREE && state.home !== undefined && x === state.home.x && y === state.home.y ? 1 + HOME_SWELLS * swollen : 1;
+      look.height = grownHeight(state.flowerGrowth[flower]!, heights[kind]) * sunk * swells;
       look.hung = ill;
       look.dry = harm === WILTING ? ill : 0;
       look.soaked = harm === DROWNING ? ill : 0;
@@ -390,6 +396,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     }
   }
 
+  function swell(share: number): void {
+    swollen = share;
+  }
+
   function stir(own: Known, seconds: number, much: number): void {
     own.stirredAt = seconds;
     own.stirred = much;
@@ -398,6 +408,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
 
   update(meadow);
   return {
+    swell,
     group,
     tufts,
     growing,

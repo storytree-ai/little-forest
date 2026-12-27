@@ -181,6 +181,12 @@ export const FLOWER_SPACING = 2.4;
 // every ROOM_STEP outward.
 export const ROOM_REACH = 4;
 const ROOM_STEP = 0.2;
+// The flowers that open by her door overnight (openBy): this many, this far off, and grown this far as they come up, so that
+// they open as she comes out; and how wide each greens dry ground.
+const DOOR_FLOWERS = 3;
+const [DOOR_NEAR, DOOR_FAR] = [1.2, 4];
+const DOOR_GROWN = 0.45;
+const DOOR_GREEN = 1;
 // Looking for higher ground (a rabbit's burrow, ADR-0039 D5), the meadow tries points HIGHER_STEP apart over its reach,
 // and goes a cell further only for ground at least HIGHER_FOR higher; then it takes the nearest ground within BROW of the
 // best, on the brow of the rise facing where it looked from, so a burrow is dug into the slope, not on the flat top.
@@ -514,6 +520,13 @@ export interface Meadow {
   // and makes to keep clear of; kept through a start-over.
   standStill(things: readonly Footprint[]): void;
   readonly still: readonly Footprint[];
+  // Her home tree (ADR-0048 D3, D5): the tree at (x, y) is her home from now on, one the forest was set out with or a living one, which
+  // is grown at once if it was young, and which no flood or drought harms again; till a start-over. And where it stands, once it is.
+  settle(x: number, y: number): void;
+  readonly home: { readonly x: number; readonly y: number } | undefined;
+  // Overnight a few flowers come up on free ground round her door at (x, y), in bloom by the morning, the ground under each greened
+  // to last if it was dry (ADR-0048 D4); how many: three where flowers are few there, else one, and none where water stands all round.
+  openBy(x: number, y: number): number;
   // The burrows the rabbits dug, oldest first: each stays until a start-over.
   readonly burrows: readonly Footprint[];
   // Digs a burrow at (x, y) if its footprint is free; whether it did.
@@ -613,6 +626,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   let landChanges = 0;
   let still: readonly Footprint[] = [];
   const burrows: Footprint[] = [];
+  let home: { x: number; y: number } | undefined;
   let changes = 0;
   const walkers: ((x: number, y: number, radius: number) => boolean)[] = [];
   const walkedOn = (x: number, y: number, radius: number): boolean => walkers.some((occupied) => occupied(x, y, radius));
@@ -715,6 +729,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     moveTo(liveRound(focus.x, focus.y));
     landChanges += 1;
     burrows.length = 0;
+    home = undefined;
     greened = 0;
     flowers.rebuild(0, flowerX, flowerY);
     changes += 1;
@@ -1175,6 +1190,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (!drowns && within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
       flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + seconds / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
     }
+    if (isHome(flower)) return;
     const harmed = cracked[cell] === 1 ? WILTING : drowns ? DROWNING : HEALTHY;
     const thirsty = flowerKind[flower] === FLOWER && dries && without[cell]! > DRY_AFTER;
     if (flowerKind[flower] === FLOWER && desert[cell]! > 0) flowerHealth[flower] = 0;
@@ -1189,6 +1205,49 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       if (flowerHealth[flower] === 1) flowerHarm[flower] = HEALTHY;
     }
     flowerPollen[flower] = flowerPollen[flower]! * Math.max(0, 1 - POLLEN_FADE * seconds);
+  }
+
+  function isHome(flower: number): boolean {
+    return home !== undefined && flowerKind[flower] === TREE && flowerX[flower] === home.x && flowerY[flower] === home.y;
+  }
+
+  function settle(x: number, y: number): void {
+    home = { x, y };
+    for (let flower = 0; flower < flowerCount; flower += 1) {
+      if (isHome(flower)) [flowerGrowth[flower], flowerHealth[flower], flowerHarm[flower]] = [1, 1, HEALTHY];
+    }
+  }
+
+  function openBy(x: number, y: number): number {
+    let opened = 0;
+    const sow = (apart: number, most: number): void => {
+      for (let away = DOOR_NEAR; away <= DOOR_FAR; away += 0.4) {
+        // Each ring from a turn of its own, so they stand as if by chance.
+        for (let k = 0; k < 12 && opened < most; k += 1) {
+          const turn = k * 2.4 + away * 5;
+          const [fx, fy] = [x + Math.cos(turn) * away, y + Math.sin(turn) * away];
+          if (!onLand(fx, fy) || !fits(fx, fy, PLANT_SPREAD[FLOWER])) continue;
+          const cell = cellAt(fx, fy);
+          if (puddle[cell] === 1 || !within(Math.max(water[cell]!, restWater[cell]!), FLOWER_WATER_BAND) || !within(sun[cell]!, FLOWER_SUN_BAND)) continue;
+          let crowded = false;
+          flowers.query(fx, fy, apart, (plant) => {
+            if (flowerKind[plant] === FLOWER) crowded = true;
+          });
+          if (crowded) continue;
+          if (ground[cell]! < GREEN_GROUND || without[cell]! > DRY_FROM) {
+            green(fx, fy, DOOR_GREEN, DOOR_GREEN / 2);
+            disc(fx, fy, DOOR_GREEN, (near) => (stoodOver[near] ||= 2));
+          }
+          const flower = add(fx, fy, 0, FLOWER);
+          if (flower < 0) continue;
+          flowerGrowth[flower] = DOOR_GROWN;
+          opened += 1;
+        }
+      }
+    };
+    sow(FLOWER_SPACING, DOOR_FLOWERS);
+    if (opened === 0) sow(SPROUT_SPACING, 1);
+    return opened;
   }
 
   function tick(): void {
@@ -1528,6 +1587,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     get still() {
       return still;
     },
+    settle,
+    get home() {
+      return home;
+    },
+    openBy,
     burrows,
     dig(x, y) {
       if (!fits(x, y, BURROW_RADIUS)) return false;

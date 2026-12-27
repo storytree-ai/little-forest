@@ -100,7 +100,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   over the desert, she walks on, and does a dance of its own, down to the ground and up with her arms open, and green spreads
   from her feet; then it rains and the river fills; then the sun comes out, and the switch and the walking are hers. The next is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
   before its den, and three hungry cubs come out; the forest waits for a tap, and with none the spirit gives the cubs the
-  rabbit herself. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
+  rabbit herself. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048): on a forest's first night the standing
+  tree closest to her, a pine, the emblem tree or one that grew there, becomes her home, with a little door and a window (`home.ts`), and it stays her home
+  while the forest lasts; no flood or drought harms it. She sleeps there through the ten seconds of night and comes out at dawn, some flowers newly open
+  by her door. From far off the screen dims for a moment and shows her almost there. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
   of a worn way in with nothing over it (ADR-0036 D3). Bees come
@@ -215,6 +218,10 @@ shoots the first babies up out of the burrow, the same ones half grown, and the 
 `node packages/tablet/seen-foxes.ts docs/seen/foxes` keeps a forest well at both sizes till foxes den there, then runs the first
 fox's scene and a later, plain hunt frame by frame and shoots each part. It checks that the scene has her walking, that taps in it
 do nothing but the one it asks for, that it goes on without one, and that her walking is hers again. `?foxes=0` keeps foxes away.
+
+`node packages/tablet/seen-home.ts docs/seen/home` runs her first night at both sizes, with the sun and with the rain left on till then, part by part: her walk home,
+the door and window coming, her asleep, and the morning; then the door by day, a second dusk from far off, a door another tree stood before, and a living tree. It checks
+that the closest tree is chosen and is the same the second night, that taps in it do nothing, and that her walking comes back. A held meadow has it only with `&home` or `&opening`.
 
 `node packages/tablet/seen-swamp.ts docs/seen/swamp` lives beside a slow bend of the river at both sizes, rained on now and again, and shoots
 the swamp's stages: nothing, the first lilies, their flowers, the frogs, a hop, a hollow of the land; then, with no more rain, the lilies

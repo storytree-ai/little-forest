@@ -16,6 +16,31 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With her home tree (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_768336189c2c (ADR-0048), this branch and main (`a19395d`) in the order run, `--throttle 4 --measure 4`:
+
+| p95 ms | load average at the end | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| branch | 24 | 33.3 | 33.3 | **66.6** | **83.3** | **66.7** |
+| main | 18 | **49.9** | **33.4** | **50.0** | **49.9** | **50.0** |
+| branch | 14 | 16.8 | 16.8 | **66.7** | 33.3 | 16.8 |
+
+Bold is over the budget (main's 33.4 passed by a hair). Standing, the branch held it twice; walking it did not hold on either, which is queued already
+(increment_b44528c07310). In every run she walked about 19 cells, short of the check's whole screen, on main too.
+
+The crowd never sees a night, so her home was timed apart: seed 7 at 4x, each frame's whole work (its share of the ticks and the drawing), run one after another in one page.
+
+| ms a frame | frames | p50 | p95 | most |
+|---|---|---|---|---|
+| dusk, just before | 45 | 23.7 | 62.7 | 69.9 |
+| going home, the first night, to the morning after | 900 | 9.6 | 27.2 | 80.3 |
+| by day, the door there | 200, twice | 14.9, 14.0 | 26.1, 24.4 | 36.4, 32.0 |
+| by day, the same place, no home | 200, twice | 12.1, 12.2 | 18.8, 19.8 | 26.0, 24.5 |
+
+So the night itself is no dearer than play, and the door by day costs up to about 2 ms a frame at 4x (it is eight more draws), within the budget;
+the order may be part of that, for the home was always timed first. Not measured: a quiet box, 6x, or her tablet itself.
+
 ## With the rabbits' trust in their bodies (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_ab8cb47f9c52 (ADR-0047 D4), this branch and main (`9b93ec0`) in the order run, `--throttle 4 --measure 5`:

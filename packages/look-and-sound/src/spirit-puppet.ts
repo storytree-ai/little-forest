@@ -81,6 +81,9 @@ export interface Pose {
   readonly skirtLong: number;
   readonly skirtWide: number;
   readonly hair: number;
+  // How big all of her is, and how much of her is seen: less of both only as she goes in at her own small door (ADR-0048 D4).
+  readonly size: number;
+  readonly shown: number;
 }
 
 const FOOT = JOINTS.stand.ankle;
@@ -88,7 +91,7 @@ const FOOT = JOINTS.stand.ankle;
 const ARM = [0.62, 0.5] as const;
 export const STAND: Pose = {
   view: "stand", x: 0, y: 0, lean: 0, head: 0, upperL: ARM[0], foreL: ARM[1], upperR: ARM[0], foreR: ARM[1], reach: 1,
-  footLu: FOOT[0], footLv: FOOT[1], footL: 0, footRu: -FOOT[0], footRv: FOOT[1], footR: 0, lift: 0, spin: 0, glow: 0, eyes: 1, gaze: 0, up: 0, smile: 1, skirtLong: 1, skirtWide: 1, hair: 0,
+  footLu: FOOT[0], footLv: FOOT[1], footL: 0, footRu: -FOOT[0], footRv: FOOT[1], footR: 0, lift: 0, spin: 0, glow: 0, eyes: 1, gaze: 0, up: 0, smile: 1, skirtLong: 1, skirtWide: 1, hair: 0, size: 1, shown: 1,
 };
 
 const TURN = Math.PI * 2;
@@ -262,8 +265,45 @@ function wakes(through: number): Pose {
   };
 }
 
-export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes";
-export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes };
+// Going home (ADR-0048 D4). She turns to her tree and lays both hands on it, and glows; steps in at the little door, as small as it
+// is by then; is not seen while she sleeps; comes out of it, facing us; and stretches, up on her toes with her arms high and her
+// eyes shut, to one side and the other, and lets them down.
+export const DOOR_SIZE = 0.42;
+function touches(through: number): Pose {
+  const up = smooth(through * 4);
+  return {
+    ...STAND, spin: Math.PI * smooth(through * 7), y: 0.01 * up, head: 0.06 * Math.sin(through * 7),
+    upperL: mix(ARM[0], 2.25, up), foreL: mix(ARM[1], 2.85, up), upperR: mix(ARM[0], 2.25, up), foreR: mix(ARM[1], 2.85, up), reach: 1 + 0.25 * up,
+    footLv: FOOT[1] + 0.016 * up, footRv: FOOT[1] + 0.016 * up, footL: -0.3 * up, footR: 0.3 * up, glow: smooth((through - 0.15) * 4) * (1 - smooth((through - 0.85) * 7)),
+  };
+}
+
+// How near the door she is, 0 before it to 1 inside: her little steps, her size and how much of her is seen.
+function atDoor(near: number, steps: number, spin: number): Pose {
+  const c = Math.sin(steps * TURN) * Math.min(1, near * 6) * Math.min(1, (1 - near) * 6);
+  return {
+    ...STAND, spin, lean: 0.03 * c, footLv: FOOT[1] + 0.04 * Math.max(0, c), footRv: FOOT[1] + 0.04 * Math.max(0, -c),
+    upperL: ARM[0] + 0.1 * c, upperR: ARM[0] - 0.1 * c, size: mix(1, DOOR_SIZE, smooth(near / 0.8)), shown: 1 - smooth((near - 0.82) / 0.18),
+  };
+}
+const enters = (through: number): Pose => atDoor(through, through * 3, Math.PI);
+const sleeps = (): Pose => ({ ...atDoor(1, 0, 0), shown: 0 });
+const leaves = (through: number): Pose => atDoor(1 - through, through * 3, 0);
+
+function stretches(through: number): Pose {
+  const up = smooth(through / 0.25) * (1 - smooth((through - 0.72) / 0.28));
+  const over = Math.sin(((through - 0.25) / 0.5) * TURN) * (through > 0.25 && through < 0.75 ? 1 : 0);
+  const arm = (way: number): [number, number] => [mix(ARM[0], 2.55 + 0.12 * way * over, up), mix(ARM[1], 2.95 + 0.12 * way * over, up)];
+  const [upperL, foreL] = arm(1);
+  const [upperR, foreR] = arm(-1);
+  return {
+    ...STAND, x: 0.012 * over, y: 0.024 * up, lean: 0.15 * over, head: 0.12 * over, upperL, foreL, upperR, foreR, reach: 1 + 0.35 * up,
+    footLv: FOOT[1] + 0.02 * up, footRv: FOOT[1] + 0.02 * up, footL: -0.4 * up, footR: 0.4 * up, eyes: 1 - 0.9 * up,
+  };
+}
+
+export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes" | "touches" | "enters" | "sleeps" | "leaves" | "stretches";
+export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes, touches, enters, sleeps, leaves, stretches };
 
 // Left alone (ADR-0047 D2; hands' idles.ts, which says which of these and when): each a pose at so many seconds into it, with so many
 // left, her hand held out for a butterfly from 0 to 1. All but looking about and playing are in profile, toward the thing.
