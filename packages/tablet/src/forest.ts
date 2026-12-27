@@ -3,7 +3,7 @@ import { createFish, type Fishes } from "@little-forest/animals/fish";
 import { createFoxes, type Foxes } from "@little-forest/animals/foxes";
 import { createFrogs, type Frogs } from "@little-forest/animals/frogs";
 import { createHerons, type Herons } from "@little-forest/animals/herons";
-import { createRabbits, type Rabbits } from "@little-forest/animals/rabbits";
+import { createRabbits, type Rabbits, type RabbitsOptions } from "@little-forest/animals/rabbits";
 import { createForestHealth, type ForestHealth, type Visitors } from "@little-forest/meadow/health";
 import { createMeadow, FOREST_SIZE, type Meadow } from "@little-forest/meadow/meadow";
 
@@ -38,6 +38,8 @@ export interface ForestSizes {
   // one's scene now.
   foxes?: boolean;
   audience?: () => boolean;
+  // Where she is, for the rabbits to run from or come to, asked each tick; undefined while an event has her.
+  her?: RabbitsOptions["her"];
   // Whether it opens as desert (ADR-0046 D6), for her opening dance to wake (opening.ts): always in the game and at every start
   // over, but a check of something else, a one-screen meadow or the performance harness opens green.
   desert?: boolean;
@@ -50,7 +52,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   const meadow = createMeadow({ seed, size: sizes.size ?? FOREST_SIZE, maxFlowers: sizes.maxFlowers, landWater: sizes.landWater, desert: sizes.desert });
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
   const bees = createBees(meadow, { seed, most: sizes.bees });
-  const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });
+  const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits, her: sizes.her });
   const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience });
   const frogs = createFrogs(meadow, { seed });
   const fish = createFish(meadow, { seed });

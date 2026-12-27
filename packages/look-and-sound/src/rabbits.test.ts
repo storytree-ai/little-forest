@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SHELTERING, SLEEPING, THIRSTY } from "@little-forest/animals/rabbits";
+import { COMING, createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, LEAVING, RESTING, SHELTERING, SLEEPING, THIRSTY, WATCHING, WITH_HER } from "@little-forest/animals/rabbits";
 import { BURROW_RADIUS, createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
@@ -73,6 +73,22 @@ test("2.4 rabbits draw on the grass where the animal arrays put them, one instan
 
   drawn.place(rabbits, 0.5, 0);
   assert.ok(Math.abs(placed(drawn.grazing, 0).position.z - (21.75 - 24)) < 0.01, "drawn between ticks, so it glides");
+});
+
+test("2.4 a rabbit that has stopped to watch her stands up tall and still, ears up, and one settled by her sits low", async () => {
+  const drawnAs = async (state: number, tucked: number): Promise<{ nose: number; high: number }> => {
+    const { rabbits } = fourRabbits();
+    [rabbits.state[0], rabbits.munching[0], rabbits.tucked[0]] = [state, 0, tucked];
+    const drawn = buildRabbits(await loadArtKinds([]), ramp(), 48);
+    drawn.place(rabbits, 1, 0);
+    const { turn, position } = placed(drawn.grazing, 0);
+    return { nose: new Vector3(1, 0, 0).applyEuler(turn).y, high: position.y };
+  };
+  const [watching, stopped, sitting, settled] = [await drawnAs(WATCHING, 0), await drawnAs(COMING, 0), await drawnAs(WITH_HER, 0), await drawnAs(WITH_HER, 1)];
+  assert.ok(watching.nose > 0.1, `up tall, watching (${watching.nose})`);
+  assert.ok(stopped.nose > 0.1, `and as it stops on its way to her (${stopped.nose})`);
+  assert.ok(Math.abs(sitting.nose) < 0.05, `at ease by her (${sitting.nose})`);
+  assert.ok(settled.high < sitting.high - 0.05, `low, settled (${settled.high}, ${sitting.high})`);
 });
 
 test("2.4 a hungry rabbit shows it: thin, nose to the bare ground, dulled, and a pictured empty tummy over it", async () => {

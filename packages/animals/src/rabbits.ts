@@ -35,6 +35,8 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // wet, or, with none, for the nearest bush or tree, to sit tight there; in the sun they come out again, each in its own
 // time (ADR-0044 D1). While it rains none grows hungry or thirsty, and sheltering is not the rest babies follow,
 // so rain never costs her a rabbit nor breeds her one (D5). A flood still moves one first.
+// Her they run from at first, a little way, then watch; standing still brings one creeping up, and with the time she spends
+// so they come to graze round her, to come right up to her, and to hop over as she arrives (ADR-0047 D4; TRUST_STEPS).
 // Wherever they hop they go round the solid things in the way (ways.ts), never through one.
 //
 // The glade is wherever she is (ADR-0040 D5): the place she is in (meadow.ts), whose green brings a rabbit there, and which
@@ -163,6 +165,60 @@ export const COVER_REACH = 2.6;
 const RUN_FAR = 5;
 const LONG_ENOUGH = 0.5;
 
+// Her (ADR-0047 D4 to D7). Rabbits run from her at first and learn to trust her. Their trust is one number for the whole
+// forest, held by no one rabbit, so none is hers: the seconds she has stood still with a rabbit out within TRUST_WITHIN
+// cells of her. It only ever grows, and starts at nothing in a new forest. TRUST_STEPS is how they are with her at each step of
+// it, and all there is to tune:
+//   from      the trust it begins at, in seconds
+//   scared    how near she may walk before one runs, in cells (0: they run no more)
+//   runs      how far it runs from her
+//   watches   how long it then stands still and watches her, in seconds
+//   near      how near her one comes, in cells
+//   stops     how long it stops for between creeps, in seconds (0: it hops straight over)
+//   company   how many come to her at once
+//   stays     how long one stays by her before it grazes again, in seconds, so they take turns
+//   grazers   how many graze the grass round her feet
+export const CURIOUS = 0;
+export const NEARBY = 1;
+export const TRUSTING = 2;
+export const BONDED = 3;
+export interface TrustStep {
+  readonly from: number;
+  readonly scared: number;
+  readonly runs: number;
+  readonly watches: number;
+  readonly near: number;
+  readonly stops: number;
+  readonly company: number;
+  readonly stays: number;
+  readonly grazers: number;
+}
+export const TRUST_STEPS: readonly TrustStep[] = [
+  { from: 0, scared: 4, runs: 3, watches: 1.8, near: 1.5, stops: 0.8, company: 1, stays: 5, grazers: 0 },
+  { from: 40, scared: 3, runs: 2.2, watches: 1.4, near: 1.2, stops: 0.6, company: 1, stays: 7, grazers: 3 },
+  { from: 110, scared: 2.2, runs: 1.5, watches: 1, near: 0.65, stops: 0.4, company: 2, stays: 12, grazers: 3 },
+  { from: 220, scared: 0, runs: 0, watches: 0, near: 0.65, stops: 0, company: 3, stays: 20, grazers: 3 },
+];
+export const TRUST_WITHIN = 6;
+// How far off a rabbit sees her stand still and may come; how long she must have stood, in seconds, first; and how long one
+// that has been by her grazes before it comes again.
+export const NOTICES = 8;
+export const CALM_AFTER = 1;
+export const COMES_AGAIN = 12;
+// She is walking, not still, at this many cells a second or more.
+const WALKING = 0.3;
+// It hops till it is CREEP_FROM cells from her, and creeps from there, CREEPS cells a second for CREEPS_FOR seconds (three whole hops) between stops.
+const CREEP_FROM = 4.5;
+const CREEPS = 1;
+const CREEPS_FOR = 3 * HOP_SECONDS;
+// A newborn is bolder than a grown rabbit: it lets her this much nearer, as a share, and comes to her as if this many cells nearer.
+const YOUNG_NEARER = 0.4;
+const YOUNG_FIRST = 4;
+// They graze round her within this many cells, but not under her feet; settled by her, one sits low after this many seconds.
+const ROUND_HER = 2.5;
+const HER_FEET = 0.6;
+const SETTLES = 3;
+
 export const ARRIVING = 0;
 export const GRAZING = 1;
 export const HUNGRY = 2;
@@ -177,7 +233,12 @@ export const SHELTERING = 10;
 // Stopped, staring at a fox; and in a fox's mouth, or lying where it was put down, still.
 export const WARY = 11;
 export const CAUGHT = 12;
-export type RabbitState = typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING | typeof SHELTERING | typeof WARY | typeof CAUGHT;
+// Running a little way from her; stopped, watching her; on its way to her, by creeps and stops; and there by her.
+export const STARTLED = 13;
+export const WATCHING = 14;
+export const COMING = 15;
+export const WITH_HER = 16;
+export type RabbitState = typeof STARTLED | typeof WATCHING | typeof COMING | typeof WITH_HER | typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING | typeof SHELTERING | typeof WARY | typeof CAUGHT;
 
 // How many points round the edge a leaving rabbit looks over for the nearest it can get to.
 const EDGE_LOOKS = 400;
@@ -203,6 +264,10 @@ export interface RabbitsOptions {
   seed?: number;
   // The most rabbits the pool holds: RABBITS_MOST in the game, more for the performance harness's crowd.
   most?: number;
+  // Where she is now, in meadow cells, asked each tick; undefined while an event has her. Given none, they take no notice of her.
+  her?: () => { readonly x: number; readonly y: number } | undefined;
+  // For tests only: the trust they start with.
+  trust?: number;
 }
 
 export interface Rabbits {
@@ -266,6 +331,8 @@ export interface Rabbits {
   readonly near: number;
   // The glade's lushness, as last measured.
   readonly lushness: number;
+  // How far they have come to trust her, all of them together, in seconds (TRUST_STEPS).
+  readonly trust: number;
   // How many near her are hungry, thirsty or on their way out (not run out by a flood), for the forest's health.
   readonly hungry: number;
   // The most rabbits the pool holds.
@@ -288,7 +355,7 @@ export function gladeGreen(meadow: Meadow, { minX, minY, maxX, maxY }: Place = m
   return sum / (GRASS_MOST - GRASS_FLOOR);
 }
 
-export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > MEADOW_SIZE ? FOREST_RABBITS_MOST : RABBITS_MOST }: RabbitsOptions = {}): Rabbits {
+export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > MEADOW_SIZE ? FOREST_RABBITS_MOST : RABBITS_MOST, her = () => undefined, trust: startsWith = 0 }: RabbitsOptions = {}): Rabbits {
   const id = new Int32Array(most);
   const x = new Float32Array(most);
   const y = new Float32Array(most);
@@ -345,7 +412,16 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // The place each lives in; and, one leaving, the edge's move it set off by.
   const living: Place[] = Array.from({ length: most }, () => meadow.place);
   const wentBy = new Int32Array(most);
-  const columns = [id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
+  // Seconds till it may come to her again.
+  const shy = new Float32Array(most);
+  // Where she is, if they may mind her now; whether she walks; and how long she has stood still, in seconds.
+  let she: { x: number; y: number } | undefined;
+  let walking = false;
+  let calm = 0;
+  // Whether she has just now stood long enough for them to come.
+  let settledDown = false;
+  let trust = startsWith;
+  const columns = [shy, id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -452,7 +528,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       for (let i = Math.max(minX, cx - reach); i <= Math.min(maxX - 1 - NEAR_SIDE, cx + reach); i += 1) {
         const cell = j * size + i;
         if (cell === avoid[rabbit] || taken(rabbit, cell) || !ways.open(i + 0.5, j + 0.5) || ways.regionOf(i + 0.5, j + 0.5) !== reached) continue;
-        const score = worth(cell) - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!) + random() * 0.01;
+        // Till they trust her a little, the grass round her is the last they choose.
+        const byHer = she !== undefined && step().grazers === 0 && Math.hypot(i + 0.5 - she.x, j + 0.5 - she.y) <= ROUND_HER ? 1 : 0;
+        const score = worth(cell) - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!) - byHer + random() * 0.01;
         if (score > bestScore) {
           bestScore = score;
           best = cell;
@@ -528,6 +606,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     rested[rabbit] = 0;
     wayFor[rabbit] = -1;
     avoid[rabbit] = -1;
+    shy[rabbit] = 0;
     return rabbit;
   }
 
@@ -709,7 +788,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const as = state[rabbit];
     if (as === GRAZING) return munching[rabbit] === 0;
     if (as === RESTING) return restingAt[rabbit] !== IN_BURROW || REST_SECONDS - timer[rabbit]! > DOWN_SECONDS;
-    return as === HUNGRY || as === THIRSTY;
+    return as === HUNGRY || as === THIRSTY || as === WATCHING || as === COMING || as === WITH_HER;
   }
 
   function graze(rabbit: number): void {
@@ -728,7 +807,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const as = state[rabbit];
     if (under[rabbit]! > 0 || !lives(x[rabbit]!, y[rabbit]!)) return false;
     if (as === RESTING) return restingAt[rabbit] === ON_ITS_WAY;
-    return as === ARRIVING || as === GRAZING || as === HUNGRY || as === THIRSTY || as === DRINKING || as === DIGGING || as === WARY;
+    return as === ARRIVING || as === GRAZING || as === HUNGRY || as === THIRSTY || as === DRINKING || as === DIGGING || as === WARY || minding(rabbit);
   }
 
   // Its own burrow, or with none yet one with room, near enough to hide in from a fox.
@@ -770,15 +849,131 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     running[rabbit] = 1;
     const from = danger ?? { x: x[rabbit]! - 1, y: y[rabbit]! };
     const away = Math.atan2(y[rabbit]! - from.y, x[rabbit]! - from.x);
+    const spot = spotRound(rabbit, x[rabbit]!, y[rabbit]!, RUN_FAR, away);
+    [spotX[rabbit], spotY[rabbit]] = spot === undefined ? [x[rabbit]!, y[rabbit]!] : [spot.x, spot.y];
+  }
+
+  // A free spot the rabbit can get to `far` from (cx, cy), the way `angle` says or as near that as may be; undefined with none.
+  function spotRound(rabbit: number, cx: number, cy: number, far: number, angle: number, free: (px: number, py: number) => boolean = () => true): { x: number; y: number } | undefined {
     const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
     for (let turn = 0; turn < SIDES; turn += 1) {
-      const angle = away + (turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * ((2 * Math.PI) / SIDES);
-      const [px, py] = [x[rabbit]! + RUN_FAR * Math.cos(angle), y[rabbit]! + RUN_FAR * Math.sin(angle)];
-      if (!lives(px, py) || !ways.open(px, py) || ways.regionOf(px, py) !== region) continue;
-      [spotX[rabbit], spotY[rabbit]] = [px, py];
+      const turned = angle + (turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * ((2 * Math.PI) / SIDES);
+      const [px, py] = [cx + far * Math.cos(turned), cy + far * Math.sin(turned)];
+      if (lives(px, py) && ways.open(px, py) && ways.regionOf(px, py) === region && free(px, py)) return { x: px, y: py };
+    }
+    return undefined;
+  }
+
+  // How they are with her, at the trust they have.
+  function step(): TrustStep {
+    return TRUST_STEPS.findLast(({ from }) => trust >= from)!;
+  }
+
+  // Whether it is about her now: running from her, watching her, coming to her or by her.
+  function minding(rabbit: number): boolean {
+    const as = state[rabbit]!;
+    return as === STARTLED || as === WATCHING || as === COMING || as === WITH_HER;
+  }
+
+  function toHer(rabbit: number): number {
+    return Math.hypot(she!.x - x[rabbit]!, she!.y - y[rabbit]!);
+  }
+
+  function faceHer(rabbit: number): void {
+    if (she !== undefined) heading[rabbit] = Math.atan2(she.y - y[rabbit]!, she.x - x[rabbit]!);
+  }
+
+  // Looks at where she is and what she does, once a tick. Rain and a fox come before her: they mind her no more till it is over.
+  function lookAtHer(raining: boolean): void {
+    const at = her();
+    const was = she;
+    she = at === undefined || raining || danger !== undefined ? undefined : { x: at.x, y: at.y };
+    walking = she !== undefined && was !== undefined && Math.hypot(she.x - was.x, she.y - was.y) >= WALKING * TICK_SECONDS;
+    calm = she === undefined || was === undefined || walking ? 0 : calm + TICK_SECONDS;
+    settledDown = calm >= CALM_AFTER && calm - TICK_SECONDS < CALM_AFTER;
+    if (she === undefined || calm < CALM_AFTER) return;
+    let [company, comer, soonest] = [0, -1, Infinity];
+    let trusted = false;
+    for (let rabbit = 0; rabbit < count; rabbit += 1) {
+      if (!outside(rabbit)) continue;
+      const away = toHer(rabbit);
+      trusted ||= away <= TRUST_WITHIN;
+      if (state[rabbit] === COMING || state[rabbit] === WITH_HER) company += 1;
+      if (state[rabbit] !== GRAZING || shy[rabbit]! > 0 || away > NOTICES || thirst[rabbit]! >= THIRSTY_AFTER || bedtime(rabbit)) continue;
+      const comes = away - YOUNG_FIRST * (1 - grown[rabbit]!);
+      if (comes < soonest) [comer, soonest] = [rabbit, comes];
+    }
+    if (trusted) trust = Math.min(TRUST_STEPS.at(-1)!.from, trust + TICK_SECONDS);
+    if (comer >= 0 && company < step().company) come(comer);
+  }
+
+  // It comes to her: to its own side of her, clear of the others there.
+  function come(rabbit: number): void {
+    const { x: hx, y: hy } = she!;
+    const spot = spotRound(rabbit, hx, hy, step().near, Math.atan2(y[rabbit]! - hy, x[rabbit]! - hx), (px, py) => {
+      for (let other = 0; other < count; other += 1) if (other !== rabbit && (state[other] === COMING || state[other] === WITH_HER) && Math.hypot(spotX[other]! - px, spotY[other]! - py) < SIT_APART) return false;
+      return true;
+    });
+    if (spot === undefined) {
+      shy[rabbit] = COMES_AGAIN;
       return;
     }
-    [spotX[rabbit], spotY[rabbit]] = [x[rabbit]!, y[rabbit]!];
+    graze(rabbit);
+    state[rabbit] = COMING;
+    timer[rabbit] = 0;
+    [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+  }
+
+  // Back to its grass from her, to come again in a while.
+  function goFromHer(rabbit: number): void {
+    graze(rabbit);
+    shy[rabbit] = COMES_AGAIN;
+  }
+
+  // Whether her walking startles it: near it, or while it is coming to her or by her. One that wants for something, or is on
+  // its way home or out of the forest, has more on its mind.
+  function startles(rabbit: number): boolean {
+    const { scared } = step();
+    const as = state[rabbit];
+    if (she === undefined || !walking || scared === 0) return false;
+    if (as === COMING || as === WITH_HER) return true;
+    if (as !== ARRIVING && as !== GRAZING && as !== DRINKING && as !== DIGGING && as !== WATCHING) return false;
+    return toHer(rabbit) <= scared * (1 - YOUNG_NEARER * (1 - grown[rabbit]!));
+  }
+
+  // It runs a little way from her. It loses nothing by it, and comes back to what it was at of its own accord.
+  function startle(rabbit: number): void {
+    const { x: hx, y: hy } = she!;
+    graze(rabbit);
+    state[rabbit] = STARTLED;
+    const far = step().runs * (1 - YOUNG_NEARER * (1 - grown[rabbit]!));
+    const away = Math.atan2(y[rabbit]! - hy, x[rabbit]! - hx);
+    const spot = spotRound(rabbit, x[rabbit]!, y[rabbit]!, far, away) ?? { x: x[rabbit]!, y: y[rabbit]! };
+    [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+  }
+
+  // The best grass round her feet that it can get to and no other is at; -1 with none, or enough of them there already.
+  function grassRoundHer(rabbit: number): number {
+    const { grazers } = step();
+    if (she === undefined || calm < CALM_AFTER || grazers === 0 || toHer(rabbit) > NOTICES) return -1;
+    const { x: hx, y: hy } = she;
+    const away = (cell: number): number => Math.hypot((cell % size) + 0.5 - hx, Math.floor(cell / size) + 0.5 - hy);
+    let there = 0;
+    for (let other = 0; other < count; other += 1) if (other !== rabbit && target[other]! >= 0 && away(target[other]!) <= ROUND_HER) there += 1;
+    if (there >= grazers) return -1;
+    const region = ways.regionOf(x[rabbit]!, y[rabbit]!);
+    let [best, bestScore] = [-1, -Infinity];
+    const reach = Math.ceil(ROUND_HER);
+    for (let j = Math.floor(hy) - reach; j <= Math.floor(hy) + reach; j += 1) {
+      for (let i = Math.floor(hx) - reach; i <= Math.floor(hx) + reach; i += 1) {
+        const cell = j * size + i;
+        if (!lives(i, j) || !lives(i + 1, j + 1) || away(cell) > ROUND_HER || away(cell) < HER_FEET || cell === avoid[rabbit] || taken(rabbit, cell)) continue;
+        if (meadow.grass[cell]! <= Math.max(EATEN_DOWN, GRASS_FLOOR) || !ways.open(i + 0.5, j + 0.5) || ways.regionOf(i + 0.5, j + 0.5) !== region) continue;
+        const score = meadow.grass[cell]! - FURTHER_COSTS * Math.hypot(i + 0.5 - x[rabbit]!, j + 0.5 - y[rabbit]!);
+        if (score > bestScore) [best, bestScore] = [cell, score];
+      }
+    }
+    return best;
   }
 
   // Out of the rain it bolts: to its burrow, not under water and where it can get to it (homeward), or else to the nearest bush or
@@ -947,6 +1142,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const { place } = meadow;
     const raining = meadow.weather === "rain";
     sinceNight = (meadow.time.seconds + DAWN_SECONDS) % CYCLE_SECONDS;
+    lookAtHer(raining);
     lush = lushness(meadow);
     // The rabbits staying, near her and by the place they live in; and each of those places' green.
     let staying = 0;
@@ -1011,14 +1207,15 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       const shared = Math.max(1, stayingIn.get(at) ?? 0);
       const wellFed = green >= FED_GRASS * shared;
       if (grown[rabbit]! < 1) {
-        // Sheltering, it comes of age only once it is out again.
-        grown[rabbit] = Math.min(state[rabbit] === SHELTERING ? 0.999 : 1, grown[rabbit]! + TICK_SECONDS / GROW_SECONDS);
+        // Sheltering, or minding her, it comes of age only once it is grazing again.
+        grown[rabbit] = Math.min(state[rabbit] === SHELTERING || minding(rabbit) ? 0.999 : 1, grown[rabbit]! + TICK_SECONDS / GROW_SECONDS);
         // Grown up in an overfull burrow, it finds or digs its own.
         if (grown[rabbit] === 1 && state[rabbit] === GRAZING && homedIn(home[rabbit]!) > BURROW_HOLDS) home[rabbit] = -1;
       }
       const settled = state[rabbit] === GRAZING || state[rabbit] === DRINKING || state[rabbit] === DIGGING || state[rabbit] === RESTING || state[rabbit] === SLEEPING;
-      // While it rains, or it has yet to come out after, or it sleeps, its needs hold as they were.
-      const held = raining || state[rabbit] === SHELTERING || state[rabbit] === SLEEPING || state[rabbit] === WARY;
+      // While it rains, or it has yet to come out after, or it sleeps, or minds her, its needs hold as they were.
+      const held = raining || state[rabbit] === SHELTERING || state[rabbit] === SLEEPING || state[rabbit] === WARY || minding(rabbit);
+      shy[rabbit] = Math.max(0, shy[rabbit]! - TICK_SECONDS);
       if (settled && !held) thirst[rabbit] = thirst[rabbit]! + TICK_SECONDS;
       if (!held) content[rabbit] = settled && green >= HAPPY_GRASS * shared && drank[rabbit] === 1 && thirst[rabbit]! < THIRSTY_AFTER ? content[rabbit]! + TICK_SECONDS : 0;
       if (looking && state[rabbit] !== LEAVING && state[rabbit] !== FLEEING && floodNear(rabbit)) flee(rabbit);
@@ -1026,6 +1223,11 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       else if (bedtime(rabbit) && turnsIn(rabbit)) {
         if (state[rabbit] === RESTING) state[rabbit] = SLEEPING;
         else goHome(rabbit, SLEEPING);
+      } else if (startles(rabbit)) startle(rabbit);
+      // Bonded, they run from her no more: as she walks on they graze, and come again wherever she stops.
+      else if (walking && step().scared === 0) {
+        shy[rabbit] = 0;
+        if (state[rabbit] === COMING || state[rabbit] === WITH_HER) graze(rabbit);
       }
       switch (state[rabbit]) {
         case ARRIVING:
@@ -1038,9 +1240,12 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
             break;
           }
           if (munching[rabbit] === 0 && home[rabbit]! < 0 && content[rabbit]! >= HAPPY_AFTER && makeHome(rabbit)) break;
+          // She has stopped near: they leave what they are at for the grass round her, as many as graze there.
+          if (settledDown && target[rabbit]! >= 0 && toHer(rabbit) > ROUND_HER && grassRoundHer(rabbit) >= 0) target[rabbit] = -1;
           if (target[rabbit]! < 0) {
             // Nothing in reach left to eat, it eaten down round it: it looks over the whole glade for green.
-            const best = bestGrass(rabbit, (cell) => meadow.grass[cell]!);
+            const round = grassRoundHer(rabbit);
+            const best = round >= 0 ? round : bestGrass(rabbit, (cell) => meadow.grass[cell]!);
             const bare = best >= 0 && meadow.grass[best]! <= Math.max(EATEN_DOWN, GRASS_FLOOR);
             aimAt(rabbit, bare ? bestGrass(rabbit, (cell) => meadow.grass[cell]!, MEADOW_SIZE) : best);
             picked[rabbit] = 1;
@@ -1229,6 +1434,51 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           if (danger === undefined) graze(rabbit);
           else heading[rabbit] = Math.atan2(danger.y - y[rabbit]!, danger.x - x[rabbit]!);
           break;
+        case STARTLED:
+          if (go(rabbit, spotX[rabbit]!, spotY[rabbit]!, BOLT_SPEED) === MOVING) break;
+          state[rabbit] = WATCHING;
+          timer[rabbit] = step().watches;
+          hop[rabbit] = 0;
+          faceHer(rabbit);
+          break;
+        case WATCHING:
+          faceHer(rabbit);
+          timer[rabbit] = timer[rabbit]! - TICK_SECONDS;
+          if (timer[rabbit]! <= 0) graze(rabbit);
+          break;
+        case COMING: {
+          if (she === undefined) {
+            graze(rabbit);
+            break;
+          }
+          const { stops } = step();
+          const creeping = stops > 0 && toHer(rabbit) <= CREEP_FROM;
+          // It stops only as a hop lands, and stands there watching her.
+          if (creeping) timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
+          if (creeping && timer[rabbit]! > CREEPS_FOR + 1e-6 && hop[rabbit] === 0) {
+            faceHer(rabbit);
+            if (timer[rabbit]! + 1e-6 >= CREEPS_FOR + stops) timer[rabbit] = 0;
+            break;
+          }
+          const went = go(rabbit, spotX[rabbit]!, spotY[rabbit]!, creeping ? CREEPS : HOP_SPEED);
+          if (went === STUCK) goFromHer(rabbit);
+          if (went !== ARRIVED) break;
+          state[rabbit] = WITH_HER;
+          timer[rabbit] = 0;
+          hop[rabbit] = 0;
+          faceHer(rabbit);
+          break;
+        }
+        case WITH_HER:
+          if (she === undefined) {
+            graze(rabbit);
+            break;
+          }
+          timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
+          // Bonded, it settles low beside her.
+          if (step().scared === 0 && timer[rabbit]! >= SETTLES) tucked[rabbit] = 1;
+          if (timer[rabbit]! >= step().stays) goFromHer(rabbit);
+          break;
         case HUNGRY: {
           if (wellFed) {
             graze(rabbit);
@@ -1352,6 +1602,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     get lushness() {
       return lush;
     },
+    get trust() {
+      return trust;
+    },
     get hungry() {
       let hungry = 0;
       for (let rabbit = 0; rabbit < count; rabbit += 1) if (flooded[rabbit] === 0 && lives(x[rabbit]!, y[rabbit]!) && (state[rabbit] === HUNGRY || state[rabbit] === THIRSTY || state[rabbit] === LEAVING)) hungry += 1;
@@ -1370,6 +1623,10 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       bredAt = new WeakMap();
       parched = false;
       danger = undefined;
+      she = undefined;
+      walking = false;
+      settledDown = false;
+      calm = trust = 0;
       lastDepth.set(meadow.depth);
       floodLook = 0;
     },
