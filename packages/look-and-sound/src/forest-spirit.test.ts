@@ -302,3 +302,28 @@ test("her hair and skirt follow by themselves, so a dance is only a pose at each
   for (let k = 0; k < 120; k += 1) spirit.place(20, 20, 9 + k * FRAME, false);
   assert.ok(Math.abs(bunches() - still) < 0.03, "and they come to rest");
 });
+
+test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, then up with her arms open, neither spinning nor swaying", async () => {
+  const spirit = await drawn();
+  const moments: { crown: number; hands: number; spin: number; lean: number; lift: number }[] = [];
+  let before: Point[] | undefined;
+  for (let k = 0; k <= 138; k += 1) {
+    spirit.place(20, 20, 1 + k * FRAME, false, "wakes", k / 138);
+    const at = corners(spirit, PIECES.filter((piece) => piece !== "eyes" && piece !== "pupils"));
+    const [low, high] = span(at, 1);
+    const [left, far] = span(at, 0);
+    assert.ok(low + spirit.pose.lift > -0.02, `never into the ground (${(low + spirit.pose.lift).toFixed(3)} at ${k})`);
+    assert.ok(high < PICTURE.low + 2 * PICTURE.half - 0.03 && left > -PICTURE.half + 0.03 && far < PICTURE.half - 0.03, `inside her picture (${high.toFixed(2)}, ${left.toFixed(2)} to ${far.toFixed(2)} at ${k})`);
+    if (before !== undefined) assert.ok(Math.max(...at.map(([u, v], i) => Math.hypot(u - before![i]![0], v - before![i]![1]))) < 0.1, `smoothly (${k})`);
+    before = at;
+    moments.push({ crown: span(corners(spirit, ["head"]), 1)[1], hands: middle(corners(spirit, ["forearml", "forearmr"]), 1), spin: spirit.pose.spin, lean: spirit.pose.lean, lift: spirit.pose.lift });
+  }
+  const low = moments.slice(0, 60).reduce((a, b) => (b.crown < a.crown ? b : a));
+  assert.ok(low.crown < moments[0]!.crown - 0.07, `she sinks low (${low.crown.toFixed(2)})`);
+  assert.ok(low.hands < 0.25, `her hands to the ground (${low.hands.toFixed(2)})`);
+  const after = moments.slice(60);
+  assert.ok(Math.max(...after.map(({ hands }) => hands)) > 0.55, "and then reaches for the sky");
+  assert.ok(Math.max(...after.map(({ lift }) => lift)) > 0.05, "and leaps");
+  assert.ok(moments.every(({ spin }) => spin === 0), "she never spins, as she does to green");
+  assert.ok(after.every(({ lean }) => Math.abs(lean) < 0.05), "nor sways with her arms up, as for rain");
+});

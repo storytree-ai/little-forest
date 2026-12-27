@@ -43,6 +43,7 @@ import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
+import { createOpening, type Opening } from "./opening.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
 import { guardPage } from "./toddler-page.ts";
 
@@ -54,7 +55,8 @@ guardPage(window);
 // for a drought that can empty it; &map=48 is the one-screen meadow whose view never moves, for a check of what is on it
 // rather than of walking the bigger map, ADR-0040 D5; &foxes=0 leaves the foxes out). Otherwise a meadow that lives, from a fresh seed each time the game opens, so each
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
-// window.littleForest.advance(ticks).
+// window.littleForest.advance(ticks). A held meadow opens green, as if her opening were long past, but with &opening, which opens it
+// as the game does: all desert, and the opening's cutscene (opening.ts) first, its clock held till the check runs it.
 const query = new URLSearchParams(location.search);
 const seed = query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 31);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
@@ -64,11 +66,12 @@ const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 // For the performance harness and a parent's reading (never her play): ?crowd=50:300 fills the meadow with that many
 // animals and plants at once, and ?perf shows the frame rate in a corner.
 const crowd = readCrowd(query);
+const opens = crowd === undefined && (still === undefined || query.has("opening"));
 const perf = wantsPerf(query);
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"));
+const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, desert: opens, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"));
 const { meadow, bees, rabbits, foxes, frogs, fish, herons, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;
@@ -236,7 +239,7 @@ let heardTick = -1;
 // map, or back, at once (ADR-0043 D3); anywhere else it walks the spirit there, and where she then stands still the ground
 // greens (ADR-0046 D4). A tap on a plant does the same, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
-let frozen: number | undefined;
+let frozen: number | undefined = still !== undefined && opens ? 0 : undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
 const aim = createAim(stage.camera, meadow);
 const play = createPlay(
@@ -267,18 +270,22 @@ function restart(): void {
   spirit.stand(half, half);
   play.startOver();
   follow.jump(half, half);
+  toOpen = opens;
   over = undefined;
   dawnAt = seconds();
   drawn = grown = -1;
   reader.sceneChanged(performance.now());
 }
-// The moments that take her walking from her for a while (ADR-0047 D3): the first fox. None of her taps in one is kept, nor one
+// Whether this forest has its opening still to play (opening.ts): once, before anything else in it.
+let toOpen = opens;
+// The moments that take her walking from her for a while (ADR-0047 D3): a forest's opening, and the first fox. None of her taps in one is kept, nor one
 // begun in it.
 const eventsView = mountEvents(document.body);
 // How much nearer the camera comes to what an event shows.
 const EVENT_NEARER = 0.6;
-const nearer = (): number => 1 + EVENT_NEARER * events.cue;
-let foxEvent: FoxEvent | undefined;
+const nearer = (): number => 1 + EVENT_NEARER * events.nearer;
+// The one that has her now.
+let scene: Opening | FoxEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
 let touched = { x: half, y: half };
 const aimed = (x: number, y: number) => aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
@@ -308,7 +315,7 @@ const events = createEvents(
     play.pause();
   },
   () => {
-    foxEvent = undefined;
+    scene = undefined;
     // Wherever it had her running to, she is there now.
     spirit.stand(spirit.x, spirit.y);
     reader.sceneChanged(performance.now());
@@ -332,6 +339,12 @@ if (still !== undefined) {
       herons,
       events,
       nearer,
+      // What she is doing in an event; and where on the screen, in pixels, a place in the meadow shows.
+      moment: () => scene?.moment,
+      onScreen(x: number, y: number) {
+        const at = view(x, y);
+        return { x: ((at.x + 1) / 2) * window.innerWidth, y: ((1 - at.y) / 2) * window.innerHeight };
+      },
       health,
       restart,
       spirit,
@@ -459,7 +472,15 @@ function draw(alpha = 1): void {
   // The spirit runs in real time, between the meadow's ticks; a long gap (a hidden page) never makes it jump.
   const passed = last === undefined ? 0 : Math.min(0.1, now - last);
   last = now;
-  if (foxes.scene !== undefined && !events.locked) events.begin((foxEvent = createFoxEvent(foxes, rabbits, spirit)));
+  if (toOpen) {
+    toOpen = false;
+    const opening = createOpening(meadow, spirit);
+    events.begin((scene = opening));
+    // After it she stands in the green she has made, and dances no more till she has walked.
+    play.startOver();
+    const { x, y } = opening.look();
+    follow.jump(x, y);
+  } else if (foxes.scene !== undefined && !events.locked) events.begin((scene = createFoxEvent(foxes, rabbits, spirit)));
   events.step(passed);
   spirit.step(passed);
   if (!events.locked) play.step(passed);
@@ -473,7 +494,7 @@ function draw(alpha = 1): void {
   stage.look(follow.x - half, follow.y - half, nearer(), slope);
   stage.run(now);
   setOut();
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, foxEvent?.moment ?? spirit.dance, foxEvent?.moment === undefined ? spirit.dancing : foxEvent.through);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, scene?.moment ?? spirit.dance, scene?.moment === undefined ? spirit.dancing : scene.through);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now);
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);

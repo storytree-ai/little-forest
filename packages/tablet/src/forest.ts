@@ -38,13 +38,16 @@ export interface ForestSizes {
   // one's scene now.
   foxes?: boolean;
   audience?: () => boolean;
+  // Whether it opens as desert (ADR-0046 D6), for her opening dance to wake (opening.ts): always in the game and at every start
+  // over, but a check of something else, a one-screen meadow or the performance harness opens green.
+  desert?: boolean;
   // Whether herons come: always in the game, but the performance harness stands its own.
   herons?: boolean;
 }
 
 export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   let seed = first;
-  const meadow = createMeadow({ seed, size: sizes.size ?? FOREST_SIZE, maxFlowers: sizes.maxFlowers, landWater: sizes.landWater });
+  const meadow = createMeadow({ seed, size: sizes.size ?? FOREST_SIZE, maxFlowers: sizes.maxFlowers, landWater: sizes.landWater, desert: sizes.desert });
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
   const bees = createBees(meadow, { seed, most: sizes.bees });
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });

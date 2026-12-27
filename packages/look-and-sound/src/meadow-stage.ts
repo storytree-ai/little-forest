@@ -76,6 +76,9 @@ export const DRY_PALES = 0.6;
 // How long a cell's cracks take to open wide once its ground cracks, and to draw together once it is mended, in seconds.
 export const CRACKS_OPEN = 12;
 export const CRACKS_CLOSE = 6;
+// But sooner where the ground has greened, so what is seen to spread from her feet is the green, not baked earth.
+export const CRACKS_GREEN_OVER = 1;
+const GREENED = 0.5;
 
 // The ground's colours, from Mick's two pictures: grass grazed or dried to straw, bare dirt, the pale sand at the
 // island's rim, water standing in a puddle, ground baked and cracked by drought, and the warm sand of a desert. The art factory's palette holds the
@@ -377,7 +380,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         const texel = own * 4;
         const wide = cracked?.[cell] === 1 ? 1 : 0;
         const was = opened[own]!;
-        opened[own] = paintedCell[own] !== cell || !(since >= 0) ? wide : wide === 1 ? Math.min(1, was + since / CRACKS_OPEN) : Math.max(0, was - since / CRACKS_CLOSE);
+        opened[own] = paintedCell[own] !== cell || !(since >= 0) ? wide : wide === 1 ? Math.min(1, was + since / CRACKS_OPEN) : Math.max(0, was - since / (ground !== undefined && ground[cell]! >= GREENED ? CRACKS_GREEN_OVER : CRACKS_CLOSE));
         paintedCell[own] = cell;
         data[texel] = Math.round(greening(grass[cell]!) * (1 - DRY_PALES * (dry?.[cell] ?? 0)) * 255);
         data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;

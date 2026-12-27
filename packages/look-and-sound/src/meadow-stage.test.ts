@@ -11,6 +11,7 @@ import {
   CELLS_ACROSS,
   CRACKED_COLOUR,
   CRACKS_CLOSE,
+  CRACKS_GREEN_OVER,
   CRACKS_OPEN,
   DESERT_COLOUR,
   dirtAt,
@@ -298,6 +299,15 @@ test("ADR-0045 cracks open and close over some seconds, and land she comes to, o
   const closing = paint(now + CRACKS_CLOSE / 2);
   assert.ok(closing > 0.3 && closing < 0.7, `mended, they draw together (${closing})`);
   assert.equal(paint(now + CRACKS_CLOSE + 0.1), 0);
+  // Greened, they are gone in a moment, so the green is what is seen to spread (ADR-0046 D6).
+  meadow.cracked[cell] = 1;
+  assert.equal(paint(NaN), 1);
+  assert.equal(paint(0), 1);
+  meadow.cracked[cell] = 0;
+  const was = meadow.ground[cell]!;
+  meadow.ground[cell] = 1;
+  assert.ok(paint(CRACKS_GREEN_OVER / 2) > 0.3 && paint(CRACKS_GREEN_OVER + 0.1) === 0, "greened, they close at once, but in no jump");
+  meadow.ground[cell] = was;
   // Begun again, it is drawn as it stands.
   meadow.cracked[cell] = 1;
   assert.equal(paint(0), 1);

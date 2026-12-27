@@ -207,8 +207,33 @@ function gives(through: number): Pose {
   return { ...STAND, view: "side", y: -0.055 * bend, lean: mix(0.1, 0.5, bend), head: 0.1, upperL: mix(0.9, 0.75, bend), foreL: mix(1.35, 0.85, bend), upperR: mix(0.95, 0.85, bend), foreR: mix(1.4, 0.95, bend), footLu: JOINTS.side.ankle[0] + 0.05, footRu: JOINTS.side.ankle[0] - 0.05 };
 }
 
-export type SpiritMoment = "dismay" | "looks" | "gives";
-export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives };
+// Her opening dance (ADR-0046 D6), no power's: she sinks low with her hands to the dry ground, and pats it to one side and the
+// other, asking; then she draws the green up out of it, rising slowly with her arms sweeping out and up till she is on her toes,
+// reaching for the sky, and off them in a little leap; and settles, her arms floating down. Down, up and open, where her
+// greening spins and her rain sways. The green begins as she begins to rise, WAKES_FROM of the way through, and has spread by WAKES_BY.
+export const WAKES_FROM = 0.36;
+export const WAKES_BY = 0.86;
+function wakes(through: number): Pose {
+  const t = Math.min(1, Math.max(0, through));
+  const down = smooth(t / 0.12) * (1 - smooth((t - WAKES_FROM) / 0.26));
+  const up = smooth((t - WAKES_FROM) / 0.36) * (1 - smooth((t - 0.86) / 0.14));
+  const pats = Math.sin(((t - 0.12) / (WAKES_FROM - 0.12)) * TURN) * (t > 0.12 && t < WAKES_FROM ? 1 : 0);
+  const leap = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.68) / 0.14)));
+  const sweep = mix(mix(0.5, 0.3, down), 2.55, up);
+  const arm = (way: number): [number, number] => [sweep + 0.32 * down * Math.max(0, way * pats), mix(mix(0.24, 0.02, down), 2.85, up) + 0.3 * down * Math.max(0, way * pats)];
+  const [upperL, foreL] = arm(1);
+  const [upperR, foreR] = arm(-1);
+  const wide = 0.026 * Math.max(down, up);
+  return {
+    ...STAND, x: 0.022 * pats, y: -0.1 * down + 0.012 * up, lean: 0.17 * pats, head: 0.1 * pats,
+    upperL, foreL, upperR, foreR, reach: 1 + 0.25 * Math.max(down, up),
+    footLu: FOOT[0] + wide, footRu: -FOOT[0] - wide, footLv: FOOT[1] + 0.02 * up, footRv: FOOT[1] + 0.02 * up, footL: -0.3 * up, footR: 0.3 * up,
+    lift: 0.07 * leap, glow: Math.max(0.35 * down, up), eyes: 1 - 0.75 * down,
+  };
+}
+
+export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes";
+export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes };
 
 // What trails behind her: how far each bunch of her hair and her skirt have swung (radians, to the right), and how far
 // her skirt has flown out and up.
