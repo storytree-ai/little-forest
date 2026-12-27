@@ -229,8 +229,9 @@ test("2.2 the spread climbs, then plateaus as the ground fills: it never runs aw
 
 test("2.2 a sprout only takes on comfortable ground: never in a puddle or on cracked earth", () => {
   const meadow = blooming(11);
-  meadow.water.fill(0.95);
-  meadow.restWater.fill(0.95);
+  // Too wet all round the flowers, but not where they stand, or they would drown (contract 3.2).
+  const dry = new Set(Array.from({ length: 4 }, (_, flower) => Math.floor(meadow.flowerY[flower]!) * meadow.size + Math.floor(meadow.flowerX[flower]!)));
+  for (let cell = 0; cell < meadow.water.length; cell += 1) if (!dry.has(cell)) meadow.water[cell] = meadow.restWater[cell] = 0.95;
   run(meadow, 3 * MINUTE, 1);
   assert.equal(flowers(meadow), 4, "nothing sprouts in water too wet for flowers");
 });

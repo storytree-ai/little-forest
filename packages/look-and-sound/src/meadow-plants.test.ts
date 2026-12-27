@@ -431,13 +431,19 @@ test("3.2 and 3.3 tufts sink under a puddle, and none stands in a desert", async
   assert.equal(placed(plants.tufts, dry).scale.y, 0, "nor any in a desert");
 });
 
-test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; and in her hole they come back once she starts over", async () => {
+test("ADR-0032 and 3.2 the grass a flood covers thins and sinks, then no tuft stands in the water, but tufts stand on its banks; and in her hole they come back once she starts over", async () => {
   const meadow = createMeadow({ seed: 5 });
   meadow.ground.fill(1);
   const plants = await drawn(meadow);
   assert.ok(meadow.lower(24.5, 24.5) && meadow.lower(24.5, 24.5));
+  const hole = 24 * meadow.size + 24;
+  const lush = placed(plants.tufts, hole).scale.y;
   meadow.rain(24.5, 24.5);
   for (let tick = 0; tick < 100; tick += 1) meadow.tick();
+  plants.update(meadow);
+  const sinking = placed(plants.tufts, hole).scale.y;
+  assert.ok(sinking > 0.2 * lush && sinking < 0.9 * lush, `it is seen going under first (${sinking.toFixed(2)} of ${lush.toFixed(2)})`);
+  for (let tick = 0; tick < 400; tick += 1) meadow.tick();
   plants.update(meadow);
   const half = meadow.size / 2;
   let [inWater, onBank] = [0, 0];
@@ -449,7 +455,7 @@ test("ADR-0032 no grass tuft stands in the water, but tufts stand on its banks; 
       assert.ok(scale.y < 0.02, `no tuft stands in the water (cell ${cell})`);
     } else if (away < 1 && scale.y > 0.1) onBank += 1;
   }
-  assert.ok(inWater >= 3 && onBank >= 3, `tufts in the water hidden (${inWater}), on its banks standing (${onBank})`);
+  assert.ok(inWater >= 2 && onBank >= 3, `tufts in the water hidden (${inWater}), on its banks standing (${onBank})`);
   meadow.reset(5);
   meadow.ground.fill(1);
   plants.update(meadow);

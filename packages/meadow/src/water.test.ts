@@ -103,7 +103,8 @@ test("open water keeps the ground round it green: the fade stops near it, while 
   const corner = cellOf(meadow, 28.5, 28.5);
   assert.ok(meadow.water[near]! > GROUND_WET, `ground beside the hole is fed wet (${meadow.water[near]!.toFixed(2)})`);
   assert.ok(meadow.water[further]! >= GROUND_DRY - 0.02, `a few cells out it is still fed (${meadow.water[further]!.toFixed(2)})`);
-  assert.ok(meadow.ground[near]! > 0.98, `the ground beside the hole stays green (${meadow.ground[near]!.toFixed(2)})`);
+  // The shower stood on it a moment as it ran in, and took a little of its green (contract 3.2).
+  assert.ok(meadow.ground[near]! > 0.9, `the ground beside the hole stays green (${meadow.ground[near]!.toFixed(2)})`);
   assert.ok(meadow.ground[further]! > 0.9, `and a few cells out (${meadow.ground[further]!.toFixed(2)})`);
   assert.ok(meadow.ground[corner]! < 0.8, `while the dry corner browns (${meadow.ground[corner]!.toFixed(2)})`);
 });

@@ -67,11 +67,18 @@ export interface FlatPieces {
   stand(ground: (x: number, z: number) => number): void;
   // Dries every piece as far as `dryness` gives at its (x, z), 0 (green) to 1: its leaves go to straw.
   dry(dryness: (x: number, z: number) => number): void;
+  // Drowns the pieces named (`gives`) as far as `drowned` gives at their (x, z), 0 (well) to 1: soaked, a watery blue, they
+  // slump lower and lower, and at 1 are gone.
+  drown(drowned: (x: number, z: number) => number, gives: (id: string) => boolean): void;
 }
 
 // The colour a dry piece's leaves go to, straw, for a leaf as bright as the kit's pines (linear); a brighter leaf is paler.
 const STRAW = [0.38, 0.215, 0.075] as const;
 const LEAF_LIGHT = 0.21;
+// The colour a drowning piece's leaves go to, a pale watery blue, as a drowning plant's (plant-moves.ts); how low and how
+// broad it slumps by its end.
+const WATERY = [0.17, 0.3, 0.36] as const;
+const SLUMPED = { tall: 0.62, broad: 1.12 };
 // Dryness is drawn in this many steps, too fine to see, so most of the ticks a desert is coming send nothing.
 const DRY_STEPS = 32;
 
@@ -224,6 +231,7 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
     if (room === 0) continue;
     const card = new InstancedMesh(flatQuad(piece, sources.record.pixelsPerCell), cardMaterial(piece, sources.pictures.get(piece.id)!), room);
     card.geometry.setAttribute("dryness", new InstancedBufferAttribute(new Float32Array(room), 1));
+    card.geometry.setAttribute("soaked", new InstancedBufferAttribute(new Float32Array(room), 1));
     card.receiveShadow = true;
     card.name = piece.id;
     const shape = new InstancedMesh(sources.proxies.get(piece.id)!, unseen, room);
@@ -243,14 +251,19 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
       card.visible = shapes.get(id)!.visible = count > 0;
     }
   }
+  let land = (_x: number, _z: number): number => 0;
   function stand(ground: (x: number, z: number) => number): void {
+    land = ground;
     for (const [id, card] of cards) {
       const shape = shapes.get(id)!;
       const mine = standing.get(id) ?? [];
       for (let k = 0; k < card.count; k += 1) {
         const { x, z, scale } = mine[k]!;
-        matrix.compose(at.set(x, ground(x, z), z), still, size.setScalar(scale));
+        const gone = (card.geometry.getAttribute("soaked") as InstancedBufferAttribute).getX(k);
+        matrix.compose(at.set(x, ground(x, z), z), still, size.setScalar(gone === 1 ? 0 : scale));
         card.setMatrixAt(k, matrix);
+        // Its shadow slumps with it.
+        matrix.compose(at, still, size.setY(size.y * (1 - (1 - SLUMPED.tall) * gone)));
         shape.setMatrixAt(k, matrix);
       }
       card.instanceMatrix.needsUpdate = shape.instanceMatrix.needsUpdate = true;
@@ -268,9 +281,25 @@ export function buildFlatPieces(placements: readonly FlatPlacement[], sources: F
       }
     }
   }
+  function drown(drowned: (x: number, z: number) => number, gives: (id: string) => boolean): void {
+    let changed = false;
+    for (const [id, card] of cards) {
+      if (!gives(id)) continue;
+      const drawn = card.geometry.getAttribute("soaked") as InstancedBufferAttribute;
+      const mine = standing.get(id) ?? [];
+      for (let k = 0; k < card.count; k += 1) {
+        // Gone only at the very end.
+        const now = Math.floor(drowned(mine[k]!.x, mine[k]!.z) * DRY_STEPS) / DRY_STEPS;
+        if (drawn.getX(k) === now) continue;
+        drawn.setX(k, now);
+        drawn.needsUpdate = changed = true;
+      }
+    }
+    if (changed) stand(land);
+  }
   place(placements);
   stand(() => 0);
-  return { group, cards, shapes, place, stand, dry };
+  return { group, cards, shapes, place, stand, dry, drown };
 }
 
 // A piece's material: the game's Lambert light, its colour, facing and depth read from its pictures.
@@ -285,21 +314,22 @@ function cardMaterial(piece: FlatPiece, pictures: FlatPictures): MeshLambertMate
   pictures.depth.generateMipmaps = false;
   pictures.depth.needsUpdate = true;
   const material = new MeshLambertMaterial({ map: pictures.colour });
-  const { view } = flatView();
+  const { view, up } = flatView();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       flatNormal: { value: pictures.normal },
       flatDepth: { value: pictures.depth },
       flatRange: { value: [piece.depth.near, piece.depth.far] },
       flatView: { value: view },
+      flatUp: { value: up },
       flatSun: { value: towardSun() },
       flatDepthScale: { value: 0 },
     });
     // The camera's depth range is read at each draw, so the depth written matches it whatever the stage sets.
     material.userData.depthScale = shader.uniforms.flatDepthScale;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vFlatScale;\nattribute float dryness;\nvarying float vDryness;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDryness = dryness;\n#ifdef USE_INSTANCING\nvFlatScale = length(instanceMatrix[0].xyz);\n#else\nvFlatScale = 1.0;\n#endif");
+      .replace("#include <common>", "#include <common>\nvarying float vFlatScale;\nattribute float dryness;\nvarying float vDryness;\nattribute float soaked;\nvarying float vSoaked;\nuniform vec3 flatUp;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDryness = dryness;\nvSoaked = soaked;\n{\nfloat flatTall = dot(transformed, flatUp);\nvec3 flatSide = transformed - flatUp * flatTall;\ntransformed = flatSide * mix(1.0, " + SLUMPED.broad.toFixed(2) + ", soaked) + flatUp * flatTall * mix(1.0, " + SLUMPED.tall.toFixed(2) + ", soaked);\n}\n#ifdef USE_INSTANCING\nvFlatScale = length(instanceMatrix[0].xyz);\n#else\nvFlatScale = 1.0;\n#endif");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -307,6 +337,7 @@ function cardMaterial(piece: FlatPiece, pictures: FlatPictures): MeshLambertMate
           "#include <common>",
           "varying float vFlatScale;",
           "varying float vDryness;",
+          "varying float vSoaked;",
           "uniform sampler2D flatNormal;",
           "uniform sampler2D flatDepth;",
           "uniform vec2 flatRange;",
@@ -327,6 +358,8 @@ function cardMaterial(piece: FlatPiece, pictures: FlatPictures): MeshLambertMate
         float flatLeaf = smoothstep(0.02, 0.08, flatPaint.g - flatPaint.r);
         vec3 flatStraw = vec3(${STRAW.join(", ")}) * dot(flatPaint.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${LEAF_LIGHT.toFixed(2)};
         diffuseColor.rgb *= mix(flatPaint.rgb, flatStraw, flatLeaf * vDryness);
+        vec3 flatWatery = vec3(${WATERY.join(", ")}) * dot(flatPaint.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${LEAF_LIGHT.toFixed(2)};
+        diffuseColor.rgb = mix(diffuseColor.rgb, flatWatery, flatLeaf * 0.65 * vSoaked);
         vec3 flatN = normalize(texture2D(flatNormal, vMapUv).rgb * 2.0 - 1.0);
         // How far behind the ground point's plane this pixel of the piece lies, in cells.
         float flatT = mix(flatRange.x, flatRange.y, texture2D(flatDepth, vMapUv).r) * vFlatScale;

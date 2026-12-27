@@ -111,7 +111,7 @@ test("3.5 land by a pool stays green as long as the pool stands, and nothing col
     if (meadow.fed[cell]! > 0) {
       fed += 1;
       assert.equal(meadow.desert[cell], 0, `within ${FEED_REACH} cells of the water, no desert`);
-      if (meadow.fed[cell]! > 0.7) assert.ok(meadow.ground[cell]! > 0.9, `green (${meadow.ground[cell]})`);
+      if (meadow.fed[cell]! > 0.7 && meadow.open[cell] === 0) assert.ok(meadow.ground[cell]! > 0.9, `green (${meadow.ground[cell]})`);
     } else {
       dry += 1;
       if (meadow.desert[cell] === 1) sand += 1;

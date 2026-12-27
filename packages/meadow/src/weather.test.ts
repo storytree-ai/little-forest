@@ -87,15 +87,8 @@ test("3.2 water held high for a while makes a puddle that drowns a seedling in i
   assert.ok(total >= 20 && total <= 60, `then drowns, tens of seconds after the water rose (${total.toFixed(1)} s)`);
 });
 
-test("3.2 a bloom stands above the puddle, and a drooping seedling recovers if the puddle dries first", () => {
-  const meadow = evenMeadow(0.6);
-  const bloom = meadow.plant(8.5, 8.5);
-  meadow.flowerGrowth[bloom] = 1;
-  meadow.water[cell(meadow, 8, 8)] = 0.95;
-  run(meadow, 30 * SECOND);
-  assert.equal(meadow.flowerCount, 1, "a flower in bloom is not drowned");
-  assert.equal(meadow.flowerHealth[bloom], 1);
-
+// That a flower in bloom drowns as a seedling does, flood.test.ts holds (ADR-0046 D5).
+test("3.2 a drooping seedling recovers if the puddle dries first", () => {
   const wet = evenMeadow(0.6);
   const seedling = wet.plant(8.5, 8.5);
   const middle = cell(wet, 8, 8);

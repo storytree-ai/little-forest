@@ -159,15 +159,18 @@ for (const [name, kind] of KINDS) test(`3.2 and 3.3 a ${name} drying and one dro
   meadow.puddle[cell(soaked)] = 1;
   meadow.water[cell(soaked)] = 1;
   meadow.tick();
-  assert.deepEqual([well, dry, soaked].map((plant) => meadow.harm(plant)), [HEALTHY, WILTING, DROWNING]);
+  // A tree stands through a flood (ADR-0046 D5).
+  const drowns = kind !== TREE;
+  assert.deepEqual([well, dry, soaked].map((plant) => meadow.harm(plant)), [HEALTHY, WILTING, drowns ? DROWNING : HEALTHY]);
   let before = { dry: 0, soaked: 0 };
   for (const health of [0.97, 0.8, 0.5, 0.25]) {
-    for (const plant of [dry, soaked]) meadow.flowerHealth[plant] = health;
+    for (const plant of drowns ? [dry, soaked] : [dry]) meadow.flowerHealth[plant] = health;
     plants.update(meadow);
     const [good, parched, wet] = [told(plants, well), told(plants, dry), told(plants, soaked)];
     assert.deepEqual([good.dry, good.soaked, good.tip], [0, 0, 0], "a well one stands as it is");
     assert.ok(parched.dry > before.dry && parched.soaked === 0, `it dries more and more (${parched.dry})`);
-    assert.ok(wet.soaked > before.soaked && wet.dry === 0, `it soaks more and more (${wet.soaked})`);
+    if (!drowns) assert.deepEqual([wet.dry, wet.soaked, wet.tip], [0, 0, 0], "a tree in a flood stands as it is");
+    else assert.ok(wet.soaked > before.soaked && wet.dry === 0, `it soaks more and more (${wet.soaked})`);
     before = { dry: parched.dry, soaked: wet.soaked };
   }
 });

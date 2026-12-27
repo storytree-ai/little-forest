@@ -12,7 +12,7 @@ import { CROWN_HEIGHT, CROWN_RADIUS, EMBLEM_AT } from "./emblem-tree.ts";
 import { loadProxies, SHAPE_LAYER, type FlatSources } from "./flattened.ts";
 import { islandEdge } from "./island.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { buildScenery, footprint, PIECES, SCENERY_KINDS, type SceneryPiece, sceneryPieces } from "./scenery.ts";
+import { buildScenery, floodClears, footprint, PIECES, SCENERY_KINDS, type SceneryPiece, sceneryPieces } from "./scenery.ts";
 
 const SIZE = 48;
 const folder = new URL("../art/flattened/", import.meta.url);
@@ -195,4 +195,34 @@ test("ADR-0040 D3 each piece of scenery dries as the ground under it goes to des
     dry();
     assert.equal(uploads(), sent, "nothing is sent again while the ground is as it was");
   }
+});
+
+test("3.2 a flood clears the ferns and bushes the forest was set out with, slumping first, and nothing else of it", async () => {
+  const flat = buildScenery(await sources(), SIZE);
+  const pieces = sceneryPieces(SIZE);
+  const soft = pieces.filter(({ kind }) => floodClears(kind));
+  assert.deepEqual([...new Set(soft.map(({ kind }) => kind))].sort(), ["bush", "fern"]);
+  flat.stand(() => 0.5);
+  // How soaked each piece is drawn, and its size.
+  const drawn = (): { id: string; soaked: number; size: number }[] =>
+    [...flat.cards].flatMap(([id, card]) => Array.from({ length: card.count }, (_, k) => ({ id, soaked: card.geometry.getAttribute("soaked").getX(k), size: card.instanceMatrix.array[k * 16]! })));
+  const clears = (id: string): boolean => /^(fern|bush)-/.test(id);
+  let before = 0;
+  for (const washed of [0.1, 0.5, 0.9]) {
+    assert.equal(flat.flood(() => washed), 0, "none has gone yet");
+    for (const { id, soaked, size } of drawn()) {
+      assert.ok(size > 0);
+      if (clears(id)) assert.ok(soaked > before && soaked < 1, `it slumps (${soaked})`);
+      else assert.equal(soaked, 0, `${id} stands`);
+    }
+    before = Math.min(...drawn().filter(({ id }) => clears(id)).map(({ soaked }) => soaked));
+  }
+  flat.flood(() => 0);
+  assert.ok(drawn().every(({ soaked }) => soaked === 0), "a short flood, and all are well again");
+  // Half the land flooded for long.
+  const gone = flat.flood((x) => (x < SIZE / 2 ? 1 : 0));
+  assert.ok(gone >= soft.filter(({ x }) => x < SIZE / 2).length && gone <= soft.filter(({ x }) => x < SIZE / 2 + 0.5).length, "all in it, and any with its edge in it");
+  assert.ok(gone > 0 && gone < soft.length);
+  assert.equal(drawn().filter(({ size }) => size === 0).length, gone, "those are drawn no more, the rest are");
+  assert.ok([...flat.shapes.values()].reduce((sum, shape) => sum + Array.from({ length: shape.count }, (_, k) => shape.instanceMatrix.array[k * 16]!).filter((size) => size === 0).length, 0) === gone, "nor cast a shadow");
 });

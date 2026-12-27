@@ -23,7 +23,7 @@ import {
 // (ADR-0038 D3), each with its kind, its health and whether it was sown (only a test or the harness sows). Green spreads from green where there is water. A flower's bloom sets seed,
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
 // enough water, greening the ground round it. It is sunny over the whole map till she switches it to rain, and rains, which
-// wets it all, till she switches it to sun; too much or too little water, held for a while, makes a puddle or cracks the
+// wets it all, till she switches it to sun; water left standing drowns everything in it but the trees, and too little cracks the
 // ground, and the plants there droop or wilt, then die; and land left long without water turns to desert. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -210,8 +210,12 @@ export const PUDDLE_AFTER = 4;
 export const CRACK_BELOW = 0.15;
 export const CRACK_GONE = 0.25;
 export const CRACK_AFTER = 6;
-// A seedling in a puddle droops, and any plant on cracked ground wilts: it loses health at HEALTH_LOSS a second, dying
-// at none (about half a minute after the warning shows). Out of harm it regains health three times as fast.
+// A flood clears every plant that is not a tree (ADR-0046 D5; Mick, voice.note_6c5d0956644c: "Flooding can the the natural
+// clearing for anything that's not a tree"): one standing in open water, still or moving, or in a puddle droops, and any
+// plant on cracked ground wilts, a tree too. It loses health at HEALTH_LOSS a second, dying at none (about half a minute after
+// the warning shows). Out of harm it regains health three times as fast. The grass under open water thins to its floor and
+// its ground goes bare as slowly, and greens again, once the water goes, from the green beside it. (A puddle is ground
+// soaked, with no water seen over it: its grass comes up again as it was.)
 export const HEALTH_LOSS = 1 / 30;
 export const HEALTH_GAIN = 1 / 10;
 // A flower wilts sooner (ADR-0043 D5; Mick, voice.note_6bff9137f4b4: "they also don't die easily so you sometimes get a
@@ -398,6 +402,9 @@ export interface Meadow {
   // of its reach).
   readonly open: Uint8Array;
   readonly fed: Float32Array;
+  // How far a flood has gone toward clearing the ferns and bushes the forest was set out with, 0 to 1, by the cell they
+  // stand on: as a plant's health it mends if the water goes in time, but once 1 they are gone, till a start-over.
+  readonly washed: Float32Array;
   // The land's height at each cell in cells up (terrain.ts), as she has dug and raised it, and as this forest opened.
   readonly height: Float32Array;
   readonly natural: Float32Array;
@@ -527,6 +534,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const dryFor = new Float32Array(cells);
   const open = new Uint8Array(cells);
   const fed = new Float32Array(cells);
+  const washed = new Float32Array(cells);
   // The land's heights are each forest's own, drawn from its seed at every start, and the water over them runs by itself.
   const height = new Float32Array(cells);
   const natural = new Float32Array(cells);
@@ -601,7 +609,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     random = mulberry32(fresh);
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
-    for (const column of [puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     heights = naturalHeights(fresh, size);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
@@ -767,8 +775,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       fallen += rained * seconds;
       const pooled = !rains || fallen >= POOLS_AFTER;
       for (const cell of come) for (const near of [cell, cell - 1, cell + 1, cell - size, cell + size]) before[near] = ground[near]!;
-      for (const cell of come) if (livedAt[cell]! < to) age(cell, seconds, rained, sunny, pooled ? fed[cell]! : 0, before);
-      for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds, rained < 1 && sunny >= DRY_HOLDS);
+      for (const cell of come) if (livedAt[cell]! < to) age(cell, seconds, rained, sunny, pooled ? fed[cell]! : 0, before, pooled);
+      for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds, rained < 1 && sunny >= DRY_HOLDS, pooled);
     }
   }
 
@@ -940,11 +948,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
 
   // A cell's life for this many seconds, of which it rained this share (0 to 1), with the sun out for `sunny` seconds since it
   // last rained; fed by water standing near it toward `feeding`; and greening from how green the ground round it was `from`.
-  function age(cell: number, seconds: number, rained: number, sunny: number, feeding: number, from: Float32Array): void {
-    if (open[cell] === 1) {
+  // Open water stands on it only if it has `pooled` by then.
+  function age(cell: number, seconds: number, rained: number, sunny: number, feeding: number, from: Float32Array, pooled = true): void {
+    const under = open[cell] === 1 && pooled;
+    if (under || puddle[cell] === 1) washed[cell] = Math.min(1, washed[cell]! + HEALTH_LOSS * seconds);
+    else if (washed[cell]! > 0 && washed[cell]! < 1) washed[cell] = Math.max(0, washed[cell]! - HEALTH_GAIN * seconds);
+    if (under) {
       water[cell] = FED_WATER;
-      ground[cell] = 1;
-      grass[cell] = GRASS_FLOOR;
+      ground[cell] = Math.max(0, ground[cell]! - HEALTH_LOSS * seconds);
+      grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - (GRASS_MOST - GRASS_FLOOR) * HEALTH_LOSS * seconds);
       puddle[cell] = cracked[cell] = 0;
       wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = fleeting[cell] = 0;
       return;
@@ -997,13 +1009,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + seconds : 0;
   }
 
-  // A plant's growth and health for this many seconds, by the cell it stands on, and whether the sun was drying the land.
-  function grew(flower: number, seconds: number, dries: boolean): void {
+  // A plant's growth and health for this many seconds, by the cell it stands on, and whether the sun was drying the land and
+  // its open water had pooled by then.
+  function grew(flower: number, seconds: number, dries: boolean, pooled = true): void {
     const cell = cellAt(flowerX[flower]!, flowerY[flower]!);
-    if (within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
+    const drowns = flowerKind[flower] !== TREE && ((open[cell] === 1 && pooled) || puddle[cell] === 1);
+    if (!drowns && within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
       flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + seconds / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
     }
-    const harmed = cracked[cell] === 1 ? WILTING : puddle[cell] === 1 && stage(flower) === SEEDLING ? DROWNING : HEALTHY;
+    const harmed = cracked[cell] === 1 ? WILTING : drowns ? DROWNING : HEALTHY;
     const thirsty = flowerKind[flower] === FLOWER && dries && without[cell]! > DRY_AFTER;
     if (flowerKind[flower] === FLOWER && desert[cell]! > 0) flowerHealth[flower] = 0;
     else if (harmed === HEALTHY && thirsty) {
@@ -1084,7 +1098,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // How green the ground at a step from the cell was then, past SPREAD_FROM, 0 to 1: what it spreads from.
   function greenFrom(from: Float32Array, cell: number, dx: number, dy: number): number {
     const [x, y] = [(cell % size) + dx, Math.floor(cell / size) + dy];
-    // Water, though its bed is counted green, has no grass to spread.
+    // Under water there is no grass to spread, though its bed is not bare yet.
     if (x < 0 || y < 0 || x >= size || y >= size || open[y * size + x] === 1) return 0;
     return Math.max(0, (from[y * size + x]! - SPREAD_FROM) / (1 - SPREAD_FROM));
   }
@@ -1274,6 +1288,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     desert,
     open,
     fed,
+    washed,
     height,
     natural,
     heightAt: (x, y) => landAt(height, size, x, y),

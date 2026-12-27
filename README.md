@@ -26,8 +26,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
   warning, and by about twelve it is desert, unless it rains or she stands there. Land that comes into sight as she walks has
   had the same weather as the rest.
-  Water held high for a few seconds makes a puddle that drowns the seedlings in it, and held low cracks the ground and
-  wilts what grows there: both take about half a minute after the warning shows, and both mend (the puddle and cracks
+  A flood clears every plant that is not a tree (ADR-0046 D5): what stands in open water, or in ground soaked to a puddle,
+  droops and drowns, the grass under the water thins and its ground goes bare, to green again once the water goes, and the
+  trees stand through it. Water held low cracks the ground and wilts what grows there, trees too: both take about half a minute after the warning shows, and both mend (the puddle and cracks
   only once the water is well back, so nothing flickers) if it rains, or the rain stops, in time. A flower goes sooner:
   as its ground's grass turns to straw it droops, and dies a little over a minute later unless it rains, so none ever
   stands in desert (ADR-0043 D5). Flowers are few, and keep apart. A bloom sets seed and new
@@ -56,7 +57,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth under one net of cracks (`cracked-ground.ts`) that opens and closes gently, tufts of short grass from the art factory, fuller where it is lusher, plants that
-  open out of one stage into the next, spring softly when tapped, curl in and pale to straw in drought (a flower hanging its head) and slump, a watery blue, in a puddle (`plant-moves.ts`), the soft rain clouds from the art factory, the fine rain and the rings it leaves where it lands, and the art factory's small soft sun that comes out after them, its warm light falling across the forest for a few seconds, and the
+  open out of one stage into the next, spring softly when tapped, curl in and pale to straw in drought (a flower hanging its head) and slump, a watery blue, in a flood (`plant-moves.ts`), as the ferns and bushes the forest was set out with do before it clears them for good, the soft rain clouds from the art factory, the fine rain and the rings it leaves where it lands, and the art factory's small soft sun that comes out after them, its warm light falling across the forest for a few seconds, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
   night, rosy at dawn), goes grey and dim at any hour as it wobbles, and is ashen over a collapsed one; and the
