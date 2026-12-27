@@ -14,8 +14,8 @@ strips she stands on, unseen, till they trust her more. Taken on the change's ow
 | [trusting](trust-4-trusting.jpg), [tablet](trust-4-trusting-tablet.jpg) | they still start as she walks by; then one comes right up to her, and another |
 | [bonded](trust-5-bonded.jpg), [tablet](trust-5-bonded-tablet.jpg), [the whole screen](trust-6-whole.jpg), [tablet](trust-6-whole-tablet.jpg) | none runs: she walks off, and where she stops they hop over and settle by her |
 
-They have the poses they had before: standing on back legs, sniffing, chin rubbing, flopping and the leap come with
-increment_ab8cb47f9c52.
+They have the poses they had before here: standing on back legs, sniffing, chin rubbing, flopping and the leap came after, and are seen
+in [trust-poses](../trust-poses/README.md).
 
 **To tune** is one table, `TRUST_STEPS` in `packages/animals/src/rabbits.ts`. Their trust is one number for them all: the
 seconds she has stood still in the sun with a rabbit out within six cells of her. As set, they graze round her from 40 s of it, come right

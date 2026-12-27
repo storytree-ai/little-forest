@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, DIGGING, DRINKING, GRAZING, HUNGRY, SHELTERING, SLEEPING } from "@little-forest/animals/rabbits";
+import { createRabbits, DIGGING, DRINKING, FLOPS, GRAZING, HUNGRY, LEAP_SECONDS, LEAPS, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, WARY, WITH_HER } from "@little-forest/animals/rabbits";
 import { createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
@@ -173,4 +173,127 @@ test("a rabbit going into its burrow is the whole rabbit, every part of it", asy
   const corners = [drawn.grazing, ...parts].reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0);
   assert.equal(drawn.going.geometry.getAttribute("position").count, corners);
   assert.equal(Object.keys(drawn.hungry.userData.parts as object).length, RABBIT_PARTS.length, "and a hungry one too");
+});
+
+// Every corner of the rabbit as drawn: the lowest, and the lowest of one part.
+type One = Awaited<ReturnType<typeof one>>;
+function lowest({ drawn, matrix }: One, part: RabbitPart | ""): number {
+  const mesh = part === "" ? drawn.grazing : (drawn.grazing.userData.parts as Record<string, InstancedMesh>)[part]!;
+  const [at, m] = [mesh.geometry.getAttribute("position"), matrix(part)];
+  let low = Infinity;
+  for (let k = 0; k < at.count; k += 1) low = Math.min(low, new Vector3().fromBufferAttribute(at, k).applyMatrix4(m).y);
+  return low;
+}
+const lowestOfAll = (rabbit: One): number => Math.min(...(["", ...RABBIT_PARTS] as const).map((part) => lowest(rabbit, part)));
+// It shows this by her, `into` seconds in, long enough into it that its pose is whole.
+function show({ rabbits, place }: One, what: number, into = 1, seconds = 10): void {
+  rabbits.state[0] = WITH_HER;
+  rabbits.showing[0] = what;
+  rabbits.shown[0] = into;
+  place(seconds);
+}
+
+test("ADR-0047 D4 curious, it stands up on its back legs, far taller than one frozen in fear, on the ground", async () => {
+  const rabbit = await one();
+  const { rabbits, place, point } = rabbit;
+  rabbits.state[0] = WARY;
+  place();
+  const [frozen, chest] = [point("earl", ...EARTIP).y, point("forel", 0.16, 0.02).y];
+  for (const grown of [1, 0]) {
+    rabbits.grown[0] = grown;
+    show(rabbit, STANDS_UP, 1, 10 + grown);
+    assert.ok(Math.abs(lowestOfAll(rabbit)) < 0.05, `on the ground, not in it (${lowestOfAll(rabbit)}, grown ${grown})`);
+    if (grown === 0) continue;
+    assert.ok(point("earl", ...EARTIP).y > frozen + 0.12, `${point("earl", ...EARTIP).y} from ${frozen}`);
+    assert.ok(point("forel", 0.16, 0.02).y > chest + 0.2, "its front paws off the ground");
+  }
+});
+
+test("ADR-0047 D4 trusting, it reaches out to sniff her, its nose going, then nearer to rub its chin from side to side", async () => {
+  const rabbit = await one();
+  const { place, point } = rabbit;
+  place();
+  const rest = point("head", ...NOSE).x;
+  const nose = (what: number) => {
+    const at: Vector3[] = [];
+    for (let k = 0; k < 40; k += 1) {
+      show(rabbit, what, 1, 10 + what * 10 + k * 0.05);
+      at.push(point("head", ...NOSE));
+    }
+    const range = (axis: "x" | "y" | "z") => Math.max(...at.map((p) => p[axis])) - Math.min(...at.map((p) => p[axis]));
+    return { reach: at.at(-1)!.x, bobs: range("y"), sways: range("z") };
+  };
+  const [sniffs, rubs] = [nose(SNIFFS), nose(RUBS)];
+  assert.ok(sniffs.reach > rest + 0.05 && rubs.reach > sniffs.reach, `${rest}, ${sniffs.reach}, ${rubs.reach}`);
+  assert.ok(sniffs.bobs > 0.02, `its nose goes (${sniffs.bobs})`);
+  assert.ok(rubs.sways > 0.1, `its chin goes from side to side (${rubs.sways})`);
+});
+
+test("ADR-0047 D4 bonded, it flops over on its side, its head up and still moving, never like one a fox put down", async () => {
+  const rabbit = await one();
+  const { point, matrix } = rabbit;
+  for (const heading of [0, 1.6, 3.1, 4.7]) {
+    rabbit.rabbits.heading[0] = heading;
+    show(rabbit, 0, 0, 10 + heading * 10);
+    const back = point("", -0.05, 0.4).y;
+    show(rabbit, FLOPS, 1, 12 + heading * 10);
+    const up = new Vector3(0, 1, 0).transformDirection(matrix(""));
+    assert.ok(Math.abs(up.y) < 0.5, `over on its side (${up.y})`);
+    assert.ok(point("", -0.05, 0.4).y < back - 0.08, "low");
+    const belly = new Vector3(0, -1, 0).transformDirection(matrix(""));
+    assert.ok(belly.x + belly.z > 0.3, `its belly to the camera (${belly.x}, ${belly.z}, heading ${heading})`);
+    assert.ok(Math.abs(lowestOfAll(rabbit)) < 0.06, `on the ground (${lowestOfAll(rabbit)})`);
+    const nose: number[] = [];
+    for (let k = 0; k < 40; k += 1) {
+      show(rabbit, FLOPS, 1, 13 + heading * 10 + k * 0.1);
+      nose.push(point("head", ...NOSE).y);
+    }
+    assert.ok(Math.min(...nose) > 0.1, `its head is up (${Math.min(...nose)})`);
+    assert.ok(Math.max(...nose) - Math.min(...nose) > 0.02, "and it looks about");
+  }
+});
+
+test("ADR-0047 D4 bonded, it leaps: up high, twisting, its hind legs kicked out, and down on its feet again", async () => {
+  const rabbit = await one();
+  const { rabbits, place, point, matrix } = rabbit;
+  place(9);
+  const rest = point("", 0, 0.2);
+  let [top, over, turned, last, most] = [0, 0, 0, 0, 0];
+  const frames = 60;
+  for (let k = 0; k <= frames; k += 1) {
+    show(rabbit, LEAPS, (k / frames) * LEAP_SECONDS, 10 + (k / frames) * LEAP_SECONDS);
+    const low = lowestOfAll(rabbit);
+    assert.ok(low > -0.05, `never in the ground (${low} at ${k / frames})`);
+    const high = point("", 0, 0.2).y - rest.y;
+    if (k > 0) most = Math.max(most, Math.abs(high - last));
+    last = high;
+    top = Math.max(top, high);
+    over = Math.max(over, new Vector3(0, 1, 0).transformDirection(matrix("")).angleTo(new Vector3(0, 1, 0)));
+    const ahead = new Vector3(1, 0, 0).transformDirection(matrix(""));
+    turned = Math.max(turned, Math.abs(Math.atan2(-ahead.z, ahead.x)));
+  }
+  assert.ok(top > 0.6, `high (${top})`);
+  assert.ok(over > 0.5 && turned > 0.4, `twisting (${over}, ${turned})`);
+  assert.ok(most < 0.09, `smoothly (${most} in a frame)`);
+  assert.ok(point("", 0, 0.2).distanceTo(rest) < 0.05, "and down where it was");
+  // Called away in mid air, it comes down through the rest of its leap, never in a jump.
+  show(rabbit, LEAPS, LEAP_SECONDS / 2, 20);
+  let height = point("", 0, 0.2).y;
+  rabbits.state[0] = GRAZING;
+  rabbits.showing[0] = 0;
+  for (let k = 1; k <= 60; k += 1) {
+    place(20 + k / 60);
+    const now = point("", 0, 0.2).y;
+    assert.ok(Math.abs(now - height) < 0.09, `${height} to ${now}`);
+    height = now;
+  }
+  assert.ok(Math.abs(height - rest.y) < 0.05);
+});
+
+test("ADR-0047 D5 nothing is drawn over a rabbit that trusts her", async () => {
+  const rabbit = await one();
+  for (const what of [STANDS_UP, SNIFFS, RUBS, FLOPS, LEAPS]) {
+    show(rabbit, what);
+    assert.deepEqual([rabbit.drawn.thoughts.count, rabbit.drawn.thirsts.count, rabbit.drawn.hungry.count, rabbit.drawn.grazing.count], [0, 0, 0, 1]);
+  }
 });
