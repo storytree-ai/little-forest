@@ -38,7 +38,7 @@ export interface AssetRecord {
   licence: string;
   maker: string;
   status: "draft" | "accepted";
-  /** Named moving parts (a bee's "wings"): each its own mesh, "<state>-<part>", in each state it belongs to, placed
+  /** Named moving parts (a bee's "wingl"): each its own mesh, "<state>-<part>", in each state it belongs to, placed
    * in the body's frame (fitted, grounded and centred with its state, never on its own), so the game can move it by
    * transform. A state is held together with its parts: one ceiling, one size, one ground. */
   parts?: string[];

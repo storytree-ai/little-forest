@@ -130,7 +130,7 @@ test("Blender: a moving part's details are their own mesh, placed where they sit
       `sys.path.insert(0, ${JSON.stringify(blenderDir)})`,
       "import lf_art as lf",
       'bug = lf.Model("bug", 0.5, "length", category="animal")',
-      'bug.part("body", (0, 0, 0.3), (0.5, 0.3, 0.3), "bee-gold")',
+      'bug.part("body", (0, 0, 0.3), (0.5, 0.3, 0.3), "petal-yellow")',
       "bug.fuse()",
       "bug.decimate()",
       "for side in (1, -1):",

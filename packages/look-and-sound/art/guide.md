@@ -54,9 +54,9 @@ outside tool, nothing of it ships) and headless Chrome.
    - Sculta has no metaballs: each colour is its own shape, overlapping the next. The library fits, grounds and
      centres it and writes the GLB, as Blender's does.
    - **Moving parts.** Something the game will move on its own, as a bee's wings, is a named moving part: list it in
-     `asset.json` as `"parts": ["wings"]` (lowercase names), give its Blender details `part="wings"`
-     (`detail(..., part="wings")`), and make it one named part `wings = ...` in Sculta. Each library writes it as its
-     own mesh, `<state>-<part>` (`default-wings`), where it sits on the body: fitted, grounded and centred together
+     `asset.json` as `"parts": ["wingl", "wingr", "tail"]` (lowercase names), give each one's Blender details its name
+     (`detail(..., part="wingl")`), and make it one named part `wingl = ...` in Sculta. Each library writes it as its
+     own mesh, `<state>-<part>` (`default-wingl`), where it sits on the body: fitted, grounded and centred together
      with its state, never on its own. The checks hold a state with its parts (one ceiling, one size, one ground) and
      fail a mesh that is neither. The bee (`assets/bee/`) is the worked example.
    - **Joints.** A part the game turns one creature at a time (a head, an ear, a leg, a wing) names the point it turns
