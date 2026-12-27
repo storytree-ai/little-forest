@@ -54,6 +54,49 @@ const BEYOND = 24;
 const FAR = SHOULDERS_AWAY + WIDE;
 const RIVER_SEED = 0x3c6ef372;
 
+// The streams her rain makes (ADR-0046 D2; brooks here): dry, shallow gullies in the land beside the river, one every so many
+// cells down the map, now on one side and now on the other, each winding down from its head to join it between two of its lines
+// of stones. In rain they run, over bare ground wider than their own channel (washing.ts). None in the mountains, nor in her glade.
+const BROOK_SEED = 0x1b873593;
+const BROOKS_APART = 30;
+export const BROOK_DEEP = 0.3;
+export const BROOK_HALF = 0.95;
+const BROOK_LONG = [13, 17] as const;
+const BROOK_LEAST = 8;
+const BROOK_CLIMBS = 0.28;
+const BROOK_RISES = 0.012;
+const BROOK_WINDS = 1.3;
+const BROOK_VALLEY = 3.5;
+// How far off one is still told of, and how far they keep from the middle of the map, where she starts.
+const BROOK_FAR = BROOK_HALF + BROOK_VALLEY;
+const BROOK_OFF_GLADE = 9;
+
+export interface Brook {
+  // Its line, from the middle of the river out to its head, BROOK_STEP apart; how far up it each is.
+  readonly points: readonly { readonly x: number; readonly y: number; readonly along: number }[];
+  readonly long: number;
+  readonly phase: number;
+  // How far along the river's course it joins it; and the square of land it may be near, for looking no further.
+  readonly joins: number;
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+export interface BrookNear {
+  readonly brook: Brook;
+  // How far off its line, and on which side; how far up it from the river; the nearest place on it; how high its banks stand
+  // there, how deep its bed lies under them, and half its own width.
+  readonly away: number;
+  readonly side: number;
+  readonly along: number;
+  readonly x: number;
+  readonly y: number;
+  readonly bank: number;
+  readonly deep: number;
+  readonly half: number;
+}
+
 export interface Near {
   // How far the point lies from the river's middle line (FAR if further than that), and on which side of it.
   readonly away: number;
@@ -75,6 +118,11 @@ export interface River {
   // How high its banks and its water, at this level, stand at y down the map.
   bank(y: number): number;
   surface(y: number, level: number): number;
+  // The streams that join it, and the one near (x, y), if any is.
+  readonly brooks: readonly Brook[];
+  brookNear(x: number, y: number): BrookNear | undefined;
+  // Whether (x, y), or anything within `more` of it, is in the bed of the river or of a stream.
+  bed(x: number, y: number, more?: number): boolean;
   // The stones across it: where each line of them crosses its middle, and which way across; and whether (x, y) is on one.
   readonly crossings: readonly Crossing[];
   crossing(x: number, y: number): boolean;
@@ -176,14 +224,79 @@ export function createRiver(seed: number, size: number): River {
     crossings.push({ x: between(xs, y), y, acrossX: dy / long, acrossY: -dx / long, half: halfAt(y) });
   }
 
+  const draw = mulberry32(seed ^ BROOK_SEED);
+  const brooks: Brook[] = [];
+  // From the one that joins it by where she starts, on her side, so there is one for her to find.
+  const first = crossings.findIndex(({ y }) => y > middle - CROSSINGS_APART / 2);
+  const apart = Math.round(BROOKS_APART / CROSSINGS_APART);
+  for (let k = first % apart; k < crossings.length; k += apart) {
+    const y = crossings[k]!.y + CROSSINGS_APART * 0.55;
+    const [long, phase] = [BROOK_LONG[0] + draw() * (BROOK_LONG[1] - BROOK_LONG[0]), draw() * Math.PI * 2];
+    if (y < FOOTHILLS + 12 || y > size - 6) continue;
+    const out = ((k - first) / apart) % 2 === 0 ? -side : side;
+    // On the other side where there is no room for it on this one.
+    const points = [out, -out].map((way) => brookLine(y, way, long, phase)).find((line) => line.length >= BROOK_LEAST * STEPS);
+    if (points === undefined) continue;
+    const [wide, tall] = [points.map((point) => point.x), points.map((point) => point.y)];
+    const square = { minX: Math.min(...wide) - BROOK_FAR, minY: Math.min(...tall) - BROOK_FAR, maxX: Math.max(...wide) + BROOK_FAR, maxY: Math.max(...tall) + BROOK_FAR };
+    brooks.push({ points, long: points.at(-1)!.along, phase, joins: between(lengths, y), ...square });
+  }
+
+  function brookLine(y: number, way: number, long: number, phase: number): Brook["points"] {
+    const points: { x: number; y: number; along: number }[] = [];
+    for (let s = 0; s <= long; s += 1 / STEPS) {
+      const point = { x: between(xs, y) + way * s, y: y - BROOK_CLIMBS * s + BROOK_WINDS * smooth(s / 5) * Math.sin(s * 0.5 + phase), along: s };
+      if (Math.hypot(point.x - middle, point.y - middle) < BROOK_OFF_GLADE || point.x < 4 || point.x > size - 4) break;
+      points.push(point);
+    }
+    return points;
+  }
+
+  function brookNear(x: number, y: number): BrookNear | undefined {
+    let [best, found, at] = [BROOK_FAR * BROOK_FAR, undefined as Brook | undefined, 0];
+    for (const brook of brooks) {
+      const { points } = brook;
+      if (x < brook.minX || x > brook.maxX || y < brook.minY || y > brook.maxY) continue;
+      for (let k = 0; k + 1 < points.length; k += 1) {
+        const [a, b] = [points[k]!, points[k + 1]!];
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
+        const off = (a.x + dx * t - x) ** 2 + (a.y + dy * t - y) ** 2;
+        if (off < best) [best, found, at] = [off, brook, k + t];
+      }
+    }
+    if (found === undefined) return undefined;
+    const k = Math.min(found.points.length - 2, Math.floor(at));
+    const [a, b] = [found.points[k]!, found.points[k + 1]!];
+    const t = at - k;
+    const [px, py, along] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.along + (b.along - a.along) * t];
+    return {
+      brook: found,
+      away: Math.sqrt(best),
+      side: Math.sign((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) || 1,
+      along,
+      x: px,
+      y: py,
+      // Falling to the river all the way; and shallower toward its head.
+      bank: bank(found.points[0]!.y - BROOK_CLIMBS * along) + BROOK_RISES * along,
+      deep: BROOK_DEEP * smooth((found.long + 2 - along) / 4),
+      half: BROOK_HALF,
+    };
+  }
+
+  function within(x: number, y: number, more = 0): boolean {
+    if (Math.abs(x - between(xs, y)) > 3 * (WIDE + more) + 3) return false;
+    const { away, half } = near(x, y);
+    return away < half + more;
+  }
+
   return {
     courseAt: (y) => between(xs, y),
     near,
-    within(x, y, more = 0) {
-      if (Math.abs(x - between(xs, y)) > 3 * (WIDE + more) + 3) return false;
-      const { away, half } = near(x, y);
-      return away < half + more;
-    },
+    within,
+    brooks,
+    brookNear,
+    bed: (x, y, more = 0) => within(x, y, more) || (brookNear(x, y)?.away ?? Infinity) < BROOK_HALF + more,
     bank,
     surface: (y, level) => bank(y) - BED_DEEP + RIVER_DRY + (RIVER_FULL - RIVER_DRY) * level,
     crossings,
@@ -202,11 +315,19 @@ export function valleyAt(river: River, size: number, x: number, y: number, natur
   const { away, at, half } = river.near(x, y);
   const up = upMountains(y);
   const land = slopeAt(size, y) + natural * (1 + 0.5 * up) + SHOULDERS_RISE * up * smooth((away - half) / SHOULDERS_AWAY);
-  if (away >= half + VALLEY) return land;
   const bank = river.bank(at);
-  if (away < half) return bank - BED_DEEP * (1 - (away / half) ** 3);
+  const beside = away < half ? bank - BED_DEEP * (1 - (away / half) ** 3) : away >= half + VALLEY ? land : fallsTo(bank, land, (away - half) / VALLEY);
+  // A stream's gully is cut through that, and through the river's bank where it joins it.
+  const brook = river.brookNear(x, y);
+  if (brook === undefined || (away < half && brook.away >= brook.half)) return beside;
+  if (brook.away < brook.half) return Math.min(beside, brook.bank - brook.deep * (1 - (brook.away / brook.half) ** 2));
+  return fallsTo(brook.bank, beside, (brook.away - brook.half) / BROOK_VALLEY);
+}
+
+// The land as it falls to a bank this far off it, 0 at the bank to 1 at the natural land.
+function fallsTo(bank: number, land: number, off: number): number {
   // The valley floor falls to the banks all the way, and holds no hollow of its own by them.
-  const share = smooth((away - half) / VALLEY);
+  const share = smooth(off);
   const floor = Math.max(land, bank);
   return bank + (floor + (land - floor) * share - bank) * share;
 }
