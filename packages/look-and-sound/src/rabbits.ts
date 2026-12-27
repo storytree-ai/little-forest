@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, CAUGHT, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, WARY, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, CAUGHT, COMING, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
@@ -328,14 +328,14 @@ function hopAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
 // What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
 function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {
   if (rabbits.state[rabbit] === CAUGHT) return rabbits.aloft[rabbit]! > 0.12 ? "limp" : "lie";
-  if (rabbits.state[rabbit] === WARY) return "stare";
+  if (rabbits.state[rabbit] === WARY || rabbits.state[rabbit] === WATCHING || (rabbits.state[rabbit] === COMING && hop === 0)) return "stare";
   if (low) return "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";
   if (rabbits.tucked[rabbit] === 1) return "tuck";
   if (rabbits.munching[rabbit] === 1) return "nibble";
   if (rabbits.drinking[rabbit] === 1) return "lap";
   if (digging) return "dig";
-  return rabbits.state[rabbit] === GRAZING && hop === 0 ? "sit" : undefined;
+  return (rabbits.state[rabbit] === GRAZING || rabbits.state[rabbit] === WITH_HER) && hop === 0 ? "sit" : undefined;
 }
 
 // A round little rabbit, three quarters of a cell long, its feet at the origin and its face at +X: a fawn body and

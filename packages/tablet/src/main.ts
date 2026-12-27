@@ -71,7 +71,9 @@ const perf = wantsPerf(query);
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, desert: opens, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"));
+// The rabbits run from her or come to her (ADR-0047 D4), but take no notice of her while an event has her.
+const her = (): { x: number; y: number } | undefined => (events.locked ? undefined : spirit);
+const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, desert: opens, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting(), her }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"), her);
 const { meadow, bees, rabbits, foxes, frogs, fish, herons, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;

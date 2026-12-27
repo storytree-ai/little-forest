@@ -3,7 +3,7 @@ import { FROGS_MOST } from "@little-forest/animals/frogs";
 import { LILIES_MOST } from "@little-forest/meadow/lilies";
 import { FLOWER } from "@little-forest/meadow/meadow";
 
-import { createForest, type Forest } from "./forest.ts";
+import { createForest, type Forest, type ForestSizes } from "./forest.ts";
 
 // The performance harness's crowd (?crowd, or ?crowd=animals:plants): the forest at the count the research pass set
 // for a city-builder-scale meadow sized for a toddler, about 50 animals and 300 plants live on screen at once, or its 2x
@@ -32,11 +32,11 @@ const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 // sunflower's spiral), and its animals half bees and half rabbits among them, already at work. The pools are sized to
 // the crowd, so no more come and the blooms' seed never spreads past it.
 // Foxes stand by it if asked: that many families, each a mother and her cubs out before their den; and as many lilies, frogs
-// and fish as a swamp ever has, and its heron.
-export function crowdForest(seed: number, crowd: Crowd, foxes = 0, swamp = false): Forest {
+// and fish as a swamp ever has, and its heron. The rabbits mind her as in the game, told where she is.
+export function crowdForest(seed: number, crowd: Crowd, foxes = 0, swamp = false, her?: ForestSizes["her"]): Forest {
   const bees = Math.ceil(crowd.animals / 2);
   const rabbits = crowd.animals - bees;
-  const forest = createForest(seed, { maxFlowers: crowd.plants, bees, rabbits, foxes: false, herons: false });
+  const forest = createForest(seed, { maxFlowers: crowd.plants, bees, rabbits, foxes: false, herons: false, her });
   const { meadow } = forest;
   const middle = (meadow.glade.min + meadow.glade.max) / 2;
   const spiral = (k: number, n: number, turn: number): [number, number] => {
