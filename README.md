@@ -9,8 +9,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
 
 - `packages/meadow`: the living meadow, headless: a seeded, data-oriented simulation ticking at a fixed 10 Hz, in
   which grass regrows toward what water and sun let it hold and the flowers she plants grow from seedling to bloom.
-  The ground lives (ADR-0032): each cell's ground stands between brown dirt and lush green, green but for the natural
-  dirt patches (`dirt.ts`) in a fresh forest. Where she stands still the ground greens to a first stage,
+  A forest opens as desert (ADR-0046 D6): dry sand to every side, nothing alive, the river nearly dry in its bed, till her
+  opening dance wakes a patch of it, lush and lasting (below). The tests and picture checks of other things open it green.
+  The ground lives (ADR-0032): each cell's ground stands between brown dirt and lush green. Where she stands still the ground greens to a first stage,
   spreading outward from her for some 18 seconds, to 4.5 cells (ADR-0046 D4); on desert that stands only while she does, and
   fades over 25 seconds once she leaves, unless it is rained on, and anywhere else it lasts. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
   (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
@@ -94,7 +95,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   sways for it if it has nothing else to do, and the sky never waits for the dance. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
   replaces anything. An event (`events.ts`, ADR-0047 D3) takes her walking from her for a short while: it opens with the
   camera easing over and nearer and two soft bars closing in, her taps do nothing but the one it asks for, and it gives her walking
-  back the same way. The first is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
+  back the same way. Every forest begins with one, its
+  opening (`packages/tablet/src/opening.ts`, ADR-0046 D6), some seventeen seconds long, which asks for no tap: the camera comes down the nearly dry riverbed
+  over the desert, she walks on, and does a dance of its own, down to the ground and up with her arms open, and green spreads
+  from her feet; then it rains and the river fills; then the sun comes out, and the switch and the walking are hers. The next is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
   before its den, and three hungry cubs come out; the forest waits for a tap, and with none the spirit gives the cubs the
   rabbit herself. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.

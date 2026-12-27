@@ -16,6 +16,8 @@ export interface GameEvent {
   step(seconds: number): boolean;
   // Where the camera looks, in meadow cells.
   look(): { x: number; y: number };
+  // How much of the usual step nearer the camera takes for it: 1, all of it, unless it says.
+  readonly nearer?: number;
   // Her tap at (x, y) in meadow cells, if it ever asks for one.
   tap?(x: number, y: number): void;
 }
@@ -27,6 +29,8 @@ export interface Events {
   readonly shown: boolean;
   // How far the cue has come on, 0 to 1: up as an event opens, back to 0 as she has her walking again.
   readonly cue: number;
+  // How far the camera has come in nearer, 0 to 1: the cue, as much of it as the event asks for.
+  readonly nearer: number;
   // Where the camera looks; undefined for at her.
   readonly look: { x: number; y: number } | undefined;
   // Whether it began: not while another is on.
@@ -44,6 +48,7 @@ export function createEvents(begun: () => void = () => {}, ended: () => void = (
   let lasted = 0;
   let closing = 0;
   let cue = 0;
+  let comes = 1;
   return {
     get locked() {
       return on !== undefined || closing > 0;
@@ -54,12 +59,15 @@ export function createEvents(begun: () => void = () => {}, ended: () => void = (
     get cue() {
       return cue * cue * (3 - 2 * cue);
     },
+    get nearer() {
+      return this.cue * comes;
+    },
     get look() {
       return on?.look();
     },
     begin(event) {
       if (this.locked) return false;
-      [on, lasted] = [event, 0];
+      [on, lasted, comes] = [event, 0, event.nearer ?? 1];
       begun();
       return true;
     },

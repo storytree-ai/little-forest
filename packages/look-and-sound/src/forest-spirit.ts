@@ -43,7 +43,7 @@ import {
   type View,
 } from "./spirit-puppet.ts";
 
-export { DANCES, type SpiritDance, type SpiritMoment } from "./spirit-puppet.ts";
+export { DANCES, type SpiritDance, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
 
 // The forest spirit as drawn: the living shadow of a small girl (ADR-0040 D10). She is a shadow puppet: the art
 // factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances

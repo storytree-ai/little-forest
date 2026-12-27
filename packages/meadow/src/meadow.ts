@@ -316,6 +316,13 @@ export function pollinationBoost(visits: number): number {
   return 1 + (POLLINATION_MOST * visits) / (visits + POLLINATION_HALF);
 }
 
+// A forest that opens as desert (ADR-0046 D6) opens as land long left dry: sand and cracks to every side, nothing green, the river
+// nearly dry. Her opening dance wakes a patch of it this far round her, in cells: lush to a cell and a half from its edge and
+// watered, so it lasts as any lush ground does, and flowers open in it. Then the river comes down to this level.
+export const WOKEN_RADIUS = 4.2;
+const WOKEN_EDGE = 1.5;
+export const RIVER_WOKEN = 0.75;
+
 // How far from her, in cells, the patch reaches once she has stood still and greened for this many seconds.
 export function patchRadius(seconds: number): number {
   const spread = Math.min(1, Math.max(0, seconds / PATCH_SECONDS));
@@ -391,6 +398,9 @@ export interface MeadowOptions {
   // Whether land left without water dries (ADR-0041 D5): always in the game; a test of something else over many minutes
   // may turn it off, so its ground keeps the water it was given.
   drying?: boolean;
+  // Whether it opens as desert (ADR-0046 D6): always in the game; a test or a picture check of something else opens green, as if
+  // her opening were long past.
+  desert?: boolean;
 }
 
 export interface Meadow {
@@ -477,6 +487,10 @@ export interface Meadow {
   // stage as far as patchRadius, and is kept so till she leaves. It plants nothing.
   stay(x: number, y: number, seconds: number): void;
   leave(): void;
+  // Her opening dance, never her play (ADR-0046 D6): the desert round (x, y) wakes this far, to last, and is not counted as her
+  // greening; and the river comes down from the mountains, to this level if it stands lower.
+  wake(x: number, y: number, radius: number): void;
+  riseTo(level: number): void;
   // For tests and the harnesses only, never her play: lush green at once in a disc round (x, y), to last, counted as one
   // greening. It plants nothing.
   green(x: number, y: number): void;
@@ -541,7 +555,7 @@ export interface Meadow {
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
 }
 
-export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size > MEADOW_SIZE ? FOREST_PLANTS_MOST : PLANTS_MOST, growing = true, flowering = true, landWater = true, drying = true }: MeadowOptions = {}): Meadow {
+export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size > MEADOW_SIZE ? FOREST_PLANTS_MOST : PLANTS_MOST, growing = true, flowering = true, landWater = true, drying = true, desert: sandy = false }: MeadowOptions = {}): Meadow {
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
@@ -562,7 +576,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const lingers = new Uint8Array(cells);
   const slow = new Uint8Array(cells);
   // For her green standing on what was desert: how long without water that ground had gone, to go back to as it fades; 0
-  // where her green lasts. And the cells she has ever stood over.
+  // where her green lasts. And the cells she has ever stood over (1), or woken in her opening (2).
   const fleeting = new Float32Array(cells);
   const stoodOver = new Uint8Array(cells);
   // The patch she stands in and greens, while she does, and how far it had been greened before.
@@ -674,15 +688,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (const column of [stood, swamp, lasted, lingers, slow, puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     river = rivered ? createRiver(fresh, size) : undefined;
-    riverLevel = RIVER_OPENS;
+    riverLevel = sandy ? 0 : RIVER_OPENS;
     valley.fill(0);
     heights = naturalHeights(fresh, size, river);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
     const from = Math.max(0, (size - MEADOW_SIZE) / 2);
     for (let y = from; y < size - from; y += 1) for (let x = from; x < size - from; x += 1) make(x, y, random);
     for (let j = 0; j < chunks; j += 1) for (let i = 0; i < chunks; i += 1) if (Math.min(i, j) * CHUNK >= from && Math.max(i, j) * CHUNK < size - from) made[j * chunks + i] = 1;
-    // And green where she starts, in the middle: one greening's worth, to begin from.
-    green(size / 2, size / 2);
+    // And green where she starts, in the middle: one greening's worth, to begin from. In a desert her opening dance brings it.
+    if (!sandy) green(size / 2, size / 2, GREEN_RADIUS, GREEN_FULL);
     tries = 0;
     blossoms = 0;
     flowerCount = 0;
@@ -714,6 +728,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const grown = 0.65 + 0.35 * wave(6, 7, 8) + (draw() - 0.5) * 0.1;
     grass[cell] = Math.max(GRASS_FLOOR, capacity(cell) * Math.min(1, grown));
     natural[cell] = height[cell] = heights(cell);
+    if (sandy) {
+      [ground[cell], grass[cell], water[cell]] = [0, GRASS_FLOOR, 0];
+      [without[cell], dryFor[cell], cracked[cell]] = [DESERT_SECONDS, CRACK_AFTER, 1];
+      drynessOf(cell);
+    }
     if (river === undefined) return;
     const { away, half } = river.near(x + 0.5, y + 0.5);
     const off = away - half;
@@ -722,7 +741,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       [ground[cell], grass[cell]] = [0, GRASS_FLOOR];
       slow[cell] = river.slow(x + 0.5, y + 0.5) ? 1 : 0;
     }
-    else if (off < BANKS_REACH) {
+    else if (off < BANKS_REACH && !sandy) {
       ground[cell] = Math.max(ground[cell]!, BANKS_GREEN * (1 - smooth(off / BANKS_REACH)));
       grass[cell] = Math.max(grass[cell]!, capacity(cell) * Math.min(1, grown + 0.2));
     }
@@ -911,10 +930,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     return x >= live.minX && y >= live.minY && x < live.maxX && y < live.maxY;
   }
 
-  function green(x: number, y: number): void {
-    disc(x, y, GREEN_RADIUS, (cell, share) => {
-      const away = (1 - share) * 2 * GREEN_RADIUS;
-      ground[cell] = Math.max(ground[cell]!, Math.min(1, (GREEN_RADIUS - away) / (GREEN_RADIUS - GREEN_FULL)));
+  // Greens a disc this wide, all lush out to `full`.
+  function green(x: number, y: number, radius: number, full: number): void {
+    disc(x, y, radius, (cell, share) => {
+      const away = (1 - share) * 2 * radius;
+      ground[cell] = Math.max(ground[cell]!, Math.min(1, (radius - away) / (radius - full)));
       water[cell] = Math.max(water[cell]!, restWater[cell]!);
       without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = fleeting[cell] = 0;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
@@ -942,7 +962,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       without[cell] = Math.min(without[cell]!, DESERT_SECONDS * (1 - share));
       drynessOf(cell);
       if (cracked[cell] === 1 && share > 0.5) cracked[cell] = dryFor[cell] = 0;
-      if (stoodOver[cell] === 0) fresh += 1;
+      if (stoodOver[cell] !== 1) fresh += 1;
       stoodOver[cell] = 1;
     });
     return fresh;
@@ -1097,7 +1117,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + seconds : 0;
     dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + seconds : 0;
     if (wet < GROUND_DRY) {
-      // Where she has stood, her green holds till the drought's warning.
+      // Where she has stood, or woken it, her green holds till the drought's warning.
       if (drier && (stoodOver[cell] === 0 || without[cell]! > DRY_AFTER)) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * seconds);
     } else if (wet > GROUND_WET && ground[cell]! < 1) {
       const near = (greenFrom(from, cell, -1, 0) + greenFrom(from, cell, 1, 0) + greenFrom(from, cell, 0, -1) + greenFrom(from, cell, 0, 1)) / 4;
@@ -1508,8 +1528,18 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     leave() {
       patch = undefined;
     },
+    wake(x, y, radius) {
+      green(x, y, radius, Math.max(0, radius - WOKEN_EDGE));
+      disc(x, y, radius, (cell) => (stoodOver[cell] ||= 2));
+    },
+    riseTo(level) {
+      if (river === undefined || level <= riverLevel) return;
+      const trickled = riverLevel < TRICKLE;
+      riverLevel = Math.min(1, level);
+      if (trickled && riverLevel >= TRICKLE) rewater();
+    },
     green(x, y) {
-      green(x, y);
+      green(x, y, GREEN_RADIUS, GREEN_FULL);
       countGreened(x, y, GREENING_CELLS);
     },
     get greened() {
