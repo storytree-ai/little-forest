@@ -1,0 +1,84 @@
+{
+  "id": "frog",
+  "kind": "frog",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "throat",
+    "hindl",
+    "hindr"
+  ],
+  "joints": {
+    "default-throat": {
+      "at": [
+        0.1,
+        0.165,
+        0
+      ]
+    },
+    "default-hindl": {
+      "at": [
+        -0.15,
+        0.1,
+        -0.13
+      ]
+    },
+    "default-hindr": {
+      "at": [
+        -0.15,
+        0.1,
+        0.13
+      ]
+    }
+  },
+  "size": {
+    "cells": 0.5,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "frog-blender.glb",
+        "sha256": "92ebbcd0e0412f0225a4bf46292cebb2f7282b5a4c56a8df6d1272b5cafe53f2"
+      },
+      "triangles": {
+        "default": 822,
+        "default-hindl": 120,
+        "default-hindr": 120,
+        "default-throat": 58
+      },
+      "note": {
+        "well": "The drawn version. The back, head and eye mounds fuse into one soft skin with a smooth cream underside, and the folded hind legs come out as round, plump thighs over long feet.",
+        "badly": "Seen from play's height the eyes and the folded legs are only a pixel or two, so what reads is a bright green lump with two dark dots; its green is near the lily leaf's, and its shadow and its pale throat do the parting.",
+        "animates": "Each hind leg swings back at the hip for a leap and the throat puffs from where it meets the chin, with no gap opening. A hind leg is one stiff piece, so it stretches by turning and never unfolds at the knee."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "frog-sculta.glb",
+        "sha256": "b90241b0a51b1a52048c283e35e171ddb084b54a07d853053ff2630adb4cb7e7"
+      },
+      "triangles": {
+        "default": 746,
+        "default-throat": 60,
+        "default-hindl": 144,
+        "default-hindr": 144
+      },
+      "note": {
+        "well": "A function makes the left and right eye, arm and leg alike, and from the same sizes it comes out all but the same frog as Blender's in fewer body faces.",
+        "badly": "The remesh leaves small dents behind the eyes and squares off the front toes. That is why Blender's is drawn. Its GLB is nearly four times the size.",
+        "animates": "The same joints and motions as Blender's, as free of gaps."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_1bee12497a5d: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

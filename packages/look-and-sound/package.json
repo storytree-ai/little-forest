@@ -13,6 +13,8 @@
     "./bees": "./src/bees.ts",
     "./rabbits": "./src/rabbits.ts",
     "./foxes": "./src/foxes.ts",
+    "./frogs": "./src/frogs.ts",
+    "./lilies": "./src/lilies.ts",
     "./scenery": "./src/scenery.ts",
     "./flattened": "./src/flattened.ts",
     "./island": "./src/island.ts",

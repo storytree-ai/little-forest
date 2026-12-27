@@ -1,0 +1,64 @@
+{
+  "id": "lily",
+  "kind": "lily",
+  "category": "plant",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "flower"
+  ],
+  "joints": {
+    "default-flower": {
+      "at": [
+        -0.03,
+        0.05,
+        0
+      ]
+    }
+  },
+  "size": {
+    "cells": 0.66,
+    "along": "width"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "lily-blender.glb",
+        "sha256": "5bb80b60198ca3e37c7531a6aea86174951a131bf1734886cdc8d6e312064d06"
+      },
+      "triangles": {
+        "default": 180,
+        "default-flower": 220
+      },
+      "note": {
+        "well": "The drawn version. Eight pointed petals stand clear of each other in two rings, pink outside and cream within, so at game size it still reads as a flower on a round notched leaf.",
+        "badly": "The leaf comes out ragged if fused as thin as it is, so the script fuses it thick and flattens it. Under the plants' ceiling of faces the petals are plain facets close to, and the leaf's notch is shallow.",
+        "animates": "The flower is a part of its own: it opens by growing from the leaf's middle, and bows there as the water goes. The petals are fixed to each other, so it cannot close petal by petal."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "lily-sculta.glb",
+        "sha256": "6392cb38d626562b887d3350f3845159a813091cf53b9b2b7bf9c66557c5e99a"
+      },
+      "triangles": {
+        "default": 134,
+        "default-flower": 264
+      },
+      "note": {
+        "well": "The leaf is its best part: a smooth outline with a deep, clear notch.",
+        "badly": "Its petals had to be joined and remeshed to come under the plants' ceiling of faces, and that runs them together into a pink cup with a few pale points, which does not read as a lily. That is why Blender's is drawn.",
+        "animates": "The same joint and motions as Blender's."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_1bee12497a5d: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

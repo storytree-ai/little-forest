@@ -59,6 +59,8 @@ const WARMUP = 2;
 const litAt = flag("at", "");
 const joints = flag("joints", "0");
 const foxes = flag("foxes", "0");
+// --swamp 1 adds a full swamp's lilies and frogs to the crowd.
+const swamp = flag("swamp", "0") === "1" ? "&swamp" : "";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const dist = mkdtempSync(path.join(tmpdir(), "little-forest-perf-"));
@@ -107,7 +109,7 @@ for (const throttle of throttles) {
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
-    await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}&perf&fps=0`);
+    await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}${swamp}&perf&fps=0`);
     await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
     if (litAt !== "") await page.evaluate((seconds) => (window as unknown as { littleForestPerf: { lightAt(seconds: number): void } }).littleForestPerf.lightAt(seconds), Number(litAt));
     await page.waitForTimeout(WARMUP * 1000);
@@ -151,7 +153,7 @@ for (const throttle of throttles) for (const weather of ["sun", "rain", "sunshin
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
-  await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}&perf&fps=0`);
+  await page.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}${swamp}&perf&fps=0`);
   await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
   if (litAt !== "") await page.evaluate((seconds) => (window as unknown as { littleForestPerf: { lightAt(seconds: number): void } }).littleForestPerf.lightAt(seconds), Number(litAt));
   if (weather !== "sun") await page.mouse.click(40, 40);
@@ -214,7 +216,7 @@ await context.close();
 // And the live crowd with the parent's overlay, at the box's own speed.
 const live = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1.5 });
 const overlaid = await live.newPage();
-await overlaid.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}&perf&fps=0`);
+await overlaid.goto(`${url}?seed=7&crowd=${animals}:${plants}&joints=${joints}&foxes=${foxes}${swamp}&perf&fps=0`);
 await overlaid.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 120_000 });
 await overlaid.waitForTimeout(5000);
 await overlaid.screenshot({ path: path.join(out, "perf-overlay.png") });

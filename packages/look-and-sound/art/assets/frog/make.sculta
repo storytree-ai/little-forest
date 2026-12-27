@@ -1,0 +1,36 @@
+# The frog in Sculta (increment_1bee12497a5d, ADR-0040 D7, ADR-0045): a small, round, friendly frog, light leaf green above and
+# cream below, its two lit eyes standing up on its wide head. Its throat, which it puffs, and its two folded hind legs, which
+# stretch out behind it as it hops, are pieces of their own.
+#   pnpm art make frog sculta
+# Facing +X, sitting, in modelling units about 1 long; the library fits it to its cells. make.py makes the same parts at the
+# same sizes.
+
+# The green back, sloping from the head down to the haunches, with a bump on top of the head for each eye.
+back = union([
+    sphere(1, segs=24, rings=16) | scale(0.310, 0.235, 0.170) | rot(0, -20, 0) | move(-0.080, 0, 0.270),
+    blob(0.235, 0.255, 0.140, 0.220, 0, 0.405),
+    blob(0.090, 0.085, 0.090, 0.235, 0.165, 0.530),
+    blob(0.090, 0.085, 0.090, 0.235, -0.165, 0.530)])
+  | remesh(voxel_size=0.018) | decimate(faces=330) | flat() | paint("leaf-light")
+belly = union([blob(0.270, 0.205, 0.150, 0.080, 0, 0.190), blob(0.228, 0.238, 0.095, 0.235, 0, 0.335)])
+  | remesh(voxel_size=0.016) | decimate(faces=100) | flat() | paint("cream")
+throat = blob(0.125, 0.160, 0.095, 0.300, 0, 0.270) | remesh(voxel_size=0.014) | decimate(faces=60) | flat() | paint("cream")
+
+# An eye on each side of the top of its head, looking out and forward.
+_eye = sphere(1, segs=8, rings=5) | scale(0.048, 0.044, 0.056)
+_shine = sphere(1, segs=5, rings=4) | scale(0.018, 0.016, 0.020)
+eyes = [_eye | move(0.292, 0.212, 0.548), _eye | move(0.292, -0.212, 0.548)] | flat() | paint("eye-dark")
+shines = [_shine | move(0.326, 0.236, 0.576), _shine | move(0.326, -0.236, 0.576)] | flat() | paint("shine")
+
+# Two short forelegs, their feet turned out.
+def arm(side) = union([blob(0.070, 0.066, 0.140, 0.205, 0.190 * side, 0.165), blob(0.098, 0.070, 0.030, 0.260, 0.235 * side, 0.030)])
+  | remesh(voxel_size=0.014) | decimate(faces=64) | flat()
+arms = [arm(1), arm(-1)] | paint("leaf-light")
+
+# The hind legs folded beside it: a big thigh, and a long foot under it.
+def hind(side) = [
+    blob(0.205, 0.095, 0.130, -0.170, 0.235 * side, 0.165) | remesh(voxel_size=0.016) | decimate(faces=72) | flat() | paint("leaf-light"),
+    blob(0.225, 0.072, 0.034, -0.060, 0.300 * side, 0.034) | remesh(voxel_size=0.012) | decimate(faces=48) | flat() | paint("leaf")]
+  | move(0, 0, 0)
+hindl = hind(1)
+hindr = hind(-1)

@@ -25,6 +25,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   when it no longer feeds its banks. Near her its channel is held at that level as the other water runs, so rain running down to it is
   carried off. Nothing grows or is dug in its bed; stones across it every fifteen cells or so let the animals over. The
   one-screen meadow of the checks (`?map=48`, and `?land=dry`) has no slope and no river: there the only water is what the rain leaves.
+  Ground long under water turns slowly to swamp, the desert's mirror (ADR-0040 D7): each cell counts the time water stands on it or
+  right by it, and counts back down as slowly without. For eight minutes nothing shows, so a flood that comes and goes changes nothing;
+  by eighteen its ground is mossy mud and its water a murky green. Water lilies come up on it from about ten (`lilies.ts`), and
+  some flower. That is in the hollows her rain keeps full, and in the river's slow bends while it is no trickle (ADR-0046 D3). A flood
+  does the lilies no harm; once their water has gone they droop, and are gone in two minutes unless it comes back, while the
+  swamp fades as slowly as it came.
   A thirsty rabbit with no water near waits two minutes, showing its thirst, for her to make it rain before it wanders off.
   Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), ten minutes in all: a forest opens in
   the morning, its day turns to three minutes of golden dusk, then full night for ten seconds, dawn, and day again.
@@ -117,6 +123,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   before it runs; one that reaches a bush, a tree, long grass or a burrow is safe, and the fox goes home with nothing.
   One caught in the open lies still and is carried to the den, with no blood and no struggle, and none is a favourite. When
   four or fewer are left near them the foxes move on, so the rabbits rise and fall and are never wiped out.
+  Frogs (`frogs.ts`, ADR-0040 D7) come by themselves, one at a time, once enough lilies have stood round her for a minute, up to five:
+  each hops in from the forest's edge and lives from leaf to leaf, now and then puffing its throat. When the lilies go with
+  their water a frog sits sad and dull for a while, and hops off by the nearest edge unless they come back in time.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -196,6 +205,10 @@ shoots the first babies up out of the burrow, the same ones half grown, and the 
 `node packages/tablet/seen-foxes.ts docs/seen/foxes` keeps a forest well at both sizes till foxes den there, then runs the first
 fox's scene and a later, plain hunt frame by frame and shoots each part. It checks that the scene has her walking, that taps in it
 do nothing but the one it asks for, that it goes on without one, and that her walking is hers again. `?foxes=0` keeps foxes away.
+
+`node packages/tablet/seen-swamp.ts docs/seen/swamp` lives beside a slow bend of the river at both sizes, rained on now and again, and shoots
+the swamp's stages: nothing, the first lilies, their flowers, the frogs, a hop, a hollow of the land; then, with no more rain, the lilies
+drooping, a sad frog, and the bend once they are gone. It checks the game's state at each.
 
 `node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a rabbit home to rest from before its burrow
 and from behind it, at 1280x800 and at her tablet's size, and lays out every tick of it going in at the mouth, and coming

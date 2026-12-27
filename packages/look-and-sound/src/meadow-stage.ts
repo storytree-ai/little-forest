@@ -102,6 +102,11 @@ export const DESERT_COLOUR = GROUND_PALETTE.desert;
 const DEEP_WATER = new Color("#3f86c4");
 const SHALLOW_WATER = GROUND_PALETTE.water.clone().lerp(new Color("#ffffff"), 0.22);
 const WATER_BANDS = [0.12, 0.36] as const;
+// The swamp (ADR-0040 D7): dark wet mud with moss over it, and its water a still, murky green.
+const BOG_COLOUR = new Color("#6a5a42");
+const MOSS_COLOUR = new Color("#6f8a45");
+export const SWAMP_WATER = new Color("#5c8f78");
+const MURKY = 0.8;
 // Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
@@ -117,6 +122,8 @@ export interface Land {
   readonly height: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
   readonly open: ArrayLike<number>;
+  // How far each cell has turned to swamp, if any has.
+  readonly swamp?: ArrayLike<number>;
   // The river running over it, if one does.
   readonly river?: River;
   readonly riverLevel?: number;
@@ -133,6 +140,8 @@ export interface MeadowStage {
   readonly field: DataTexture;
   // And how far each cell has turned to desert, a texel a cell.
   readonly desert: DataTexture;
+  // And to swamp.
+  readonly swamp: DataTexture;
   // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround).
   readonly paths: DataTexture;
   // The light ramp the game's toon-shaded live things wear.
@@ -152,7 +161,8 @@ export interface MeadowStage {
   paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number): void;
   // Shapes the ground to the land's heights: its hollows and hills, their steep sides earthy.
   shapeLand(land: Land): void;
-  // Lays the standing water over the land, from how deep it stands on each cell.
+  // Lays the standing water over the land, from how deep it stands on each cell; murky, and the ground by it boggy, as far as it
+  // has turned to swamp.
   paintWater(land: Land): void;
   // Runs the river's ripples on to this many seconds.
   run(seconds: number): void;
@@ -202,6 +212,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   desert.magFilter = desert.minFilter = LinearFilter;
   desert.wrapS = desert.wrapT = RepeatWrapping;
   desert.needsUpdate = true;
+  const swamp = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS), GROUND_CELLS, GROUND_CELLS, RedFormat);
+  swamp.magFilter = swamp.minFilter = LinearFilter;
+  swamp.wrapS = swamp.wrapT = RepeatWrapping;
+  swamp.needsUpdate = true;
   const colour = pictures?.colour ?? plain(118, 156, 102);
   const normal = pictures?.normal ?? plain(128, 255, 128);
   for (const texture of [colour, normal]) {
@@ -220,7 +234,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   let unfilled = false;
   let river: River | undefined;
   fillPaths();
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, crackPicture()));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, swamp, crackPicture()));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
@@ -441,15 +455,23 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     const colours = geometry.getAttribute("color") as Float32BufferAttribute;
     const colour = new Color();
     if (river !== undefined) runWater(river);
+    const bog = swamp.image.data as Uint8Array;
+    let turned = false;
     for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
       const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
       const deep = land.depth[cell]!;
       const surface = land.height[cell]! + deep;
       position.setY(vertex, land.open[cell] === 1 || deep > SHEET_THIN ? surface - shrinks(land, vertex) : Math.min(beside(land, cell, vertex), land.height[cell]! - SHEET_UNDER));
       colour.copy(SHALLOW_WATER).lerp(GROUND_PALETTE.water, smooth(deep / WATER_BANDS[0])).lerp(DEEP_WATER, smooth((deep - WATER_BANDS[0]) / (WATER_BANDS[1] - WATER_BANDS[0])));
+      const swampy = land.swamp?.[cell] ?? 0;
+      if (swampy > 0) colour.lerp(SWAMP_WATER, MURKY * smooth(swampy * 1.5));
+      const texel = slot(area.minY + Math.floor(vertex / GROUND_CELLS)) * GROUND_CELLS + slot(cell % size);
+      const shade = Math.round(swampy * 255);
+      if (bog[texel] !== shade) [bog[texel], turned] = [shade, true];
       colours.setXYZ(vertex, colour.r, colour.g, colour.b);
     }
-        position.needsUpdate = colours.needsUpdate = true;
+    if (turned) swamp.needsUpdate = true;
+    position.needsUpdate = colours.needsUpdate = true;
     geometry.computeBoundingSphere();
   }
 
@@ -500,6 +522,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     water,
     field,
     desert,
+    swamp,
     paths,
     ramp: bands(),
     resize,
@@ -579,6 +602,7 @@ export function groundBrown(ground: number, x: number, z: number): number {
 // same drift the brown does, in ragged blobs, none on ground that is no desert and all of it once it is. The shader's own
 // sum, in JS.
 const SAND_EDGE = 0.12;
+const SWAMP_EDGE = 0.2;
 // How close the wind's ripples lie on it, in radians a cell.
 const SAND_RIPPLES = 7;
 export function sandiness(desert: number, drift: number): number {
@@ -692,7 +716,7 @@ function waterMaterial(running: { value: number }): MeshLambertMaterial {
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
 // by the meadow's field (smoothly, as the field is sampled between cells), bare dirt wherever its ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
-function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, cracks: DataTexture): MeshLambertMaterial {
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, swamp: DataTexture, cracks: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
   material.onBeforeCompile = (shader) => {
@@ -706,6 +730,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundSand: { value: GROUND_PALETTE.sand },
       groundBaked: { value: GROUND_PALETTE.baked },
       groundDesert: { value: desert },
+      groundSwamp: { value: swamp },
+      swampMud: { value: tint(BOG_COLOUR) },
+      swampMoss: { value: tint(MOSS_COLOUR) },
       groundCracks: { value: cracks },
       riverGravel: { value: tint(GRAVEL_COLOUR) },
       mountainRock: { value: tint(ROCK_COLOUR) },
@@ -737,6 +764,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundSand;",
           "uniform vec3 groundBaked;",
           "uniform sampler2D groundDesert;",
+          "uniform sampler2D groundSwamp;",
+          "uniform vec3 swampMud;",
+          "uniform vec3 swampMoss;",
           "uniform vec3 desertSand;",
           "uniform sampler2D groundCracks;",
           "uniform vec3 riverGravel;",
@@ -771,6 +801,11 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         grass = mix(grass, groundBaked * (0.95 + 0.6 * paintLuma) * (1.0 + 0.7 * (net.g - 0.5)), smoothstep(0.0, 0.8, field.b));
         float crack = max(crackAt(field.b, net.r, net.b, bareGround.b / ${BROWNING.toFixed(2)}), 0.4 * fineCrackAt(field.b, net.a));
         grass = mix(grass, groundDirt * vec3(1.12, 0.95, 0.8) * paintLuma * 0.45, crack * 0.9);
+        // Swamp: wet mud coming in over the grass by its drift, in ragged blobs, moss creeping over it from the higher spots.
+        float drift = bareGround.b / ${BROWNING.toFixed(2)};
+        float boggy = smoothstep(0.0, ${SWAMP_EDGE.toFixed(2)}, texture2D(groundSwamp, meadowUv).r * ${(1 + SWAMP_EDGE).toFixed(2)} - drift * 0.8 - jitter * 0.4);
+        float moss = smoothstep(0.32, 0.68, 0.5 + 0.3 * sin(vGround.x * 2.7 + 1.3 * sin(vGround.y * 1.9)) * sin(vGround.y * 2.3 + 0.8) + 0.2 * sin(vGround.x * 6.1 - vGround.y * 4.7) + jitter);
+        grass = mix(grass, mix(swampMud, swampMoss, moss) * paintLuma * 0.82, 0.88 * boggy);
         // Desert: warm sand over the baked earth, blown into long, wavering ripples, each a pale crest and a shaded side.
         float sandy = texture2D(groundDesert, meadowUv).r * ${(1 + SAND_EDGE).toFixed(2)} - (bareGround.b + jitter * 0.3) / ${BROWNING.toFixed(2)};
         sandy = smoothstep(0.0, ${SAND_EDGE.toFixed(2)}, sandy);

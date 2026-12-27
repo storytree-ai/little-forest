@@ -44,6 +44,10 @@ const STRAIGHTER = 0.45;
 // the map, and how far either side of its line the crossing is kept open.
 const CROSSINGS_APART = 15;
 export const CROSSING_HALF = 1.7;
+// Where it turns at least this sharply (how much its lean changes a cell) it is a bend, and its water runs slow on the inside of it,
+// from this share of its half width past the middle: where lilies grow (ADR-0046 D3). In the mountains it is too quick.
+const BENDS = 0.07;
+const SLOW_PAST = -0.15;
 // How finely its course is kept, in steps to a cell; how far off the map either end; and how far off it is still told of.
 const STEPS = 2;
 const BEYOND = 24;
@@ -66,6 +70,8 @@ export interface River {
   near(x: number, y: number): Near;
   // Whether (x, y), or anything within `more` of it, is in its channel, between its banks.
   within(x: number, y: number, more?: number): boolean;
+  // Whether (x, y) is in the slow water on the inside of one of its bends, clear of the stones.
+  slow(x: number, y: number): boolean;
   // How high its banks and its water, at this level, stand at y down the map.
   bank(y: number): number;
   surface(y: number, level: number): number;
@@ -155,6 +161,12 @@ export function createRiver(seed: number, size: number): River {
     return { away: Math.sqrt(best), side: Math.sign(x - between(xs, there)) || 1, at: there, along: between(lengths, there), half: halfAt(there) };
   }
 
+  function crossing(x: number, y: number): boolean {
+    const { x: cx, y: cy, acrossX, acrossY, half } = crossings[Math.min(crossings.length - 1, Math.max(0, Math.round((y - crossings[0]!.y) / CROSSINGS_APART)))]!;
+    const [dx, dy] = [x - cx, y - cy];
+    return Math.abs(dx * acrossY - dy * acrossX) < CROSSING_HALF && Math.abs(dx * acrossX + dy * acrossY) < half + VALLEY;
+  }
+
   const bank = (y: number): number => slopeAt(size, y) + BANK;
   const crossings: Crossing[] = [];
   for (let y = (middle % CROSSINGS_APART) + (random() - 0.5) * 4; y < size; y += CROSSINGS_APART) {
@@ -175,10 +187,12 @@ export function createRiver(seed: number, size: number): River {
     bank,
     surface: (y, level) => bank(y) - BED_DEEP + RIVER_DRY + (RIVER_FULL - RIVER_DRY) * level,
     crossings,
-    crossing(x, y) {
-      const { x: cx, y: cy, acrossX, acrossY, half } = crossings[Math.min(crossings.length - 1, Math.max(0, Math.round((y - crossings[0]!.y) / CROSSINGS_APART)))]!;
-      const [dx, dy] = [x - cx, y - cy];
-      return Math.abs(dx * acrossY - dy * acrossX) < CROSSING_HALF && Math.abs(dx * acrossX + dy * acrossY) < half + VALLEY;
+    crossing,
+    slow(x, y) {
+      const { away, side, at, half } = near(x, y);
+      if (away >= half || upMountains(at) > 0.25 || crossing(x, y)) return false;
+      const turns = (between(xs, at + 2) - 2 * between(xs, at) + between(xs, at - 2)) / 4;
+      return Math.abs(turns) > BENDS && (Math.sign(turns) * side * away) / half > SLOW_PAST;
     },
   };
 }
