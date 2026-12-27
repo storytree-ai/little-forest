@@ -267,6 +267,9 @@ const FED_PALES = 1.6;
 // and then frogs come (animals' frogs.ts). In the river it stands only in the slow bends (river.ts), and not while that is a trickle.
 export const SWAMP_AFTER = 480;
 export const SWAMP_SECONDS = 1080;
+// Water lasts once it has stood on a cell this long, in seconds, without a break: a pond, or the river while it is no trickle, and
+// never a flood that runs off again. Fish live in no other (animals' fish.ts; ADR-0040 D7).
+export const LASTS_AFTER = SWAMP_AFTER;
 // Only the land round her lives, but the weather is the whole map's (ADR-0043 D3): as she walks, each cell that comes to
 // live again, or for the first time, is brought on to what the weather since has made of it, by the same rules, in steps of
 // CATCH_STEP seconds over the last CATCH_MOST of them (before that hardly matters: in as long, sun makes a desert and rain
@@ -417,6 +420,8 @@ export interface Meadow {
   // How far each cell has turned to swamp, 0 to 1; and the water lilies (lilies.ts).
   readonly swamp: Float32Array;
   readonly lilies: readonly Lily[];
+  // How long water has stood on each cell without a break, in seconds, up to LASTS_AFTER, from when it is lasting water.
+  readonly lasted: Float32Array;
   // 1 where the cell is open water, standing over its ground; and the water each cell is fed toward by the water (0 out
   // of its reach).
   readonly open: Uint8Array;
@@ -553,6 +558,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // which cells of the river are its slow bends.
   const stood = new Float32Array(cells);
   const swamp = new Float32Array(cells);
+  const lasted = new Float32Array(cells);
   const lingers = new Uint8Array(cells);
   const slow = new Uint8Array(cells);
   // For her green standing on what was desert: how long without water that ground had gone, to go back to as it fades; 0
@@ -665,7 +671,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
     lilies.reset(mulberry32(fresh ^ 0x27d4eb2f));
-    for (const column of [stood, swamp, lingers, slow, puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [stood, swamp, lasted, lingers, slow, puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     river = rivered ? createRiver(fresh, size) : undefined;
     riverLevel = RIVER_OPENS;
@@ -1050,6 +1056,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function age(cell: number, seconds: number, rained: number, sunny: number, feeding: number, from: Float32Array, pooled = true): void {
     const under = open[cell] === 1 && pooled;
     stood[cell] = Math.min(SWAMP_SECONDS, Math.max(0, stood[cell]! + (lingers[cell]! > 0 && pooled ? seconds : -seconds)));
+    lasted[cell] = pooled && stands(cell) ? Math.min(LASTS_AFTER, lasted[cell]! + seconds) : 0;
     swamp[cell] = Math.max(0, (stood[cell]! - SWAMP_AFTER) / (SWAMP_SECONDS - SWAMP_AFTER));
     if (under || puddle[cell] === 1) washed[cell] = Math.min(1, washed[cell]! + HEALTH_LOSS * seconds);
     else if (washed[cell]! > 0 && washed[cell]! < 1) washed[cell] = Math.max(0, washed[cell]! - HEALTH_GAIN * seconds);
@@ -1409,6 +1416,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     dry,
     desert,
     swamp,
+    lasted,
     get lilies() {
       return lilies.all;
     },

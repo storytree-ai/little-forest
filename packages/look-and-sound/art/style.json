@@ -22,7 +22,9 @@
     "fox": { "cells": 1.6, "along": "length" },
     "den": { "cells": 2.4, "along": "length" },
     "frog": { "cells": 0.5, "along": "length" },
-    "lily": { "cells": 0.66, "along": "width" }
+    "lily": { "cells": 0.66, "along": "width" },
+    "fish": { "cells": 0.44, "along": "length" },
+    "heron": { "cells": 1.4, "along": "height" }
   },
   "categories": {
     "rabbit": "animal",
@@ -43,7 +45,9 @@
     "fox": "animal",
     "den": "scenery",
     "frog": "animal",
-    "lily": "plant"
+    "lily": "plant",
+    "fish": "animal",
+    "heron": "animal"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }

@@ -83,6 +83,8 @@ export interface Frogs {
   // The grown, healthy lilies in her sight, as last counted.
   readonly lilies: number;
   tick(): void;
+  // A heron has it (herons.ts): it is gone from the pond.
+  take(id: number): void;
   reset(seed: number): void;
   // For the performance harness only, never her play: a frog already here, at (x, y).
   crowdIn(x: number, y: number): void;
@@ -259,6 +261,9 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
       return lilies;
     },
     tick,
+    take(id) {
+      frogs = frogs.filter((frog) => frog.id !== id);
+    },
     reset(fresh) {
       random = mulberry32(fresh);
       frogs = [];

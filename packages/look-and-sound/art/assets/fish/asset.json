@@ -1,0 +1,64 @@
+{
+  "id": "fish",
+  "kind": "fish",
+  "category": "animal",
+  "states": [
+    "default"
+  ],
+  "parts": [
+    "tail"
+  ],
+  "joints": {
+    "default-tail": {
+      "at": [
+        -0.08,
+        0.095,
+        0
+      ]
+    }
+  },
+  "size": {
+    "cells": 0.44,
+    "along": "length"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "fish-blender.glb",
+        "sha256": "a2fc769d701faa02dc2a4988b2ac31e96a82fd1e045063af85ab1a1942abebee"
+      },
+      "triangles": {
+        "default": 444,
+        "default-tail": 90
+      },
+      "note": {
+        "well": "The drawn version. The body fuses into one smooth teardrop that draws in to the waist with no ridge, and at game size the fork, the two side fins and the pale patch across its back all still read, so it is a fish at a glance from above.",
+        "badly": "Fusing swells the body, so it swallowed the belly and the patch until each was moved out past it. A broader tail lobe filled its own notch, so the lobes stay rather slim. The pale belly is hardly seen from play's height, the far eye stands out a little from the head, and the back fin is a dark sliver.",
+        "animates": "The tail swings 35 degrees either way at the waist with no gap opening, and from above the swing is plain. The tail is one stiff piece and the side fins are fixed to the body, so it cannot ripple along its length or paddle."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "fish-sculta.glb",
+        "sha256": "8aa182b4a8d4c730189b4f529a5220bdec48a62c6cd2d51a29a5e1822175be3e"
+      },
+      "triangles": {
+        "default": 432,
+        "default-tail": 90
+      },
+      "note": {
+        "well": "The same sizes give nearly the same fish, and each part comes out where it was asked for: its belly and patch showed sooner, and its tail kept a deep notch even with broader lobes.",
+        "badly": "The joined balls keep a dent in each side where the front meets the middle, so the teardrop is lumpy, and the patch and fins come out ragged and pointed at so few faces. That is why Blender's is drawn. Its GLB is over three times the size.",
+        "animates": "The same joint and the same swing as Blender's, as free of gaps, and as stiff."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_57501cd71d2c: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

@@ -16,6 +16,36 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the fish and the heron (2026-12-27, the same box, loaded by other work)
+
+Measured for increment_57501cd71d2c (ADR-0040 D7). `--swamp 1` now also puts the most fish there are near her, 8, and a heron in the crowd.
+
+What they cost, set apart from the box's load: the target crowd with its full swamp in one page at 4x, the fish and the heron put in and
+taken out again by turns, 40 times each, and the main thread's work timed for 18 frames each time. Two runs:
+
+| work ms a frame | with them: lowest tenth, lowest quarter, median | without |
+|---|---|---|
+| first run | 4.90, 4.95, 5.11 | 4.77, 4.83, 5.25 |
+| second run | 4.92, 4.96, 5.33 | 4.67, 4.78, 5.05 |
+
+So about 0.1 to 0.2 ms a frame. Their ticks, living by a river with 7 fish in it, take 0.02 ms of the forest's 0.60 on average, unthrottled.
+
+Against the budget: main and this branch in turn, both with `--swamp 1`, 4 s a run at 4x, three pairs, p95 ms:
+
+| p95 ms | processor idle during | 50:300 standing | 100:600 standing | walking in the sun | walking in the rain | as the rain stops |
+|---|---|---|---|---|---|---|
+| branch | 7% | 33.4 | 50.0 | 16.8 | 50.1 | 50.1 |
+| main | 7% | 33.4 | 50.0 | 66.7 | 50.0 | 50.0 |
+| branch | 10% | 50.1 | 50.1 | 33.3 | 16.8 | 66.6 |
+| main | 41% | 33.2 | 16.8 | 50.0 | 49.9 | 50.0 |
+| branch | 49% | 16.8 | 16.7 | 16.8 | 49.9 | 33.3 |
+| main | 57% | 16.7 | 16.7 | 16.8 | 33.4 | 33.4 |
+
+The box was busy with other work, and that decides these far more than the branch does: either misses the budget when the processor is
+taken. In the quietest pair both hold it standing at both counts, and the branch's walk in the rain misses it (49.9) where main's just holds
+(33.4). The fish's shadows were taken out after these pairs, which only lessens the drawing. The 6x runs were not made, and none of this is her
+tablet itself.
+
 ## With the swamp, its lilies and frogs (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_1bee12497a5d (ADR-0040 D7). `--swamp 1` (`?crowd&swamp`) floats the most lilies there are near her, 90, all in

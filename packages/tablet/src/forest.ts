@@ -1,11 +1,13 @@
 import { createBees, type Bees } from "@little-forest/animals/bees";
+import { createFish, type Fishes } from "@little-forest/animals/fish";
 import { createFoxes, type Foxes } from "@little-forest/animals/foxes";
 import { createFrogs, type Frogs } from "@little-forest/animals/frogs";
+import { createHerons, type Herons } from "@little-forest/animals/herons";
 import { createRabbits, type Rabbits } from "@little-forest/animals/rabbits";
 import { createForestHealth, type ForestHealth, type Visitors } from "@little-forest/meadow/health";
 import { createMeadow, FOREST_SIZE, type Meadow } from "@little-forest/meadow/meadow";
 
-// The forest as the game runs it: the meadow, the bees, rabbits, foxes and frogs that come to it, and its health, read once a tick
+// The forest as the game runs it: the meadow, the bees, rabbits, foxes, frogs, fish and herons that come to it, and its health, read once a tick
 // from all of them. When it has collapsed she can start over: a fresh meadow from the next seed, nothing left of the
 // last one, its health calm again, like a Lego tower built anew.
 export interface Forest {
@@ -14,6 +16,8 @@ export interface Forest {
   readonly rabbits: Rabbits;
   readonly foxes: Foxes;
   readonly frogs: Frogs;
+  readonly fish: Fishes;
+  readonly herons: Herons;
   readonly health: ForestHealth;
   // The seed the meadow now growing was drawn from.
   readonly seed: number;
@@ -34,6 +38,8 @@ export interface ForestSizes {
   // one's scene now.
   foxes?: boolean;
   audience?: () => boolean;
+  // Whether herons come: always in the game, but the performance harness stands its own.
+  herons?: boolean;
 }
 
 export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
@@ -44,6 +50,8 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits });
   const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience });
   const frogs = createFrogs(meadow, { seed });
+  const fish = createFish(meadow, { seed });
+  const herons = createHerons(meadow, frogs, fish, { seed });
   const health = createForestHealth();
   // Its health is of what lives round her; the rabbits far off are only known to live on.
   const read = (): void => {
@@ -57,6 +65,8 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
     rabbits,
     foxes,
     frogs,
+    fish,
+    herons,
     health,
     get seed() {
       return seed;
@@ -67,6 +77,8 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
       rabbits.tick();
       if (sizes.foxes !== false) foxes.tick();
       frogs.tick();
+      fish.tick();
+      if (sizes.herons !== false) herons.tick();
       read();
     },
     restart() {
@@ -76,6 +88,8 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
       rabbits.reset(seed);
       foxes.reset(seed);
       frogs.reset(seed);
+      fish.reset(seed);
+      herons.reset(seed);
       health.reset();
       read();
     },

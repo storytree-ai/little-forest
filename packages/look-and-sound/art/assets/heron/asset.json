@@ -1,0 +1,107 @@
+{
+  "id": "heron",
+  "kind": "heron",
+  "category": "animal",
+  "states": [
+    "stand",
+    "fly"
+  ],
+  "parts": [
+    "neck",
+    "legl",
+    "legr",
+    "wingl",
+    "wingr"
+  ],
+  "joints": {
+    "stand-neck": {
+      "at": [
+        -0.01,
+        0.66,
+        0
+      ]
+    },
+    "stand-legl": {
+      "at": [
+        -0.17,
+        0.57,
+        -0.067
+      ]
+    },
+    "stand-legr": {
+      "at": [
+        -0.17,
+        0.57,
+        0.067
+      ]
+    },
+    "fly-wingl": {
+      "at": [
+        0.05,
+        0.2,
+        -0.09
+      ]
+    },
+    "fly-wingr": {
+      "at": [
+        0.05,
+        0.2,
+        0.09
+      ]
+    }
+  },
+  "size": {
+    "cells": 1.4,
+    "along": "height"
+  },
+  "drawn": "blender",
+  "surface": "smooth",
+  "light": "smooth",
+  "versions": {
+    "blender": {
+      "make": "make.py",
+      "glb": {
+        "file": "heron-blender.glb",
+        "sha256": "66a668498d7a2989d288225e797c5d7370e58c8642668b2241eb94848b13b787"
+      },
+      "triangles": {
+        "fly": 972,
+        "fly-wingl": 258,
+        "fly-wingr": 258,
+        "stand": 574,
+        "stand-legl": 144,
+        "stand-legr": 144,
+        "stand-neck": 636
+      },
+      "note": {
+        "well": "The drawn version. The neck is one smooth, tapering S that runs clean into the breast, the bill is straight and ends round, and the folded wings lie as soft swells along the back. At game size it reads at once as a tall wading bird.",
+        "badly": "The library fits each state to a size of its own, so the script has to measure the flying heron to bring it to the standing one's scale. The line between a wing's pale and dark has a small notch near the shoulder, and the plume lies so near the neck that at game size it reads as a dark cap with a tail.",
+        "animates": "Posed apart in Blender, the neck swings from 15 degrees up to 94 degrees down, where the bill's tip meets the ground, the legs stride 25 degrees and the wings beat 40 degrees either way, with no gap at any joint. The S is one stiff piece, so it strikes by turning and never straightens."
+      }
+    },
+    "sculta": {
+      "make": "make.sculta",
+      "glb": {
+        "file": "heron-sculta.glb",
+        "sha256": "68538d9c4267e1ef9f1d1113b8f40d3f3f275bc6e89497b036927a03942a9981"
+      },
+      "triangles": {
+        "fly": 952,
+        "fly-wingl": 272,
+        "fly-wingr": 272,
+        "stand": 420,
+        "stand-neck": 694,
+        "stand-legl": 182,
+        "stand-legr": 182
+      },
+      "note": {
+        "well": "One function makes the head for both states and one each the legs and the wings, and every state comes out at one scale by itself. The outline is all but Blender's.",
+        "badly": "Its sweep refused curves as tight as the neck's, so each cord is a row of balls. The decimated bill comes out creased and a little twisted and the neck has corners, which is why Blender's is drawn; decimate keeps more faces than it is asked for, and the GLB is nearly four times the size.",
+        "animates": "The same joints and motions as Blender's, as free of gaps, and its bill meets the ground at the same swing within a degree."
+      }
+    }
+  },
+  "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
+  "maker": "increment_57501cd71d2c: made on Claude Opus 5.6 (ADR-0045)",
+  "status": "accepted"
+}

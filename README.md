@@ -126,6 +126,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   Frogs (`frogs.ts`, ADR-0040 D7) come by themselves, one at a time, once enough lilies have stood round her for a minute, up to five:
   each hops in from the forest's edge and lives from leaf to leaf, now and then puffing its throat. When the lilies go with
   their water a frog sits sad and dull for a while, and hops off by the nearest edge unless they come back in time.
+  Fish (`fish.ts`) live only in water that lasts: a pond, or the river while it is no trickle, that has stood eight minutes without a break
+  (the meadow's `lasted`), never a flood that runs off. They come one by one as fry, as many as the water has room for and up to eight,
+  swim about it and now and then leap; as it goes they turn dull, and then sink from sight. A heron (`herons.ts`) comes by day once
+  there are five or more frogs and grown fish: it flies in, stands still in the shallows, spears one, holds it plainly in its bill, swallows
+  it and flies off, with no blood and no struggle. The next is minutes away; it flies off with nothing when food runs short, and never
+  leaves fewer than two of either, so herons never empty a pond.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
 `packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
@@ -209,6 +215,10 @@ do nothing but the one it asks for, that it goes on without one, and that her wa
 `node packages/tablet/seen-swamp.ts docs/seen/swamp` lives beside a slow bend of the river at both sizes, rained on now and again, and shoots
 the swamp's stages: nothing, the first lilies, their flowers, the frogs, a hop, a hollow of the land; then, with no more rain, the lilies
 drooping, a sad frog, and the bend once they are gone. It checks the game's state at each.
+
+`node packages/tablet/seen-water-life.ts docs/seen/water-life` lives there likewise and shoots a flood with no fish in it, the river's fish once
+it has lasted, one leaping, a heron's visit part by part, and a fish as its water goes; and lives on for twenty minutes (`--long`) to see
+that herons wipe out neither frogs nor fish.
 
 `node packages/tablet/seen-burrow-trip.ts docs/seen/burrow-trip/after` sends a rabbit home to rest from before its burrow
 and from behind it, at 1280x800 and at her tablet's size, and lays out every tick of it going in at the mouth, and coming

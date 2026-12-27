@@ -1,0 +1,34 @@
+# The fish in Sculta (increment_57501cd71d2c, ADR-0040 D7, ADR-0045): a small, round, friendly fish, golden above and pale
+# below, with a pale patch on its back. The game looks down on it through the top of the water, so its shape is made to be
+# seen from above: a plump teardrop, a clear waist, and a forked tail that lies out broad to both sides. The tail, which it
+# swings from side to side to swim, is a piece of its own.
+#   pnpm art make fish sculta
+# Facing +X, in modelling units about 1 long; the library fits it to its cells. make.py makes the same parts at the same
+# sizes.
+
+# The teardrop: a round front drawing in to the waist.
+back = union([
+    blob(0.245, 0.205, 0.180, 0.225, 0, 0.200),
+    blob(0.230, 0.150, 0.140, 0.050, 0, 0.200),
+    blob(0.130, 0.060, 0.070, -0.130, 0, 0.200)])
+  | remesh(voxel_size=0.016) | decimate(faces=140) | flat() | paint("bloom-centre")
+belly = blob(0.235, 0.165, 0.125, 0.180, 0, 0.130) | remesh(voxel_size=0.016) | decimate(faces=44) | flat() | paint("cream")
+patch = blob(0.090, 0.130, 0.075, 0.125, 0, 0.312) | remesh(voxel_size=0.012) | decimate(faces=40) | flat() | paint("cream")
+backfin = sphere(1, segs=24, rings=16) | scale(0.105, 0.036, 0.085) | rot(0, 20, 0) | move(-0.020, 0, 0.345)
+  | remesh(voxel_size=0.009) | decimate(faces=28) | flat() | paint("fox-red")
+
+# An eye on each side toward the top, so both are seen from above, looking out and forward.
+_eye = sphere(1, segs=7, rings=4) | scale(0.048, 0.042, 0.048)
+_shine = sphere(1, segs=5, rings=3) | scale(0.021, 0.019, 0.019)
+eyes = [_eye | move(0.330, 0.142, 0.285), _eye | move(0.330, -0.142, 0.285)] | flat() | paint("eye-dark")
+shines = [_shine | move(0.348, 0.158, 0.322), _shine | move(0.348, -0.158, 0.322)] | flat() | paint("shine")
+
+# The side fins, spread out flat and swept back.
+def fin(side) = sphere(1, segs=24, rings=16) | scale(0.125, 0.058, 0.026) | rot(0, 0, -50 * side) | move(0.075, 0.215 * side, 0.170)
+  | remesh(voxel_size=0.009) | decimate(faces=28) | flat()
+fins = [fin(1), fin(-1)] | paint("bloom-centre")
+
+# The tail: a stem run into the waist, and two lobes lying out to the sides with a notch between them.
+def lobe(side) = sphere(1, segs=24, rings=16) | scale(0.165, 0.088, 0.050) | rot(0, 0, -42 * side) | move(-0.350, 0.105 * side, 0.200)
+tail = union([blob(0.085, 0.046, 0.055, -0.225, 0, 0.200), lobe(1), lobe(-1)])
+  | remesh(voxel_size=0.012) | decimate(faces=90) | flat() | paint("bloom-centre")
