@@ -20,12 +20,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { chromium } from "playwright";
 import { build, preview } from "vite";
 
 import { CARRYING, DASHING, HOLDING, POUNCING, STALKING, WATCHING } from "@little-forest/animals/foxes";
 import { BUTTERFLY } from "@little-forest/animals/bees";
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { FLOWER } from "@little-forest/meadow/meadow";
 
@@ -45,7 +45,7 @@ await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 const failures: string[] = [];
 const check = (ok: boolean, said: string): void => {

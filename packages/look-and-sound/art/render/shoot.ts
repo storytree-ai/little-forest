@@ -3,24 +3,19 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 
-import { chromium, type Browser } from "playwright-core";
+import type { Browser } from "playwright-core";
 import { createServer } from "vite";
 
-import { holdSteady, lineupShots, renderShots, type Layout } from "./shots.ts";
+import { openChrome } from "./chrome.ts";
+import { lineupShots, renderShots, type Layout } from "./shots.ts";
 
 export async function shoot(art: string, request: { id?: string; lineup: boolean }): Promise<void> {
   const root = path.dirname(art);
   const server = await createServer({ root, logLevel: "error", server: { port: 0, fs: { allow: [root] } } });
   await server.listen();
   const port = (server.httpServer!.address() as AddressInfo).port;
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME ?? "/usr/bin/google-chrome",
-    headless: true,
-    // Vulkan, never OpenGL (gl, gl-egl): see holdSteady.
-    args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=vulkan"],
-  });
+  const browser = await openChrome(process.env.CHROME ?? "/usr/bin/google-chrome");
   try {
-    holdSteady(await rendererOf(browser));
     const shots: { query: string; file: string }[] = request.lineup
       ? lineupShots().map(({ query, file }) => ({ query, file: path.join(art, "reference", file) }))
       : renderShotsOf(art, request.id!).map(({ query, file }) => ({ query, file: path.join(art, "assets", request.id!, "renders", file) }));
@@ -33,19 +28,6 @@ export async function shoot(art: string, request: { id?: string; lineup: boolean
     await browser.close();
     await server.close();
   }
-}
-
-// What the browser draws WebGL with, by name.
-async function rendererOf(browser: Browser): Promise<string> {
-  const page = await browser.newPage();
-  const name = await page.evaluate(() => {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : undefined;
-  });
-  await page.close();
-  if (name === undefined) throw new Error("Chrome has no WebGL to draw with");
-  return name;
 }
 
 // A view in a page of its own.

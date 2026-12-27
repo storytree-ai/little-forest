@@ -13,11 +13,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createAim } from "@little-forest/hands/aim";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -36,7 +36,7 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 await page.goto(`${url}?map=48&seed=7&ticks=60`);

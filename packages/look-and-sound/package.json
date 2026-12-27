@@ -24,7 +24,8 @@
     "./night-sky": "./src/night-sky.ts",
     "./emblem-tree": "./src/emblem-tree.ts",
     "./emblem-badge": "./src/emblem-badge.ts",
-    "./sound": "./src/sound.ts"
+    "./sound": "./src/sound.ts",
+    "./capture-chrome": "./art/render/chrome.ts"
   },
   "dependencies": {
     "@little-forest/animals": "workspace:*",

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { SCENERY_KINDS } from "../../src/scenery.ts";
-import { facingTurn, framePieces, growthRow, herdOf, holdSteady, LINEUP_SCENERY, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
+import { drawsInSoftware, facingTurn, framePieces, growthRow, herdOf, holdSteady, LINEUP_SCENERY, lineupShots, meadowSpread, renderShots, rowAlong, runPieces, SCENE_COUNTS, type Layout } from "./shots.ts";
 
 const files = (states: string[]) => renderShots("flower", states).map((shot) => shot.file);
 const query = (file: string) => renderShots("flower", ["seedling", "bloom"]).find((shot) => shot.file === file)?.query;
@@ -162,4 +162,9 @@ test("a browser drawing through OpenGL is refused, for it leaves things out of p
   assert.throws(() => holdSteady("ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL 4.5.0)"), /leaves things out/);
   holdSteady("ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 2060 (0x00001E89)), NVIDIA)");
   holdSteady("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)");
+});
+
+test("a browser that draws in software is told from one that draws on the graphics card", () => {
+  assert.equal(drawsInSoftware("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"), true);
+  assert.equal(drawsInSoftware("ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 2060 (0x00001E89)), NVIDIA)"), false);
 });

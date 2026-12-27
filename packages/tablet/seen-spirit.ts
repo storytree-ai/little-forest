@@ -14,8 +14,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { build, preview } from "vite";
+
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 import { stood } from "./standing.ts";
 
@@ -46,7 +48,7 @@ const round = (at: { x: number; y: number }, size: number) => ({
   x: Math.min(WIDTH - size, Math.max(0, at.x - size / 2)), y: Math.min(HEIGHT - size, Math.max(0, at.y - 26 - size / 2)), width: size, height: size,
 });
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 const failures: string[] = [];
 const check = (ok: boolean, said: string) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${said}`);

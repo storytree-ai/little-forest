@@ -13,10 +13,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -40,7 +41,7 @@ type Game = {
   freeze(held: boolean): void;
 };
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 
 // The meadow fresh, then grown lush: a dozen blooms in the glade, moved on until bees and rabbits are at work.
 async function lush(page: Page): Promise<{ bees: number; rabbits: { x: number; y: number; heading: number }[]; flowers: { x: number; y: number }[] }> {

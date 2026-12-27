@@ -16,9 +16,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { build, preview } from "vite";
 
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { RUSTLE_GAP } from "@little-forest/look-and-sound/sound";
 
 const WIDTH = 1280;
@@ -33,11 +33,7 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-const browser = await chromium.launch({
-  executablePath: chrome,
-  headless: true,
-  args: ["--ignore-gpu-blocklist", "--use-gl=angle", "--autoplay-policy=user-gesture-required"],
-});
+const browser = await openChrome(chrome, ["--autoplay-policy=user-gesture-required"]);
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 

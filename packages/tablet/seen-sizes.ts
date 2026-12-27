@@ -13,10 +13,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
@@ -72,7 +72,7 @@ const treeAt = beside(pine, 1.5);
 const patchAt = beside(pine, 5);
 
 type Game = { meadow: import("@little-forest/meadow/meadow").Meadow; advance(ticks: number): void; freeze(held: boolean): void };
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale });

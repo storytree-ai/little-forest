@@ -14,11 +14,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { floodClears, sceneryPieces, washedAt } from "@little-forest/look-and-sound/scenery";
 import { TICK_HZ } from "@little-forest/meadow/clock";
@@ -67,7 +67,7 @@ const dist = mkdtempSync(path.join(tmpdir(), "little-forest-seen-"));
 await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true } });
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls!.local[0]!;
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 const failures: string[] = [];
 
 async function session(name: string, scale: number, touch: boolean): Promise<void> {

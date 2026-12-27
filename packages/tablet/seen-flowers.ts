@@ -18,11 +18,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type CDPSession, type Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { BEE, BUTTERFLY } from "@little-forest/animals/bees";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createTray } from "@little-forest/hands/tray";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
@@ -96,7 +97,7 @@ const free = spots
 const cellOf = (x: number, y: number) => Math.floor(y) * MEADOW_SIZE + Math.floor(x);
 
 // Drawn by the box's GPU (as capture.ts): in software a frame takes half a second and more, and her walk and dance outlast the waits.
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
+const browser = await openChrome(chrome);
 
 const seen = async (name: string, scale: number): Promise<void> => {
   const tablet = scale > 1;

@@ -18,13 +18,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type CDPSession, chromium, type Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { BUTTERFLY } from "@little-forest/animals/bees";
 import { BURROW_REACH, DIGGING, NEAR_SIDE, SHELTERING, SLEEPING } from "@little-forest/animals/rabbits";
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { EMBLEM_AT } from "@little-forest/look-and-sound/emblem-tree";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
@@ -68,7 +69,7 @@ await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 
 type Point = { x: number; y: number };
 // Where each point of the meadow shows on the screen, through the game's own camera, on the land's own heights.

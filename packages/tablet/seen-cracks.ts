@@ -11,9 +11,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { build, preview } from "vite";
 
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { DAY_SECONDS } from "@little-forest/meadow/day";
 import { CRACKS_FROM } from "@little-forest/meadow/meadow";
@@ -40,7 +41,7 @@ await build({ root, configFile: path.join(root, "vite.config.ts"), logLevel: "si
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=vulkan"] });
+const browser = await openChrome(chrome);
 
 const game = (page: Page, body: string): Promise<unknown> => page.evaluate((text) => new Function("g", text)((window as unknown as { littleForest: unknown }).littleForest), body);
 const run = (page: Page, seconds: number): Promise<unknown> => game(page, `g.advance(${seconds * TICK_HZ}); g.run(1 / 30);`);

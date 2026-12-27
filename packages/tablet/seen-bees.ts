@@ -19,7 +19,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
@@ -27,6 +26,7 @@ import { ARRIVE_AFTER, BUTTERFLY, FLY_SPEED, HUNGRY, HUNGRY_AFTER, LEAVE_SPEED, 
 import { forestEdge } from "@little-forest/animals/edges";
 import { createTray } from "@little-forest/hands/tray";
 import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage, shadowOnGround } from "@little-forest/look-and-sound/meadow-stage";
 import { CRACK_AFTER, GREEN_GROUND, MEADOW_SIZE, SPREAD_WATER, SPROUT_GREEN } from "@little-forest/meadow/meadow";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
@@ -45,7 +45,7 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+const browser = await openChrome(chrome);
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
 await page.goto(`${url}?map=48&seed=7&ticks=60&land=dry`);
 // The game is ready once it has fetched and laid out its pictures; then a moment to draw.

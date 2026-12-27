@@ -13,12 +13,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { BEE, BUTTERFLY, FORAGING, HUNGRY, HUNGRY_SPEED, FLY_SPEED } from "@little-forest/animals/bees";
 import { BUTTERFLY_HEIGHT, FLY_HEIGHT, HUNGRY_HEIGHT } from "@little-forest/look-and-sound/bees";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { FOREST_SIZE } from "@little-forest/meadow/meadow";
@@ -50,7 +51,7 @@ await build({ root, logLevel: "silent", build: { outDir: dist, emptyOutDir: true
 const server = await preview({ root, logLevel: "silent", build: { outDir: dist }, preview: { port: 0 } });
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=vulkan"] });
+const browser = await openChrome(chrome);
 
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);

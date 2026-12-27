@@ -22,13 +22,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type Browser, chromium, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
 import { forestEdge } from "@little-forest/animals/edges";
 import { createAim } from "@little-forest/hands/aim";
 import { createTray } from "@little-forest/hands/tray";
+import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { BLOOM, createMeadow, FLOWER, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
@@ -66,12 +67,8 @@ const server = await preview({ root, logLevel: "silent", build: { outDir: dist }
 const url = server.resolvedUrls?.local[0];
 if (url === undefined) throw new Error("the preview server has no address");
 
-// The box's GPU (as perf.ts draws), and an autoplay policy that wants her gesture, as a tablet's does.
-const browser: Browser = await chromium.launch({
-  executablePath: chrome,
-  headless: true,
-  args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl", "--autoplay-policy=user-gesture-required"],
-});
+// An autoplay policy that wants her gesture, as a tablet's does.
+const browser: Browser = await openChrome(chrome, ["--autoplay-policy=user-gesture-required"]);
 
 type Check = { point: number; ok: boolean; said: string };
 const results: Record<string, { checks: Check[]; shots: string[]; errors: string[]; readings: Record<string, unknown> }> = {};
