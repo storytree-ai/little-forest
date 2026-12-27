@@ -63,7 +63,7 @@ class Heron:
     def head(self, owner, x, z):
         """Its small pale head at (x, z): two lit eyes, a dark stripe over each running back into the plume, and its bill."""
         self.soft(owner, "skull", 90, "petal-white", [((x, 0, z), (0.092, 0.068, 0.066))])
-        self.soft(owner, "bill", 64, "bee-gold", cord((x + 0.05, 0, z - 0.012, 0.040), (x + 0.20, 0, z - 0.028, 0.031), (x + 0.385, 0, z - 0.052, 0.026)))
+        self.soft(owner, "bill", 64, "bill-gold", cord((x + 0.05, 0, z - 0.012, 0.040), (x + 0.20, 0, z - 0.028, 0.031), (x + 0.385, 0, z - 0.052, 0.026)))
         self.soft(owner, "plume", 72, "kit-stone-dark", [((x - 0.020, 0, z + 0.046), (0.075, 0.046, 0.030)), *cord((x - 0.07, 0, z + 0.040, 0.032), (x - 0.16, 0, z + 0.000, 0.028), (x - 0.26, 0, z - 0.080, 0.022))])
         for side in (1, -1):
             self.model.detail("eye", (x + 0.042, 0.056 * side, z + 0.012), (0.019, 0.014, 0.021), "eye-dark", part=owner)

@@ -154,10 +154,10 @@ asset: the kit's soft grass and its deeper shade, olive, sand and dirt, the pine
 brown bark, grey stone and its shade, and the cool green of a shadow on the grass. Softer and a little less saturated
 than the earlier greens: a thing drawn in them sits in the flattened kit pieces' light rather than in front of it.
 
-The rest were chosen for the
-planned assets, warm and a little soft: the rabbit's fawn and cream, the fox's `fox-red`, a quiet russet, the bee's gold, petals, leaves, bark, earth and
-stone. The bee keeps a softer gold of its own, `bee-gold`, beside the kit family, which has no gold, and paints its
-bands in the kit's `kit-shadow`. Stones are warm, `stone-light`, `stone` and `stone-dark` for their lit and shadowed
+The rest were chosen for the planned assets, warm and a little soft: the rabbit's fawn and cream, the fox's `fox-red`, a
+quiet russet, petals, leaves, bark, earth and stone. The bee is `petal-yellow` with a `cream` ruff and pale `wing` wings,
+its bands and feelers in the kit's `kit-shadow`. The heron's bill is `bill-gold`, a soft gold of its own beside the kit
+family, which has no gold. Stones are warm, `stone-light`, `stone` and `stone-dark` for their lit and shadowed
 faces (never a cool grey); `pine` is a green deeper and a little bluer than `leaf-deep`; fresh-cut wood is `cut-wood`; the
 rain cloud's shaded underside is `cloud-shade`, a soft blue-grey under `wing` or `shine`, the one colour the things still
 drawn in code needed that was not here; the forest spirit has her own `spirit-shadow`, a dusky violet darker than every green

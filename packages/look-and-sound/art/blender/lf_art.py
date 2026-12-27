@@ -8,7 +8,7 @@
 # the factory's fixed glTF settings. Its faces are flat, or, if its asset.json names the smooth surface, rounded into one
 # another. The library fits the model to its size in cells, stands it on y = 0 with its
 # origin under its middle, so an asset cannot float or come out the wrong size. A detail given a moving part's name
-# (detail(..., part="wings"), the name listed in asset.json's "parts") stays out of the body: it is exported as its own
+# (detail(..., part="wingl"), the name listed in asset.json's "parts") stays out of the body: it is exported as its own
 # mesh, "<state>-<part>", fitted, grounded and centred together with its body, never on its own.
 #
 # Blender is Z-up and glTF is Y-up: Blender's +X is the game's +X (the way an asset faces), Blender's +Z is the game's
@@ -158,7 +158,7 @@ class Model:
     def detail(self, name, centre, radii, paint, subdivisions=2, part=None):
         """A small separate shape (an eye, its shine, a nose), joined on so the asset stays one mesh.
 
-        part: the name of a moving part (asset.json's "parts", e.g. "wings") this shape belongs to instead: the shapes
+        part: the name of a moving part (asset.json's "parts", e.g. "wingl") this shape belongs to instead: the shapes
         of one part are joined into their own mesh, placed where they sit on the body, so the game can move them.
         """
         colour(paint)

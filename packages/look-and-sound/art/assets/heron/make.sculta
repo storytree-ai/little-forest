@@ -18,7 +18,7 @@ _shine = sphere(1, segs=5, rings=4) | scale(0.008, 0.006, 0.008)
 # Its small pale head, about its own middle: two lit eyes, a dark crown running back into the plume, and its bill.
 def head() = [
     shaped(blob(0.092, 0.068, 0.066, 0, 0, 0), 0.012, 58) | paint("petal-white"),
-    shaped(union(run(0.050, -0.012, 0.040, 0.200, -0.028, 0.031) + run(0.200, -0.028, 0.031, 0.385, -0.052, 0.026)), 0.008, 56) | paint("bee-gold"),
+    shaped(union(run(0.050, -0.012, 0.040, 0.200, -0.028, 0.031) + run(0.200, -0.028, 0.031, 0.385, -0.052, 0.026)), 0.008, 56) | paint("bill-gold"),
     shaped(union([blob(0.075, 0.046, 0.030, -0.020, 0, 0.046)] + run(-0.070, 0.040, 0.032, -0.160, 0.000, 0.028) + run(-0.160, 0.000, 0.028, -0.260, -0.080, 0.022)), 0.010, 50) | paint("kit-stone-dark"),
     [_eye | move(0.042, 0.056, 0.012), _eye | move(0.042, -0.056, 0.012)] | flat() | paint("eye-dark"),
     [_shine | move(0.050, 0.067, 0.021), _shine | move(0.050, -0.067, 0.021)] | flat() | paint("shine")]

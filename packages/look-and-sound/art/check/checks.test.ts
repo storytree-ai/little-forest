@@ -16,7 +16,7 @@ import { BURROW_KIND, burrowGeometry } from "../../src/rabbits.ts";
 import { THOUGHT_KIND, thoughtGeometry } from "../../src/thoughts.ts";
 import { SCENERY_KINDS } from "../../src/scenery.ts";
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./checks.ts";
-import { accessor, parseGlb, writeGlb } from "./glb.ts";
+import { accessor, parseGlb, stateMeshes, writeGlb } from "./glb.ts";
 
 const art = fileURLToPath(new URL("..", import.meta.url));
 const factory = loadFactory(art);
@@ -322,11 +322,32 @@ test("the pine's green is deeper and a little bluer than leaf-deep, still a gree
   assert.ok(colours["cut-wood"] !== undefined, "a log's cut end has its light wood");
 });
 
-test("the bee keeps its own gold beside the kit family and paints its bands in kit-shadow, so no stripe colour is left", () => {
-  const { colours, kit = [] } = factory.palette;
-  assert.ok(colours["bee-gold"] !== undefined && !kit.includes("bee-gold"), "a gold of its own, not one of the kit's");
-  assert.ok(kit.includes("kit-shadow"), "its bands' shade is the kit's");
-  assert.equal(colours["bee-stripe"], undefined, "no asset uses bee-stripe");
+// The palette colours a committed GLB wears, by name, read from its corners.
+function worn(id: string, tool: Tool): string[] {
+  const { palette } = factory;
+  const folder = path.join(art, "assets", id);
+  const record = JSON.parse(readFileSync(path.join(folder, "asset.json"), "utf8")) as AssetRecord;
+  const names = new Set<string>();
+  for (const { colours } of stateMeshes(parseGlb(new Uint8Array(readFileSync(path.join(folder, record.versions[tool].glb.file)))))) {
+    for (const colour of colours) {
+      for (let i = 0; i < colour!.count; i += 1) {
+        const at = rgb(`#${new Color(colour!.get(i, 0), colour!.get(i, 1), colour!.get(i, 2)).getHexString()}`);
+        const found = Object.entries(palette.colours).find(([, hex]) => rgb(hex).every((value, c) => Math.abs(value - at[c]!) <= 2));
+        names.add(found?.[0] ?? `none (${at})`);
+      }
+    }
+  }
+  return [...names].sort();
+}
+
+test("the bee wears petal-yellow, cream and kit-shadow, and no colour is kept in its name", () => {
+  for (const tool of TOOLS) assert.deepEqual(worn("bee", tool), ["cream", "eye-dark", "kit-shadow", "petal-yellow", "shine", "wing"], tool);
+  assert.deepEqual(Object.keys(factory.palette.colours).filter((name) => name.startsWith("bee-")), []);
+});
+
+test("the heron's bill has a soft gold of its own beside the kit family, which has none", () => {
+  for (const tool of TOOLS) assert.ok(worn("heron", tool).includes("bill-gold"), tool);
+  assert.ok(!(factory.palette.kit ?? []).includes("bill-gold"));
 });
 
 test("no two palette colours are close enough for the checks to mistake one for the other", () => {
