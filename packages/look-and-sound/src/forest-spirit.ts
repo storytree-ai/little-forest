@@ -32,6 +32,7 @@ import {
   goingPose,
   idlePose,
   JOINTS,
+  LAYERS,
   MOMENTS,
   PIECES,
   placePieces,
@@ -50,13 +51,15 @@ export { DANCES, type SpiritDance, type SpiritMoment, WAKES_BY, WAKES_FROM } fro
 // factory's flat outlines, cut at her joints, posed afresh every frame (spirit-puppet.ts), so she walks, runs and dances
 // smoothly, her hair and skirt trailing. Her pieces are drawn together, in no light at all, to a small picture of her
 // outline alone, and that picture stands in the forest square to the camera: so she is one soft-edged shadow, never a
-// shaded figure and never pieces, in the palette's spirit-shadow, thinning to dusk at her feet, with a thin halo of
-// moonlight round her that finds her against the greens, the dirt and the trees' shade alike, and two small lit eyes.
+// shaded figure, in the palette's spirit-shadow, thinning to dusk at her feet, with a thin halo of
+// moonlight round her that finds her against the greens, the dirt and the trees' shade alike. Within it her hair, her dress,
+// her arms and her face are flat steps of her one violet, like layers of thin paper, with dark eyes and a small light in each.
 export const SPIRIT_KIND = "spirit";
 export const SPIRIT_VIEWS = ["stand", "side"] as const satisfies readonly View[];
 
 // Her colours, the art factory's palette's own, kept equal by a test: her shadow, the halo round her, her eyes' light.
 export const SPIRIT_COLOURS = { shadow: "#4b4378", halo: "#b79be0", light: "#fdf6e3" } as const;
+const SHADES = { eyes: 0, hair: 0.05, dress: 0.12, limbs: 0.22, face: 0.46 } as const;
 // Drawn larger than her figure, so she is found at a glance: about a cell tall.
 export const SPIRIT_SCALE = 1.5;
 // The piece of her plane her picture holds, in cells of her figure: this far either way of her middle, and from below
@@ -97,6 +100,9 @@ export interface Outline {
   readonly corners: Readonly<Record<Piece, Float32Array>>;
   readonly from: Readonly<Record<Piece, number>>;
   readonly posed: Float32Array;
+  // The order her corners are drawn in, the furthest piece first: as she faces us, and with her back to us.
+  readonly facing: BufferAttribute;
+  readonly behind: BufferAttribute;
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
 }
 
@@ -218,10 +224,23 @@ function turnTrail(trailing: { hairL: number; hairR: number; skirt: number }): v
 }
 
 function poseOutline(outline: Outline, pose: Pose, trailing: Parameters<typeof posePiece>[4], left: boolean): void {
-  const placed = placePieces(pose, trailing);
+  const placed = placePieces(pose);
   for (const piece of PIECES) posePiece(piece, outline.corners[piece], pose, placed[piece], trailing, outline.posed, outline.from[piece] * 2);
   if (left) for (let i = 0; i < outline.posed.length; i += 2) outline.posed[i] = -outline.posed[i]!;
+  // Spun round, her hair is over her back.
+  outline.mesh.geometry.setIndex(Math.cos(pose.spin) < 0 ? outline.behind : outline.facing);
   outline.mesh.geometry.getAttribute("position").needsUpdate = true;
+}
+
+// Her one hue in a few flat steps, like layers of thin paper: from 0, the depth of her eyes, toward the halo's violet.
+function shadeOf(piece: Piece, view: View): number {
+  switch (piece) {
+    case "eyes": case "mouth": return SHADES.eyes;
+    case "face": return SHADES.face;
+    case "hairl": case "hairr": case "head": return SHADES.hair;
+    case "body": case "skirt": return SHADES.dress;
+    default: return view === "side" && piece.endsWith("r") ? SHADES.dress : SHADES.limbs;
+  }
 }
 
 // A view's pieces from the art seam: each one's face toward us, flattened to (u, v, sway) corners in her own plane.
@@ -233,27 +252,30 @@ function readOutline(view: View, kinds: ArtKinds, ramp: Texture): Outline {
   let total = 0;
   for (const piece of PIECES) {
     const geometry = piece === "body" ? drawn?.geometry : parts[view === "side" ? `${piece}side` : piece]?.geometry;
-    corners[piece] = geometry === undefined ? standIn(piece, view) : facing(geometry, view);
+    corners[piece] = geometry === undefined ? standIn(piece, view) : toward(geometry, view);
     from[piece] = total;
     total += corners[piece].length / 3;
   }
   const posed = new Float32Array(total * 2);
-  const light = new Float32Array(total);
-  // At the size she is seen, a pupil would only dim the little light her eyes give: lit whole.
-  for (const lit of ["eyes", "pupils"] as const) light.fill(1, from[lit], from[lit] + corners[lit].length / 3);
+  const light = new Float32Array(total * 2);
+  for (const piece of PIECES) for (let k = from[piece]; k < from[piece] + corners[piece].length / 3; k += 1) light.set([piece === "shines" ? 1 : 0, Math.sqrt(shadeOf(piece, view))], k * 2);
+  const order = (layers: readonly Piece[]): BufferAttribute =>
+    new BufferAttribute(new Uint16Array(layers.flatMap((piece) => Array.from({ length: corners[piece].length / 3 }, (_, k) => from[piece] + k))), 1);
+  const [facing, behind] = [order(LAYERS[view]), order(LAYERS[view === "stand" ? "back" : view])];
   const geometry = new BufferGeometry();
+  geometry.setIndex(facing);
   geometry.setAttribute("position", new BufferAttribute(posed, 2));
-  geometry.setAttribute("light", new BufferAttribute(light, 1));
+  geometry.setAttribute("light", new BufferAttribute(light, 2));
   // Round her whole picture: three would measure her corners to sort her, and with no third number to read it finds NaN.
   geometry.boundingSphere = new Sphere(new Vector3(0, PICTURE.low + PICTURE.half, 0), PICTURE.half * Math.SQRT2);
   const mesh = new Mesh(geometry, outlineMaterial());
   mesh.frustumCulled = false;
   mesh.userData.fromAsset = drawn !== undefined;
-  return { corners, from, posed, mesh };
+  return { corners, from, posed, facing, behind, mesh };
 }
 
 // The corners of the faces toward the viewer: standing she faces +X, her left hand toward -Z; in profile +Z is to us.
-function facing(geometry: BufferGeometry, view: View): Float32Array {
+function toward(geometry: BufferGeometry, view: View): Float32Array {
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
   const sway = geometry.getAttribute("sway");
@@ -277,11 +299,13 @@ function standIn(piece: Piece, view: View): Float32Array {
   };
   const outlineOf = (): Point[] => {
     switch (piece) {
-      case "head": return oval(joints.neck[0], 0.59, 0.11, 0.11);
-      case "eyes": case "pupils": return oval(joints.neck[0] + (view === "side" ? 0.06 : 0), 0.575, piece === "eyes" ? 0.012 : 0.006, 0.014);
+      case "head": return oval(joints.neck[0], 0.573, 0.13, 0.126);
+      case "face": return oval(joints.neck[0] + (view === "side" ? 0.05 : 0), 0.52, 0.07, 0.06);
+      case "eyes": case "shines": return oval(joints.neck[0] + (view === "side" ? 0.06 : 0), 0.525, piece === "eyes" ? 0.014 : 0.006, 0.014);
+      case "mouth": return oval(joints.neck[0] + (view === "side" ? 0.07 : 0), 0.482, 0.012, 0.004);
       case "body": return stroke(joints.neck, joints.pelvis, 0.04);
-      case "skirt": return [[joints.pelvis[0] - 0.035, 0.39], [joints.pelvis[0] - 0.13, 0.2], [joints.pelvis[0] + 0.13, 0.2], [joints.pelvis[0] + 0.035, 0.39]];
-      case "hairl": case "hairr": return stroke(side(joints.tie), side([joints.tie[0] + (view === "side" ? -0.05 : 0.05), 0.42]), 0.025);
+      case "skirt": return [[joints.pelvis[0] - 0.04, 0.38], [joints.pelvis[0] - 0.14, 0.15], [joints.pelvis[0] + 0.14, 0.15], [joints.pelvis[0] + 0.04, 0.38]];
+      case "hairl": case "hairr": return stroke([joints.hair[0] + 0.05 * (piece === "hairl" ? 1 : -1), 0.55], [joints.hair[0] + 0.06 * (piece === "hairl" ? 1 : -1), 0.32], 0.05);
       case "upperarml": case "upperarmr": return stroke(side(joints.shoulder), side(joints.elbow), 0.016);
       case "forearml": case "forearmr": return stroke(side(joints.elbow), side(joints.wrist), 0.013);
       case "thighl": case "thighr": return stroke(side(joints.hip), side(joints.knee), 0.018);
@@ -295,7 +319,7 @@ function standIn(piece: Piece, view: View): Float32Array {
   return new Float32Array(out);
 }
 
-// Her outline's picture: red where she is, green where her eyes are lit.
+// Her outline's picture: red where she is, green where her eyes are lit, blue her step of shade.
 function outlineMaterial(): ShaderMaterial {
   const middle = PICTURE.low + PICTURE.half;
   return new ShaderMaterial({
@@ -303,14 +327,14 @@ function outlineMaterial(): ShaderMaterial {
     blending: NoBlending,
     depthTest: false,
     depthWrite: false,
-    vertexShader: `attribute float light;
-varying float lit;
+    vertexShader: `attribute vec2 light;
+varying vec2 lit;
 void main() {
   lit = light;
   gl_Position = vec4( position.x / ${PICTURE.half.toFixed(3)}, ( position.y - ${middle.toFixed(3)} ) / ${PICTURE.half.toFixed(3)}, 0.0, 1.0 );
 }`,
-    fragmentShader: `varying float lit;
-void main() { gl_FragColor = vec4( 1.0, lit, 0.0, 1.0 ); }`,
+    fragmentShader: `varying vec2 lit;
+void main() { gl_FragColor = vec4( 1.0, lit, 1.0 ); }`,
   });
 }
 
@@ -331,7 +355,7 @@ function drawPicture(renderer: WebGLRenderer, puppet: Scene, eye: Camera, pictur
   renderer.setRenderTarget(target);
 }
 
-// Herself, from her outline's picture: soft-edged, one flat shade a little deeper at her crown and thinning at her feet,
+// Herself, from her outline's picture: soft-edged, each layer one flat shade, all of them a little deeper at her crown and thinning at her feet,
 // lit by nothing; outside her edge the halo, brightest where it touches her.
 function shadowMaterial(picture: Texture): ShaderMaterial {
   return new ShaderMaterial({
@@ -372,11 +396,13 @@ float ring( float away, float blur ) {
   return sum / 8.0;
 }
 void main() {
-  vec4 her = texture2D( picture, at );
+  // A little sharper than her size asks, or her eyes and her smile, a few pixels each, would blur away.
+  vec4 her = texture2D( picture, at, -0.7 );
   float near = ring( 0.022, 2.0 );
   float wide = ring( 0.055, 3.2 );
   float moon = 0.42 * smoothstep( 0.0, 0.7, near ) + wide * ( 0.4 + 0.75 * glow + 0.05 * sin( seconds * 1.8 ) );
-  vec3 body = shade * mix( 1.12, 0.74, smoothstep( 0.1, 0.8, at.y ) );
+  float step = her.b / max( her.r, 0.01 );
+  vec3 body = mix( shade * 0.5, halo, step * step ) * mix( 1.1, 0.95, smoothstep( 0.1, 0.8, at.y ) );
   float solid = mix( 0.86, 0.98, smoothstep( 0.08, 0.35, at.y ) );
   vec3 colour = mix( mix( halo, light, 0.22 + 0.3 * glow ), body, her.r );
   colour = mix( colour, light, her.g );

@@ -16,6 +16,22 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With her long loose hair (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_e226081e20d5: her hair bends along its length, and her face turns, each frame. Setting her in a pose took a median
+of 0.06 to 0.10 ms unthrottled in Node, against 0.04 to 0.07 before. She is drawn in one call as before, with 1,340 triangles as she faces us (1,116 before).
+The new look and the old one in turn, 4 s a run at 4x:
+
+| p95 ms | load average at the start | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| new | 24 | **66.6** | **50.0** | 33.4 | 16.8 | 33.3 |
+| old | 17 | 16.7 | 33.4 | **50.0** | 33.4 | **49.9** |
+| new | 17 | 16.8 | 16.8 | 33.3 | 33.4 | 33.4 |
+| old | 15 | 33.3 | 33.3 | **50.0** | **50.0** | **50.1** |
+
+Bold is over the budget (the third row's walk in the rain, 33.4 as printed, was a hair over it too). No run was clean: the box's other work
+moves these far more than she does. In the quieter pair the new look was no slower than the old. Not measured: 6x, or her tablet itself.
+
 ## With the fish and the heron (2026-12-27, the same box, loaded by other work)
 
 Measured for increment_57501cd71d2c (ADR-0040 D7). `--swamp 1` now also puts the most fish there are near her, 8, and a heron in the crowd.
