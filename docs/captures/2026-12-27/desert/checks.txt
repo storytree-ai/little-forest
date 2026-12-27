@@ -1,0 +1,16 @@
+ok   tended, the land round her is lush, 160 plants in it
+ok   tended, the land round her is lush, 160 plants in it
+ok   left without water it browns (80%), and no sand yet (0%)
+ok   left without water it browns (80%), and no sand yet (0%)
+ok   the ground cracks and its plants wilt
+ok   the ground cracks and its plants wilt
+ok   all round her it is desert
+ok   all round her it is desert
+ok   a minute of rain turns all the sand to earth
+ok   a minute of rain turns all the sand to earth
+ok   and where she stands it grows green again (90%)
+ok   and where she stands it grows green again (90%)
+ok   left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (87%)
+ok   left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (87%)
+
+every check passed

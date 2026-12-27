@@ -1,0 +1,15 @@
+ok   she starts in the map's middle
+ok   start: the land runs right to the picture's edges (at most 5 pixels alike along them)
+ok   moving: the land runs right to the picture's edges (at most 7 pixels alike along them)
+ok   she walked 53.0 cells that way, more than two screens
+ok   with the camera at rest on her
+ok   the view moved 3.7 cells while she held her finger down
+ok   and she went to what was under it as it touched (6 px off)
+ok   east: the land runs right to the picture's edges (at most 5 pixels alike along them)
+ok   she finds her way back to where she started
+ok   and her green is there
+ok   back: the land runs right to the picture's edges (at most 5 pixels alike along them)
+ok   and off the other way, 97.4 cells from there
+ok   west: the land runs right to the picture's edges (at most 5 pixels alike along them)
+
+every check passed

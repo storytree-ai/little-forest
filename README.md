@@ -275,6 +275,11 @@ crowds measured. `docs/captures/<date>/README.md` judges each point from it and 
 a minute of rain, flowers, bees, a rabbit's burrow and sleep, then rain left on, which widens the pools and leaves the land
 mostly dry, the rabbits sheltering till it stops. Run it with `--profiles desktop` and `--profiles tablet` to run its halves side by side.
 
+`node packages/tablet/capture-round-five.ts <out>` plays new forests as a child would, by taps alone from the opening on, at both
+sizes: a settler who keeps near where she began and a wanderer who taps anywhere, half an hour each. It tells how soon the flowers,
+rabbits, babies and foxes come and how each hunt went; with `--leave` she then stops, till the land is desert, and comes back.
+`--plays settler:7:desktop` plays one, so several can run side by side.
+
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
 CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,

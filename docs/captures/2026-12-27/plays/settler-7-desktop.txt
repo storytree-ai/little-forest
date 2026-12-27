@@ -1,0 +1,75 @@
+ok   settler-7-desktop: a new forest opens on its scene, all desert
+ok   settler-7-desktop: and is hers at 17 s
+     settler-7-desktop: first rabbit at 7 s
+     settler-7-desktop: first flower at 14 s
+     settler-7-desktop: second rabbit at 63 s
+     settler-7-desktop: first bee at 117 s
+     settler-7-desktop: first butterfly at 140 s
+     settler-7-desktop: first burrow at 219 s
+     settler-7-desktop: first babies at 397 s
+     settler-7-desktop: first fish at 531 s
+     settler-7-desktop: six rabbits at 573 s
+     settler-7-desktop: foxes den at 588 s
+     settler-7-desktop: first fox's scene at 770 s
+     settler-7-desktop: first frog at 811 s
+     settler-7-desktop: first heron at 1292 s
+     settler-7-desktop: foxes gone at 2028 s
+ok   settler-7-desktop: no text
+
+settler-7-desktop, in seconds from when play is hers: {"first rabbit":7,"first flower":14,"second rabbit":63,"first bee":117,"first butterfly":140,"first burrow":219,"first babies":397,"first fish":531,"six rabbits":573,"foxes den":588,"first fox's scene":770,"first frog":811,"first heron":1292,"foxes gone":2028}
+  0 min  clear  rabbits 0 (0 small, 0 born, 0 caught)  foxes 0  flowers 0  bees 0  butterflies 0  frogs 0  fish 0  green 2%  sand 70%  health 1.00
+  1 min  rain   rabbits 1 (0 small, 0 born, 0 caught)  foxes 0  flowers 4  bees 0  butterflies 0  frogs 0  fish 0  green 4%  sand 0%  health 1.00
+  2 min  clear  rabbits 2 (0 small, 0 born, 0 caught)  foxes 0  flowers 9  bees 1  butterflies 0  frogs 0  fish 0  green 7%  sand 0%  health 1.00
+  3 min  clear  rabbits 2 (0 small, 0 born, 0 caught)  foxes 0  flowers 14  bees 2  butterflies 1  frogs 0  fish 0  green 8%  sand 0%  health 1.00
+  4 min  clear  rabbits 2 (0 small, 0 born, 0 caught)  foxes 0  flowers 19  bees 2  butterflies 2  frogs 0  fish 0  green 9%  sand 0%  health 1.00
+  5 min  clear  rabbits 3 (0 small, 0 born, 0 caught)  foxes 0  flowers 23  bees 3  butterflies 2  frogs 0  fish 0  green 10%  sand 0%  health 1.00
+  6 min  rain   rabbits 3 (0 small, 0 born, 0 caught)  foxes 0  flowers 29  bees 3  butterflies 3  frogs 0  fish 0  green 17%  sand 0%  health 1.00
+  7 min  clear  rabbits 5 (2 small, 2 born, 0 caught)  foxes 0  flowers 54  bees 4  butterflies 3  frogs 0  fish 0  green 33%  sand 0%  health 1.00
+  8 min  clear  rabbits 5 (2 small, 2 born, 0 caught)  foxes 0  flowers 95  bees 4  butterflies 4  frogs 0  fish 0  green 40%  sand 0%  health 1.00
+  9 min  clear  rabbits 5 (0 small, 2 born, 0 caught)  foxes 0  flowers 114  bees 4  butterflies 4  frogs 0  fish 1  green 46%  sand 0%  health 1.00
+ 10 min  rain   rabbits 7 (2 small, 4 born, 0 caught)  foxes 1  flowers 118  bees 4  butterflies 4  frogs 0  fish 2  green 50%  sand 0%  health 1.00
+ 11 min  clear  rabbits 7 (2 small, 4 born, 0 caught)  foxes 1  flowers 118  bees 4  butterflies 4  frogs 0  fish 4  green 50%  sand 0%  health 0.99
+ 12 min  clear  rabbits 9 (2 small, 6 born, 0 caught)  foxes 1  flowers 118  bees 4  butterflies 4  frogs 0  fish 4  green 56%  sand 0%  health 1.00
+ 13 min  clear  rabbits 9 (2 small, 6 born, 1 caught)  foxes 1  flowers 120  bees 4  butterflies 4  frogs 0  fish 5  green 59%  sand 0%  health 1.00
+ 14 min  clear  rabbits 10 (2 small, 8 born, 1 caught)  foxes 1  flowers 128  bees 4  butterflies 4  frogs 1  fish 4  green 68%  sand 0%  health 0.98
+ 15 min  clear  rabbits 10 (2 small, 8 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 1  fish 4  green 70%  sand 0%  health 1.00
+ 16 min  rain   rabbits 10 (0 small, 8 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 2  fish 5  green 72%  sand 0%  health 1.00
+ 17 min  clear  rabbits 10 (0 small, 8 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 3  fish 6  green 73%  sand 0%  health 1.00
+ 18 min  clear  rabbits 10 (0 small, 8 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 4  fish 8  green 75%  sand 0%  health 1.00
+ 19 min  clear  rabbits 10 (0 small, 8 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 5  fish 8  green 76%  sand 0%  health 1.00
+ 20 min  clear  rabbits 12 (2 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 6  fish 7  green 77%  sand 0%  health 1.00
+ 21 min  rain   rabbits 12 (2 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 6  fish 8  green 77%  sand 0%  health 1.00
+ 22 min  clear  rabbits 12 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 77%  sand 0%  health 0.93
+ 23 min  clear  rabbits 12 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 76%  sand 0%  health 0.93
+ 24 min  clear  rabbits 12 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 7  green 79%  sand 0%  health 0.95
+ 25 min  clear  rabbits 12 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 79%  sand 0%  health 0.87
+ 26 min  rain   rabbits 9 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 79%  sand 0%  health 0.97
+ 27 min  clear  rabbits 9 (0 small, 10 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 81%  sand 0%  health 1.00
+ 28 min  clear  rabbits 10 (1 small, 11 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 8  green 79%  sand 0%  health 1.00
+ 29 min  clear  rabbits 10 (1 small, 11 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 6  green 83%  sand 0%  health 1.00
+ 30 min  clear  rabbits 11 (1 small, 12 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 7  fish 5  green 82%  sand 0%  health 1.00
+  left alone in the sun at 30.0 min
+ 31 min  clear  rabbits 11 (1 small, 12 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 8  fish 5  green 82%  sand 0%  health 0.98
+ 32 min  clear  rabbits 9 (0 small, 12 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 9  fish 5  green 82%  sand 0%  health 0.89
+ 33 min  clear  rabbits 5 (0 small, 12 born, 1 caught)  foxes 1  flowers 127  bees 4  butterflies 4  frogs 8  fish 3  green 82%  sand 0%  health 0.87
+ 34 min  clear  rabbits 3 (0 small, 12 born, 1 caught)  foxes 0  flowers 124  bees 4  butterflies 4  frogs 8  fish 3  green 79%  sand 0%  health 0.71
+ 35 min  clear  rabbits 3 (0 small, 12 born, 1 caught)  foxes 0  flowers 121  bees 4  butterflies 4  frogs 8  fish 0  green 71%  sand 0%  health 0.54
+ 36 min  clear  rabbits 2 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 66%  sand 1%  health 0.40
+ 37 min  clear  rabbits 2 (0 small, 12 born, 1 caught)  foxes 0  flowers 116  bees 4  butterflies 4  frogs 8  fish 0  green 58%  sand 4%  health 0.25
+ 38 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 52%  sand 9%  health 0.16
+ 39 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 48%  sand 16%  health 0.09
+ 40 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 44%  sand 24%  health 0.04
+ 41 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 43%  sand 32%  health 0.00
+ 42 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 42%  sand 39%  health 0.00
+ 43 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 8  fish 0  green 42%  sand 45%  health 0.00
+ 44 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 117  bees 4  butterflies 4  frogs 8  fish 0  green 41%  sand 48%  health 0.00
+ 45 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 117  bees 4  butterflies 4  frogs 7  fish 0  green 40%  sand 50%  health 0.00
+ 46 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 7  fish 0  green 39%  sand 51%  health 0.00
+ 47 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 7  fish 0  green 39%  sand 52%  health 0.00
+ 48 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 7  fish 0  green 38%  sand 53%  health 0.00
+ 49 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 7  fish 0  green 38%  sand 54%  health 0.00
+ 50 min  clear  rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 116  bees 4  butterflies 4  frogs 5  fish 0  green 37%  sand 55%  health 0.00
+  she comes back at 50.0 min, 0 born since she left
+ 51 min  rain   rabbits 1 (0 small, 12 born, 1 caught)  foxes 0  flowers 118  bees 4  butterflies 4  frogs 5  fish 0  green 30%  sand 0%  health 0.89
+ 52 min  clear  rabbits 2 (0 small, 12 born, 1 caught)  foxes 0  flowers 117  bees 4  butterflies 4  frogs 5  fish 0  green 29%  sand 0%  health 0.99
+

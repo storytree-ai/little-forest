@@ -1,0 +1,18 @@
+ok   nothing yet: desktop, 7.5 min: {"swamp":0,"lilies":0,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+ok   nothing yet: tablet, 7.5 min: {"swamp":0,"lilies":0,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+ok   swampy, and its first lilies: desktop, 11.5 min: {"swamp":62,"lilies":9,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+ok   swampy, and its first lilies: tablet, 11.5 min: {"swamp":62,"lilies":9,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+ok   more of them, and flowers: desktop, 16.5 min: {"swamp":63,"lilies":10,"flowers":4,"drooping":0,"frogs":3,"leaving":0}
+ok   more of them, and flowers: tablet, 16.5 min: {"swamp":63,"lilies":10,"flowers":4,"drooping":0,"frogs":3,"leaving":0}
+ok   and frogs: desktop, 20.5 min: {"swamp":63,"lilies":11,"flowers":5,"drooping":0,"frogs":3,"leaving":0}
+ok   and frogs: tablet, 20.5 min: {"swamp":63,"lilies":11,"flowers":5,"drooping":0,"frogs":3,"leaving":0}
+ok   desktop: a frog hops
+ok   tablet: a frog hops
+ok   the river a trickle, its lilies droop: desktop, 29.0 min: {"swamp":63,"lilies":11,"flowers":3,"drooping":8,"frogs":4,"leaving":0}
+ok   the river a trickle, its lilies droop: tablet, 29.0 min: {"swamp":63,"lilies":11,"flowers":3,"drooping":8,"frogs":4,"leaving":0}
+ok   desktop: a frog whose water has gone is sad, and leaves
+ok   tablet: a frog whose water has gone is sad, and leaves
+ok   and then are gone: desktop, 39.0 min: {"swamp":4,"lilies":0,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+ok   and then are gone: tablet, 39.0 min: {"swamp":4,"lilies":0,"flowers":0,"drooping":0,"frogs":0,"leaving":0}
+
+every check passed

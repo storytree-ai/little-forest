@@ -1,0 +1,12 @@
+ok   2 babies of 4 rabbits, at 3.4 minutes-tablet
+ok   just up out of the burrow-tablet
+ok   2 babies of 4 rabbits, at 3.4 minutes
+ok   just up out of the burrow
+FAIL half grown a minute on-tablet
+FAIL half grown a minute on
+ok   8 rabbits at 6.9 minutes-tablet
+ok   every one above ground drawn (8)-tablet
+ok   8 rabbits at 6.9 minutes
+ok   every one above ground drawn (8)
+
+2 check(s) failed

@@ -1,0 +1,72 @@
+== run 1
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 1x | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 480 | 3.9 / 7.0 | 9.9 | 50:300 |
+| 100:600 | 1x | 60.0 | 16.7 / 16.8 / 16.8 | 0 of 479 | 5.3 / 9.7 | 10.0 | 100:600 |
+| 50:300 | 4x | 48.6 | 16.7 / 33.4 / 50.0 | 17 of 387 | 17.2 / 33.2 | 10.0 | 50:300 |
+| 100:600 | 4x | 59.1 | 16.7 / 16.8 / 33.3 | 0 of 473 | 12.3 / 25.0 | 10.0 | 100:600 |
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 1x, sun | 31.4 | 59.5 | 16.7 / 16.7 / 16.8 | 2 of 482 | 6.5 / 13.4 | 10.0 |
+| 1x, rain | 31.4 | 60.0 | 16.7 / 16.7 / 16.8 | 0 of 481 | 5.3 / 11.2 | 10.0 |
+| 1x, sunshine | 25.1 | 59.5 | 16.7 / 16.7 / 16.8 | 0 of 384 | 5.2 / 11.2 | 9.9 |
+| 4x, sun | 31.5 | 44.9 | 16.7 / 49.9 / 66.7 | 24 of 362 | 18.8 / 42.7 | 10.0 |
+| 4x, rain | 31.5 | 52.6 | 16.7 / 33.4 / 50.0 | 9 of 425 | 14.8 / 32.2 | 10.0 |
+| 4x, sunshine | 25.1 | 54.4 | 16.7 / 33.3 / 33.4 | 2 of 350 | 14.6 / 30.5 | 9.9 |
+ok   50:300 at 4x: p95 frame 33.4 ms, at or under 33.4
+ok   100:600 at 4x: p95 frame 16.8 ms, at or under 33.4
+FAIL walking in the sun at 4x: p95 frame 49.9 ms, at or under 33.4
+ok   walking in the rain at 4x: p95 frame 33.4 ms, at or under 33.4
+ok   walking in the sunshine at 4x: p95 frame 33.3 ms, at or under 33.4
+== run-b1
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 4x | 49.5 | 16.7 / 33.4 / 50.1 | 10 of 396 | 15.4 / 31.5 | 10.0 | 50:300 |
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 4x, sun | 31.6 | 37.3 | 16.7 / 50.0 / 83.4 | 44 of 304 | 23.3 / 52.0 | 9.9 |
+| 4x, rain | 31.5 | 47.9 | 16.7 / 33.4 / 50.0 | 23 of 387 | 17.6 / 36.2 | 10.0 |
+| 4x, sunshine | 25.2 | 47.0 | 16.7 / 33.4 / 66.6 | 17 of 304 | 18.4 / 37.2 | 10.1 |
+ok   50:300 at 4x: p95 frame 33.4 ms, at or under 33.4
+FAIL walking in the sun at 4x: p95 frame 50.0 ms, at or under 33.4
+FAIL walking in the rain at 4x: p95 frame 33.4 ms, at or under 33.4
+FAIL walking in the sunshine at 4x: p95 frame 33.4 ms, at or under 33.4
+== run-b2
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 4x | 59.6 | 16.7 / 16.7 / 16.8 | 1 of 477 | 11.0 / 23.2 | 10.0 | 50:300 |
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 4x, sun | 31.5 | 54.5 | 16.7 / 33.3 / 50.0 | 7 of 443 | 12.9 / 30.7 | 10.0 |
+| 4x, rain | 31.5 | 52.7 | 16.7 / 33.4 / 50.1 | 14 of 426 | 14.8 / 33.3 | 9.9 |
+| 4x, sunshine | 25.2 | 48.7 | 16.7 / 33.4 / 66.7 | 20 of 319 | 17.1 / 37.3 | 9.9 |
+ok   50:300 at 4x: p95 frame 16.7 ms, at or under 33.4
+ok   walking in the sun at 4x: p95 frame 33.3 ms, at or under 33.4
+ok   walking in the rain at 4x: p95 frame 33.4 ms, at or under 33.4
+FAIL walking in the sunshine at 4x: p95 frame 33.4 ms, at or under 33.4
+== run-b3
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 4x | 51.9 | 16.7 / 33.4 / 50.0 | 13 of 416 | 15.5 / 29.7 | 10.0 | 50:300 |
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 4x, sun | 31.6 | 46.3 | 16.7 / 50.0 / 66.7 | 25 of 380 | 17.4 / 38.4 | 10.0 |
+| 4x, rain | 31.5 | 50.9 | 16.7 / 33.4 / 50.0 | 14 of 410 | 16.4 / 35.7 | 9.9 |
+| 4x, sunshine | 25.2 | 48.4 | 16.7 / 33.4 / 66.5 | 13 of 317 | 17.9 / 36.5 | 9.9 |
+ok   50:300 at 4x: p95 frame 33.4 ms, at or under 33.4
+FAIL walking in the sun at 4x: p95 frame 50.0 ms, at or under 33.4
+ok   walking in the rain at 4x: p95 frame 33.4 ms, at or under 33.4
+ok   walking in the sunshine at 4x: p95 frame 33.4 ms, at or under 33.4
+== run-b4
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 4x | 58.3 | 16.7 / 16.8 / 33.4 | 5 of 466 | 12.7 / 23.5 | 10.0 | 50:300 |
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 4x, sun | 31.5 | 55.6 | 16.7 / 33.3 / 49.9 | 9 of 451 | 13.0 / 28.2 | 10.0 |
+| 4x, rain | 31.4 | 57.3 | 16.7 / 16.8 / 33.4 | 2 of 462 | 11.7 / 23.8 | 9.9 |
+| 4x, sunshine | 25.2 | 56.3 | 16.7 / 33.3 / 33.4 | 5 of 366 | 13.2 / 27.0 | 10.0 |
+ok   50:300 at 4x: p95 frame 16.8 ms, at or under 33.4
+ok   walking in the sun at 4x: p95 frame 33.3 ms, at or under 33.4
+ok   walking in the rain at 4x: p95 frame 16.8 ms, at or under 33.4
+ok   walking in the sunshine at 4x: p95 frame 33.3 ms, at or under 33.4
