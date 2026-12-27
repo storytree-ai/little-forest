@@ -19,8 +19,10 @@ import { buildEmblemBadge, emblemAway } from "@little-forest/look-and-sound/embl
 import { buildEmblemTree, CROWN_HEIGHT, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
 import { applyMood, forestMood, nightfall, NOON } from "@little-forest/look-and-sound/forest-mood";
 import { buildFoxes } from "@little-forest/look-and-sound/foxes";
+import { buildFrogs } from "@little-forest/look-and-sound/frogs";
 import { buildForestSpirit } from "@little-forest/look-and-sound/forest-spirit";
 import { createFollow } from "@little-forest/look-and-sound/follow";
+import { buildLilies } from "@little-forest/look-and-sound/lilies";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
 import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
@@ -61,11 +63,11 @@ const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 // animals and plants at once, and ?perf shows the frame rate in a corner.
 const crowd = readCrowd(query);
 const perf = wantsPerf(query);
-// The foxes: none if ?foxes=0; for a crowd, that many families stand by it.
+// The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies and frogs.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0));
-const { meadow, bees, rabbits, foxes, health } = forest;
+const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting() }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"));
+const { meadow, bees, rabbits, foxes, frogs, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
 let ticked = 0;
 let tickMs = 0;
@@ -155,6 +157,14 @@ function setOut(): void {
 const flying = buildBees(kinds, ramp, meadow.size, bees.most, ground);
 const hopping = buildRabbits(kinds, ramp, meadow.size, rabbits.most, onStones);
 const prowling = buildFoxes(kinds, ramp, meadow.size, onStones);
+// The swamp's own: its lilies on the water as it stands, or the ground it has left, and the frogs on them.
+const wet = (x: number, y: number): boolean => meadow.open[Math.floor(y) * meadow.size + Math.floor(x)] === 1;
+const surface = (x: number, y: number): number => {
+  const cell = Math.floor(y) * meadow.size + Math.floor(x);
+  return wet(x, y) ? meadow.height[cell]! + meadow.depth[cell]! : ground(x, y);
+};
+const floating = buildLilies(kinds, ramp, meadow.size, surface);
+const leaping = buildFrogs(kinds, ramp, meadow.size, surface, wet);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size, kinds, ramp);
@@ -162,7 +172,7 @@ const emblem = buildEmblemTree(meadow.size, kinds, ramp);
 const badge = buildEmblemBadge(kinds, ramp);
 const crown = new Vector3();
 let badged = !bare;
-if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, flying.group, emblem.group);
+if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, floating.group, leaping.group, flying.group, emblem.group);
 // The rain lands on the land, or on the water where it stands.
 const weather = buildWeather(kinds, (x, z) => {
   const cell = Math.floor(z + half) * meadow.size + Math.floor(x + half);
@@ -190,7 +200,7 @@ const shadowed = (group: Object3D, cast = true): void =>
       child.receiveShadow = true;
     }
   });
-for (const group of [hopping.group, prowling.group, flying.group, emblem.group, plants.growing]) shadowed(group);
+for (const group of [hopping.group, prowling.group, floating.group, leaping.group, flying.group, emblem.group, plants.growing]) shadowed(group);
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
@@ -311,6 +321,7 @@ if (still !== undefined) {
       bees,
       rabbits,
       foxes,
+      frogs,
       events,
       nearer,
       health,
@@ -338,7 +349,7 @@ if (still !== undefined) {
       },
       // Hides or shows the tufts, flowers, animals, scenery, emblem tree, spirit and tray, to see the ground's own colours.
       showPlants(shown: boolean) {
-        plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = prowling.group.visible = emblem.group.visible = shown;
+        plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = prowling.group.visible = floating.group.visible = leaping.group.visible = emblem.group.visible = shown;
         controls = shown;
         badged = shown;
       },
@@ -459,6 +470,8 @@ function draw(alpha = 1): void {
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now);
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);
   prowling.place(foxes, still === undefined ? alpha : drawnAlpha, now);
+  floating.place(meadow.lilies, meadow.live, now);
+  leaping.place(frogs.frogs, still === undefined ? alpha : drawnAlpha, now);
   jointed?.pose(now);
   kinds.tick(now);
   const time = litAt ?? meadow.time;

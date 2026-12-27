@@ -7,6 +7,7 @@
     "./clock": "./src/clock.ts",
     "./day": "./src/day.ts",
     "./meadow": "./src/meadow.ts",
+    "./lilies": "./src/lilies.ts",
     "./dirt": "./src/dirt.ts",
     "./river": "./src/river.ts",
     "./health": "./src/health.ts",

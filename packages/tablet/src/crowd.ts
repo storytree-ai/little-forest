@@ -1,3 +1,5 @@
+import { FROGS_MOST } from "@little-forest/animals/frogs";
+import { LILIES_MOST } from "@little-forest/meadow/lilies";
 import { FLOWER } from "@little-forest/meadow/meadow";
 
 import { createForest, type Forest } from "./forest.ts";
@@ -28,8 +30,9 @@ const GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 // A forest from the seed holding the crowd: its plants all wild flowers in bloom (none in her dug soil), spread evenly over the glade's round middle (a
 // sunflower's spiral), and its animals half bees and half rabbits among them, already at work. The pools are sized to
 // the crowd, so no more come and the blooms' seed never spreads past it.
-// Foxes stand by it if asked: that many families, each a mother and her cubs out before their den.
-export function crowdForest(seed: number, crowd: Crowd, foxes = 0): Forest {
+// Foxes stand by it if asked: that many families, each a mother and her cubs out before their den; and as many lilies and frogs
+// as a swamp ever has.
+export function crowdForest(seed: number, crowd: Crowd, foxes = 0, swamp = false): Forest {
   const bees = Math.ceil(crowd.animals / 2);
   const rabbits = crowd.animals - bees;
   const forest = createForest(seed, { maxFlowers: crowd.plants, bees, rabbits, foxes: false });
@@ -50,6 +53,10 @@ export function crowdForest(seed: number, crowd: Crowd, foxes = 0): Forest {
     else forest.rabbits.crowdIn(...at);
   }
   for (let k = 0; k < foxes; k += 1) forest.foxes.crowdIn(middle - 6 + (k % 2) * 7, middle - 6 + Math.floor(k / 2) * 7);
+  if (swamp) {
+    for (let k = 0; k < LILIES_MOST; k += 1) meadow.floatIn(...spiral(k, LILIES_MOST, 2));
+    for (let k = 0; k < FROGS_MOST; k += 1) forest.frogs.crowdIn(...spiral(k, FROGS_MOST, 3));
+  }
   forest.health.read(meadow, forest.bees, forest.rabbits);
   return forest;
 }

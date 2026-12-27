@@ -20,7 +20,9 @@
     "rain-cloud": { "cells": 2, "along": "length" },
     "sun": { "cells": 3.9, "along": "height" },
     "fox": { "cells": 1.6, "along": "length" },
-    "den": { "cells": 2.4, "along": "length" }
+    "den": { "cells": 2.4, "along": "length" },
+    "frog": { "cells": 0.5, "along": "length" },
+    "lily": { "cells": 0.66, "along": "width" }
   },
   "categories": {
     "rabbit": "animal",
@@ -39,7 +41,9 @@
     "rain-cloud": "scenery",
     "sun": "scenery",
     "fox": "animal",
-    "den": "scenery"
+    "den": "scenery",
+    "frog": "animal",
+    "lily": "plant"
   },
   "tolerance": { "size": 0.05, "ground": 0.002, "middle": 0.01 }
 }
