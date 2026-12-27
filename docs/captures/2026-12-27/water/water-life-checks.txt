@@ -1,0 +1,24 @@
+ok   tablet, 4.0 min: 416 cells of water, none of it lasting yet, and 0 fish
+ok   desktop, 4.0 min: 416 cells of water, none of it lasting yet, and 0 fish
+ok   tablet, 12.0 min: 6 fish, all in water that has lasted
+ok   desktop, 12.0 min: 6 fish, all in water that has lasted
+ok   desktop, 13.5 min: a heron comes
+ok   tablet, 13.5 min: a heron comes
+ok   desktop: heron-comes
+ok   tablet: heron-comes
+ok   desktop: heron-stands
+ok   tablet: heron-stands
+ok   desktop: heron-strikes
+ok   desktop: heron-catch
+ok   tablet: heron-strikes
+ok   tablet: heron-catch
+ok   desktop: heron-goes
+ok   tablet: heron-goes
+ok   desktop, 33.5 min: in 20 minutes herons caught 3, and there were never fewer than 5 fish; frogs, 3
+ok   tablet, 33.5 min: in 20 minutes herons caught 3, and there were never fewer than 5 fish; frogs, 3
+ok   desktop, 41.8 min: a fish whose water is going shows it
+ok   tablet, 41.8 min: a fish whose water is going shows it
+ok   desktop, 45.8 min: 0 fish left in the river, a trickle
+ok   tablet, 45.8 min: 0 fish left in the river, a trickle
+
+every check passed
