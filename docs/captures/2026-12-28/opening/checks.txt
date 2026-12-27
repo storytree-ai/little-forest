@@ -1,0 +1,42 @@
+ok   seed 7-tablet: all desert, the river nearly dry
+ok   seed 2-tablet: all desert, the river nearly dry
+ok   seed 2: all desert, the river nearly dry
+ok   seed 7: all desert, the river nearly dry
+ok   seed 7: green spreads from her feet before any rain (32 cells)
+ok   seed 7-tablet: green spreads from her feet before any rain (32 cells)
+ok   seed 2: green spreads from her feet before any rain (32 cells)
+ok   seed 7-tablet: then it rains
+ok   seed 7: then it rains
+ok   seed 2-tablet: green spreads from her feet before any rain (32 cells)
+ok   seed 2: then it rains
+ok   seed 2-tablet: then it rains
+ok   seed 7-tablet: it is over in 16.6 s
+ok   seed 7-tablet: in the sun, by a full river, green in the desert (32 cells, 72% of the sand left)
+ok   seed 7-tablet: and none of her taps moved her
+ok   seed 7: it is over in 16.6 s
+ok   seed 7: in the sun, by a full river, green in the desert (32 cells, 72% of the sand left)
+ok   seed 7: and none of her taps moved her
+ok   seed 2: it is over in 17.4 s
+ok   seed 2: in the sun, by a full river, green in the desert (32 cells, 73% of the sand left)
+ok   seed 2: and none of her taps moved her
+ok   seed 7-tablet: no text
+ok   seed 7: no text
+ok   seed 2: no text
+ok   seed 2-tablet: it is over in 17.4 s
+ok   seed 2-tablet: in the sun, by a full river, green in the desert (32 cells, 73% of the sand left)
+ok   seed 2-tablet: and none of her taps moved her
+ok   seed 2-tablet: no text
+ok   seed 7-tablet: a tap then walks her
+ok   seed 7-tablet: and it does not play again
+ok   seed 7: a tap then walks her
+ok   seed 7: and it does not play again
+ok   seed 2: a tap then walks her
+ok   seed 2: and it does not play again
+ok   seed 7: but does for the next forest
+ok   seed 2: but does for the next forest
+ok   seed 7-tablet: but does for the next forest
+ok   seed 2-tablet: a tap then walks her
+ok   seed 2-tablet: and it does not play again
+ok   seed 2-tablet: but does for the next forest
+
+every check passed
