@@ -280,6 +280,10 @@ sizes: a settler who keeps near where she began and a wanderer who taps anywhere
 rabbits, babies and foxes come and how each hunt went; with `--leave` she then stops, till the land is desert, and comes back.
 `--plays settler:7:desktop` plays one, so several can run side by side.
 
+`node packages/tablet/capture-round-eight.ts <out>` plays new forests by taps alone for the eighth round's questions: a stander, whose
+every stop is timed to its first green; a roamer, for how soon the river is found; and a leaver, who leaves the rain on for twenty minutes,
+set against a switcher who does not, and a soaker whose rain never stops. `--plays` picks them, as above.
+
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
 CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,

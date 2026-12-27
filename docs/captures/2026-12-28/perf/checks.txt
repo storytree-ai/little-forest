@@ -1,0 +1,38 @@
+{"animals":50,"plants":300,"throttle":4,"renderer":"ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2)","pixels":[1280,800],"before":{"bees":25,"rabbits":25,"plants":300,"ticks":22},"after":{"bees":25,"rabbits":25,"plants":300,"ticks":102},"reading":{"frames":480,"fps":59.87799857789722,"p50":16.69999999999891,"p95":16.700000000000728,"p99":16.80000000000109,"over":0,"workMean":9.303750000521541,"workP95":19,"ticksPerSecond":9.979666429649537}}
+
+| animals:plants | CPU throttle | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s | animals and plants after |
+|---|---|---|---|---|---|---|---|
+| 50:300 | 4x | 59.9 | 16.7 / 16.7 / 16.8 | 0 of 480 | 9.3 / 19.0 | 10.0 | 50:300 |
+
+| walking, CPU throttle, weather | cells walked | fps | frame p50 / p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | ticks/s |
+|---|---|---|---|---|---|---|
+| 4x, sun | 31.5 | 57.4 | 16.7 / 16.8 / 49.9 | 6 of 465 | 10.4 / 23.6 | 10.0 |
+| 4x, rain | 31.4 | 58.4 | 16.7 / 16.8 / 33.4 | 3 of 470 | 10.1 / 23.0 | 9.9 |
+| 4x, sunshine | 25.1 | 56.7 | 16.7 / 33.3 / 33.4 | 5 of 365 | 12.0 / 27.4 | 10.1 |
+
+Drawn by ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 2060/PCIe/SSE2, OpenGL ES 3.2) into a 1280x800 buffer.
+
+ok   50:300 at 4x: the meadow held 50 animals and 300 plants as the measuring began
+ok   50:300 at 4x: and 50 and 300 as it ended
+ok   50:300 at 4x: the meadow ticked 10.0 times a second at 59.9 fps
+ok   50:300 at 4x: p95 frame 16.7 ms, at or under 33.4
+ok   walking in the sun at 4x: she walked 31.5 cells, past a whole screen of new land
+ok   walking in the sun at 4x: the meadow ticked 10.0 times a second
+ok   walking in the sun at 4x: p95 frame 16.8 ms, at or under 33.4
+ok   walking in the rain at 4x: she walked 31.4 cells, past a whole screen of new land
+ok   walking in the rain at 4x: the meadow ticked 9.9 times a second
+ok   walking in the rain at 4x: p95 frame 16.8 ms, at or under 33.4
+ok   walking in the sunshine at 4x: the meadow ticked 10.1 times a second
+ok   walking in the sunshine at 4x: p95 frame 33.3 ms, at or under 33.4
+ok   the drawing holds 25 bees for the meadow's 25
+ok   the drawing holds 25 rabbits for the meadow's 25
+ok   the drawing holds 300 plants for the meadow's 300
+ok   the meadow holds the target: 50 animals, 300 plants
+ok   all 25 bees stand on the screen (25)
+ok   the picture shows 25 bees where the meadow puts its 25
+ok   all 25 rabbits stand on the screen (25)
+ok   the picture shows 25 rabbits where the meadow puts its 25
+ok   all 300 plants stand on the screen (300)
+ok   the picture shows 300 plants where the meadow puts its 300
+
+every check passed

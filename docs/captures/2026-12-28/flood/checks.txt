@@ -1,0 +1,18 @@
+the patch is at (29.5, 22.5), 12 of its 25 cells to be under water
+ok   [desktop] before: {"kinds":{"0":8,"1":3,"2":2,"3":3},"drooping":0,"inWater":0,"open":0,"bare":3}
+ok   [desktop] 33 s of rain, during: {"kinds":{"0":8,"1":3,"2":2,"3":3},"drooping":4,"inWater":4,"open":5,"bare":4}
+ok   [desktop] cleared, all but trees: {"kinds":{"0":5,"1":1,"2":2,"3":2},"drooping":2,"inWater":2,"open":13,"bare":12}
+ok   [desktop] and every tree stands
+ok   [desktop] 5 of the 5 set-out ferns and bushes in the water are gone
+ok   [desktop] the water gone, bare ground: {"kinds":{"0":5,"1":1,"2":2,"3":2},"drooping":2,"inWater":0,"open":0,"bare":12}
+ok   [desktop] rained on, it greens again: 12 bare cells, then 5
+ok   [desktop] no page errors
+the patch is at (29.5, 22.5), 12 of its 25 cells to be under water
+ok   [tablet] before: {"kinds":{"0":8,"1":3,"2":2,"3":3},"drooping":0,"inWater":0,"open":0,"bare":3}
+ok   [tablet] 33 s of rain, during: {"kinds":{"0":8,"1":3,"2":2,"3":3},"drooping":4,"inWater":4,"open":5,"bare":4}
+ok   [tablet] cleared, all but trees: {"kinds":{"0":5,"1":1,"2":2,"3":2},"drooping":2,"inWater":2,"open":13,"bare":12}
+ok   [tablet] and every tree stands
+ok   [tablet] 5 of the 5 set-out ferns and bushes in the water are gone
+ok   [tablet] the water gone, bare ground: {"kinds":{"0":5,"1":1,"2":2,"3":2},"drooping":2,"inWater":0,"open":0,"bare":12}
+ok   [tablet] rained on, it greens again: 12 bare cells, then 5
+ok   [tablet] no page errors
