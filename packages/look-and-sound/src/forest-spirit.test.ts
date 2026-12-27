@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Color, ShaderMaterial, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance } from "./forest-spirit.ts";
+import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 import { createTrail, DANCES, FACE, idlePose, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
@@ -406,4 +406,70 @@ test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, 
   assert.ok(Math.max(...after.map(({ lift }) => lift)) > 0.05, "and leaps");
   assert.ok(moments.every(({ spin }) => spin === 0), "she never spins, as she does to green");
   assert.ok(after.every(({ lean }) => Math.abs(lean) < 0.05), "nor sways with her arms up, as for rain");
+});
+
+// Left alone (ADR-0047 D2): each idle played through as hands' idles.ts runs it, this many seconds long.
+const IDLE_NAMES = ["about", "offers", "smells", "trails", "plays", "sits", "lies"] as const satisfies readonly SpiritIdle[];
+function idles(spirit: ForestSpirit, doing: SpiritIdle, see: (seconds: number) => void, { side = 1, length = 6, held = 0 }: { side?: 1 | -1; length?: number; held?: number } = {}): void {
+  spirit.place(20, 20, 1, false);
+  for (let k = 0; k <= length * 60; k += 1) {
+    spirit.place(20, 20, 1 + (k + 1) * FRAME, false, undefined, 0, { doing, seconds: k * FRAME, left: length - k * FRAME, side, held });
+    see(k * FRAME);
+  }
+}
+
+test("ADR-0047 D2 each idle is whole: on the ground, inside her picture, smooth from frame to frame, to either side", async () => {
+  const spirit = await drawn();
+  for (const doing of IDLE_NAMES) for (const side of [1, -1] as const) for (const held of [0, 1]) {
+    let before: { view: View; at: Point[] } | undefined;
+    idles(spirit, doing, (seconds) => {
+      const at = corners(spirit, PIECES.filter((piece) => !FACE.includes(piece)));
+      const said = `${doing} ${side} at ${seconds.toFixed(2)}`;
+      const [low, high] = span(at, 1);
+      const [left, far] = span(at, 0);
+      assert.ok(low + spirit.pose.lift > -0.04, `${said}: her lowest at ${low.toFixed(3)}`);
+      assert.ok(high < PICTURE.low + 2 * PICTURE.half - 0.03 && left > -PICTURE.half + 0.02 && far < PICTURE.half - 0.02, `${said}: inside (${left.toFixed(2)} to ${far.toFixed(2)})`);
+      if (before?.view === spirit.pose.view) assert.ok(Math.max(...at.map(([u, v], k) => Math.hypot(u - before!.at[k]![0], v - before!.at[k]![1]))) < 0.09, `${said}: smooth`);
+      before = { view: spirit.pose.view, at };
+    }, { side, held });
+  }
+});
+
+test("ADR-0047 D2 each idle is told by her shape: bending to a flower, a hand out to a rabbit, low to the water, sitting, lying", async () => {
+  const seen = async (doing: SpiritIdle, side: 1 | -1 = 1) => {
+    const spirit = await drawn();
+    const hands: number[] = [];
+    let crown = 0;
+    let out = 0;
+    let low = 1;
+    let eyes = 1;
+    idles(spirit, doing, (seconds) => {
+      if (seconds < 1.6 || seconds > 4.4) return;
+      const at = corners(spirit, ["forearml"]);
+      crown = Math.max(crown, span(corners(spirit, ["head"]), 1)[1]);
+      out = Math.max(out, ...at.map(([u]) => u * side));
+      low = Math.min(low, span(at, 1)[0]);
+      eyes = Math.min(eyes, spirit.pose.eyes);
+      hands.push(middle(at, 0));
+    }, { side });
+    return { crown, out, low, eyes, sweep: Math.max(...hands) - Math.min(...hands), left: spirit.facingLeft };
+  };
+  const stands = JOINTS.stand.neck[1] + 0.23;
+  const [offers, smells, trails, sits, lies] = [await seen("offers"), await seen("smells"), await seen("trails"), await seen("sits"), await seen("lies")];
+  assert.ok(smells.crown < stands - 0.03 && smells.eyes < 0.3, "she bends to the flower and shuts her eyes");
+  assert.ok(offers.out > 0.22 && offers.crown < stands - 0.06, `a hand out, low (${offers.out.toFixed(2)})`);
+  assert.ok(trails.low < 0.06 && trails.sweep > 0.03, `her fingers down in the water, to and fro (${trails.low.toFixed(2)}, ${trails.sweep.toFixed(2)})`);
+  assert.ok(sits.crown < 0.56 && lies.crown < sits.crown - 0.08, `sitting (${sits.crown.toFixed(2)}), and lying lower still (${lies.crown.toFixed(2)})`);
+  assert.equal((await seen("offers", -1)).left, true, "to the side it is on");
+});
+
+test("ADR-0047 D2 her hand is where it is drawn, for a butterfly to come to, and walking off she is up at once", async () => {
+  const spirit = await drawn();
+  for (const side of [1, -1] as const) {
+    idles(spirit, "sits", () => {}, { side, held: 1 });
+    const hand = spirit.hand(new Vector3()).sub(new Vector3().setFromMatrixPosition(spirit.figure.matrix));
+    assert.ok(hand.dot(right) * side > 0.15 && hand.y > 0.1, `out before her, off the ground (${hand.toArray().map((k) => k.toFixed(2))})`);
+  }
+  for (let k = 1; k <= 12; k += 1) spirit.place(20 + right.x * 0.05 * k, 20 + right.z * 0.05 * k, 8 + k * FRAME, true);
+  assert.ok(span(corners(spirit, ["head"]), 1)[1] > 0.6, "walking within a fifth of a second");
 });

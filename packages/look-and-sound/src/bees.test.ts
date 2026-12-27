@@ -11,7 +11,7 @@ import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { BEE_JOINTED } from "./bee-moves.ts";
 import { BUTTERFLY_JOINTED } from "./butterfly-moves.ts";
-import { BEE_KIND, buildBees, BUTTERFLY_HEIGHT, BUTTERFLY_KIND, FLY_HEIGHT, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
+import { BEE_KIND, buildBees, BUTTERFLY_HEIGHT, BUTTERFLY_KIND, FLY_HEIGHT, GUEST_FLIES, HUNGRY_HEIGHT, HUNGRY_TINT } from "./bees.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 const ramp = () => buildMeadowStage().ramp;
@@ -226,4 +226,30 @@ test("bees and butterflies sit in the scene's light: the smooth light the scener
     const shadow = drawn.shadows.material as MeshLambertMaterial;
     assert.ok(shadow.opacity <= 0.18, `a faint shadow (${shadow.opacity})`);
   }
+});
+
+test("ADR-0047 D2 a butterfly called to her hand flies there smoothly, sits on it, and flies back when it is called no more", async () => {
+  const { bees } = threeBees(BUTTERFLY);
+  const drawn = buildBees(await loadArtKinds([]), ramp(), 48);
+  const hand = new Vector3(-4, 0.5, -3.5);
+  const at = (): Vector3 => placed(drawn.butterflies, 0).position;
+  let now = 0;
+  const flies = (seconds: number, guest?: number): number => {
+    let fastest = 0;
+    for (let k = 0; k < seconds * 60; k += 1) {
+      const was = at();
+      now += 1 / 60;
+      drawn.place(bees, 1, now, guest, hand);
+      fastest = Math.max(fastest, at().distanceTo(was));
+    }
+    return fastest;
+  };
+  drawn.place(bees, 1, 0);
+  const home = at();
+  assert.ok(flies(GUEST_FLIES + 0.2, bees.id[0]) < 0.06, "never a jump");
+  assert.ok(at().distanceTo(hand) < 0.12, "on her hand");
+  assert.deepEqual([bees.x[0], bees.y[0]], [22, 22], "the bees themselves are left as they are");
+  assert.ok(flies(GUEST_FLIES + 0.5) < 0.06);
+  assert.ok(at().distanceTo(home) < 0.2, "and back at its flower");
+  assert.equal(drawn.hungryButterflies.count, 2, "the others go on as they were");
 });

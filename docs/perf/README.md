@@ -745,6 +745,23 @@ A tick of the whole forest in rain takes 0.62 ms, 0.49 before. The land wears on
 oftener. While a bare bank by her was wearing (forest 3 just after its opening, the rain on), a page before it and one with it read alike at
 1x, 4x and 6x, on a busy box: 59.7 and 60.0, 39.3 and 44.7, and 34.0 and 35.7 fps.
 
+## What she does left alone (ADR-0047 D2, 2026-12-28)
+
+The box was never quiet: other work held its load at 23 to 48 on 12 cores throughout, so these frame times are no clean reading, and main
+before the change missed the budget in every run too. `--counts 50:300 --throttle 4`, p95 frame in ms, in the order run:
+
+| | main | with idles | main | with idles | main | with idles |
+|---|---|---|---|---|---|---|
+| standing (she idles from 2.5 s) | - | 33.4 | 100.0 | 99.9 | 50.1 | 66.6 |
+| walking in the sun | - | 33.4 | 133.3 | 233.3 | 83.3 | 116.6 |
+| walking in the rain | - | 50.0 | 116.7 | 250.1 | 50.1 | 50.1 |
+| walking in the sunshine | - | 150.0 | 100.0 | 133.3 | 100.0 | 50.0 |
+
+And once more: standing 50.1 on main and 33.4 with idles; walking 116.7, 66.8 and 66.7 on main, 66.7, 66.6 and 83.3 with idles.
+What can be told apart from the noise is the main thread's own time: choosing her idle and posing her takes 82 to 94 microseconds
+of processor time a frame, unthrottled, against 75 to 86 as she only stands: some 7 more. Nothing more is drawn: the butterfly at
+her hand is one already in the forest. Walking, she does not idle. A reading on a quiet box is still to be taken.
+
 ## On a software GPU (SwiftShader), for a bound
 
 With the meadow in the 0.2 look (2026-12-18):
