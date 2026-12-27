@@ -18,6 +18,7 @@ import {
   RAIN_RATE,
   type WaterBody,
 } from "./water.ts";
+import { createWashing, HOLDS_ROUND, WASH_LOOK } from "./washing.ts";
 
 // The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil
 // water and sunlight, and a pool of plants: the flowers that open by themselves in lush grass (ADR-0039) and the
@@ -444,11 +445,13 @@ export interface Meadow {
   readonly river: River | undefined;
   readonly riverLevel: number;
   slopeAt(y: number): number;
-  // The land's height at each cell in cells up (terrain.ts), as she has dug and raised it, and as this forest opened.
+  // The land's height at each cell in cells up (terrain.ts), as the water has worn it (washing.ts), and as this forest opened.
   readonly height: Float32Array;
   readonly natural: Float32Array;
   // How high the land stands at (x, y), smoothly between the cells' middles: where everything on it stands.
   heightAt(x: number, y: number): number;
+  // How muddy the water on each cell runs, 0 to 1: where it is wearing the land away (washing.ts).
+  readonly mud: Float32Array;
   // Counts each change to the land's heights, so its drawing knows when to draw it again.
   readonly landChanges: number;
   // How deep the water stands over each cell (flow.ts): rain run down into the low ground, her holes filled, a flood.
@@ -600,6 +603,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   let riverFrom = new Float32Array(0);
   let riverDepths = new Float32Array(0);
   const valley = new Uint8Array(cells);
+  // The land the water wears away, and its streams (washing.ts); and which cells something standing on them holds.
+  const washing = createWashing(size, height, natural, valley, open);
+  const holdfast = new Uint8Array(cells);
   // How far each cell's middle lies from the nearest standing water.
   const fromPools = new Float32Array(cells);
   let pools: WaterBody[] = [];
@@ -690,6 +696,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     river = rivered ? createRiver(fresh, size) : undefined;
     riverLevel = sandy ? 0 : RIVER_OPENS;
     valley.fill(0);
+    washing.reset(river);
     heights = naturalHeights(fresh, size, river);
     // The land she starts on, whole, from the meadow's own stream; then the rest of what lives round there.
     const from = Math.max(0, (size - MEADOW_SIZE) / 2);
@@ -734,8 +741,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       drynessOf(cell);
     }
     if (river === undefined) return;
-    const { away, half } = river.near(x + 0.5, y + 0.5);
-    const off = away - half;
+    const near = river.near(x + 0.5, y + 0.5);
+    const off = near.away - near.half;
+    washing.make(x, y, near);
     valley[cell] = off < 0 ? 2 : off < VALLEY / 2 ? 1 : off < DRAINS_REACH ? 3 : 0;
     if (off < 0) {
       [ground[cell], grass[cell]] = [0, GRASS_FLOOR];
@@ -847,7 +855,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       return found;
     };
     for (const cell of come) {
-      if (valley[cell] === 2) continue;
+      if (valley[cell] === 2 || washing.bed[cell] === 1) continue;
       const { rained, dried } = weathered(livedAt[cell]!, ticks);
       let deep = Math.max(0, flow.depth[cell]! - POOL_DRYING * dried);
       if (deep > POOL_KEEPS) deep = POOL_KEEPS + (deep - POOL_KEEPS) * Math.exp(-FLOOD_SINKS * dried);
@@ -858,11 +866,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     }
   }
 
-  // Finds the river's channel among these cells, and holds it at its level.
+  // Finds the river's channel and the streams' beds among these cells, and holds them at their levels.
   function channelRound({ minX, minY, maxX, maxY }: Area): void {
     if (river === undefined) return;
     const found: number[] = [];
-    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) if (valley[y * size + x] === 2) found.push(y * size + x);
+    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) if (valley[y * size + x] === 2 || washing.bed[y * size + x] === 1) found.push(y * size + x);
     riverCells = Int32Array.from(found);
     riverFrom = Float32Array.from(found, (cell) => river!.surface(river!.near((cell % size) + 0.5, Math.floor(cell / size) + 0.5).at, 0));
     riverDepths = new Float32Array(found.length);
@@ -874,7 +882,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function holdRiver(): void {
     if (river === undefined) return;
     const risen = river.surface(0, riverLevel) - river.surface(0, 0);
-    for (let k = 0; k < riverCells.length; k += 1) riverDepths[k] = Math.max(0, riverFrom[k]! + risen - height[riverCells[k]!]!);
+    for (let k = 0; k < riverCells.length; k += 1) {
+      const cell = riverCells[k]!;
+      riverDepths[k] = Math.max(0, (valley[cell] === 2 ? riverFrom[k]! + risen : washing.surface(cell, riverLevel)) - height[cell]!);
+    }
     flow.hold(riverCells, riverDepths);
   }
 
@@ -900,6 +911,23 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       for (const cell of come) if (livedAt[cell]! < to) age(cell, seconds, rained, sunny, pooled ? fed[cell]! : 0, before, pooled);
       for (const flower of plants) if (livedAt[cellAt(flowerX[flower]!, flowerY[flower]!)]! < to) grew(flower, seconds, rained < 1 && sunny >= DRY_HOLDS, pooled);
     }
+  }
+
+  // The water wears the land in its path (washing.ts): never where a tree, a rock, a burrow or any still thing stands.
+  function wash(): void {
+    const { minX, minY, maxX, maxY } = live;
+    for (let y = minY; y < maxY; y += 1) holdfast.fill(0, y * size + minX, y * size + maxX);
+    const hold = (x: number, y: number, radius: number): void => {
+      if (lives(x, y)) disc(x, y, radius + HOLDS_ROUND, (cell) => (holdfast[cell] = 1));
+    };
+    for (const { x, y, radius } of still) hold(x, y, radius);
+    for (const { x, y, radius } of burrows) hold(x, y, radius);
+    for (let flower = 0; flower < flowerCount; flower += 1) if (flowerKind[flower] === TREE) hold(flowerX[flower]!, flowerY[flower]!, PLANT_SPREAD[TREE]);
+    const { worn, moved } = washing.wear(live, WASH_LOOK * TICK_SECONDS, riverLevel, holdfast);
+    if (worn) landChanges += 1;
+    if (!moved) return;
+    channelRound(live);
+    rewater();
   }
 
   function placeRound(x: number, y: number): Place & { greened: number } {
@@ -1005,7 +1033,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function fits(x: number, y: number, radius: number, plants = true): boolean {
     if (x - radius < 0 || y - radius < 0 || x + radius > size || y + radius > size) return false;
     // Nothing goes in the river's bed, dry or not.
-    if (wetWithin(x, y, radius) || river?.within(x, y, radius) === true) return false;
+    if (wetWithin(x, y, radius) || river?.bed(x, y, radius) === true || washing.bed[cellAt(x, y)] === 1 || valley[cellAt(x, y)] === 2) return false;
     for (const thing of still) if (Math.abs(thing.x - x) < thing.radius + radius && Math.hypot(thing.x - x, thing.y - y) < thing.radius + radius) return false;
     for (const burrow of burrows) if (Math.hypot(burrow.x - x, burrow.y - y) < burrow.radius + radius) return false;
     if (!plants) return true;
@@ -1076,7 +1104,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function age(cell: number, seconds: number, rained: number, sunny: number, feeding: number, from: Float32Array, pooled = true): void {
     const under = open[cell] === 1 && pooled;
     stood[cell] = Math.min(SWAMP_SECONDS, Math.max(0, stood[cell]! + (lingers[cell]! > 0 && pooled ? seconds : -seconds)));
-    lasted[cell] = pooled && stands(cell) ? Math.min(LASTS_AFTER, lasted[cell]! + seconds) : 0;
+    washing.rooted(cell, ground[cell]! >= GREEN_GROUND, seconds);
+    lasted[cell] = pooled && stands(cell) && washing.bed[cell] === 0 ? Math.min(LASTS_AFTER, lasted[cell]! + seconds) : 0;
     swamp[cell] = Math.max(0, (stood[cell]! - SWAMP_AFTER) / (SWAMP_SECONDS - SWAMP_AFTER));
     if (under || puddle[cell] === 1) washed[cell] = Math.min(1, washed[cell]! + HEALTH_LOSS * seconds);
     else if (washed[cell]! > 0 && washed[cell]! < 1) washed[cell] = Math.max(0, washed[cell]! - HEALTH_GAIN * seconds);
@@ -1173,6 +1202,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const trickled = riverLevel < TRICKLE;
     if (raining && landWater) riverLevel = Math.min(1, riverLevel + TICK_SECONDS / RIVER_FILLS);
     else if (dries) riverLevel = Math.max(0, riverLevel - TICK_SECONDS / RIVER_EMPTIES);
+    if (landWater) washing.run(TICK_SECONDS, raining, dries);
+    if (rivered && ticks % WASH_LOOK === 0) wash();
     holdRiver();
     if (riverLevel < TRICKLE !== trickled) rewater();
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
@@ -1384,7 +1415,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       }
     }
     // Where the water lingers, and the cells right by it.
-    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) lingers[y * size + x] = fromPools[y * size + x] === 0 && (valley[y * size + x] !== 2 || slow[y * size + x] === 1) ? 2 : 0;
+    for (let y = minY; y < maxY; y += 1) for (let x = minX; x < maxX; x += 1) lingers[y * size + x] = fromPools[y * size + x] === 0 && washing.bed[y * size + x] === 0 && (valley[y * size + x] !== 2 || slow[y * size + x] === 1) ? 2 : 0;
     for (let y = minY; y < maxY; y += 1) {
       for (let x = minX; x < maxX; x += 1) {
         if (lingers[y * size + x] !== 2) continue;
@@ -1457,6 +1488,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       return landChanges;
     },
     depth: flow.depth,
+    mud: washing.mud,
     get pools() {
       return pools;
     },

@@ -110,6 +110,9 @@ const BOG_COLOUR = new Color("#6a5a42");
 const MOSS_COLOUR = new Color("#6f8a45");
 export const SWAMP_WATER = new Color("#5c8f78");
 const MURKY = 0.8;
+// Water wearing the land away (ADR-0046 D2): the brown of the earth in it.
+const MUDDY_WATER = new Color("#a07f56");
+const MUDDY = 0.75;
 // Beyond the land, never seen under the fixed camera: a pale, quiet haze.
 export const BACKDROP = new Color("#e4ebe1");
 
@@ -125,6 +128,8 @@ export interface Land {
   readonly height: ArrayLike<number>;
   readonly depth: ArrayLike<number>;
   readonly open: ArrayLike<number>;
+  // How muddy the water on each cell runs, if any does.
+  readonly mud?: ArrayLike<number>;
   // How far each cell has turned to swamp, if any has.
   readonly swamp?: ArrayLike<number>;
   // The river running over it, if one does.
@@ -458,6 +463,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     const colours = geometry.getAttribute("color") as Float32BufferAttribute;
     const colour = new Color();
     if (river !== undefined) runWater(river);
+    if (land.mud !== undefined) stain(land, land.mud);
     const bog = swamp.image.data as Uint8Array;
     let turned = false;
     for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
@@ -466,6 +472,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       const surface = land.height[cell]! + deep;
       position.setY(vertex, land.open[cell] === 1 || deep > SHEET_THIN ? surface - shrinks(land, vertex) : Math.min(beside(land, cell, vertex), land.height[cell]! - SHEET_UNDER));
       colour.copy(SHALLOW_WATER).lerp(GROUND_PALETTE.water, smooth(deep / WATER_BANDS[0])).lerp(DEEP_WATER, smooth((deep - WATER_BANDS[0]) / (WATER_BANDS[1] - WATER_BANDS[0])));
+      const mud = stains[vertex]!;
+      if (mud > 0) colour.lerp(MUDDY_WATER, MUDDY * Math.min(1, mud * 1.1));
       const swampy = land.swamp?.[cell] ?? 0;
       if (swampy > 0) colour.lerp(SWAMP_WATER, MURKY * smooth(swampy * 1.5));
       const texel = slot(area.minY + Math.floor(vertex / GROUND_CELLS)) * GROUND_CELLS + slot(cell % size);
@@ -476,6 +484,26 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     if (turned) swamp.needsUpdate = true;
     position.needsUpdate = colours.needsUpdate = true;
     geometry.computeBoundingSphere();
+  }
+
+  // How muddy the water is drawn at each vertex of the sheet: where none stands, as the muddiest water beside it, so its colour runs
+  // on to the shore. Spread from the muddy cells alone, for there are few.
+  const stains = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  function stain(land: Land, mud: ArrayLike<number>): void {
+    stains.fill(0);
+    for (let y = 0; y < GROUND_CELLS; y += 1) {
+      for (let x = 0; x < GROUND_CELLS; x += 1) {
+        const cell = (area.minY + y) * size + area.minX + x;
+        const muddy = mud[cell]!;
+        if (muddy === 0) continue;
+        stains[y * GROUND_CELLS + x] = muddy;
+        for (let b = Math.max(0, y - 1); b <= Math.min(GROUND_CELLS - 1, y + 1); b += 1) {
+          for (let a = Math.max(0, x - 1); a <= Math.min(GROUND_CELLS - 1, x + 1); a += 1) {
+            if (land.open[(area.minY + b) * size + area.minX + a] !== 1) stains[b * GROUND_CELLS + a] = Math.max(stains[b * GROUND_CELLS + a]!, muddy);
+          }
+        }
+      }
+    }
   }
 
   // How much lower than it stands the river is drawn as it runs dry, so the last of it is a thin thread, not cells wide.
@@ -512,7 +540,11 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       runs[vertex] = y * size + x;
       const { away, side, along, half, at } = of.near(x + 0.5, y + 0.5);
       downAt[vertex] = away < half + 1.6 ? at : NaN;
-      course.setXYZ(vertex, along, side * away, smooth((half + 0.6 - away) / 0.9) * (1 + upMountains(at)));
+      const runsAt = smooth((half + 0.6 - away) / 0.9) * (1 + upMountains(at));
+      // A stream runs down its own line to the river, till it is in it.
+      const brook = runsAt > 0 ? undefined : of.brookNear(x + 0.5, y + 0.5);
+      if (brook === undefined) course.setXYZ(vertex, along, side * away, runsAt);
+      else course.setXYZ(vertex, brook.brook.joins - brook.along, brook.side * brook.away, smooth((brook.half + 0.9 - brook.away) / 0.9));
       moved = true;
     }
     if (moved) course.needsUpdate = true;

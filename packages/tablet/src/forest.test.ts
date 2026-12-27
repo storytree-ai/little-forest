@@ -172,7 +172,8 @@ function ordinary(seed: number, most?: number): { near: number; came: number } {
 // about a minute.
 test("2.1 2.2 an ordinary game has far fewer flowers than it had, the bees still come in good time, and still make more of them", () => {
   let [withBees, without] = [0, 0];
-  for (const seed of [1, 2, 5, 7]) {
+  // Over enough forests that a flower more or less in one does not decide it.
+  for (const seed of [1, 2, 3, 5, 7, 8]) {
     const { near, came } = ordinary(seed);
     assert.ok(near >= 6 && near <= 22, `seed ${seed}: flowers round her, but few (${near})`);
     assert.ok(came < 150, `seed ${seed}: the first bee comes within two and a half minutes (${came} s)`);

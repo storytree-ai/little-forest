@@ -446,3 +446,16 @@ test("ADR-0039 the standing water lies in its own sheet at the water's surface w
   assert.equal(meadow.open[dry], 0);
   assert.ok(sheet.getY(dry) < meadow.height[dry]!, "and sunk under the dry ground");
 });
+
+test("ADR-0046 D2 water that is wearing the land away is drawn as brown as it is muddy, and clear water blue", () => {
+  const meadow = createMeadow({ seed: 7 });
+  const { size } = meadow;
+  const stage = buildMeadowStage();
+  const [clear, muddy] = [20 * size + 20, 20 * size + 30];
+  for (const cell of [clear, muddy]) [meadow.open[cell], meadow.depth[cell]] = [1, 0.3];
+  meadow.mud[muddy] = 1;
+  stage.paintWater(meadow);
+  const colours = stage.water.geometry.getAttribute("color");
+  assert.ok(colours.getZ(clear) > 1.5 * colours.getX(clear), "clear water is blue");
+  assert.ok(colours.getX(muddy) > 1.2 * colours.getZ(muddy), "and muddy water brown");
+});

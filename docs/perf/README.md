@@ -644,6 +644,22 @@ Full numbers are in `perf-results.json`.
 
 ![The ?perf overlay](perf-overlay.png)
 
+## The river and her streams wearing the land (ADR-0046 D2, 2026-12-28)
+
+`--counts 50:300 --throttle 1,4 --measure 5`, twice each for main before it and with it, turn about, on a quiet box. Every check passed in
+all four. p95 frame, and the main thread's work mean / p95, in ms, the worse of each two:
+
+| | before | with it |
+|---|---|---|
+| 50:300 at 4x | 16.8, 7.1 / 13.9 | 16.8, 8.0 / 16.8 |
+| walking in the sun at 4x | 16.8, 10.1 / 22.5 | 33.3, 11.4 / 26.6 |
+| walking in the rain at 4x | 16.8, 10.8 / 24.8 | 16.8, 9.9 / 24.5 |
+| walking in the sunshine at 4x | 16.8, 10.7 / 22.5 | 33.3, 12.7 / 28.1 |
+
+A tick of the whole forest in rain takes 0.62 ms, 0.49 before. The land wears once every two seconds, so its shape is drawn again no
+oftener. While a bare bank by her was wearing (forest 3 just after its opening, the rain on), a page before it and one with it read alike at
+1x, 4x and 6x, on a busy box: 59.7 and 60.0, 39.3 and 44.7, and 34.0 and 35.7 fps.
+
 ## On a software GPU (SwiftShader), for a bound
 
 With the meadow in the 0.2 look (2026-12-18):
