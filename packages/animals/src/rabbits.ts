@@ -182,6 +182,14 @@ export const CURIOUS = 0;
 export const NEARBY = 1;
 export const TRUSTING = 2;
 export const BONDED = 3;
+// What a rabbit's body tells of its trust (ADR-0047 D4), told by nothing else: no sign or mark is over any rabbit.
+// Curious, it stands up on its back legs; trusting, it sniffs her, then rubs its chin on her; bonded, it flops on its side by
+// her, or leaps for joy. Which of the two goes by turns among all who come, so neither is any one rabbit's own (D5).
+export const STANDS_UP = 1;
+export const SNIFFS = 2;
+export const RUBS = 3;
+export const FLOPS = 4;
+export const LEAPS = 5;
 export interface TrustStep {
   readonly from: number;
   readonly scared: number;
@@ -194,8 +202,8 @@ export interface TrustStep {
   readonly grazers: number;
 }
 export const TRUST_STEPS: readonly TrustStep[] = [
-  { from: 0, scared: 4, runs: 3, watches: 1.8, near: 1.5, stops: 0.8, company: 1, stays: 5, grazers: 0 },
-  { from: 40, scared: 3, runs: 2.2, watches: 1.4, near: 1.2, stops: 0.6, company: 1, stays: 7, grazers: 3 },
+  { from: 0, scared: 4, runs: 3, watches: 1.8, near: 1.5, stops: 1.1, company: 1, stays: 5, grazers: 0 },
+  { from: 40, scared: 3, runs: 2.2, watches: 1.4, near: 1.2, stops: 1, company: 1, stays: 7, grazers: 3 },
   { from: 110, scared: 2.2, runs: 1.5, watches: 1, near: 0.65, stops: 0.4, company: 2, stays: 12, grazers: 3 },
   { from: 220, scared: 0, runs: 0, watches: 0, near: 0.65, stops: 0, company: 3, stays: 20, grazers: 3 },
 ];
@@ -217,7 +225,17 @@ const YOUNG_FIRST = 4;
 // They graze round her within this many cells, but not under her feet; settled by her, one sits low after this many seconds.
 const ROUND_HER = 2.5;
 const HER_FEET = 0.6;
-const SETTLES = 3;
+const SETTLES = 5;
+// Beside her, in seconds since it came: curious, it stands up for STANDS_FOR; trusting, over and over every GREETS, it sniffs her for
+// SNIFFS_FOR, then rubs its chin on her till RUBS_TILL; bonded, one flops after FLOPS_AFTER, or leaps at each of LEAPS_AT, a leap
+// LEAP_SECONDS long.
+const STANDS_FOR = 2;
+const GREETS = 7;
+const SNIFFS_FOR = 2.2;
+const RUBS_TILL = 4.8;
+const FLOPS_AFTER = 0.8;
+const LEAPS_AT = [0.4, 2.2] as const;
+export const LEAP_SECONDS = 1;
 
 export const ARRIVING = 0;
 export const GRAZING = 1;
@@ -307,6 +325,10 @@ export interface Rabbits {
   readonly flooded: Uint8Array;
   // 1 while it sits tight out of the rain under a bush or tree, or, with none, in the open; or sleeps in the open.
   readonly tucked: Uint8Array;
+  // What its body shows of its trust, on its way to her or by her (STANDS_UP to LEAPS, 0 for nothing), and for how long
+  // it has, in seconds.
+  readonly showing: Uint8Array;
+  readonly shown: Float32Array;
   // 1 while it is safe from a fox in cover; and, caught, how high it is held, in cells.
   readonly covered: Uint8Array;
   readonly aloft: Float32Array;
@@ -377,6 +399,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const grown = new Float32Array(most);
   const flooded = new Uint8Array(most);
   const tucked = new Uint8Array(most);
+  const showing = new Uint8Array(most);
+  const shown = new Float32Array(most);
+  // The step of trust it came to her at, which is what it does there, grow as their trust may meanwhile.
+  const cameAt = new Uint8Array(most);
+  // Whether, bonded, it leaps this time it is by her, and does not flop; and how many have come so, for they go by turns.
+  const leaping = new Uint8Array(most);
+  let welcomes = 0;
   const covered = new Uint8Array(most);
   const aloft = new Float32Array(most);
   // Whether it hides from a fox; and whether, with no cover, it runs from it in the open.
@@ -421,7 +450,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // Whether she has just now stood long enough for them to come.
   let settledDown = false;
   let trust = startsWith;
-  const columns = [shy, id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
+  const columns = [showing, shown, cameAt, leaping, shy, id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -907,6 +936,22 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     if (comer >= 0 && company < step().company) come(comer);
   }
 
+  // What it shows beside her, this long after it came.
+  function besideHer(rabbit: number, since: number): number {
+    if (cameAt[rabbit] === BONDED) {
+      if (leaping[rabbit] === 0) return since >= FLOPS_AFTER ? FLOPS : 0;
+      return LEAPS_AT.some((at) => since >= at && since < at + LEAP_SECONDS) ? LEAPS : 0;
+    }
+    if (cameAt[rabbit]! < TRUSTING) return since < STANDS_FOR ? STANDS_UP : 0;
+    const into = since % GREETS;
+    return into < SNIFFS_FOR ? SNIFFS : into < RUBS_TILL ? RUBS : 0;
+  }
+
+  function shows(rabbit: number, what: number, before: number): void {
+    showing[rabbit] = what;
+    shown[rabbit] = what !== 0 && what === before ? shown[rabbit]! + TICK_SECONDS : 0;
+  }
+
   // It comes to her: to its own side of her, clear of the others there.
   function come(rabbit: number): void {
     const { x: hx, y: hy } = she!;
@@ -920,6 +965,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     }
     graze(rabbit);
     state[rabbit] = COMING;
+    cameAt[rabbit] = TRUST_STEPS.indexOf(step());
     timer[rabbit] = 0;
     [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
   }
@@ -1196,6 +1242,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       lastY[rabbit] = y[rabbit]!;
       lastUnder[rabbit] = under[rabbit]!;
       picked[rabbit] = 0;
+      const showed = showing[rabbit]!;
+      showing[rabbit] = 0;
       if (!lives(x[rabbit]!, y[rabbit]!)) {
         // Far from her, it keeps still with the forest there; one on its way out is gone.
         if (state[rabbit] === LEAVING) remove(rabbit);
@@ -1457,6 +1505,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           if (creeping) timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
           if (creeping && timer[rabbit]! > CREEPS_FOR + 1e-6 && hop[rabbit] === 0) {
             faceHer(rabbit);
+            if (cameAt[rabbit]! < TRUSTING) shows(rabbit, STANDS_UP, showed);
             if (timer[rabbit]! + 1e-6 >= CREEPS_FOR + stops) timer[rabbit] = 0;
             break;
           }
@@ -1465,6 +1514,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           if (went !== ARRIVED) break;
           state[rabbit] = WITH_HER;
           timer[rabbit] = 0;
+          if (cameAt[rabbit] === BONDED) welcomes += 1;
+          leaping[rabbit] = welcomes % 2;
           hop[rabbit] = 0;
           faceHer(rabbit);
           break;
@@ -1475,9 +1526,13 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
             break;
           }
           timer[rabbit] = timer[rabbit]! + TICK_SECONDS;
-          // Bonded, it settles low beside her.
-          if (step().scared === 0 && timer[rabbit]! >= SETTLES) tucked[rabbit] = 1;
-          if (timer[rabbit]! >= step().stays) goFromHer(rabbit);
+          if (timer[rabbit]! >= step().stays) {
+            goFromHer(rabbit);
+            break;
+          }
+          shows(rabbit, besideHer(rabbit, timer[rabbit]!), showed);
+          // Bonded, and its leaps done, it settles low beside her.
+          if (cameAt[rabbit] === BONDED && leaping[rabbit] === 1 && timer[rabbit]! >= SETTLES) tucked[rabbit] = 1;
           break;
         case HUNGRY: {
           if (wellFed) {
@@ -1552,6 +1607,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     grown,
     flooded,
     tucked,
+    showing,
+    shown,
     covered,
     aloft,
     beware(fx, fy, reach) {
@@ -1626,7 +1683,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       she = undefined;
       walking = false;
       settledDown = false;
-      calm = trust = 0;
+      calm = trust = welcomes = 0;
       lastDepth.set(meadow.depth);
       floodLook = 0;
     },

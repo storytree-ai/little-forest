@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, CAUGHT, COMING, DIGGING, GRAZING, HOP_SECONDS, HUNGRY, LEAVING, RABBITS_MOST, RESTING, SHELTERING, SLEEPING, THIRSTY, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, CAUGHT, COMING, DIGGING, FLOPS, GRAZING, HOP_SECONDS, HUNGRY, LEAP_SECONDS, LEAPS, LEAVING, RABBITS_MOST, RESTING, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, TRUST_STEPS, TRUSTING, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
@@ -31,7 +31,7 @@ import { placeThought, THOUGHT_KIND, thoughtGeometry, thoughtsSince } from "./th
 // rabbit while there is none. Its head, ears, legs and tail move at their joints (rabbit-moves.ts). A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
 // down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
 // resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
-// and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). A hungry or thirsty rabbit (and one on its way out, which
+// and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). One that trusts her tells it with its body alone (ADR-0047 D4): it stands up on its back legs to see her, sniffs her and rubs its chin on her, flops on its side by her or leaps for joy. A hungry or thirsty rabbit (and one on its way out, which
 // left because it was) shows it without words: thin, ears drooped, nose down sniffing at the ground, its colours dulled to a sad
 // grey, and over it a thought of grass, or of a drop of water (thoughts.ts). How fed or watered a rabbit is shows
 // only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, with a baby's big head and short ears, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
@@ -66,9 +66,12 @@ const MOVES_OVER = 0.3;
 
 // A rabbit tips about its hind feet, this far behind its middle, so they stay on the ground.
 const HIND_FEET = -0.08;
-// Lying where a fox put it down, it is over on its side, its middle this high off its feet and its side this far from it.
+// Over on its side, flopped by her or lying where a fox put it down, it is over on its side, its middle this high off its feet and its side this far from it.
 const SIDE_HIGH = 0.21;
 const SIDE_DEEP = 0.15;
+// How far ahead of its middle its nose is, and how near her middle it comes as it rubs its chin on her.
+const NOSE = 0.36;
+const TOUCHES = 0.12;
 // How far through a hop each tick takes it.
 const HOP_STEP = TICK_SECONDS / HOP_SECONDS;
 
@@ -266,18 +269,22 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       // A hungry or thirsty rabbit's hops are half as high.
       const strength = low ? 0.5 : 1;
       const lift = big * (Math.sin(Math.PI * hop) * HOP_HEIGHT * strength + (digging ? DIG_LIFT * Math.abs(Math.sin(seconds * DIG_SPEED + phase)) : 0));
-      const { pose, faces } = moves.pose(rabbits.id[rabbit]!, doing(rabbits, rabbit, low, digging, hop), hop, strength, -seen.faces, seconds);
+      const { pose, faces } = moves.pose(rabbits.id[rabbit]!, doing(rabbits, rabbit, low, digging, hop), hop, strength, -seen.faces, seconds, leapAt(rabbits, rabbit, alpha));
       const young = 1 - rabbits.grown[rabbit]!;
       // Stretched a little long in the air, as a hop does.
       const long = 1 + 0.1 * Math.sin(Math.PI * hop);
       // Held in a mouth it hangs; laid down, it lies on its side, still.
-      const lies = caught ? 1 - Math.min(1, rabbits.aloft[rabbit]! / 0.12) : 0;
-      turn.setFromEuler(euler.set((lies * Math.PI) / 2, faces, pose.pitch));
+      const lies = (caught ? 1 - Math.min(1, rabbits.aloft[rabbit]! / 0.12) : 0) + pose.side;
+      const turned = faces + pose.turn;
+      turn.setFromEuler(euler.set((lies * Math.PI) / 2, turned, pose.pitch));
       const feet = HIND_FEET * long * big;
       const [fore, down] = [feet * (1 - Math.cos(pose.pitch)), feet * Math.sin(pose.pitch) + (pose.sunk + legsShort(young)) * big];
       const over = lies * SIDE_HIGH * big;
-      const up = caught ? rabbits.aloft[rabbit]! + lies * SIDE_DEEP * big : 0;
-      matrix.compose(at.set(x + Math.cos(faces) * fore - Math.sin(faces) * over, floor + lift - down + up, z - Math.sin(faces) * fore - Math.cos(faces) * over), turn, size.set(long, pose.high, pose.wide).multiplyScalar(big));
+      const up = lift + pose.lift * big + Math.abs(lies) * SIDE_DEEP * big + (caught ? rabbits.aloft[rabbit]! : 0);
+      // A smaller one, its nose less far ahead of it, comes nearer to touch her.
+      const ahead = pose.reach * (TRUST_STEPS[TRUSTING]!.near - NOSE * big - TOUCHES);
+      const [bodyX, bodyZ] = [x + Math.cos(faces) * ahead, z - Math.sin(faces) * ahead];
+      matrix.compose(at.set(bodyX + Math.cos(turned) * fore - Math.sin(turned) * over, floor - down + up, bodyZ - Math.sin(turned) * fore - Math.cos(turned) * over), turn, size.set(long, pose.high, pose.wide).multiplyScalar(big));
       const herd = low ? hungry : grazing;
       const instance = low ? sad : well;
       herd.setMatrixAt(instance, matrix);
@@ -291,7 +298,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
         else thoughts.setMatrixAt(meals++, over);
         sad += 1;
       } else well += 1;
-      shadows.setMatrixAt(shadowed++, matrix.compose(at.set(x, floor + 0.02, z), turn.identity(), size.setScalar(big / (1 + 2 * lift))));
+      shadows.setMatrixAt(shadowed++, matrix.compose(at.set(bodyX, floor + 0.02, bodyZ), turn.identity(), size.setScalar(big / (1 + 2 * (lift + pose.lift * big)))));
     }
     const shown = Math.min(dug.length, BURROWS_DRAWN);
     for (let burrow = 0; burrow < shown; burrow += 1) {
@@ -325,9 +332,20 @@ function hopAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
   return Math.max(0, (hop === 0 ? 1 : hop) - HOP_STEP * (1 - alpha));
 }
 
+// How far through a leap for joy a rabbit by her is drawn, alpha of the way from its last tick to this one; 0 for none.
+function leapAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
+  if (rabbits.state[rabbit] !== WITH_HER || rabbits.showing[rabbit] !== LEAPS) return 0;
+  return Math.max(0, rabbits.shown[rabbit]! - TICK_SECONDS * (1 - alpha)) / LEAP_SECONDS;
+}
+
+// What its body shows of its trust in her: a leap goes on top of sitting by her.
+const SHOWS: Readonly<Record<number, Does>> = { [STANDS_UP]: "stand", [SNIFFS]: "sniff", [RUBS]: "rub", [FLOPS]: "flop" };
+
 // What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
 function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {
   if (rabbits.state[rabbit] === CAUGHT) return rabbits.aloft[rabbit]! > 0.12 ? "limp" : "lie";
+  const shows = rabbits.state[rabbit] === COMING || rabbits.state[rabbit] === WITH_HER ? SHOWS[rabbits.showing[rabbit]!] : undefined;
+  if (shows !== undefined) return shows;
   if (rabbits.state[rabbit] === WARY || rabbits.state[rabbit] === WATCHING || (rabbits.state[rabbit] === COMING && hop === 0)) return "stare";
   if (low) return "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";

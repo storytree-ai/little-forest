@@ -15,13 +15,18 @@ import {
   GRAZING,
   HOP_SPEED,
   HUNGRY,
+  FLOPS,
+  LEAPS,
   LEAVING,
   NEARBY,
   NOTICES,
   type Rabbits,
   RESTING,
+  RUBS,
   SHELTERING,
   SLEEPING,
+  SNIFFS,
+  STANDS_UP,
   STARTLED,
   THIRSTY,
   TRUST_STEPS,
@@ -351,4 +356,91 @@ test("3.11 told nothing of her, or while an event has her, they go about their d
   her = undefined;
   run(g, 10 * SECOND, aside);
   assert.ok(NOTICES > 6);
+});
+
+// What each showed, tick by tick, one after another without repeats, and for how many ticks each.
+function shown(g: Glade, seconds: number): Map<number, { order: number[]; ticks: Map<number, number> }> {
+  const seen = new Map<number, { order: number[]; ticks: Map<number, number> }>();
+  run(g, seconds * SECOND, () => {
+    for (const k of all(g.rabbits)) {
+      const id = g.rabbits.id[k]!;
+      if (!seen.has(id)) seen.set(id, { order: [], ticks: new Map() });
+      const { order, ticks } = seen.get(id)!;
+      const now = g.rabbits.showing[k]!;
+      if (now === 0) continue;
+      assert.ok([COMING, WITH_HER].includes(g.rabbits.state[k]! as 15), "only on its way to her or by her");
+      if (g.rabbits.state[k] === WITH_HER) assert.ok(facesHer(g, k));
+      if (order.at(-1) !== now) order.push(now);
+      ticks.set(now, (ticks.get(now) ?? 0) + 1);
+    }
+  });
+  return seen;
+}
+
+test("3.12 curious, it stops and stands up on its back legs, on its way to her and there, and does nothing bolder", () => {
+  for (const step of [CURIOUS, NEARBY]) {
+    const g = glade([[4, 0]], [0, 0], TRUST_STEPS[step]!.from);
+    let [onItsWay, there] = [0, 0];
+    run(g, 12 * SECOND, () => {
+      const { showing, state } = g.rabbits;
+      assert.ok(showing[0] === 0 || showing[0] === STANDS_UP);
+      if (showing[0] !== STANDS_UP) return;
+      assert.equal(speed(g.rabbits, 0), 0, "standing still");
+      if (state[0] === COMING) onItsWay += 1;
+      else there += 1;
+    });
+    assert.ok(onItsWay >= 0.8 * SECOND && there >= SECOND, `up long enough to be seen (${onItsWay}, ${there} ticks)`);
+  }
+});
+
+test("3.12 trusting, it sniffs her, then rubs its chin on her", () => {
+  const g = glade([[4, 0]], [0, 0], TRUST_STEPS[TRUSTING]!.from);
+  const { order, ticks } = shown(g, 14).get(g.rabbits.id[0]!)!;
+  assert.deepEqual(order.slice(0, 2), [SNIFFS, RUBS]);
+  assert.ok([...ticks.keys()].every((what) => what === SNIFFS || what === RUBS), "it neither flops nor leaps yet");
+  assert.ok(ticks.get(SNIFFS)! >= 1.5 * SECOND && ticks.get(RUBS)! >= 1.5 * SECOND);
+});
+
+test("3.12 bonded, some flop on their side by her and some leap, and which does which is no rabbit's own", () => {
+  const g = glade([[2, 0], [-2, 1], [0, 3], [3, 3], [-3, -2]], [0, 0], TRUST_STEPS[BONDED]!.from);
+  const first = shown(g, 12);
+  const did = [...first.values()].flatMap(({ order }) => order);
+  assert.ok(did.includes(FLOPS) && did.includes(LEAPS), `${did}`);
+  assert.ok(did.every((what) => what === FLOPS || what === LEAPS));
+  const later = shown(g, 3 * 60);
+  const both = [...later.values()].filter(({ order }) => order.includes(FLOPS) && order.includes(LEAPS)).length;
+  assert.ok(both >= 3, `${both} of 5 did both in their turns`);
+});
+
+test("3.12 a sudden move, the rain or a fox ends what it shows at once", () => {
+  const by = (trust: number, what: number): Glade => {
+    const g = glade([[3, 0]], [0, 0], TRUST_STEPS[trust]!.from);
+    assert.ok(run(g, 20 * SECOND, () => g.rabbits.showing[0] === what) >= 0);
+    return g;
+  };
+  const moved = by(TRUSTING, SNIFFS);
+  walk(moved, -1, 0);
+  assert.deepEqual([moved.rabbits.showing[0], moved.rabbits.state[0]], [0, STARTLED]);
+  const rained = by(BONDED, LEAPS);
+  rained.meadow.switchTo("rain");
+  run(rained, 1);
+  assert.deepEqual([rained.rabbits.showing[0], rained.rabbits.state[0]], [0, SHELTERING]);
+  const hunted = by(BONDED, LEAPS);
+  hunted.rabbits.beware(hunted.middle + 5, hunted.middle, 7);
+  run(hunted, 1);
+  assert.deepEqual([hunted.rabbits.showing[0], hunted.rabbits.state[0]], [0, WARY]);
+});
+
+test("3.12 it sniffs and rubs only what it can reach: their trust growing while one is by her, it does what it came to do", () => {
+  for (const step of [TRUSTING, BONDED]) {
+    const g = glade([[3, 0]], [0, 0], TRUST_STEPS[step]!.from - 7);
+    const seen: number[] = [];
+    run(g, 40 * SECOND, () => {
+      const { rabbits } = g;
+      const now = rabbits.showing[0]!;
+      if (now !== 0) seen.push(now);
+      if (now === SNIFFS || now === RUBS) assert.ok(off(g, 0) < 0.9, `it can reach her (${off(g, 0)})`);
+    });
+    assert.ok(seen.includes(SNIFFS) || seen.includes(LEAPS) || seen.includes(FLOPS), "and by and by what it now trusts her to");
+  }
 });

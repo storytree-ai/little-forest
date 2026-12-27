@@ -6,7 +6,10 @@
 // To give it something new to do: name it in DOES, write its pose in POSES, and have rabbits.ts say when it does it.
 import { type InstancedMesh, Matrix4, Quaternion, Euler, Vector3 } from "three";
 
+import { LEAP_SECONDS } from "@little-forest/animals/rabbits";
+
 import { type Joint, posePart } from "./art-kinds.ts";
+import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
 
 // The parts the art factory's rabbit is made of, each hung on its body or, as its ears are, on its head ("l" is its own
 // left), from the body outward; and where each turns: a test keeps these the asset.json's own.
@@ -31,9 +34,16 @@ export interface RabbitPose {
   sunk: number;
   high: number;
   wide: number;
-  // The head, nodding and turned to its left; each ear, laid back; both, drooped out to its sides.
+  // The whole of it: over on its side, in quarter turns to its right; turned about; lifted off the ground, in cells; and
+  // reaching out ahead, 1 as far as it takes to touch her.
+  side: number;
+  turn: number;
+  lift: number;
+  reach: number;
+  // The head, nodding, turned to its left and tilted to its right; each ear, laid back; both, drooped out to its sides.
   nod: number;
   look: number;
+  tilt: number;
   earL: number;
   earR: number;
   droop: number;
@@ -43,9 +53,9 @@ export interface RabbitPose {
   hindR: number;
   tail: number;
 }
-const KEYS = ["pitch", "sunk", "high", "wide", "nod", "look", "earL", "earR", "droop", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
+const KEYS = ["pitch", "sunk", "high", "wide", "side", "turn", "lift", "reach", "nod", "look", "tilt", "earL", "earR", "droop", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
 
-export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp", "lie"] as const;
+export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp", "lie", "stand", "sniff", "rub", "flop"] as const;
 export type Does = (typeof DOES)[number];
 
 // 1 for a moment now and then (every `every` seconds or so), 0 between.
@@ -80,7 +90,44 @@ const POSES: Readonly<Record<Does, (t: number) => Partial<RabbitPose>>> = {
   limp: () => ({ nod: -0.75, earL: 0.7, earR: 0.7, droop: 0.9, foreL: -0.45, foreR: -0.3, hindL: -0.6, hindR: -0.45, tail: -0.5 }),
   // Lying where a fox put it down, on its side: stretched out long and still, its head level and its ears back along the ground.
   lie: () => ({ nod: -0.1, earL: 1.45, earR: 1.3, foreL: 0.75, foreR: 0.55, hindL: -0.8, hindR: -0.6, tail: -0.5 }),
+  // Its trust in her (ADR-0047 D4). Curious: right up on its back legs to see her, its front paws hung at its chest, its nose going.
+  stand: (t) => ({ pitch: 1.3, lift: 0.2, high: 0.04, nod: -1.1 + 0.05 * Math.sin(t * 13), look: 0.3 * Math.tanh(3 * Math.sin(t * 2.1)), earL: -0.2, earR: -0.2, foreL: -0.5 + 0.08 * Math.sin(t * 7), foreR: -0.6 - 0.08 * Math.sin(t * 7), hindL: -0.85, hindR: -0.85, tail: 0.3 }),
+  // Trusting: stretched out to her, its nose bobbing quickly over her, up and down, its ears forward.
+  sniff: (t) => ({ pitch: 0.08, reach: 0.6 + 0.08 * Math.sin(t * 3), nod: 0.05 + 0.2 * Math.sin(t * 3) + 0.06 * Math.sin(t * 17), earL: -0.25, earR: -0.25, foreL: -0.25, foreR: -0.1, hindL: -0.4, hindR: -0.4, tail: 0.35 }),
+  // And up against her, wiping its chin along her from side to side, its head tilted over and its ears back.
+  rub: (t) => ({ pitch: 0.12, reach: 1, nod: 0.22 + 0.08 * Math.sin(t * 9), look: 0.55 * Math.sin(t * 4.5), tilt: 0.5 * Math.sin(t * 4.5), earL: 0.75, earR: 0.75, foreL: -0.3, foreR: -0.2, hindL: -0.45, hindR: -0.45, tail: 0.35 + 0.3 * Math.sin(t * 9) }),
+  // Bonded: flopped over on its side, its legs stretched out, its head up and looking about, breathing slowly, a foot or an ear going now
+  // and then. One a fox put down (lie) is flat and quite still.
+  flop: (t) => ({ side: 0.95, wide: 0.03 * Math.sin(t * 1.8), nod: 0.12 + 0.08 * Math.sin(t * 1.1), look: 0.55 + 0.2 * Math.sin(t * 0.9), earL: 0.35 + 0.5 * nowAndThen(t, 3.1) * Math.sin(t * 26), earR: 0.5, foreL: 0.7, foreR: 0.35 + 0.1 * Math.sin(t * 1.8), hindL: -1.25 + 0.35 * nowAndThen(t, 4.3) * Math.sin(t * 20), hindR: -0.95, tail: 0.1 }),
 };
+
+// How high a leap for joy takes it, in cells.
+export const LEAP_HEIGHT = 0.8;
+// A leap for joy (a binky), `through` of the way along: it crouches, springs straight up, and at the top throws its head one way and
+// its hips the other, its hind legs kicked out, and comes down again as it was.
+function leapt(pose: RabbitPose, through: number): void {
+  const [from, till] = [0.14, 0.86];
+  const crouch = through < from ? Math.sin((through / from) * Math.PI) : through > till ? Math.sin(((through - till) / (1 - till)) * Math.PI) : 0;
+  pose.sunk += 0.05 * crouch;
+  pose.nod -= 0.2 * crouch;
+  if (through <= from || through >= till) return;
+  const air = (through - from) / (till - from);
+  const [up, swing] = [Math.sin(air * Math.PI), Math.sin(air * Math.PI * 2)];
+  pose.lift += LEAP_HEIGHT * 4 * air * (1 - air);
+  pose.pitch += 0.45 * swing;
+  pose.side += 0.75 * up * up;
+  pose.turn += 0.95 * up;
+  pose.look -= 0.9 * up;
+  pose.nod += 0.2 * up;
+  pose.hindL -= 1.5 * up;
+  pose.hindR -= 1.1 * up;
+  pose.foreL -= 0.7 * up;
+  pose.foreR -= 0.4 * up;
+  pose.earL += 0.7 * up;
+  pose.earR += 0.5 * up;
+  pose.droop += 0.5 * up;
+  pose.tail += 0.4 * up;
+}
 
 // A hop, `through` of the way along (0 and 1 on the ground): it pushes off with its hind legs, nose up, its front ones
 // tucked, and comes down reaching out with them, its hind legs swinging forward under it; its ears trail.
@@ -110,13 +157,20 @@ interface Was {
   readonly share: Record<Does, number>;
   faces: number;
   seconds: number;
+  // How far through a leap it is, 0 for none; and which side it flopped on: 1 its right, -1 its left.
+  leap: number;
+  side: number;
 }
+
+// The camera's way round. One that flops does it on the side that shows her its belly.
+const CAMERA = (AZIMUTH_DEGREES * Math.PI) / 180;
 
 export interface RabbitMoves {
   /** Rabbit `id`'s pose now, doing `does` (or, given none, standing on its way) and `through` a hop this strong; and the
    * way it is drawn facing, turning to `faces`. The first time, and with no time passed since, it is all of that at
-   * once. The pose is this one's until the next is asked for. */
-  pose(id: number, does: Does | undefined, through: number, strength: number, faces: number, seconds: number): { pose: RabbitPose; faces: number };
+   * once. `leap` is how far through a leap for joy it is, 0 for none; one begun is finished, whatever it does next. The pose is
+   * this one's until the next is asked for. */
+  pose(id: number, does: Does | undefined, through: number, strength: number, faces: number, seconds: number, leap?: number): { pose: RabbitPose; faces: number };
   /** Forgets every rabbit but these. */
   keep(ids: ReadonlySet<number>): void;
   readonly known: number;
@@ -132,9 +186,9 @@ export function rabbitMoves(): RabbitMoves {
     keep(ids) {
       for (const id of all.keys()) if (!ids.has(id)) all.delete(id);
     },
-    pose(id, does, through, strength, faces, seconds) {
+    pose(id, does, through, strength, faces, seconds, leap = 0) {
       let was = all.get(id);
-      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, want: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0, lie: 0 }, faces, seconds: -Infinity }));
+      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, want: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0, lie: 0, stand: 0, sniff: 0, rub: 0, flop: 0 }, faces, seconds: -Infinity, leap: 0, side: 1 }));
       const passed = seconds - was.seconds;
       const left = passed > 0 ? Math.exp(-passed * PASSES) : 0;
       const turnLeft = passed > 0 ? Math.exp(-passed * TURNS) : 0;
@@ -142,6 +196,11 @@ export function rabbitMoves(): RabbitMoves {
       const round = Math.PI * 2;
       const away = was.faces - faces;
       was.faces = faces + (away - round * Math.round(away / round)) * turnLeft;
+
+      if (leap > 0) was.leap = leap;
+      else if (was.leap > 0) was.leap += passed / LEAP_SECONDS;
+      if (was.leap >= 1 || does === "limp" || does === "lie") was.leap = 0;
+      if (was.share.flop < 1e-3) was.side = Math.cos(was.faces - CAMERA) < 0 ? 1 : -1;
 
       for (const key of KEYS) pose[key] = 0;
       pose.high = pose.wide = 1;
@@ -152,9 +211,12 @@ export function rabbitMoves(): RabbitMoves {
         const share = (was.share[thing] = target + (was.share[thing] - target) * left);
         if (share < 1e-3) continue;
         const doing = POSES[thing](own);
-        for (const key of KEYS) pose[key] += share * (doing[key] ?? 0);
+        // Over on its left side, it is the same pose in a mirror.
+        const mirrored = thing === "flop" ? was.side : 1;
+        for (const key of KEYS) pose[key] += share * (doing[key] ?? 0) * (key === "side" || key === "look" ? mirrored : 1);
       }
       if (through > 0) hopped(pose, through, strength);
+      if (was.leap > 0) leapt(pose, was.leap);
       return { pose, faces: was.faces };
     },
   };
@@ -196,7 +258,7 @@ function part(herd: InstancedMesh, name: RabbitPart, instance: number, back: num
 export function poseRabbit(herd: InstancedMesh, instance: number, pose: RabbitPose, young: number): void {
   const [hx, hy, hz] = babyScale("head", young);
   // A thin rabbit's head is not as thin as it is.
-  part(herd, "head", instance, pose.nod, 0, pose.look, hx, hy, hz / (0.4 + 0.6 * pose.wide));
+  part(herd, "head", instance, pose.nod, pose.tilt, pose.look, hx, hy, hz / (0.4 + 0.6 * pose.wide));
   const [ex, ey, ez] = babyScale("earl", young);
   part(herd, "earl", instance, pose.earL, -pose.droop, 0, ex, ey, ez);
   part(herd, "earr", instance, pose.earR, pose.droop, 0, ex, ey, ez);

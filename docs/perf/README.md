@@ -16,6 +16,31 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With the rabbits' trust in their bodies (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_ab8cb47f9c52 (ADR-0047 D4), this branch and main (`9b93ec0`) in the order run, `--throttle 4 --measure 5`:
+
+| p95 ms | load average at the end | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| branch | 33 | **66.7** | **66.6** | **83.3** | **66.7** | **66.7** |
+| main | 21 | 33.4 | **66.6** | **66.7** | 33.3 | 33.4 |
+| branch | 16 | 16.8 | **33.4** | **66.6** | 33.3 | **33.4** |
+| main | 16 | 16.8 | 16.8 | 33.4 | 33.4 | **50.0** |
+| main | 15 | 16.8 | 33.3 | 33.4 | **33.4** | **50.0** |
+| branch | 16 | 16.8 | 33.4 | **50.0** | **33.4** | **50.0** |
+
+Bold is over the budget (a bold 33.4 was a hair over it). In the last, evenest pair both held it standing, and neither did walking, which is
+queued already (increment_b44528c07310). The load fell as the first four ran, so they say little of the change. Its own cost was therefore set apart: `place()` for 50
+rabbits, every one of them in the pose at once, in Node, unthrottled, 2500 frames, twice:
+
+| ms a frame, p50 | main, sitting | sitting | standing up | sniffing | rubbing | flopped | leaping |
+|---|---|---|---|---|---|---|---|
+| first | 0.49 | 0.50 | 0.48 | 0.50 | 0.50 | 0.54 | 0.55 |
+| again | 0.46 | 0.53 | 0.52 | 0.50 | 0.51 | 0.53 | 0.55 |
+
+So under 0.1 ms a frame with 50 posed, where in play three at most are by her. No more is drawn than before: the same meshes, the same
+number of them. Not measured: a quiet box, 6x, or her tablet itself.
+
 ## With rabbits that mind her (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_0537938a586f (ADR-0047 D4). The crowd's rabbits are told where she is, as in the game, so they run from her, watch
