@@ -164,6 +164,19 @@ test("she keeps inside the picture she is drawn from, whatever she does", async 
   for (const dance of DANCE_NAMES) dances(spirit, dance, see(dance));
 });
 
+test("the renderer, which measures her outline to sort it before drawing, finds a whole sphere round her, never NaN", async () => {
+  const spirit = await drawn();
+  for (const running of [false, true]) {
+    spirit.place(20, 20, running ? 2 : 1, running);
+    const { geometry } = spirit.outline[spirit.pose.view].mesh;
+    // As WebGLRenderer does, whether or not she is culled.
+    if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+    const { center, radius } = geometry.boundingSphere!;
+    assert.ok(Number.isFinite(radius) && center.toArray().every(Number.isFinite), `${spirit.pose.view}: radius ${radius} about ${center.toArray()}`);
+    for (const [u, v] of corners(spirit)) assert.ok(Math.hypot(u - center.x, v - center.y) <= radius, `${spirit.pose.view}: holds her corner at ${u}, ${v}`);
+  }
+});
+
 test("going to a tap she is in profile, facing the way she goes, her legs passing each other; there, she stands facing us again", async () => {
   for (const speed of [1.5, -1.5, 10, -10]) {
     const spirit = await drawn();
