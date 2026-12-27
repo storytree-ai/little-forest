@@ -8,7 +8,7 @@ import { Color, ShaderMaterial, Vector3 } from "three";
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { DANCES, idlePose, JOINTS, PIECES, type Piece, type Point, type View } from "./spirit-puppet.ts";
+import { createTrail, DANCES, FACE, idlePose, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
 const folder = new URL("../art/assets/forest-spirit/", import.meta.url);
 const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
@@ -85,7 +85,7 @@ test("2.2 the spirit comes through the art seam in two views, every piece she be
 test("her pieces meet at the joints they turn about, in both tools, so no pose pulls her apart", async () => {
   const meets: [keyof typeof JOINTS.stand, Piece, Piece][] = [
     ["neck", "body", "head"], ["shoulder", "body", "upperarml"], ["elbow", "upperarml", "forearml"],
-    ["knee", "thighl", "shinl"], ["ankle", "shinl", "footl"], ["tie", "head", "hairl"], ["hip", "skirt", "thighl"],
+    ["knee", "thighl", "shinl"], ["ankle", "shinl", "footl"], ["hip", "skirt", "thighl"],
   ];
   for (const tool of TOOLS) {
     const spirit = await drawn(tool);
@@ -121,7 +121,7 @@ test("2.2 the spirit stands where the hands put her, on the ground over her soft
   assert.ok(z.dot(toward) > 0.999 && y.y > 0.5 && x.dot(right) > 0.999, "a flat drawing facing the camera, head up");
 });
 
-test("ADR-0038 D1 her outline is a small girl's: a big round head, low bunches, a skirt, thin limbs, and nothing like a horn, in both tools", async () => {
+test("ADR-0038 D1 her outline is a small girl's: a big round head, long loose hair, a dress, short soft limbs, and nothing like a horn, in both tools", async () => {
   for (const tool of TOOLS) {
     const spirit = await drawn(tool);
     const see = (said: string): void => {
@@ -142,12 +142,79 @@ test("ADR-0038 D1 her outline is a small girl's: a big round head, low bunches, 
       return b - a;
     };
     const [chin] = span(corners(spirit, ["head"]), 1);
-    assert.ok((high - chin) / (high - low) > 0.27, "a child's big head");
-    assert.ok(wide(["skirt"]) > 2 * wide(["body"]) && wide(["hairl"]) < wide(["head"]) / 2, "a full skirt, two bunches");
+    assert.ok((high - chin) / (high - low) > 0.34, "a small child's head, more than a third of her");
+    assert.ok(wide(["skirt"]) > 2 * wide(["body"]), "a full skirt");
     go(spirit, 1.5, 1, () => see("walking"));
     go(spirit, 10, 1, () => see("running"));
     for (const dance of DANCE_NAMES) dances(spirit, dance, () => see(dance));
   }
+});
+
+test("her hair is long and loose, no bunches: it falls from her head to her waist in one, in both tools and both views", async () => {
+  for (const tool of TOOLS) {
+    const { outline } = await drawn(tool);
+    for (const view of SPIRIT_VIEWS) {
+      const { head, hairl, hairr } = outline[view].corners;
+      const on = (at: Point): boolean => [head, hairl, hairr].some((piece) => covers(piece, at));
+      const locks = [...hairl, ...hairr].filter((_, k) => k % 3 === 1);
+      assert.ok(Math.min(...locks) < JOINTS[view].pelvis[1] + 0.01, `${tool} ${view}: down to her waist (${Math.min(...locks).toFixed(2)})`);
+      // Straight across below her chin it is one fall of hair from side to side, with no bare gap as between bunches.
+      const across = view === "stand" ? [-0.12, 0.12] : [-0.1, -0.02];
+      for (const v of [0.46, 0.42]) for (let u = across[0]!; u <= across[1]!; u += 0.02) assert.ok(on([u, v]), `${tool} ${view}: hair at ${u.toFixed(2)}, ${v}`);
+    }
+  }
+});
+
+test("she has a friendly face: big dark eyes with a small light in each, never blank white ones, and a smile that turns down when she is upset", async () => {
+  for (const tool of TOOLS) {
+    const { outline } = await drawn(tool);
+    for (const view of SPIRIT_VIEWS) {
+      const area = (piece: Piece): number => {
+        const c = outline[view].corners[piece];
+        let sum = 0;
+        for (let i = 0; i < c.length; i += 9) sum += Math.abs((c[i + 3]! - c[i]!) * (c[i + 7]! - c[i + 1]!) - (c[i + 6]! - c[i]!) * (c[i + 4]! - c[i + 1]!)) / 2;
+        return sum;
+      };
+      assert.ok(area("shines") < area("eyes") / 4, `${tool} ${view}: her eyes are mostly dark`);
+      const { from, corners: pieces, mesh } = outline[view];
+      const light = mesh.geometry.getAttribute("light");
+      const depth = (piece: Piece): number => light.getY(from[piece]);
+      assert.ok(depth("eyes") < depth("head") && depth("head") < depth("face"), "dark eyes on a face lighter than her hair");
+      for (const piece of PIECES) for (let k = 0; k < pieces[piece].length / 3; k += 1) assert.equal(light.getX(from[piece] + k), piece === "shines" ? 1 : 0, `only the lights in her eyes are lit (${piece})`);
+    }
+  }
+  assert.ok(STAND.smile > 0 && MOMENTS.dismay(0.5).smile < 0);
+});
+
+test("any pose can turn her face, look up and shut her eyes, for the dances and idles still to come", async () => {
+  const { outline } = await drawn();
+  const still = createTrail().now;
+  const posed = (piece: Piece, change: Partial<typeof STAND>): Point[] => {
+    const pose = { ...STAND, ...change };
+    const drawnAs = outline.stand.corners[piece];
+    const out = new Float32Array((drawnAs.length / 3) * 2);
+    posePiece(piece, drawnAs, pose, placePieces(pose)[piece], still, out, 0);
+    return Array.from({ length: out.length / 2 }, (_, k): Point => [out[k * 2]!, out[k * 2 + 1]!]);
+  };
+  const tall = (points: Point[]): number => span(points, 1)[1] - span(points, 1)[0];
+  assert.ok(middle(posed("eyes", { gaze: 0.3 }), 0) > 0.02 && middle(posed("eyes", { gaze: -0.3 }), 0) < -0.02, "to either side");
+  assert.ok(middle(posed("eyes", { up: 1 }), 1) > middle(posed("eyes", {}), 1) + 0.008, "up");
+  assert.ok(tall(posed("eyes", { eyes: 0 })) < tall(posed("eyes", {})) / 4 && tall(posed("shines", { eyes: 0 })) < 1e-6, "shut, with no light left in them");
+  const away = posed("face", { spin: Math.PI });
+  assert.ok(span(away, 0)[1] - span(away, 0)[0] < 1e-6, "her back to us, her face is out of sight");
+});
+
+test("every piece of her is drawn once whichever way she is seen, her hair behind her as she faces us and over her back as she spins", async () => {
+  for (const layers of Object.values(LAYERS)) assert.deepEqual([...layers].sort(), [...PIECES].sort());
+  const spirit = await drawn();
+  const seen = new Set<string>();
+  dances(spirit, "green", () => {
+    const { mesh, facing, behind } = spirit.outline.stand;
+    const back = Math.cos(spirit.pose.spin) < 0;
+    assert.equal(mesh.geometry.index, back ? behind : facing);
+    seen.add(String(back));
+  });
+  assert.equal(seen.size, 2);
 });
 
 test("she keeps inside the picture she is drawn from, whatever she does", async () => {
@@ -219,7 +286,7 @@ test("she never sinks into the ground, and moves smoothly: no corner of her jump
   const steady = (said: string, most: number) => {
     let before: { view: View; left: boolean; at: Point[] } | undefined;
     return () => {
-      const at = corners(spirit, PIECES.filter((piece) => piece !== "eyes" && piece !== "pupils"));
+      const at = corners(spirit, PIECES.filter((piece) => !FACE.includes(piece)));
       const [low] = span(at, 1);
       assert.ok(low + spirit.pose.lift > -0.02, `${said}: her lowest at ${(low + spirit.pose.lift).toFixed(3)}`);
       if (before?.view === spirit.pose.view && before.left === spirit.facingLeft) {
@@ -288,7 +355,7 @@ test("ADR-0040 D2 each dance is its own: she spins to green and sways for rain",
   assert.equal(most("rain", "spin"), 0, "as her rain dance does not");
 
   const swaying = seen.rain.slice(15, 105);
-  assert.ok(Math.min(...swaying.map((now) => now.hands)) > 0.45, "her arms up all the while");
+  assert.ok(Math.min(...swaying.map((now) => now.hands)) > JOINTS.stand.shoulder[1] + 0.02, "her arms up all the while");
   assert.ok(most("rain", "lean") > 0.25 && Math.min(...seen.rain.map((now) => now.lean)) < -0.25, "bending to one side and the other");
 });
 
@@ -303,17 +370,17 @@ test("ADR-0040 D2 her dances keep the powers' beats: she glows halfway through e
 
 test("her hair and skirt follow by themselves, so a dance is only a pose at each moment: thrown out as she spins", async () => {
   const spirit = await drawn();
-  const bunches = (): number => {
+  const hair = (): number => {
     const [a, b] = span(corners(spirit, ["hairl", "hairr"]), 0);
     return b - a;
   };
-  const still = bunches();
+  const still = hair();
   let spinning = 0;
-  dances(spirit, "green", () => (spinning = Math.max(spinning, bunches())));
-  assert.ok(spinning > still + 0.08, `spinning, her bunches fly out (${still.toFixed(2)} to ${spinning.toFixed(2)})`);
+  dances(spirit, "green", () => (spinning = Math.max(spinning, hair())));
+  assert.ok(spinning > still + 0.08, `spinning, her hair flies out (${still.toFixed(2)} to ${spinning.toFixed(2)})`);
   spirit.place(20, 20, 9, false);
   for (let k = 0; k < 120; k += 1) spirit.place(20, 20, 9 + k * FRAME, false);
-  assert.ok(Math.abs(bunches() - still) < 0.03, "and they come to rest");
+  assert.ok(Math.abs(hair() - still) < 0.03, "and they come to rest");
 });
 
 test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, then up with her arms open, neither spinning nor swaying", async () => {
@@ -322,7 +389,7 @@ test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, 
   let before: Point[] | undefined;
   for (let k = 0; k <= 138; k += 1) {
     spirit.place(20, 20, 1 + k * FRAME, false, "wakes", k / 138);
-    const at = corners(spirit, PIECES.filter((piece) => piece !== "eyes" && piece !== "pupils"));
+    const at = corners(spirit, PIECES.filter((piece) => !FACE.includes(piece)));
     const [low, high] = span(at, 1);
     const [left, far] = span(at, 0);
     assert.ok(low + spirit.pose.lift > -0.02, `never into the ground (${(low + spirit.pose.lift).toFixed(3)} at ${k})`);
@@ -335,7 +402,7 @@ test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, 
   assert.ok(low.crown < moments[0]!.crown - 0.07, `she sinks low (${low.crown.toFixed(2)})`);
   assert.ok(low.hands < 0.25, `her hands to the ground (${low.hands.toFixed(2)})`);
   const after = moments.slice(60);
-  assert.ok(Math.max(...after.map(({ hands }) => hands)) > 0.55, "and then reaches for the sky");
+  assert.ok(Math.max(...after.map(({ hands }) => hands)) > JOINTS.stand.shoulder[1] + 0.12, "and then reaches for the sky");
   assert.ok(Math.max(...after.map(({ lift }) => lift)) > 0.05, "and leaps");
   assert.ok(moments.every(({ spin }) => spin === 0), "she never spins, as she does to green");
   assert.ok(after.every(({ lean }) => Math.abs(lean) < 0.05), "nor sways with her arms up, as for rain");

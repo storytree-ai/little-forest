@@ -1,12 +1,14 @@
-# The forest spirit: the player's own little spirit, the living shadow of a small girl (ADR-0040 D10).
+# The forest spirit: the player's own little spirit, the living shadow of a small, curious girl (ADR-0040 D10).
 # She is a shadow puppet: drawn outlines, thin as paper, cut into the pieces a girl bends at, so the game can move her
-# smoothly through any pose instead of flipping through frames. In one flat shade the pieces melt into one silhouette.
+# smoothly through any pose instead of flipping through frames. In her one hue, in flat steps like layers of thin paper,
+# the pieces melt into one silhouette with her face, her hair and her arms still to be seen in it.
 # Two views: "stand", facing the camera (thin along X), and "side", in profile (thin along Y, facing +X). Each view is
-# its body (her bodice) and named moving parts: her head, two low bunches of hair, her skirt, and upper and lower arms,
-# thighs, shins and feet; the side view's parts carry the same names ending in "side". Her eyes are parts of their own,
-# so the game can light them, turn them and close them. Nothing rises from her round crown (ADR-0038 D1).
-# Every outline is a few named points with a smooth curve through them, or a limb: a stroke of the brush from joint to
-# joint, thicker where she is. The joints the game turns them about are in src/spirit-puppet.ts, held to these outlines
+# its body (her bodice) and named moving parts: her head, her long loose hair in two halves (in profile, its nearer and
+# further locks), her dress, and upper arms in puffed sleeves, forearms, thighs, shins and bare feet; the side view's
+# parts carry the same names ending in "side". Her face, eyes, the lights in them and her mouth are parts of their own, so
+# the game can turn them, close her eyes and turn her smile. Nothing rises from her round crown (ADR-0038 D1).
+# Every outline is a few named points with a smooth curve through them, or a stroke of the brush: a limb from joint to
+# joint, or a lock of hair. The joints the game turns them about are in src/spirit-puppet.ts, held to these outlines
 # by a test. What trails behind her (hair, hem) carries sway, 0 where it is tied to 1 at its tip.
 #   pnpm art make forest-spirit
 import math
@@ -37,7 +39,7 @@ def smooth(points, steps=3):
     return out
 
 
-def limb(a, ra, b, rb, cap=4):
+def limb(a, ra, b, rb, cap=3):
     """A stroke from joint a to joint b, ra and rb half its width at each, round at both ends."""
     angle = math.atan2(b[1] - a[1], b[0] - a[0])
     ends = [(b, rb, angle - math.pi / 2), (a, ra, angle + math.pi / 2)]
@@ -111,14 +113,32 @@ class View:
         return {self.name: body, **{f"{self.name}-{part}": obj for part, obj in meshes.items()}}
 
 
+# How wide a lock of hair is down its length, against its widest.
+LOCK = (0.85, 1.0, 1.0, 0.72, 0.16)
+
+
+def lock(points, widest):
+    """A lock of loose hair down through these points: full at its root and middle, narrowing to a soft tip."""
+    n = len(points) - 1
+    across = []
+    for i, (u, v) in enumerate(points):
+        (au, av), (bu, bv) = points[max(0, i - 1)], points[min(n, i + 1)]
+        long = math.hypot(bu - au, bv - av)
+        half = widest * LOCK[i]
+        across.append((half * (bv - av) / long, half * (au - bu) / long))
+    one, other = ([(u + k * du, v + k * dv) for (u, v), (du, dv) in zip(points, across)] for k in (1, -1))
+    return smooth([*one, *reversed(other)], steps=2)
+
+
 def arms_and_legs(view, sides, end=""):
-    """Her limbs through their joints, thick to thin: sides is {"l": joints, "r": joints}."""
-    for k, (shoulder, elbow, wrist, hip, knee, ankle, foot) in sides.items():
-        view.piece(f"upperarm{k}{end}", [limb(shoulder, 0.0225, elbow, 0.0115)])
+    """Her limbs through their joints, short and soft: sides is {"l": joints, "r": joints}."""
+    for k, (shoulder, elbow, wrist, hip, knee, ankle, foot, sleeve) in sides.items():
+        # A puffed sleeve round the top of her arm goes with it.
+        view.piece(f"upperarm{k}{end}", [limb(shoulder, 0.022, elbow, 0.0145), sleeve])
         # Her hand is the round end of her forearm, a little wider than her wrist.
-        view.piece(f"forearm{k}{end}", [limb(elbow, 0.0115, wrist, 0.0135)])
-        view.piece(f"thigh{k}{end}", [limb(hip, 0.023, knee, 0.016)])
-        view.piece(f"shin{k}{end}", [limb(knee, 0.016, ankle, 0.0110)])
+        view.piece(f"forearm{k}{end}", [limb(elbow, 0.0145, wrist, 0.0175)])
+        view.piece(f"thigh{k}{end}", [limb(hip, 0.027, knee, 0.0205)])
+        view.piece(f"shin{k}{end}", [limb(knee, 0.0205, ankle, 0.0150)])
         view.piece(f"foot{k}{end}", [foot])
 
 
@@ -130,46 +150,66 @@ lf.start()
 
 # Facing the camera ---------------------------------------------------------------------------------------------------
 front = View("stand", side_on=False)
-# A big round child's head, her hair cut round it to her cheeks, and a small chin.
-half_head = [(0.052, 0.691), (0.095, 0.659), (0.116, 0.608), (0.114, 0.556), (0.103, 0.520), (0.080, 0.513), (0.040, 0.487)]
-front.piece("head", [smooth([(0, 0.700), *half_head, (0, 0.479), *reversed(mirror(half_head))])])
-# A bunch of hair hanging either side, tied low by her cheek: narrow at the tie, full, and flicked out at its tip.
-bunch = [(0.100, 0.566), (0.122, 0.556), (0.160, 0.535), (0.181, 0.480), (0.176, 0.425), (0.197, 0.372), (0.150, 0.388), (0.122, 0.435), (0.114, 0.500), (0.108, 0.538)]
-for k, points in (("l", bunch), ("r", mirror(bunch))):
-    front.piece(f"hair{k}", [smooth(points)], sway=(0.55, 0.38))
-# Her bodice: a short neck, small sloping shoulders, a little waist.
-half_body = [(0.021, 0.500), (0.022, 0.468), (0.050, 0.449), (0.054, 0.415), (0.043, 0.365), (0.046, 0.320)]
-front.piece("body", [smooth([*half_body, *reversed(mirror(half_body))], steps=2)])
-# Her skirt, a bell with a wavy hem.
-hem = [(0.139, 0.222), (0.112, 0.203), (0.084, 0.214), (0.056, 0.196), (0.028, 0.208)]
-half_skirt = [(0.034, 0.398), (0.050, 0.362), (0.096, 0.300), *hem]
-front.piece("skirt", [smooth([*half_skirt, (0, 0.193), *reversed(mirror(half_skirt))], steps=2)], sway=(0.38, 0.2))
-left = [(0.049, 0.431), (0.094, 0.342), (0.124, 0.244), (0.036, 0.262), (0.041, 0.142), (0.043, 0.028), smooth([(0.033, 0.034), (0.055, 0.034), (0.073, 0.014), (0.060, 0.0015), (0.034, 0.0015), (0.029, 0.014)], steps=2)]
-arms_and_legs(front, {"l": left, "r": flipped(left)})
+# A small child's head, more than a third of her, round with her hair, which falls loose from it behind her shoulders.
+half_head = [(0.060, 0.691), (0.108, 0.660), (0.134, 0.610), (0.137, 0.555), (0.122, 0.503), (0.088, 0.468), (0.042, 0.450)]
+front.piece("head", [smooth([(0, 0.700), *half_head, (0, 0.446), *reversed(mirror(half_head))], steps=2)])
+# Her hair, three soft wavy locks to a side, from under the crown to her waist.
+locks = [
+    lock([(0.104, 0.565), (0.127, 0.488), (0.112, 0.415), (0.136, 0.350), (0.160, 0.312)], 0.030),
+    lock([(0.074, 0.555), (0.094, 0.475), (0.080, 0.395), (0.106, 0.325), (0.090, 0.268)], 0.032),
+    lock([(0.026, 0.555), (0.034, 0.475), (0.028, 0.395), (0.040, 0.325), (0.028, 0.268)], 0.034),
+]
+front.piece("hairl", locks, sway=(0.53, 0.27))
+front.piece("hairr", [mirror(points) for points in locks], sway=(0.53, 0.27))
+# Her face, under a fringe swept to one side.
+front.piece("face", [smooth([
+    (-0.103, 0.540), (-0.093, 0.496), (-0.060, 0.465), (0, 0.454), (0.060, 0.465), (0.093, 0.496), (0.103, 0.540),
+    (0.086, 0.577), (0.040, 0.575), (-0.018, 0.598), (-0.058, 0.578), (-0.088, 0.574),
+], steps=2)], paint="petal-violet", half=0.0005, at=THIN + 0.0005)
+# Big dark eyes, low on her face and wide apart, a light in each, and a small smile.
 for k in (1, -1):
-    front.piece("eyes", [oval(k * 0.043, 0.572, 0.0135, 0.019)], paint="shine", half=0.0005, at=THIN + 0.0005)
-    front.piece("pupils", [oval(k * 0.043, 0.570, 0.0065, 0.010, 6)], paint="eye-dark", half=0.0005, at=THIN + 0.0015)
+    front.piece("eyes", [oval(k * 0.052, 0.522, 0.0190, 0.0265)], paint="eye-dark", half=0.0005, at=THIN + 0.0015)
+    front.piece("shines", [oval(k * 0.052 + 0.007, 0.536, 0.0048, 0.0058, 5)], paint="shine", half=0.0005, at=THIN + 0.0025)
+front.piece("mouth", [smooth([(-0.027, 0.496), (0, 0.484), (0.027, 0.496), (0.017, 0.478), (0, 0.471), (-0.017, 0.478)], steps=1)], paint="eye-dark", half=0.0005, at=THIN + 0.0015)
+# Her bodice: small round shoulders and no waist yet, hardly any neck.
+half_body = [(0.024, 0.475), (0.028, 0.440), (0.050, 0.424), (0.054, 0.390), (0.050, 0.345), (0.052, 0.300)]
+front.piece("body", [smooth([*half_body, *reversed(mirror(half_body))], steps=2)])
+# Her dress to her knees, swinging out to a hem of soft scallops.
+hem = [(0.146, 0.172), (0.128, 0.152), (0.102, 0.160), (0.078, 0.143), (0.052, 0.153), (0.026, 0.139)]
+half_skirt = [(0.042, 0.390), (0.060, 0.335), (0.100, 0.250), *hem]
+front.piece("skirt", [smooth([*half_skirt, (0, 0.150), *reversed(mirror(half_skirt))], steps=2)], sway=(0.37, 0.145))
+left = [(0.050, 0.400), (0.090, 0.328), (0.114, 0.250), (0.034, 0.230), (0.038, 0.120), (0.040, 0.028), smooth([(0.024, 0.030), (0.040, 0.040), (0.056, 0.030), (0.063, 0.013), (0.052, 0.0015), (0.027, 0.0015), (0.018, 0.013)], steps=1), oval(0.063, 0.390, 0.034, 0.031, 7)]
+arms_and_legs(front, {"l": left, "r": flipped(left)})
 
 # In profile ----------------------------------------------------------------------------------------------------------
-# Drawn about her hips, and set over by 0.012 so her origin is under the middle of her outline.
-side = View("side", side_on=True, across=0.012)
-# A round forehead, a button nose, a small chin, and her hair round behind to her nape.
+# Drawn about her hips, and set over by 0.0095 so her origin is under the middle of her outline.
+side = View("side", side_on=True, across=0.0095)
+# A round forehead, a button nose, a small chin, and her hair round behind.
+brow_to_chin = [(0.121, 0.604), (0.121, 0.566), (0.131, 0.547), (0.121, 0.529), (0.117, 0.500), (0.096, 0.468)]
 side.piece("headside", [smooth([
-    (0.006, 0.700), (0.062, 0.686), (0.099, 0.645), (0.106, 0.600), (0.104, 0.578), (0.117, 0.561), (0.106, 0.547), (0.107, 0.530),
-    (0.094, 0.497), (0.056, 0.486), (0.024, 0.506), (-0.024, 0.504), (-0.080, 0.522), (-0.108, 0.586), (-0.092, 0.650), (-0.048, 0.690),
+    (0.004, 0.700), (0.062, 0.689), (0.104, 0.655), *brow_to_chin, (0.052, 0.452), (0.004, 0.456),
+    (-0.060, 0.468), (-0.110, 0.510), (-0.132, 0.572), (-0.118, 0.638), (-0.066, 0.685),
 ], steps=2)])
-bunch = [(-0.044, 0.560), (-0.072, 0.566), (-0.112, 0.535), (-0.131, 0.480), (-0.124, 0.425), (-0.141, 0.374), (-0.092, 0.392), (-0.062, 0.440), (-0.052, 0.505)]
-for k, along in (("l", 0.0), ("r", 0.014)):
-    side.piece(f"hair{k}side", [smooth([(u + along, v) for u, v in bunch])], sway=(0.55, 0.38))
-side.piece("body", [smooth([(0.022, 0.530), (0.020, 0.468), (0.036, 0.430), (0.034, 0.380), (0.038, 0.320), (-0.042, 0.320), (-0.030, 0.380), (-0.036, 0.430), (-0.024, 0.462), (-0.018, 0.530)], steps=2)])
+side.piece("faceside", [smooth([*brow_to_chin, (0.054, 0.456), (0.022, 0.484), (0.014, 0.530), (0.040, 0.566), (0.078, 0.590)], steps=2)], paint="petal-violet", half=THIN + 0.001)
+side.piece("eyesside", [oval(0.078, 0.526, 0.0160, 0.0265)], paint="eye-dark", half=THIN + 0.002)
+side.piece("shinesside", [oval(0.085, 0.539, 0.0048, 0.0058, 5)], paint="shine", half=THIN + 0.003)
+side.piece("mouthside", [smooth([(0.074, 0.492), (0.094, 0.484), (0.112, 0.495), (0.105, 0.475), (0.089, 0.472)], steps=2)], paint="eye-dark", half=THIN + 0.002)
+# Her hair down her back, the locks on her further side a little behind.
+side.piece("hairlside", [
+    lock([(-0.030, 0.555), (-0.056, 0.478), (-0.050, 0.402), (-0.066, 0.342), (-0.054, 0.288)], 0.034),
+    lock([(-0.096, 0.565), (-0.118, 0.488), (-0.108, 0.412), (-0.126, 0.345), (-0.150, 0.306)], 0.027),
+], sway=(0.53, 0.27))
+side.piece("hairrside", [
+    lock([(-0.062, 0.560), (-0.088, 0.482), (-0.080, 0.402), (-0.098, 0.330), (-0.088, 0.268)], 0.036),
+], sway=(0.53, 0.27))
+side.piece("body", [smooth([(0.032, 0.500), (0.032, 0.445), (0.044, 0.410), (0.046, 0.350), (0.048, 0.300), (-0.046, 0.300), (-0.038, 0.350), (-0.044, 0.410), (-0.034, 0.445), (-0.030, 0.500)], steps=2)])
+# Her dress flares out behind her.
 side.piece("skirtside", [smooth([
-    (0.026, 0.398), (0.040, 0.362), (0.078, 0.300), (0.116, 0.222), (0.092, 0.204), (0.064, 0.214), (0.036, 0.196), (0.008, 0.208),
-    (-0.022, 0.194), (-0.050, 0.207), (-0.082, 0.196), (-0.118, 0.215), (-0.084, 0.300), (-0.046, 0.362), (-0.030, 0.398),
-], steps=2)], sway=(0.38, 0.2))
-foot = smooth([(-0.020, 0.030), (0.010, 0.040), (0.040, 0.022), (0.050, 0.008), (0.040, 0.0018), (-0.018, 0.0018), (-0.024, 0.012)], steps=2)
-near = [(0.0, 0.430), (-0.020, 0.334), (0.008, 0.238), (0.0, 0.262), (0.006, 0.142), (0.0, 0.028), foot]
+    (0.034, 0.390), (0.054, 0.335), (0.084, 0.250), (0.112, 0.170), (0.092, 0.152), (0.066, 0.160), (0.040, 0.143), (0.014, 0.153),
+    (-0.014, 0.141), (-0.042, 0.153), (-0.072, 0.145), (-0.100, 0.160), (-0.130, 0.158), (-0.146, 0.182), (-0.100, 0.258), (-0.056, 0.335), (-0.034, 0.390),
+], steps=2)], sway=(0.37, 0.145))
+foot = smooth([(-0.022, 0.030), (0.010, 0.040), (0.038, 0.026), (0.050, 0.011), (0.040, 0.0018), (-0.018, 0.0018), (-0.026, 0.013)], steps=1)
+near = [(0.0, 0.400), (-0.016, 0.324), (0.008, 0.246), (0.0, 0.230), (0.006, 0.120), (0.0, 0.028), foot, oval(-0.002, 0.390, 0.034, 0.031, 7)]
 arms_and_legs(side, {"l": near, "r": near}, "side")
-side.piece("eyesside", [oval(0.070, 0.578, 0.0105, 0.019)], paint="shine", half=THIN + 0.001)
-side.piece("pupilsside", [oval(0.074, 0.576, 0.0055, 0.010, 6)], paint="eye-dark", half=THIN + 0.002)
 
 lf.export(lf.out_path("forest-spirit.glb"), {**front.solids(), **side.solids()})
