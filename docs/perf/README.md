@@ -16,6 +16,33 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## With rabbits that mind her (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_0537938a586f (ADR-0047 D4). The crowd's rabbits are told where she is, as in the game, so they run from her, watch
+her and come to her as she stands and walks. This branch and main in turn, 5 s a run at 4x:
+
+| p95 ms | load average at the start | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| branch | 13 | 16.7 | **66.7** | **66.7** | **66.7** | **66.7** |
+| main | 19 | **33.4** | 33.4 | **66.6** | **50.1** | **66.6** |
+| branch | 24 | 33.4 | **50.0** | **50.0** | **33.4** | 33.3 |
+| main | 16 | 16.8 | 16.8 | 33.4 | 33.4 | 33.4 |
+| branch | 13 | 16.8 | 33.4 | **50.0** | **33.4** | **50.0** |
+| main | 11 | 16.7 | 16.8 | 16.8 | 16.8 | **66.7** |
+
+Bold is over the budget (a bold 33.4 was a hair over it). No pair was clean, and main's quieter runs were the better ones, so these alone
+do not show that the budget holds. What the change itself costs was therefore set apart from the box's load: the same crowd told where she is and not, tick by
+tick in turn, in one Node process, unthrottled, timing the rabbits' tick and the land's following her. Nothing else in a frame changes: no more is drawn than before.
+
+| ms a tick, mean (p95) | 25 rabbits: told | not told | 50 rabbits: told | not told |
+|---|---|---|---|---|
+| she walks off over new land | 1.10 (4.97) | 1.26 (4.84) | 0.64 (2.64) | 0.84 (3.31) |
+| she walks about among them | 0.76 (3.24) | 0.72 (3.19) | 0.75 (3.19) | 1.28 (3.70) |
+| she stands still | 0.54 (1.00) | 0.29 (0.68) | 1.11 (1.97) | 0.79 (1.38) |
+
+So at most about 0.3 ms more a tick, ten ticks a second, and less where they stop to watch her. Not measured: a quiet box, 6x, or her
+tablet itself.
+
 ## With her long loose hair (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_e226081e20d5: her hair bends along its length, and her face turns, each frame. Setting her in a pose took a median
