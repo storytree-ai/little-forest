@@ -39,15 +39,15 @@ test("ADR-0040 D5 the map is several screens across each way from where she star
     for (let x = 2; x < MEADOW_SIZE - 2; x += 1) {
       for (const [name, column] of Object.entries(columns(small))) {
         const cell = (y + OFF) * FOREST_SIZE + x + OFF;
-        // The slope and the river (ADR-0046 D1) are the bigger map's alone.
+        // The slope, the river (ADR-0046 D1) and the streams that join it (D2) are the bigger map's alone.
         const { away, half } = forest.river!.near(x + OFF + 0.5, y + OFF + 0.5);
-        if (away - half < VALLEY + 1) continue;
+        if (away - half < VALLEY + 1 || forest.river!.brookNear(x + OFF + 0.5, y + OFF + 0.5) !== undefined) continue;
         const land = name === "height" || name === "natural";
         const there = columns(forest)[name as "height"][cell]! - (land ? forest.slopeAt(y + OFF + 0.5) : 0);
         assert.ok(Math.abs(there - column[y * MEADOW_SIZE + x]!) < 1e-6, `${name} at ${x}, ${y}`);
       }
       const { away, half } = forest.river!.near(x + OFF + 0.5, y + OFF + 0.5);
-      if (away - half >= VALLEY + 1) same += 1;
+      if (away - half >= VALLEY + 1 && forest.river!.brookNear(x + OFF + 0.5, y + OFF + 0.5) === undefined) same += 1;
     }
   }
   assert.ok(same > 1000, `${same} cells`);

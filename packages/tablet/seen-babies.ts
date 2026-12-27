@@ -55,10 +55,11 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await game("g.freeze(true);");
   const size = await game<number>("return g.meadow.size;");
   // Keeps the forest well till `until` holds, for at most this many minutes; how many minutes in all the game has run.
-  const keep = (minutes: number, until: string): Promise<number> =>
+  // `rains` false puts the rain off, for in it every rabbit is down its burrow (ADR-0044 D1) and there is none to see.
+  const keep = (minutes: number, until: string, rains = true): Promise<number> =>
     game<number>(`const m = g.meadow, r = g.rabbits, min = m.glade.min;
       for (let t = 0; t < ${minutes * 600} && !(${until}); t += 1) {
-        if (m.ticks % 100 === 0) { const k = m.ticks / 100; if (k % 18 === 8) m.switchTo("rain"); else if (k % 18 === 12) m.switchTo("clear"); else m.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5)); }
+        if (m.ticks % 100 === 0) { const k = m.ticks / 100; const sky = ${rains} && k % 18 >= 8 && k % 18 < 12 ? "rain" : "clear"; if (m.weather !== sky) m.switchTo(sky); else m.green(min + 1.2 + ((k * 3.7) % 7.5), min + 1.2 + ((k * 2.3) % 7.5)); }
         g.advance(1);
       }
       return m.ticks / 600;`);
@@ -85,7 +86,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   check(babies.every((baby) => burrows.some((burrow) => Math.hypot(burrow.x - baby.x, burrow.y - baby.y) < 2)), `just up out of the burrow${name}`);
   await shoot("1-born", babies[0]);
 
-  await keep(1, "r.grown.slice(0, r.count).some((grown, k) => grown >= 0.5 && grown < 0.6 && r.under[k] === 0)");
+  await keep(1, "r.grown.slice(0, r.count).some((grown, k) => grown >= 0.5 && grown < 0.6 && r.under[k] === 0)", false);
   const half = (await rabbits()).find((rabbit) => rabbit.grown >= 0.5 && rabbit.grown < 1 && rabbit.under === 0);
   check(half !== undefined, `half grown a minute on${name}`);
   await shoot("2-half-grown", half);

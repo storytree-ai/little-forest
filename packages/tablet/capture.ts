@@ -6,7 +6,7 @@
 // and the spirit runs to each tap, greening the ground where she stands a moment (ADR-0046 D4), and as no tap plants anything (ADR-0039) a flower is sown in each
 // of those cells through the game's own state (1); a barrage of stray taps lands on those plants (7); the meadow grows
 // (3); bees and butterflies come in from the forest's edge and the flowers spread faster where they are, set against
-// the same meadow grown headlessly without bees (4); with the glade greened and a pond made for them to drink at, as she would, rabbits walk in from the
+// ten meadows grown headlessly with bees and without (4); with the glade greened and a pond made for them to drink at, as she would, rabbits walk in from the
 // forest's edge and graze, set against it without rabbits (5); the sound plays only the animals' voices, with no bed
 // (9); the sun goes so the rabbits are too many, one goes hungry and wanders off, a rabbit or a bee by the nearest
 // edge (6); the stable reading before and the wobbling one after are shot side by side (10).
@@ -31,7 +31,7 @@ import { createAim } from "@little-forest/hands/aim";
 import { createTray } from "@little-forest/hands/tray";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { BLOOM, createMeadow, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
+import { BLOOM, createMeadow, FLOWER, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
 
 import { FRAME_BUDGET_MS, type FrameReading } from "./src/frame-stats.ts";
 import { createForest } from "./src/forest.ts";
@@ -81,10 +81,12 @@ const failures: string[] = [];
 const stage = buildMeadowStage();
 stage.resize(WIDTH, HEIGHT);
 stage.camera.updateMatrixWorld();
-const aim = createAim(stage.camera, createMeadow({ seed: 7 }));
+const land = createMeadow({ seed: 7 });
+const aim = createAim(stage.camera, land);
 type Point = { x: number; y: number };
+// Things stand on the land as it rises and falls, so a point is looked for (its lift over the ground) at its height there.
 const screen = (x: number, y: number, lift = 0): Point => {
-  const p = new Vector3(x - MEADOW_SIZE / 2, lift, y - MEADOW_SIZE / 2).project(stage.camera);
+  const p = new Vector3(x - MEADOW_SIZE / 2, land.heightAt(x, y) + lift, y - MEADOW_SIZE / 2).project(stage.camera);
   return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 };
 const edge = forestEdge(MEADOW_SIZE);
@@ -229,6 +231,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const planted = await game(page, (g) => Array.from({ length: g.meadow.flowerCount }, (_, k) => ({ x: g.meadow.flowerX[k]!, y: g.meadow.flowerY[k]! })));
     check(1, planted.length === 8, `eight seedlings sown where she tapped (${planted.length})`);
     check(1, planted.every((f, k) => { const want = aim(taps[k]!.x, taps[k]!.y, WIDTH, HEIGHT)!; return Math.floor(f.x) === Math.floor(want.x) && Math.floor(f.y) === Math.floor(want.y); }), "each in the cell its tap landed in");
+    const off = Math.max(...cells.map(([x, y], k) => { const at = aim(taps[k]!.x, taps[k]!.y, WIDTH, HEIGHT)!; return Math.hypot(at.x - x, at.y - y); }));
+    check(1, off < 0.05, `each tap landed where it was meant to on the rising and falling land (${off.toFixed(2)} cells off at most)`);
     const spirit = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     const lastAim = aim(taps[7]!.x, taps[7]!.y, WIDTH, HEIGHT)!;
     check(1, Math.hypot(spirit.x - lastAim.x, spirit.y - lastAim.y) < 0.01, `the spirit stands at the last tap (${spirit.x.toFixed(2)}, ${spirit.y.toFixed(2)})`);
@@ -377,8 +381,8 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     // same moment: with its bees and rabbits, without bees, without rabbits.
     const still = await game(page, (g) => g.meadow.still.map((thing) => ({ ...thing })));
     const stands = await page.evaluate(() => (window as unknown as { stands: Stand[] }).stands);
-    const twin = (sizes: { bees?: number; rabbits?: number }) => {
-      const forest = createForest(7, { size: MEADOW_SIZE, ...sizes });
+    const twin = (sizes: { bees?: number; rabbits?: number }, seed = 7) => {
+      const forest = createForest(seed, { size: MEADOW_SIZE, ...sizes });
       forest.meadow.standStill(still);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
       let next = 0;
@@ -389,9 +393,14 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       }
       return forest;
     };
-    const [same, noBees, noRabbits] = [twin({}), twin({ bees: 0 }), twin({ rabbits: 0 })];
+    const [same, noRabbits] = [twin({}), twin({ rabbits: 0 })];
     check(4, settled.flowers === same.meadow.flowerCount, `the game's meadow is the seeded one: ${settled.flowers} flowers there, ${same.meadow.flowerCount} headlessly`);
-    check(4, settled.flowers > noBees.meadow.flowerCount, `with its ${settled.bees} bees the flowers spread faster: ${settled.flowers} flowers at ${settled.ticks / 10} s against ${noBees.meadow.flowerCount} with no bees`);
+    // What the bees add is a tenth or so, less than one forest differs from the next by chance, so it is added up over ten
+    // of them; and only flowers count, for long grass and bushes come up without bees.
+    const flowersIn = ({ meadow }: Pick<Game, "meadow">): number => meadow.flowerKind.slice(0, meadow.flowerCount).filter((kind) => kind === FLOWER).length;
+    const overTen = (sizes: { bees?: number }): number => Array.from({ length: 10 }, (_, k) => flowersIn(twin(sizes, k + 1))).reduce((sum, n) => sum + n, 0);
+    const [flowersWithBees, flowersWithoutBees] = [overTen({}), overTen({ bees: 0 })];
+    check(4, flowersWithBees > flowersWithoutBees, `with bees the flowers spread faster: ${flowersWithBees} flowers over ten forests at ${settled.ticks / 10} s against ${flowersWithoutBees} with no bees`);
     const glade = (grass: ArrayLike<number>) => {
       const { min, max } = same.meadow.glade;
       let sum = 0;
@@ -400,7 +409,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     };
     check(5, settled.rabbits > 0 && settled.munching > 0, `${settled.rabbits} rabbits, ${settled.munching} munching`);
     check(5, glade(settled.grass) < glade(noRabbits.meadow.grass) - 0.02, `they eat the grass: the glade's grass ${glade(settled.grass).toFixed(2)} against ${glade(noRabbits.meadow.grass).toFixed(2)} with no rabbits`);
-    result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithoutBees: noBees.meadow.flowerCount, bees: settled.bees, rabbits: settled.rabbits, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
+    result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithBees, flowersWithoutBees, bees: settled.bees, rabbits: settled.rabbits, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
 
     // 9. The sound: no bed, only the animals' voices while they are in view.
     const loaded = await game(page, (g) => Promise.race([g.sound.ready.then(() => true), new Promise((done) => setTimeout(() => done(false), 5000))]));

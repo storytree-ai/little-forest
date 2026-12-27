@@ -1,7 +1,8 @@
 import { TICK_HZ } from "./clock.ts";
 import { createMeadow, FOREST_SIZE, type Meadow } from "./meadow.ts";
+import type { BrookNear, Near } from "./river.ts";
 
-// What the river's tests share (river.test.ts, river-weather.test.ts, river-flood.test.ts).
+// What the river's tests share (river.test.ts, river-weather.test.ts, river-flood.test.ts), and the washing's (washing.test.ts, washing-path.test.ts, washing-long.test.ts, streams.test.ts).
 
 export const MINUTE = 60;
 export const MIDDLE = FOREST_SIZE / 2;
@@ -59,3 +60,16 @@ export function alongTheRiver(meadow: Meadow, each: () => void): void {
     each();
   }
 }
+
+// What the washing's tests share. Land with nothing growing on it, as every forest opens, and its river near where she stands.
+export const SEEDS = [1, 3, 7];
+export function bareForest(seed: number): Meadow {
+  const meadow = createMeadow({ seed, size: FOREST_SIZE, growing: false, flowering: false, desert: true });
+  walk(meadow, meadow.river!.courseAt(MIDDLE), MIDDLE);
+  return meadow;
+}
+// Where the river, and the stream nearest it if any is near, lie from this cell.
+export const near = (meadow: Meadow, cell: number): Near => meadow.river!.near((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5);
+export const stream = (meadow: Meadow, cell: number): BrookNear | undefined => meadow.river!.brookNear((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5);
+// Whether the water has plainly worn it away.
+export const worn = (meadow: Meadow, cell: number): boolean => meadow.height[cell]! < meadow.natural[cell]! - 0.15;

@@ -1,6 +1,6 @@
 // The water in the forest (ADR-0038 D5, ADR-0039; Mick, voice.note_07a3646ccda7: "when it rains ... the water drips down
 // into you know natural topology"): rain runs down the land's heights (terrain.ts) and pools in its low ground (flow.ts).
-// The only other is the river, on the bigger map (river.ts, ADR-0046 D1): no stream or spring. What keeps clear of the water reads it here, each cell of
+// The only other is the river, on the bigger map, and the streams her rain makes that join it (river.ts, washing.ts, ADR-0046 D1, D2): no spring. What keeps clear of the water reads it here, each cell of
 // standing water a disc, so the cells of a pool run together; and the meadow feeds the ground round it. In meadow cells.
 
 export interface WaterBody {

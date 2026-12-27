@@ -217,7 +217,7 @@ function crossingStones(river: River, seed: number): SceneryPiece[] {
 // The forest's scenery over any cells of a map this big, from this seed: whatever stands on them, the same each time. By its
 // river, if it has one, nothing stands in the channel but the crossings' stones, and its mountains are rocky.
 export function sceneryRound(size: number, seed: number, river?: River): (area: Area) => SceneryPiece[] {
-  const dry = (piece: SceneryPiece): boolean => river === undefined || !river.within(piece.x, piece.y, footprint(piece).radius + RIVER_CLEAR);
+  const dry = (piece: SceneryPiece): boolean => river === undefined || !river.bed(piece.x, piece.y, footprint(piece).radius + RIVER_CLEAR);
   const start = sceneryPieces(size).filter(dry);
   const stones = river === undefined ? [] : crossingStones(river, seed);
   if (size <= MEADOW_SIZE) return () => start;

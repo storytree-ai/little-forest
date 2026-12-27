@@ -81,7 +81,8 @@ const inSight = (x: number, y: number): boolean => {
 };
 const clear = (x: number, y: number, by: number): boolean => still.every((piece) => Math.hypot(piece.x - x, piece.y - y) > by);
 
-const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--ignore-gpu-blocklist", "--use-gl=angle"] });
+// Drawn by the box's GPU (as capture.ts): in software a frame takes half a second and more, and her walk and dance outlast the waits.
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=gl-egl"] });
 
 for (const [name, scale] of [["", 1], ["-tablet", 1.5]] as const) {
   const tablet = scale > 1;
