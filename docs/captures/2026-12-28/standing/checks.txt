@@ -1,0 +1,26 @@
+ok   the only control on the page is the weather's switch (clear)
+ok   the only control on the page is the weather's switch (clear)-tablet
+ok   walking through greens nothing
+ok   walking through greens nothing-tablet
+ok   the longer she stays the wider it is (0, then 4, 8, 19, 42, 42 green cells)
+ok   up to its limit, 4.5 cells from her
+ok   and it plants nothing
+ok   the longer she stays the wider it is (0, then 3, 8, 18, 41, 41 green cells)-tablet
+ok   up to its limit, 4.5 cells from her-tablet
+ok   and it plants nothing-tablet
+ok   a tap on a flower walks her to it (0.19 cells), the ground greens there, and the flower stands
+ok   a tap on a flower walks her to it (0.19 cells), the ground greens there, and the flower stands-tablet
+ok   left long without rain, it is desert
+ok   left long without rain, it is desert-tablet
+ok   on desert her green stands as long as she does (32 cells, a minute on)
+ok   on desert her green stands as long as she does (33 cells, a minute on)-tablet
+ok   once she leaves it thins, never at once, and is gone by 30 s (0.94, 0.85, 0.60, 0.35, 0.15, 0.00)
+ok   once she leaves it thins, never at once, and is gone by 30 s (0.94, 0.85, 0.60, 0.35, 0.15, 0.00)-tablet
+ok   while it greens where she stands now
+ok   while it greens where she stands now-tablet
+ok   rained on, it stays green though she has left and the sun is back
+ok   rained on, it stays green though she has left and the sun is back-tablet
+ok   and rain takes it on to lush, and to plants (10)
+ok   and rain takes it on to lush, and to plants (11)-tablet
+
+every check passed

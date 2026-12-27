@@ -1,0 +1,38 @@
+ok   a new forest opens on its scene, all desert
+ok   and is hers at 17 s
+stop at 1 s on earth or green, clear: 29 green cells, first more by 2 s, 57 after 24 s; 26 s after she left, 64
+stop at 27 s on earth or green, clear: 28 green cells, first more by 1 s, 54 after 24 s; 14 s after she left, 69
+stop at 53 s on earth or green, clear: 33 green cells, first more by 1 s, 52 after 12 s; 14 s after she left, 68
+stop at 67 s on desert, clear: 22 green cells, first more by 1 s, 48 after 12 s; 22 s after she left, 37
+stop at 81 s on earth or green, clear: 78 green cells, first more never, 71 after 20 s; 16 s after she left, 79
+stop at 103 s on desert, clear: 15 green cells, first more by 1 s, 45 after 14 s; 25 s after she left, 56
+stop at 118 s on earth or green, clear: 40 green cells, first more by 15 s, 51 after 24 s; 21 s after she left, 37
+stop at 144 s on desert, clear: 24 green cells, first more by 1 s, 43 after 19 s; 25 s after she left, 39
+stop at 164 s on earth or green, clear: 37 green cells, first more by 3 s, 44 after 24 s; 23 s after she left, 45
+stop at 189 s on earth or green, clear: 38 green cells, first more by 3 s, 42 after 22 s; 21 s after she left, 33
+stop at 212 s on earth or green, clear: 39 green cells, first more by 2 s, 43 after 20 s; 21 s after she left, 32
+stop at 234 s on desert, clear: 33 green cells, first more by 1 s, 54 after 19 s; 20 s after she left, 65
+stop at 255 s on desert, rain: 28 green cells, first more by 1 s, 57 after 18 s; 27 s after she left, 56
+stop at 275 s on earth or green, rain: 80 green cells, first more by 1 s, 80 after 25 s; 15 s after she left, 75
+stop at 302 s on earth or green, rain: 56 green cells, first more never, 52 after 13 s; 24 s after she left, 54
+stop at 317 s on earth or green, clear: 11 green cells, first more by 1 s, 53 after 22 s; 15 s after she left, 58
+stop at 341 s on earth or green, clear: 37 green cells, first more by 2 s, 42 after 13 s; 14 s after she left, 42
+stop at 355 s on earth or green, clear: 58 green cells, first more by 6 s, 60 after 13 s; 20 s after she left, 62
+stop at 370 s on earth or green, clear: 47 green cells, first more by 3 s, 53 after 18 s; 23 s after she left, 64
+stop at 390 s on earth or green, clear: 34 green cells, first more by 1 s, 68 after 21 s; 24 s after she left, 80
+stop at 413 s on earth or green, clear: 13 green cells, first more by 1 s, 56 after 22 s; 17 s after she left, 70
+stop at 436 s on earth or green, clear: 43 green cells, first more by 3 s, 57 after 16 s; 18 s after she left, 72
+stop at 454 s on earth or green, clear: 17 green cells, first more by 1 s, 50 after 16 s; 19 s after she left, 64
+the river: on screen first at 0 s, for 24% of the play; she stood by it first at 340 s
+ok   no plant but a tree stood long in open water (29 s at the most)
+ok   no text
+
+  0 min  clear  river 0.83  under water 0%  worn 0%  green 2%  sand 69%  flowers 0  long grass 0  shrubs 0  trees 0  in water 0  cleared by water 0  rabbits 0 (0 out)  bees 0  frogs 0  fish 0  health 1.00
+  1 min  clear  river 0.82  under water 3%  worn 3%  green 4%  sand 49%  flowers 5  long grass 1  shrubs 0  trees 0  in water 0  cleared by water 0  rabbits 1 (1 out)  bees 0  frogs 0  fish 0  health 1.00
+  2 min  clear  river 0.71  under water 3%  worn 3%  green 7%  sand 58%  flowers 8  long grass 3  shrubs 0  trees 0  in water 0  cleared by water 0  rabbits 1 (1 out)  bees 0  frogs 0  fish 0  health 0.89
+  3 min  clear  river 0.60  under water 1%  worn 1%  green 7%  sand 67%  flowers 12  long grass 5  shrubs 2  trees 0  in water 0  cleared by water 0  rabbits 1 (1 out)  bees 0  frogs 0  fish 0  health 0.99
+  4 min  clear  river 0.49  under water 2%  worn 2%  green 8%  sand 61%  flowers 14  long grass 5  shrubs 2  trees 0  in water 0  cleared by water 0  rabbits 1 (0 out)  bees 1  frogs 0  fish 0  health 1.00
+  5 min  rain   river 0.66  under water 10%  worn 4%  green 9%  sand 0%  flowers 17  long grass 5  shrubs 3  trees 0  in water 0  cleared by water 1  rabbits 2 (1 out)  bees 2  frogs 0  fish 0  health 0.98
+  6 min  clear  river 0.72  under water 12%  worn 6%  green 16%  sand 0%  flowers 24  long grass 8  shrubs 2  trees 1  in water 0  cleared by water 2  rabbits 2 (2 out)  bees 2  frogs 0  fish 0  health 0.99
+  7 min  clear  river 0.64  under water 10%  worn 5%  green 14%  sand 0%  flowers 20  long grass 3  shrubs 0  trees 0  in water 0  cleared by water 2  rabbits 2 (2 out)  bees 1  frogs 0  fish 0  health 0.97
+  8 min  clear  river 0.53  under water 10%  worn 6%  green 17%  sand 0%  flowers 22  long grass 4  shrubs 0  trees 0  in water 0  cleared by water 2  rabbits 3 (2 out)  bees 0  frogs 0  fish 0  health 1.00

@@ -1,0 +1,22 @@
+ok   washing-7-bare-tablet: her opening is over
+ok   washing-7-bare: her opening is over
+ok   washing-3-bare-tablet: her opening is over
+ok   washing-3-bare: her opening is over
+ok   washing-3-planted-tablet: her opening is over
+ok   washing-7-planted: her opening is over
+ok   washing-3-planted: her opening is over
+ok   washing-7-planted-tablet: her opening is over
+ok   washing-7-bare: the river takes its bare banks (46 cells)
+ok   washing-7-bare: the stream widens (6 cells), and it is muddy (1.00)
+ok   washing-3-bare: the river takes its bare banks (52 cells)
+ok   washing-3-bare: the stream widens (11 cells), and it is muddy (1.00)
+ok   washing-7-bare-tablet: the river takes its bare banks (46 cells)
+ok   washing-7-bare-tablet: the stream widens (6 cells), and it is muddy (1.00)
+ok   washing-3-planted: the planted banks hold (0 cells of the river's gone, 0 of the stream's)
+ok   washing-7-planted: the planted banks hold (0 cells of the river's gone, 0 of the stream's)
+ok   washing-3-bare-tablet: the river takes its bare banks (52 cells)
+ok   washing-3-bare-tablet: the stream widens (11 cells), and it is muddy (1.00)
+ok   washing-7-planted-tablet: the planted banks hold (0 cells of the river's gone, 0 of the stream's)
+ok   washing-3-planted-tablet: the planted banks hold (0 cells of the river's gone, 0 of the stream's)
+
+every check passed
