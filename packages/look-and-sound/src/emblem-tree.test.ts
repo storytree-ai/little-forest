@@ -7,7 +7,7 @@ import { Box3, Color, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Vector3
 import { MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { type ArtRecord, loadArtKinds } from "./art-kinds.ts";
-import { BOUGHS, buildEmblemTree, CROWN, CROWN_HEIGHT, CROWN_RADIUS, DRIES, EMBLEM_AT, type EmblemTree, emblemPose } from "./emblem-tree.ts";
+import { BOUGHS, buildEmblemTree, closedShapes, CROWN, CROWN_HEIGHT, CROWN_RADIUS, DRIES, EMBLEM_AT, type EmblemTree, emblemPose } from "./emblem-tree.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 
 // The weather's one switch sits in the top-left corner, this wide (hands' BUTTON_PX).
@@ -68,6 +68,33 @@ test("4.1 as the forest wobbles it thins, dries, sags and drops its leaves, each
   assert.ok(ill.dryness > 0.95, `all dry (${ill.dryness.toFixed(2)})`);
   assert.ok(ill.leaves.count > 7, "leaves falling");
   for (const name of BOUGHS) assert.ok(middleHeight(partsOf(ill)[name]!) < middleHeight(partsOf(well)[name]!) - 0.15, `${name} bows`);
+});
+
+// Directions all round, to measure a shape's widths by.
+const ROUND = Array.from({ length: 200 }, (_, k) => new Vector3().setFromSphericalCoords(1, Math.acos(1 - (k + 0.5) / 200), k * 2.4));
+
+test("4.1 wobbling, what leaf is left is small soft clumps, never flat discs, and the leaves that fall are small and long", () => {
+  const [well, ill] = [built(), built()];
+  ill.update(0.2, 0);
+  for (const name of [...BOUGHS, CROWN]) {
+    const at = partsOf(ill)[name]!.geometry.getAttribute("position").array;
+    const [colour, green] = [ill, well].map((tree) => partsOf(tree)[name]!.geometry.getAttribute("color").array);
+    const shapes = new Map<number, Vector3[]>();
+    // By the well tree's corners, for a leaf drawn in to nothing has them all at one spot. Wood keeps its colour.
+    closedShapes(partsOf(well)[name]!.geometry.getAttribute("position").array).forEach((shape, triangle) => {
+      if (colour![triangle * 9] === green![triangle * 9]) return;
+      for (let corner = triangle * 3; corner < triangle * 3 + 3; corner += 1) shapes.set(shape, [...(shapes.get(shape) ?? []), new Vector3().fromArray(at, corner * 3)]);
+    });
+    const widths = [...shapes.values()]
+      .map((spots) => ROUND.map((way) => Math.max(...spots.map((spot) => spot.dot(way))) - Math.min(...spots.map((spot) => spot.dot(way)))))
+      .map((across) => ({ thin: Math.min(...across), wide: Math.max(...across) }))
+      .filter(({ wide }) => wide > 0.02);
+    assert.ok(widths.length >= 3, `${name} keeps a cluster (${widths.length})`);
+    for (const { thin, wide } of widths) assert.ok(thin > 0.55 * wide && wide < 0.6, `${name}'s clump is ${thin.toFixed(2)} by ${wide.toFixed(2)}`);
+  }
+  ill.leaves.geometry.computeBoundingBox();
+  const { x, y, z } = ill.leaves.geometry.boundingBox!.getSize(new Vector3());
+  assert.ok(x < 0.24 && z < 0.6 * x && y < 0.4 * x, `a falling leaf is ${[x, y, z].map((side) => side.toFixed(2)).join(" by ")}`);
 });
 
 test("4.1 it never jumps: no small step of health moves or colours any corner far, and well again it is as it was", () => {

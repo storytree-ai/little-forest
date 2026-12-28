@@ -69,21 +69,21 @@
       "make": "make.py",
       "glb": {
         "file": "emblem-tree-blender.glb",
-        "sha256": "d596a8592238c63a7b1bd5fcda8943eb165dd72b6489f44fbdc132144f22738b"
+        "sha256": "b221924bcab2c6f3ce5127731ed95112bcf8f3b6750952b7bcbb7195406ac0af"
       },
       "triangles": {
-        "default": 126,
-        "default-bougha": 116,
-        "default-boughb": 116,
-        "default-boughc": 116,
-        "default-boughd": 116,
-        "default-boughe": 116,
-        "default-crown": 168
+        "default": 96,
+        "default-bougha": 128,
+        "default-boughb": 128,
+        "default-boughc": 128,
+        "default-boughd": 128,
+        "default-boughe": 128,
+        "default-crown": 164
       },
       "note": {
-        "well": "The drawn version. Every leaf stays a closed shape of its own in 16 triangles, laid over its neighbours, so 38 leaves, six limbs and their twigs fit under the ceiling, and the game can dry, hang and draw in each leaf by itself. Metaballs run the trunk into its spread roots with no seam. Its GLB is about half the size of Sculta's.",
-        "badly": "The first tries were thin and young-looking, and over the ceiling; the shade inside each bough had to go to make room for broader leaves. Close up a leaf is a nine-sided disc, and once dry some are seen edge on.",
-        "animates": "In the game the boughs bow and the crown hangs from their joints with no gap at the trunk, the leaves go one by one to bare twigs, and it all comes back the way it went. A leaf cannot curl: it only shrinks and tips."
+        "well": "The drawn version. Every leaf stays a closed shape of its own in 16 or 20 triangles, laid over its neighbours, so 38 leaves, six limbs and their twigs come to the ceiling exactly, and the game can dry, hang and draw in each leaf by itself. Every second leaf is a ball pressed flat, which the game rounds out again into a soft clump. Metaballs run the trunk into its spread roots with no seam. Its GLB is not much over half the size of Sculta's.",
+        "badly": "The first tries were thin and young-looking, and over the ceiling; the shade inside each cloud and a quarter of the trunk's faces had to go to make room for broader leaves and round ones. Close up a leaf is a nine- or ten-sided disc, and a clump shows its few corners.",
+        "animates": "In the game the boughs bow and the crown hangs from their joints with no gap at the trunk; half the leaves go one by one to bare twigs, the rest curl up into small uneven clumps at the boughs' ends, and it all comes back the way it went. Left flat, the leaves that stay looked like coins on sticks; drawn in together too far, like lollipops."
       }
     },
     "sculta": {
@@ -109,6 +109,6 @@
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_c02b71c8e685: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045)",
+  "maker": "increment_c02b71c8e685: the remake of the 5.6 art pass, made on Claude Opus 5.6 (ADR-0045); its leaves that stay made round for increment_f68784346cb2",
   "status": "accepted"
 }
