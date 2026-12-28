@@ -100,6 +100,9 @@ const CLOUDS: ReadonlyArray<readonly [number, number, number]> = [
   [4.8, 2.95, 1.1],
   [7.7, 3.2, 1.3],
 ];
+// The middle of those sizes: how big one cloud stands for the six in the art factory's line-up.
+const CLOUD_SIZES = CLOUDS.map(([, , big]) => big);
+export const CLOUD_SCALE = (Math.min(...CLOUD_SIZES) + Math.max(...CLOUD_SIZES)) / 2;
 
 // What the camera looks at on the ground: y how high the land's slope stands there (0 if not told).
 export interface Looking {
