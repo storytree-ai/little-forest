@@ -186,6 +186,17 @@ export function greening(biomass: number): number {
   return 1 - (1 - lushness(biomass)) ** LUSH_CURVE;
 }
 
+// How green the grass there still is, 1 lush to 0 all straw, given how far its ground has dried: what the ground's field holds.
+export function grassGreen(biomass: number, dry = 0): number {
+  return greening(biomass) * (1 - DRY_PALES * dry);
+}
+
+// How far a cell's cracks stand open, 0 to 1, this many seconds after they stood at `was`; as they stand for good, not told.
+export function cracksOpen(was: number, cracked: boolean, ground: number, since = NaN): number {
+  if (!(since >= 0)) return cracked ? 1 : 0;
+  return cracked ? Math.min(1, was + since / CRACKS_OPEN) : Math.max(0, was - since / (ground >= GREENED ? CRACKS_GREEN_OVER : CRACKS_CLOSE));
+}
+
 // The colour a cell of grass wears on average (the painted grass's own strokes and drift play over it): the paint as
 // it is when lush, drying through olive to pale straw as it is grazed or dries. The shader's own sum, in JS.
 export function grassColour(biomass: number): Color {
@@ -383,11 +394,9 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         const cell = y * size + x;
         const own = slot(y) * GROUND_CELLS + slot(x);
         const texel = own * 4;
-        const wide = cracked?.[cell] === 1 ? 1 : 0;
-        const was = opened[own]!;
-        opened[own] = paintedCell[own] !== cell || !(since >= 0) ? wide : wide === 1 ? Math.min(1, was + since / CRACKS_OPEN) : Math.max(0, was - since / (ground !== undefined && ground[cell]! >= GREENED ? CRACKS_GREEN_OVER : CRACKS_CLOSE));
+        opened[own] = cracksOpen(opened[own]!, cracked?.[cell] === 1, ground?.[cell] ?? 0, paintedCell[own] === cell ? since : undefined);
         paintedCell[own] = cell;
-        data[texel] = Math.round(greening(grass[cell]!) * (1 - DRY_PALES * (dry?.[cell] ?? 0)) * 255);
+        data[texel] = Math.round(grassGreen(grass[cell]!, dry?.[cell]) * 255);
         data[texel + 1] = puddle?.[cell] === 1 ? 255 : 0;
         data[texel + 2] = Math.round(opened[own]! * 255);
         data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);

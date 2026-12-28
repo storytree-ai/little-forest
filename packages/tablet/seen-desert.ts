@@ -98,6 +98,8 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await advance(120);
   // Greened again all over, so all of it has gone without water from now.
   await game(`(() => { for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) g.meadow.green(${at.x} + dx, ${at.y} + dy); })()`);
+  // The grass is drawn again only as the meadow ticks.
+  await game("g.advance(1)");
   await picture("1-green");
   const plants = await game<number>("g.meadow.flowerCount");
   check((await share(at, 8, "m.grass[c] > 0.5")) > 0.8, `tended, the land round her is lush, ${plants} plants in it`);

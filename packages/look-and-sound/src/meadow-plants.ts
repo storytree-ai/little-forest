@@ -1,18 +1,21 @@
 import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Quaternion, type Texture, Vector3 } from "three";
 
-import { BLOOM, DROWNING, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, WILTING, type Area, type Harm, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
+import { BLOOM, DROWNING, FLOWER, HEALTHY, LONG_GRASS, PLANT_KINDS, SHRUB, TREE, WILTING, type Area, type Footprint, type Harm, type Meadow, type PlantKind } from "@little-forest/meadow/meadow";
 
 import { type ArtKinds, posePart } from "./art-kinds.ts";
 import { islandEdge } from "./island.ts";
+import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
-import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
+import { AZIMUTH_DEGREES, bandedMaterial, brownness, cracksOpen, grassGreen, GROUND_PALETTE, groundDrift, sandiness } from "./meadow-stage.ts";
 import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
+import { ofStone } from "./scenery.ts";
 import { THOUGHT_KIND, THOUGHT_SCALE } from "./thoughts.ts";
 import { CLOUD_KIND, CLOUD_SCALE } from "./weather.ts";
 
 // The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (in a flood
-// it thins and sinks as its ground goes bare, ADR-0046 D5), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
+// it thins and sinks as its ground goes bare, ADR-0046 D5), standing taller and fuller where the grass is lusher (and sunk under a puddle),
+// paling to straw as the ground's own grass does, and none through a burrow or a stone; and what grows, the flowers that open by
 // themselves in lush grass (ADR-0039) and the long grass, shrubs and saplings that grow into trees which lush green grows
 // by itself (ADR-0038 D3), each drawn from the art factory's own asset in its stage (each clump of long grass a
 // little its own size by where it stands), growing in sight from a small first sprout to full size:
@@ -37,6 +40,10 @@ export const TUFT_LEAST = 0.78;
 // own share of both. The art factory's scene and line-up draw it by these too.
 export const tuftHeight = (lush: number): number => TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush;
 export const tuftBreadth = (lush: number): number => TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush;
+// How light a tuft gone all to straw is, of the ground's own straw: a little darker, so that its blades still show on it.
+const TUFT_STRAW = 0.8;
+// How far a burrow's mound swells past its footprint, in cells.
+const MOUND_SWELLS = 0.1;
 // Under a puddle a tuft sinks to a hair, hidden by the water.
 const SUNK = 0.001;
 // Each kind's art (its asset's kind) and its three stages' states, first sprout to full size, by the meadow's stage.
@@ -144,6 +151,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   tufts.frustumCulled = false;
   tufts.geometry.computeBoundingBox();
   const tuftTall = tufts.geometry.boundingBox!.max.y;
+  // What turns its blades' own green to straw, and keeps each blade's light and dark.
+  const straw = strawTint(tufts.geometry);
   // Each kind's stages, the bloom in each of its colourways, drawn from its art (or its placeholder) in the toon light;
   // and each stage's height at full size, the asset's own times the kind's drawn size.
   const growing = new Group();
@@ -212,6 +221,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const ashore = new Uint8Array(cells);
   const tuftDirt = new Float32Array(cells);
   const tuftDrift = new Float32Array(cells);
+  // How far the cracks under each stand open; no telling yet, where its cell is new to it.
+  const tuftCracks = new Float32Array(cells).fill(NaN);
   function plantTufts(area: Area): void {
     live = area;
     for (let y = area.minY; y < area.maxY; y += 1) {
@@ -224,15 +235,35 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         tuftZ[tuft] = y + ownZ[tuft]! - size / 2;
         tuftDirt[tuft] = dirtAt(tuftX[tuft]!, tuftZ[tuft]!);
         tuftDrift[tuft] = groundDrift(tuftX[tuft]!, tuftZ[tuft]!);
+        tuftCracks[tuft] = NaN;
       }
     }
-    shaped = -1;
+    shaped = clearedAt = -1;
+  }
+  // Which tufts would stand in a burrow or a stone: worked out again only when what stands on the land changes, or the land living.
+  const covered = new Uint8Array(cells);
+  let clearedAt = -1;
+  function clearTufts(state: Meadow): void {
+    clearedAt = state.changes;
+    covered.fill(0);
+    const { minX, minY, maxX, maxY } = state.live;
+    const clear = ({ x, y, radius }: Footprint): void => {
+      for (let row = Math.max(minY, Math.floor(y - radius)); row < Math.min(maxY, y + radius); row += 1) {
+        for (let column = Math.max(minX, Math.floor(x - radius)); column < Math.min(maxX, x + radius); column += 1) {
+          const tuft = (row % across) * across + (column % across);
+          if (Math.hypot(tuftX[tuft]! + size / 2 - x, tuftZ[tuft]! + size / 2 - y) < radius) covered[tuft] = 1;
+        }
+      }
+    };
+    for (const { x, y, radius } of state.burrows) clear({ x, y, radius: radius + MOUND_SWELLS });
+    for (const thing of state.still) if (ofStone(thing)) clear(thing);
   }
   // A plant in trouble leans across her view, not toward it, which from so high above would hardly show.
   const acrossView = new Vector3(-1, 0, -1).normalize();
   const matrix = new Matrix4();
   const at = new Vector3();
   const scale = new Vector3();
+  const tint = new Color();
   const droop = new Quaternion();
   const clump = new Quaternion();
   const facing = new Quaternion();
@@ -256,17 +287,21 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   // Whether nothing under the tufts has changed since they were last drawn, as between the meadow's ticks.
   let tuftsAt: { ticks: number } | undefined;
 
-  function drawTufts(state: Meadow): void {
+  // Its cracks as they have opened in the seconds since it was last drawn, or as they stand for good, given none.
+  function drawTufts(state: Meadow, since?: number): void {
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
-      const grows = ashore[tuft] === 1 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
+      const grows = ashore[tuft] === 1 && covered[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
       const lush = state.grass[cell]!;
       const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * tuftHeight(lush)) / tuftTall;
       const breadth = ownSize[tuft]! * tuftBreadth(lush);
       tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(breadth, height, breadth) : scale.setScalar(0)));
+      const was = tuftCracks[tuft]!;
+      const cracks = (tuftCracks[tuft] = cracksOpen(was, state.cracked[cell] === 1, state.ground[cell]!, Number.isNaN(was) ? undefined : since));
+      tufts.setColorAt(tuft, tint.copy(straw).lerp(WHITE, grassGreen(lush, state.dry[cell]) * (1 - cracks)));
     }
     tufts.count = cells;
-    tufts.instanceMatrix.needsUpdate = true;
+    tufts.instanceMatrix.needsUpdate = tufts.instanceColor!.needsUpdate = true;
   }
 
   // Draws one plant in one of its stages, `broad` and `tall` of its own size there, and gives its instance; -1 if there is no room.
@@ -321,12 +356,13 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   let swollen = 0;
   function update(state: Meadow, seconds?: number): void {
     if (state.live !== live) plantTufts(state.live);
-    const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.landChanges === shaped;
+    const same = seconds !== undefined && tuftsAt?.ticks === state.ticks && state.landChanges === shaped && state.changes === clearedAt;
     if (state.landChanges !== shaped) {
       shaped = state.landChanges;
       for (let tuft = 0; tuft < cells; tuft += 1) tuftY[tuft] = state.heightAt(tuftX[tuft]! + size / 2, tuftZ[tuft]! + size / 2);
     }
-    if (!same) drawTufts(state);
+    if (state.changes !== clearedAt) clearTufts(state);
+    if (!same) drawTufts(state, seconds === undefined || tuftsAt === undefined ? undefined : (state.ticks - tuftsAt.ticks) * TICK_SECONDS);
     tuftsAt = { ticks: state.ticks };
 
     for (const mesh of meshes) mesh.count = 0;
@@ -484,6 +520,16 @@ function tuftGeometry(): BufferGeometry {
     shape.triangle([-sx, 0, -sz], [sx, 0, sz], [dx * 0.12, 1, dz * 0.12], greens[blade % 2]!);
   }
   return shape.geometry();
+}
+
+const WHITE = new Color(1, 1, 1);
+// The tint that turns blades of these colours, on the whole, to straw.
+function strawTint(blades: BufferGeometry): Color {
+  const own = blades.getAttribute("color");
+  const mean = new Color(0, 0, 0);
+  for (let i = 0; i < own.count; i += 1) mean.setRGB(mean.r + own.getX(i) / own.count, mean.g + own.getY(i) / own.count, mean.b + own.getZ(i) / own.count);
+  const { r, g, b } = GROUND_PALETTE.straw;
+  return new Color(r / mean.r, g / mean.g, b / mean.b).multiplyScalar(TUFT_STRAW);
 }
 
 // Which of the bloom's colourways a flower at (x, y) opens in: fixed by where it stands, so it keeps its colour when

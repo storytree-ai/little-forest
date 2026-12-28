@@ -95,9 +95,13 @@ export const KIND_SCALE: Record<SceneryKind, number> = { pine: 1, boulder: 1.6, 
 const FOOTPRINT: Record<SceneryKind, number> = { pine: 0.42, boulder: 0.4, "stone-heap": 0.5, log: 0.5, fern: 0.3, bush: 0.5 };
 const MOST_SCALE = 1.15;
 
-// A piece's footprint, by its kind and size.
-export function footprint(piece: SceneryPiece): Footprint {
-  return { x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern" && piece.step !== true, shelter: piece.kind === "pine" || piece.kind === "bush" };
+// A piece's footprint, by its kind and size; and whether it is a stone's, which not even short grass grows through.
+export function footprint(piece: SceneryPiece): Footprint & { readonly stone: boolean } {
+  return { stone: piece.kind === "boulder" || piece.kind === "stone-heap", x: piece.x, y: piece.y, radius: (FOOTPRINT[piece.kind] * piece.scale) / KIND_SCALE[piece.kind], solid: piece.kind !== "fern" && piece.step !== true, shelter: piece.kind === "pine" || piece.kind === "bush" };
+}
+
+export function ofStone(thing: Footprint): boolean {
+  return "stone" in thing && thing.stone === true;
 }
 
 // What of it a flood clears, as it clears every plant that is not a tree (ADR-0046 D5): the ferns and bushes, and nothing else.

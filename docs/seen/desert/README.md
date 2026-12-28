@@ -18,6 +18,9 @@ the picture, then left. It has not rained. Times are from her last greening, and
 The pines, bushes and ferns dry to straw as the ground under each goes to desert, and are green again as it comes back
 (`desert-4-desert`, `desert-7-brought-back`). Trunks, logs and stones stay as they are.
 
+The short grass pales to straw as far as the ground's own grass under it has, and wholly where that cracks
+(`desert-2-warning`, `desert-3-cracked`).
+
 ## The frame budget
 
 `perf.ts --counts 50:300 --throttle 4`, this change and main turn about, on the box while other work loaded it. The work
