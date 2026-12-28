@@ -159,7 +159,7 @@ export const OUT_SPREAD = 4;
 
 // A fox (foxes.ts): as it comes near, every rabbit out within its reach stops and stares at it, the warning; as it runs
 // at them, each bolts for cover no further off than COVER_REACH: its burrow, or a bush, a tree or a clump of long grass that
-// is not on the fox's side. In cover it is safe. With none so near it runs from the fox in the open, RUN_FAR cells at a
+// is not on the fox's side. In cover it is safe; now and then one freezes instead, still staring, and is caught. With none so near it runs from the fox in the open, RUN_FAR cells at a
 // time, and can be caught. The fox gone, they come out again, each in its own time, no hungrier or thirstier for it.
 export const COVER_REACH = 2.6;
 const RUN_FAR = 5;
@@ -337,9 +337,9 @@ export interface Rabbits {
   readonly covered: Uint8Array;
   readonly aloft: Float32Array;
   // What a fox at (x, y) does to them (foxes.ts), told each tick it goes on: those out within `reach` stop and stare at it;
-  // those staring run for cover; it is gone.
+  // those staring run for cover, but for the one with the id `frozen`, which stares on; it is gone.
   beware(x: number, y: number, reach: number): void;
-  bolt(x: number, y: number): void;
+  bolt(x: number, y: number, frozen?: number): void;
   allClear(): void;
   // Whether a rabbit is out where a fox could go for it; and whether it has no cover near.
   outside(rabbit: number): boolean;
@@ -1634,9 +1634,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
         heading[rabbit] = Math.atan2(fy - y[rabbit]!, fx - x[rabbit]!);
       }
     },
-    bolt(fx, fy) {
+    bolt(fx, fy, frozen = -1) {
       danger = { x: fx, y: fy };
-      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === WARY) hide(rabbit);
+      for (let rabbit = 0; rabbit < count; rabbit += 1) if (state[rabbit] === WARY && id[rabbit] !== frozen) hide(rabbit);
     },
     allClear() {
       danger = undefined;

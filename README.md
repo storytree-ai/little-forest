@@ -128,7 +128,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   Foxes (`foxes.ts`, ADR-0046) come once seven rabbits have lived near by for a while: a mother and three cubs, in a den of
   their own near the rabbits, and up to four families as her forest spreads. A fox hunts only when it is hungry, about every
   five minutes, by day while the rabbits are out, and never in the rain. The rabbits warn first, sitting up, staring at it and thumping,
-  before it runs; one that reaches a bush, a tree, long grass or a burrow is safe, and the fox goes home with nothing.
+  before it runs; one that reaches a bush, a tree, long grass or a burrow is safe, and the fox goes home with nothing. Now and then one freezes
+  instead and is caught, likelier with each hunt that has caught nothing, so most get away but not all; in the first fox's scene one always does.
   One caught in the open lies still and is carried to the den, with no blood and no struggle, and none is a favourite. When
   four or fewer are left near them the foxes move on, so the rabbits rise and fall and are never wiped out.
   Frogs (`frogs.ts`, ADR-0040 D7) come by themselves, one at a time, once enough lilies have stood round her for a minute, up to five:

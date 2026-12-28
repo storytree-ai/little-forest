@@ -1,13 +1,13 @@
-# Foxes, and the first fox's scene, 2026-12-27
+# Foxes, and the first fox's scene, 2026-12-29
 
-For increment_6ed071776438 (ADR-0046 D6 and D7, ADR-0047 D3). Captured on its branch, the built game played on the box (Chrome
+For increment_6ed071776438 (ADR-0046 D6 and D7, ADR-0047 D3), captured again on the branch of increment_c7dd11a0337a, the built game played on the box (Chrome
 headless) on seed 7, by `node packages/tablet/seen-foxes.ts docs/seen/foxes`, at 1280x800 on a desktop (the mouse) and at her
 tablet's size (1920x1200 pixels, 1.5 device pixel ratio, touch). Every check it makes passed in both ([checks](checks.txt)).
 
 | what is seen | desktop 1280x800 | tablet's size |
 |---|---|---|
 | the scene opens: the camera comes over and nearer, the bars close in, and the rabbits sit up and stare | [warning](foxes-01-warning.jpg) | [warning](foxes-01-warning-tablet.jpg) |
-| the hunt: the rabbits bolt for cover, and one is too far from any | [hunt](foxes-02-hunt.jpg), [pounce](foxes-03-pounce.jpg) | [hunt](foxes-02-hunt-tablet.jpg), [pounce](foxes-03-pounce-tablet.jpg) |
+| the hunt: the rabbits bolt for cover, and one freezes, staring | [hunt](foxes-02-hunt.jpg), [pounce](foxes-03-pounce.jpg) | [hunt](foxes-02-hunt-tablet.jpg), [pounce](foxes-03-pounce-tablet.jpg) |
 | caught, still, no blood; she is upset, and runs after it | [caught](foxes-04-caught.jpg), [chase](foxes-05-chase.jpg) | [caught](foxes-04-caught-tablet.jpg), [chase](foxes-05-chase-tablet.jpg) |
 | it drops the rabbit before its den; she looks at it, and at the hungry cubs | [dropped](foxes-06-dropped.jpg), [the rabbit](foxes-07-looks-at-the-rabbit.jpg), [the cubs](foxes-08-looks-at-the-cubs.jpg) | [dropped](foxes-06-dropped-tablet.jpg), [the rabbit](foxes-07-looks-at-the-rabbit-tablet.jpg), [the cubs](foxes-08-looks-at-the-cubs-tablet.jpg) |
 | the forest waits for a tap: given at the tap on the desktop, and with none, after a while, on the tablet | [asking](foxes-09-asking.jpg), [giving](foxes-10-giving.jpg) | [asking](foxes-09-asking-tablet.jpg), [giving](foxes-10-giving-tablet.jpg) |
@@ -21,5 +21,6 @@ aslant and stretched out (side-on it looked to be crouching), and the sun that c
 
 How it is tuned (`packages/animals/src/foxes.ts`): a family comes once 7 rabbits have lived near by for 15 seconds, and leaves when 4
 or fewer are left there; a fox is hungry 5 minutes after it last ate; the rabbits warn for at least 2.5 seconds before it runs; with
-no tap the spirit gives the rabbit after 12 seconds. In two unplayed forests of 40 minutes each, rabbits rose and fell and were never
+no tap the spirit gives the rabbit after 12 seconds. The first scene takes any grown rabbit near her, cover or not, and it freezes. In a later
+hunt the rabbit may freeze too: never in the first hunt since the fox last ate, and 0.2 more likely with each that caught nothing. In two unplayed forests of 40 minutes each, rabbits rose and fell and were never
 wiped out (`foxes-long.test.ts`).

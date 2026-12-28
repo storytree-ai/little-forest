@@ -18,8 +18,9 @@ Two kinds of evidence:
 
 ## The judgement
 
-**Points 4, 5, 7, 8 and 9 PASS at both sizes. Point 10 FALLS SHORT**: in four settled forests of seven the first fox's scene
-never came in half an hour, and no play saw a later hunt catch anything. That is increment_c7dd11a0337a.
+**Points 4, 5, 7, 8, 9 and 10 PASS at both sizes.** Point 10 fell short on 27 December: in four settled forests of seven the first
+fox's scene never came in half an hour, and no play saw a later hunt catch anything. It was judged again on 29 December, on the
+branch of increment_c7dd11a0337a, which put both right. The other points are as judged on 27 December.
 
 | point | what | desktop | tablet, emulated | her tablet | evidence |
 |---|---|---|---|---|---|
@@ -32,10 +33,12 @@ never came in half an hour, and no play saw a later hunt catch anything. That is
 | 7 | A forest opens as desert, her dance greens a patch and rain fills the river; dry land turns to desert slowly, with a warning, and she can bring it back | PASS | PASS | NOT RUN: point 11 | [opening](opening/opening-7-1-desert-tablet.jpg), [her dance](opening/opening-7-4-dance-up-tablet.jpg), [warning](desert/desert-2-warning-tablet.jpg), [desert](desert/desert-4-desert.jpg), [back](desert/desert-7-brought-back-tablet.jpg) |
 | 8 | The water life the river carries: swamp, lilies, frogs, fish, herons | PASS | PASS | NOT RUN: point 11 | [frogs](water/swamp-3-flowers-and-frogs.jpg), [fish](water/water-life-2-fish-close.jpg), [heron](water/water-life-7-heron-catch-close-tablet.jpg) |
 | 9 | Two or more happy, housed rabbits have babies while grass and water last, and stop when they run short | PASS | PASS | NOT RUN: point 11 | [babies](plays/settler-7-desktop-09-first-babies-close.jpg), [tablet](plays/wanderer-7-tablet-13-first-babies-close.jpg), [tally](plays/settler-7-desktop.txt) |
-| 10 | Foxes come at six to eight rabbits, catch one now and then, shown plainly, leave when rabbits thin; the first comes with its scene, once | FAIL: increment_c7dd11a0337a | FAIL: increment_c7dd11a0337a | NOT RUN: point 11 | [caught](foxes/foxes-04-caught-tablet.jpg), [the scene, played](plays/settler-2-tablet-21-scene-ask.jpg), [hunts](plays/hunts.txt) |
+| 10 | Foxes come at six to eight rabbits, catch one now and then, shown plainly, leave when rabbits thin; the first comes with its scene, once | PASS, judged again 29 December | PASS, judged again 29 December | NOT RUN: point 11 | [the scene, played](plays/again-settler-3-tablet-scene-ask.jpg), [desktop](plays/again-settler-5-desktop-scene-ask.jpg), [a later catch](plays/again-settler-4-desktop-later-catch-close.jpg), [tablet](plays/again-settler-2-tablet-later-catch-close.jpg), [hunts](plays/hunts-again.txt) |
 | 11 | Mick was put an owner action to come and play it and has looked | NOT RUN | NOT RUN | NOT RUN: increment_1b7b14993095 | increment_1b7b14993095 |
 
 ## How soon things come, from a new forest
+
+As played on 27 December; for foxes since, see point 10 below.
 
 Minutes and seconds from when play is hers, some 17 seconds after a forest opens. The settler's are the range over seven forests.
 
@@ -93,15 +96,24 @@ unharmed in what looks like water, and the shore is cut square and saw-toothed (
 They came in all nine plays. The settler's rabbits grew to 9 to 12, most of them born there. Once she stopped making rain, none
 was born in twenty minutes, and the rabbits went off one by one, to one or none.
 
-### 10. Foxes: FAIL (increment_c7dd11a0337a)
+### 10. Foxes: PASS, judged again on 29 December (increment_c7dd11a0337a)
 
-What holds: they den once seven rabbits live together. The catch is plain, with no blood and no struggle. The scene, when it comes, plays right
+What held already: they den once seven rabbits live together. The catch is plain, with no blood and no struggle. The scene, when it comes, plays right
 through, with her tap or without. When the rabbits thinned to four or fewer, the foxes were gone within four minutes of her leaving.
 
-What falls short: a fox can hunt only a rabbit away from cover, and a well-kept glade is all cover (burrows, bushes, long
+What fell short on 27 December: a fox could catch only a rabbit away from cover, and a well-kept glade is all cover (burrows, bushes, long
 grass). In four of the settler's seven forests the family denned, the forest filled with rabbits, and the scene never came.
-In the two played on longest after it, twelve hunts in all, every rabbit got away. `seen-foxes` passes because
-it makes the fox hungry again and again till one hunt works.
+In the two played on longest after it, twelve hunts in all, every rabbit got away ([hunts](plays/hunts.txt)).
+
+Now the scene takes any grown rabbit near her, which freezes, staring; and in later hunts one freezes now and then, likelier with
+each hunt that has caught nothing. The same seven forests, played again for 30 minutes each:
+- the scene came in all seven, once in each, 28 to 227 seconds after foxes denned (some waited out a night or rain);
+- of 22 later hunts, five caught a rabbit, at most one in any forest and none in two of them; the rest ended with nothing;
+- 9 to 12 rabbits lived there at the end.
+
+That it stays so is held by a test that plays three new forests by taps with no page (`packages/tablet/src/fox-play.test.ts`).
+
+![A later catch, plain and with no scene](plays/again-settler-4-desktop-later-catch-close.jpg)
 
 ![The scene, reached by play](plays/settler-2-tablet-21-scene-ask.jpg)
 

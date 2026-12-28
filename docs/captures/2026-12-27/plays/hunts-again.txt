@@ -1,0 +1,29 @@
+The same seven forests of the settler's played again on 29 December 2026 with increment_c7dd11a0337a, 30 minutes each, no leaving; seconds on the forest's own clock, which starts some 17 s before play is hers. The first hunt told as caught is the scene.
+
+seed 7
+settler-7-desktop, in seconds from when play is hers: {"first rabbit":7,"first flower":14,"second rabbit":63,"first bee":117,"first butterfly":124,"first burrow":438,"first fish":531,"first babies":574,"first frog":776,"six rabbits":800,"foxes den":818,"first fox's scene":846,"first heron":1292,"a later catch, no scene":1447}
+its foxes' hunts, by the forest's clock: 873 s caught, 1207 s stalked, 1302 s stalked, 1381 s ran, 1469 s caught, 1810 s stalked
+
+seed 2
+settler-2-tablet, in seconds from when play is hers: {"first rabbit":7,"first flower":8,"second rabbit":69,"first bee":148,"first butterfly":153,"first burrow":297,"first babies":353,"six rabbits":444,"foxes den":463,"first fish":514,"first fox's scene":586,"first frog":810,"first heron":1203,"a later catch, no scene":1271}
+its foxes' hunts, by the forest's clock: 613 s caught, 943 s stalked, 1208 s stalked, 1292 s caught, 1810 s ran
+
+seed 5
+settler-5-desktop, in seconds from when play is hers: {"first flower":6,"first rabbit":7,"second rabbit":85,"first bee":163,"first butterfly":194,"first fish":514,"first burrow":622,"first frog":802,"first babies":817,"six rabbits":958,"foxes den":973,"first fox's scene":1191,"first heron":1221}
+its foxes' hunts, by the forest's clock: 1221 s caught, 1555 s stalked, 1810 s stalked
+
+seed 1
+settler-1-desktop, in seconds from when play is hers: {"first flower":7,"first rabbit":7,"second rabbit":64,"first bee":143,"first butterfly":180,"first burrow":301,"first fish":528,"first babies":586,"six rabbits":756,"foxes den":772,"first fox's scene":802,"first frog":862,"first heron":1449,"a later catch, no scene":1484}
+its foxes' hunts, by the forest's clock: 830 s caught, 1209 s stalked, 1337 s ran, 1418 s stalked, 1509 s caught, 1817 s stalked
+
+seed 3
+settler-3-tablet, in seconds from when play is hers: {"first rabbit":7,"first flower":9,"second rabbit":85,"first bee":115,"first butterfly":158,"first fish":513,"first frog":803,"first burrow":1077,"first babies":1220,"six rabbits":1422,"first heron":1461,"foxes den":1463,"first fox's scene":1499,"foxes gone":1559}
+its foxes' hunts, by the forest's clock: 1532 s caught, 1811 s ran
+
+seed 4
+settler-4-desktop, in seconds from when play is hers: {"first flower":7,"first rabbit":7,"second rabbit":62,"first bee":142,"first butterfly":176,"first fish":574,"first burrow":591,"first frog":830,"first babies":913,"six rabbits":1009,"foxes den":1033,"first fox's scene":1190,"first heron":1321,"a later catch, no scene":1795}
+its foxes' hunts, by the forest's clock: 1218 s caught, 1553 s ran, 1818 s caught
+
+seed 6
+settler-6-tablet, in seconds from when play is hers: {"first rabbit":7,"first flower":9,"second rabbit":113,"first bee":145,"first butterfly":156,"first fish":576,"first burrow":780,"first babies":828,"first frog":835,"six rabbits":947,"foxes den":963,"first fox's scene":1190,"foxes gone":1395,"a later catch, no scene":1437}
+its foxes' hunts, by the forest's clock: 1209 s stalked, 1220 s caught, 1465 s caught, 1519 s stalked, 1810 s ran
