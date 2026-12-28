@@ -11,18 +11,18 @@ def stalk(points) = tube(points, r=0.034)
 # A round leaf out to one side from where it meets the stem, lifted toward the sky.
 def leaf(side, z, long, wide, lift) = blob(wide, long, 0.034, 0, side * long * 0.92, 0) | rot(side * lift, 0, 0) | move(0, 0, z)
 
-# A moving part's name ends in its state's, for Sculta gives no two parts one name.
+# Sculta gives no two parts one name, so each state's neck and head are named after it; the library takes the state off.
 
 # Seedling: two fresh round leaves held up on a short stem, and the point of the next between them.
 seedling_stem = shaped(stalk([(0, 0, 0), (0, 0, 0.22)]), 40) | paint("leaf-deep") | group("seedling")
-headseedling = shaped(union([leaf(1, 0.20, 0.135, 0.095, 34), leaf(-1, 0.20, 0.135, 0.095, 34), blob(0.036, 0.036, 0.060, 0, 0, 0.25)]), 136)
+seedling_head = shaped(union([leaf(1, 0.20, 0.135, 0.095, 34), leaf(-1, 0.20, 0.135, 0.095, 34), blob(0.036, 0.036, 0.060, 0, 0, 0.25)]), 136)
   | paint("spirit-leaf") | group("seedling")
 
 # Bud: the grown stem and leaves, and a fat closed bud, its pale petals showing out of their green cup.
 bud_stem = shaped(union([stalk([(0, 0, 0), (0, 0, 0.38)]), leaf(1, 0.16, 0.135, 0.066, 34), leaf(-1, 0.22, 0.135, 0.066, 34)]), 136)
   | paint("leaf-deep") | group("bud")
-neckbud = shaped(stalk([(0, 0, 0.33), (0.01, 0, 0.52)]), 30) | paint("leaf-deep") | group("bud")
-headbud = [
+bud_neck = shaped(stalk([(0, 0, 0.33), (0.01, 0, 0.52)]), 30) | paint("leaf-deep") | group("bud")
+bud_head = [
     [shaped(blob(0.070, 0.070, 0.095, 0, 0, 0.085), 60) | paint("petal-white"),
       shaped(blob(0.088, 0.088, 0.066, 0, 0, 0.035), 60) | paint("kit-grass")] | rot(0, 14, 0) | move(0.02, 0, 0.62),
     shaped(stalk([(0.01, 0, 0.48), (0.02, 0, 0.64)]), 24) | paint("leaf-deep")]
@@ -40,20 +40,20 @@ def stem() = shaped(union([stalk([(0, 0, 0), (0, 0, 0.48)]), leaf(1, 0.17, 0.150
 def neck() = shaped(stalk([(0, 0, 0.43), (0.01, 0, 0.62)]), 24) | paint("leaf-deep")
 
 bloom_stem = stem() | group("bloom")
-neckbloom = neck() | group("bloom")
-headbloom = [faced([petals() | paint("petal-white"), middle(), cup()]), last()] | group("bloom")
+bloom_neck = neck() | group("bloom")
+bloom_head = [faced([petals() | paint("petal-white"), middle(), cup()]), last()] | group("bloom")
 
 pink_stem = stem() | group("bloom-pink")
-neckpink = neck() | group("bloom-pink")
-headpink = [faced([petals() | paint("petal-pink"), middle(), cup()]), last()] | group("bloom-pink")
+bloom_pink_neck = neck() | group("bloom-pink")
+bloom_pink_head = [faced([petals() | paint("petal-pink"), middle(), cup()]), last()] | group("bloom-pink")
 
 violet_stem = stem() | group("bloom-violet")
-neckviolet = neck() | group("bloom-violet")
-headviolet = [faced([petals() | paint("petal-violet"), middle(), cup()]), last()] | group("bloom-violet")
+bloom_violet_neck = neck() | group("bloom-violet")
+bloom_violet_head = [faced([petals() | paint("petal-violet"), middle(), cup()]), last()] | group("bloom-violet")
 
 # All of it gives in the wind, more the higher it is; less than the most, so a hung head stays on its bent stem.
-#| sway seedling_stem,headseedling z 0 1.25
-#| sway bud_stem,neckbud,headbud z 0 1.25
-#| sway bloom_stem,neckbloom,headbloom z 0 1.25
-#| sway pink_stem,neckpink,headpink z 0 1.25
-#| sway violet_stem,neckviolet,headviolet z 0 1.25
+#| sway seedling_stem,seedling_head z 0 1.25
+#| sway bud_stem,bud_neck,bud_head z 0 1.25
+#| sway bloom_stem,bloom_neck,bloom_head z 0 1.25
+#| sway pink_stem,bloom_pink_neck,bloom_pink_head z 0 1.25
+#| sway violet_stem,bloom_violet_neck,bloom_violet_head z 0 1.25

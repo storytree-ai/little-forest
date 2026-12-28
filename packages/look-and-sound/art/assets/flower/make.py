@@ -44,8 +44,6 @@ class Flower:
 
     def __init__(self, name, stem, faces):
         height = SIZE["cells"] * TOPS[name.split("-")[0]] / TOPS["bloom"]
-        # A moving part's name ends in its state's, as in make.sculta, where no two parts may have one name.
-        self.own = name.split("-")[-1]
         self.model = lf.Model(name, cells=height, along=SIZE["along"], resolution=0.016)
         for k, (centre, radii, _) in enumerate(stalk(stem)):
             self.model.part(f"stem{k}", centre, radii, "leaf-deep")
@@ -65,7 +63,7 @@ class Flower:
         skin.data.transform(lf.Matrix.Translation(at))
         fewer(skin, faces)
         skin.data.transform(self.model._transform())
-        (self.model.details if owner is None else self.model.moving.setdefault(owner + self.own, [])).append((skin, paint))
+        (self.model.details if owner is None else self.model.moving.setdefault(owner, [])).append((skin, paint))
 
     def leaf(self, owner, side, at, radii, lift, paint, faces):
         """A round leaf out to one side from where it meets the stem, lifted toward the sky."""
