@@ -46,7 +46,7 @@ for (const tool of TOOLS) {
   test(`the flower's ${tool} version wears a few quiet colours, its petals' and golden middle's only in bloom, and bends at its neck and head`, () => {
     const meshes = coloursOf(`flower-${tool}.glb`);
     for (const [state, colours] of Object.entries(COLOURS)) {
-      const own = [...meshes].filter(([name]) => name === state || name.startsWith(`${state}-neck`) || name.startsWith(`${state}-head`));
+      const own = [...meshes].filter(([name]) => [state, `${state}-neck`, `${state}-head`].includes(name));
       assert.equal(own.length, state === "seedling" ? 2 : 3, `${state}: its stem and what bends on it (${own.map(([name]) => name).join(", ")})`);
       assert.deepEqual([...new Set(own.flatMap(([, used]) => [...used]))].sort(), [...colours].sort(), `${state}'s colours`);
     }

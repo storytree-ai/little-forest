@@ -187,3 +187,33 @@ test("a named moving part is its own mesh in the body's frame, not grounded or c
 test("a part named in asset.json that the script does not make is refused", () => {
   assert.throws(() => finish(sculptedRabbit(), SCRIPT, record(undefined, ["ears"]), factory), /part "ears"/);
 });
+
+// The rabbit with ears twice over: as it is, and a second state's, its parts named after the state ("very_hungry_ears").
+function twoStates(): ReturnType<typeof parseGlb> {
+  const glb = sculptedRabbit(FAWN, true);
+  const { nodes, scenes } = glb.json;
+  const children = nodes!.map((node) => nodes!.push({ ...node, name: `very_hungry_${node.name}` }) - 1);
+  scenes![0]!.nodes.push(nodes!.push({ name: "very-hungry", children }) - 1);
+  return glb;
+}
+
+test("a moving part can be in two states, its name in the second after its state's, and each is its own mesh there", () => {
+  const states = ["default", "very-hungry"];
+  const script = "#| sway very_hungry_ears y 0 0.1\n";
+  const glb = finish(twoStates(), script, { ...record(undefined, ["ears"]), states }, factory);
+  const parsed = parseGlb(glb);
+  assert.deepEqual(stateMeshes(parsed).map((mesh) => mesh.name), ["default", "default-ears", "very-hungry", "very-hungry-ears"]);
+  assert.deepEqual(checkAsset({ id: "rabbit", record: { ...record(glb, ["ears"]), states }, glbs: { sculta: glb, blender: glb } }, factory), []);
+  const swaying = (mesh: number) => {
+    const sway = accessor(parsed, parsed.json.meshes![mesh]!.primitives[0]!.attributes._SWAY!);
+    return Array.from({ length: sway.count }, (_, i) => sway.get(i, 0)).some((weight) => weight > 0);
+  };
+  assert.deepEqual([1, 3].map(swaying), [false, true], "a sway line still names one state's part by its whole name");
+});
+
+test("only a moving part's own state is taken off its name", () => {
+  const stray = twoStates();
+  for (const node of stray.json.nodes!) if (node.name === "very_hungry_ears") node.name = "default_ears";
+  const names = stateMeshes(parseGlb(finish(stray, "", { ...record(undefined, ["ears"]), states: ["default", "very-hungry"] }, factory))).map((mesh) => mesh.name);
+  assert.deepEqual(names, ["default", "default-ears", "very-hungry"], "another state's name leaves it in the body");
+});

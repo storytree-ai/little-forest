@@ -16,6 +16,8 @@
 // to its cells (scaling every state alike), stands each state on y = 0 with its origin under its middle, gives every
 // face its own flat normal (or, if asset.json names the smooth surface, rounds each part's faces into one another), and writes one material and nothing else. A part asset.json names in "parts" (a bee's
 // wings) stays its own mesh, "<state>-<part>", moved with its state's body but never grounded or centred on its own.
+// Sculta gives no two things one name, so a moving part in more than one state is named after its state in the script,
+// "<state>_<part>" with the state's hyphens as underscores: bloom_pink_neck in group("bloom-pink") is that state's neck.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,6 +79,11 @@ interface RawPart {
   state: string;
   positions: number[];
   colours: number[];
+}
+
+/** Whether a part is its state's moving part of this name: named so, or after its state ("hungry_forel" in hungry). */
+function isMoving(part: RawPart, name: string): boolean {
+  return part.name === name || part.name === `${part.state.replaceAll("-", "_")}_${name}`;
 }
 
 /** Every named part in a GLB Sculta wrote, its node transforms applied, by state (its top-level group). */
@@ -143,7 +150,7 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
     for (const name of sway.parts) if (!parts.some((part) => part.name === name)) throw new Error(`#| sway names no part "${name}"`);
   }
   const moving = record.parts ?? [];
-  for (const name of moving) if (!parts.some((part) => part.name === name)) throw new Error(`asset.json names a part "${name}" the script does not make`);
+  for (const name of moving) if (!parts.some((part) => isMoving(part, name))) throw new Error(`asset.json names a part "${name}" the script does not make`);
   const palette = Object.values(factory.palette.colours).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
   const json: Gltf & Required<Pick<Gltf, "scenes" | "buffers">> = {
@@ -174,8 +181,8 @@ export function finish(raw: Glb, script: string, record: AssetRecord, factory: F
     const inState = parts.filter((part) => part.state === state);
     // The body is every part not named as moving; each moving part is its own mesh, in the body's frame.
     const meshes = [
-      { name: state, parts: inState.filter((part) => !moving.includes(part.name)) },
-      ...moving.map((name) => ({ name: partMesh(state, name), parts: inState.filter((part) => part.name === name) })).filter((mesh) => mesh.parts.length > 0),
+      { name: state, parts: inState.filter((part) => !moving.some((name) => isMoving(part, name))) },
+      ...moving.map((name) => ({ name: partMesh(state, name), parts: inState.filter((part) => isMoving(part, name)) })).filter((mesh) => mesh.parts.length > 0),
     ];
     const positions = new Float32Array(inState.reduce((sum, part) => sum + part.positions.length, 0));
     const colours = new Uint16Array((positions.length / 3) * 4);

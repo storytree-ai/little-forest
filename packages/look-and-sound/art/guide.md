@@ -59,6 +59,10 @@ outside tool, nothing of it ships) and headless Chrome.
      own mesh, `<state>-<part>` (`default-wingl`), where it sits on the body: fitted, grounded and centred together
      with its state, never on its own. The checks hold a state with its parts (one ceiling, one size, one ground) and
      fail a mesh that is neither. The bee (`assets/bee/`) is the worked example.
+     A part in more than one state is listed once, by its plain name (`"neck"`). In Blender each state's `Model` gives its
+     own details `part="neck"`. Sculta gives no two things one name, so there it is named after its state, hyphens as
+     underscores: `bloom_pink_neck = ... | group("bloom-pink")` is written as `bloom-pink-neck`. The flower
+     (`assets/flower/`) is the worked example. A `#| sway` line still says the whole `bloom_pink_neck`.
    - **Joints.** A part the game turns one creature at a time (a head, an ear, a leg, a wing) names the point it turns
      about in `asset.json`, by its mesh's name, so each state has its own:
      `"joints": {"default-head": {"at": [0.12, 0.3, 0]}, "default-ears": {"at": [0.14, 0.42, 0], "on": "head"}}`.

@@ -10,83 +10,76 @@
     "bloom-violet"
   ],
   "parts": [
-    "headseedling",
-    "neckbud",
-    "headbud",
-    "neckbloom",
-    "headbloom",
-    "neckpink",
-    "headpink",
-    "neckviolet",
-    "headviolet"
+    "neck",
+    "head"
   ],
   "joints": {
-    "seedling-headseedling": {
+    "seedling-head": {
       "at": [
         0,
         0.086,
         0
       ]
     },
-    "bud-neckbud": {
+    "bud-neck": {
       "at": [
         -0.01,
         0.155,
         0
       ]
     },
-    "bud-headbud": {
+    "bud-head": {
       "at": [
         -0.006,
         0.215,
         0
       ],
-      "on": "neckbud"
+      "on": "neck"
     },
-    "bloom-neckbloom": {
+    "bloom-neck": {
       "at": [
         -0.041,
         0.198,
         0
       ]
     },
-    "bloom-headbloom": {
+    "bloom-head": {
       "at": [
         -0.036,
         0.258,
         0
       ],
-      "on": "neckbloom"
+      "on": "neck"
     },
-    "bloom-pink-neckpink": {
+    "bloom-pink-neck": {
       "at": [
         -0.041,
         0.198,
         0
       ]
     },
-    "bloom-pink-headpink": {
+    "bloom-pink-head": {
       "at": [
         -0.036,
         0.258,
         0
       ],
-      "on": "neckpink"
+      "on": "neck"
     },
-    "bloom-violet-neckviolet": {
+    "bloom-violet-neck": {
       "at": [
         -0.041,
         0.198,
         0
       ]
     },
-    "bloom-violet-headviolet": {
+    "bloom-violet-head": {
       "at": [
         -0.036,
         0.258,
         0
       ],
-      "on": "neckviolet"
+      "on": "neck"
     }
   },
   "size": {
@@ -102,23 +95,23 @@
       "make": "make.py",
       "glb": {
         "file": "flower-blender.glb",
-        "sha256": "52f09207bb80b2e576eca0af8f96f9634cfd2f0aa906db77af41e23771e47902"
+        "sha256": "d69589ac325433b653adcad8939a0db5ae54a4be50f9049422b26a0b12a7535f"
       },
       "triangles": {
         "bloom": 108,
-        "bloom-headbloom": 264,
-        "bloom-neckbloom": 26,
+        "bloom-head": 264,
+        "bloom-neck": 26,
         "bloom-pink": 108,
-        "bloom-pink-headpink": 264,
-        "bloom-pink-neckpink": 26,
+        "bloom-pink-head": 264,
+        "bloom-pink-neck": 26,
         "bloom-violet": 108,
-        "bloom-violet-headviolet": 264,
-        "bloom-violet-neckviolet": 26,
+        "bloom-violet-head": 264,
+        "bloom-violet-neck": 26,
         "bud": 136,
-        "bud-headbud": 150,
-        "bud-neckbud": 30,
+        "bud-head": 150,
+        "bud-neck": 30,
         "seedling": 40,
-        "seedling-headseedling": 136
+        "seedling-head": 136
       },
       "note": {
         "well": "The drawn version. The six petals fuse into one soft cup with a rounded edge and no seam, and the golden middle stays a smooth dome, so the open face reads at game size. A bloom is under 400 triangles with its bending stem.",
@@ -130,27 +123,27 @@
       "make": "make.sculta",
       "glb": {
         "file": "flower-sculta.glb",
-        "sha256": "de207fd4502d2780a228bc0f30f41d090c884e28adf363a2c7980a2c06956b23"
+        "sha256": "3b3b65637033b03288fb591c8f42e0b44caa47927f7c52eb7caf229aea2ff903"
       },
       "triangles": {
         "bloom": 92,
-        "bloom-neckbloom": 24,
-        "bloom-headbloom": 272,
-        "bud": 136,
-        "bud-neckbud": 30,
-        "bud-headbud": 220,
+        "bloom-neck": 24,
+        "bloom-head": 272,
         "bloom-pink": 92,
-        "bloom-pink-neckpink": 24,
-        "bloom-pink-headpink": 272,
-        "seedling": 40,
-        "seedling-headseedling": 136,
+        "bloom-pink-neck": 24,
+        "bloom-pink-head": 272,
         "bloom-violet": 92,
-        "bloom-violet-neckviolet": 24,
-        "bloom-violet-headviolet": 272
+        "bloom-violet-neck": 24,
+        "bloom-violet-head": 272,
+        "bud": 136,
+        "bud-neck": 30,
+        "bud-head": 220,
+        "seedling": 40,
+        "seedling-head": 136
       },
       "note": {
         "well": "One tube makes each length of stem, even all along, and one function makes the head for all three colours. At game size it is all but the same as Blender's.",
-        "badly": "It cuts the petals, middle and cup where they meet, which adds faces, so each had to start from fewer to stay under the ceiling: its petals' tips are angular close up and its middle comes to a point. No two parts may share a name, so every moving part's name has to end in its state's. Its GLB is over three times the size.",
+        "badly": "It cuts the petals, middle and cup where they meet, which adds faces, so each had to start from fewer to stay under the ceiling: its petals' tips are angular close up and its middle comes to a point. Its GLB is over three times the size.",
         "animates": "The same joints and motions as Blender's, as free of gaps, and as stiff in the petals."
       }
     }
