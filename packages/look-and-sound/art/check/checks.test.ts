@@ -268,6 +268,12 @@ test("the style sheet sizes and categorises every kind still drawn in code, as b
   }
 });
 
+test("the style sheet sizes only what an asset is made of: no kind nothing uses", () => {
+  const made = new Set(findAssets(art).map(({ dir }) => (JSON.parse(readFileSync(path.join(dir, "asset.json"), "utf8")) as AssetRecord).kind));
+  for (const kind of [...Object.keys(factory.style.sizes), ...Object.keys(factory.style.categories)]) assert.ok(made.has(kind), `no asset is a ${kind}`);
+  assert.ok(made.has("thought"), "the thought bubble is one kind, whatever is pictured in it");
+});
+
 test("the rebuilds the painted scenery replaced are gone, their sizes with them", () => {
   const ids = findAssets(art).map((asset) => asset.id);
   for (const kind of SCENERY_KINDS) {

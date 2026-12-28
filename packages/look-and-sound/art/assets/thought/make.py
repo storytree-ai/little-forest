@@ -13,7 +13,7 @@ import lf_art as lf  # noqa: E402
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 
-SIZE = lf.STYLE["sizes"]["hunger-thought"]
+SIZE = lf.STYLE["sizes"]["thought"]
 LEAN = lf.tilt((0, 1, 0), -50)
 
 # The cloud: a broad middle and seven lobes round it (across, up, how wide, how tall), and the two puffs below.
