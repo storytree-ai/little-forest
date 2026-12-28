@@ -16,7 +16,29 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
-@@PERF@@
+## With the first rabbit to trust her (2026-12-28, the same box, loaded by other work)
+
+Measured for increment_84c5c5ddcfd2 (ADR-0047 D3), this branch and main (`942a1e5`) in the order run, `--throttle 4 --measure 4`:
+
+| p95 ms | load average at the end | 50:300 | 100:600 | walking in the sun | walking in the rain | walking in the sunshine |
+|---|---|---|---|---|---|---|
+| branch | 15 | 16.7 | 33.4 | **50.1** | **50.0** | **33.4** |
+| main | 11 | 16.8 | 16.8 | **50.0** | 33.4 | **49.9** |
+| branch | 9 | 16.8 | 16.7 | 33.4 | 16.8 | 33.4 |
+
+Bold failed the check (two readings of 33.4 fall either side of it by a hair). Standing, the branch held the budget both times; walking misses it on main
+too, which is queued already (increment_b44528c07310). In every run she walked about 19 cells, short of the check's whole screen, on main too.
+
+The crowd never sees the event, so it was timed apart: seed 7 with five rabbits at 4x, each frame's whole work (its share of the ticks and the
+drawing), twice.
+
+| ms a frame | frames | p50 | p95 | most |
+|---|---|---|---|---|
+| just before | 118 | 14.2, 8.8 | 24.5, 19.1 | 31.0, 28.3 |
+| in the event | 235 | 12.1, 8.5 | 22.9, 19.5 | 40.1, 31.3 |
+| just after | 200 | 10.3, 11.5 | 22.2, 18.2 | 31.3, 23.2 |
+
+So the event is no dearer than play. Not measured: a quiet box, 6x, or her tablet itself.
 
 ## With her home tree (2026-12-28, the same box, loaded by other work)
 
