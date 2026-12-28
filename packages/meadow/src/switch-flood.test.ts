@@ -36,6 +36,7 @@ test("ADR-0040 D3 rain left on for ten minutes pools in the low ground and never
     if (seed !== 7) continue;
     run(meadow, 10 * MINUTE);
     const later = share(meadow, (cell) => meadow.open[cell] === 1);
-    assert.ok(later < wet + 0.05, `and it goes no further however long (${(later * 100).toFixed(0)}% after twenty)`);
+    // It creeps on (ADR-0051 D10; long-rain.ts), to a bound.
+    assert.ok(later < 0.4, `and most of it stays land however long (${(later * 100).toFixed(0)}% after twenty)`);
   }
 });

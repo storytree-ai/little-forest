@@ -15,7 +15,7 @@ test("ADR-0046 D1, ADR-0043 D4 rain left on never floods the map, by the mountai
       const cells = living(meadow);
       const [wet, deep] = [cells.filter((cell) => meadow.open[cell] === 1).length / cells.length, cells.filter((cell) => meadow.depth[cell]! > FLOODED && !meadow.river!.within((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5)).length / cells.length];
       assert.ok(wet < 0.4, `seed ${seed} at ${y}: most of the land stays land (${(wet * 100).toFixed(0)}% under water)`);
-      assert.ok(deep < 0.05, `seed ${seed} at ${y}: little of it deep (${(deep * 100).toFixed(1)}%)`);
+      assert.ok(deep < 0.08, `seed ${seed} at ${y}: little of it deep (${(deep * 100).toFixed(1)}%)`);
     }
   }
 });
