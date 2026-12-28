@@ -16,6 +16,8 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+@@PERF@@
+
 ## With her home tree (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_768336189c2c (ADR-0048), this branch and main (`a19395d`) in the order run, `--throttle 4 --measure 4`:

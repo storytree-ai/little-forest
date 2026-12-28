@@ -100,7 +100,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   over the desert, she walks on, and does a dance of its own, down to the ground and up with her arms open, and green spreads
   from her feet; then it rains and the river fills; then the sun comes out, and the switch and the walking are hers. The next is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
   before its den, and three hungry cubs come out; the forest waits for a tap, and with none the spirit gives the cubs the
-  rabbit herself. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048): on a forest's first night the standing
+  rabbit herself. The first rabbit to come right up to her is one too (`packages/tablet/src/trust-event.ts`), some
+  seven seconds long, once in a forest: she holds out a hand, and it sniffs her and rubs its chin on her; none is marked as hers. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048): on a forest's first night the standing
   tree closest to her, a pine, the emblem tree or one that grew there, becomes her home, with a little door and a window (`home.ts`), and it stays her home
   while the forest lasts; no flood or drought harms it. She sleeps there through the ten seconds of night and comes out at dawn, some flowers newly open
   by her door. From far off the screen dims for a moment and shows her almost there. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
