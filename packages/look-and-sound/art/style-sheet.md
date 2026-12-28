@@ -93,7 +93,7 @@ outline still reads smooth. A ceiling is the most a state may have, not a target
 | emblem tree | 3 | height (y) | `tree` |
 | thought (the thought bubble) | 0.56 | width (z) | `scenery` |
 | rain cloud | 2 | length (x) | `scenery` |
-| sun (with its rays) | 3.9 | height (y) | `scenery` |
+| sun (with its rays) | 1.37 | height (y) | `scenery` |
 | fox (nose to the tip of its tail) | 1.6 | length (x) | `animal` |
 | den | 2.4 | length (x) | `scenery` |
 | frog (sitting) | 0.5 | length (x) | `animal` |
@@ -110,12 +110,12 @@ A kind's category (`categories` in `style.json`) sets its ceiling, and the recor
 The shrub grows as the tree does: `sprout`, `young` and `grown`, sized by `grown`, under the tree ceiling, for a leafy
 mound has far more surface than 400 faces of the family's size.
 
-The seven from the butterfly to the sun are the things the game still draws in code (ADR-0045 D2), at the sizes it draws them today: where each
-one's remake starts, not where it must end. A size that proves wrong is a change to this table, its own increment.
+The seven from the butterfly to the sun were first drawn in code (ADR-0045 D2), and came into this table at those sizes: where each
+one's remake starts, not where it must end. The sun's is now the size it was remade to be drawn at. A size that proves wrong is a change to this table, its own increment.
 - Long grass has the states `short`, `tall` and `long`, sized by `long`.
 - The burrow's mouth faces +X, and the rabbits go in at it (`src/burrow-trip.ts`); its foot and spread soil go a little
   below the ground in the game, so that it sits into a slope.
-- The thought bubble and the sun face the fixed camera. The bubble is one asset, one cloud with its two puffs, in three states
+- The thought bubble faces the fixed camera. It is one asset, one cloud with its two puffs, in three states
   told apart by the picture in it: `grass`, `water` and `bowl`. It leans back to the camera's height by itself, so that turned
   to the camera it is square to it, and it is only a front.
 - A fox's cub is the fox, drawn small, with a baby's big head and short legs, as a baby rabbit is. The den's mouth faces +X, and the
@@ -128,6 +128,11 @@ one's remake starts, not where it must end. A size that proves wrong is a change
   itself, so that turned to the camera it is square to it, and it is only a front. The game draws its six clouds at 1 to 1.3 times
   this size (`CLOUDS` in `src/weather.ts`) and thins their outlines to nothing; the line-up shows one, at the middle of those sizes,
   its outline whole.
+- The sun faces the fixed camera as the cloud does, its front to +Z: it leans back to the camera's height by itself and is only a
+  front. Leaning so, it measures about two cells over its rays, for its 1.37 of height. Its rays are a moving part, `rays`, standing
+  clear of its face, which the game turns slowly about it. In the game it glows by itself, whatever the light on the ground, paler
+  toward its middle and soft at its rim (`src/weather.ts`); the line-up shows it at the same size, but in the meadow's light and
+  with its rim whole.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
 size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times; the rain cloud 1.15). The line-up shows them as the game does.

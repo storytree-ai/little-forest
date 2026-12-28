@@ -13,7 +13,7 @@ import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeig
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
 import { placeThought, POP_SECONDS, THOUGHT_KIND } from "./thoughts.ts";
-import { buildWeather, CLOUD_KIND, GATHER_SECONDS } from "./weather.ts";
+import { buildWeather, CLOUD_KIND, GATHER_SECONDS, SUN_KIND } from "./weather.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
@@ -242,6 +242,13 @@ test("the rain cloud's drawn scale is the middle size of the six the game draws,
   assert.ok(Math.abs(drawnScale(CLOUD_KIND, "default") - (least + most) / 2) < 1e-6, `${drawnScale(CLOUD_KIND, "default")} of ${least} to ${most}`);
   const sheet = readFileSync(new URL("../art/style-sheet.md", import.meta.url), "utf8");
   assert.ok(sheet.includes(`six clouds at ${least} to ${most} times`), `${least} to ${most} times`);
+});
+
+test("the sun is made as big as the game draws it, so the line-up shows it true", async () => {
+  const weather = buildWeather(await loadArtKinds([asset("sun")]));
+  weather.group.updateMatrixWorld(true);
+  assert.equal(weather.face.children.length, 2, "its rays and its face");
+  for (const mesh of weather.face.children) assert.ok(Math.abs(mesh.getWorldScale(new Vector3()).y - drawnScale(SUN_KIND, "default")) < 1e-6, `drawn at ${mesh.getWorldScale(new Vector3()).y}`);
 });
 
 test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", async () => {

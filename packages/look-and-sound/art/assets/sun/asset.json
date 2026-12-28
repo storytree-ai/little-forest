@@ -12,7 +12,7 @@
     "default": "+Z"
   },
   "size": {
-    "cells": 3.9,
+    "cells": 1.37,
     "along": "height"
   },
   "drawn": "blender",
@@ -23,10 +23,10 @@
       "make": "make.py",
       "glb": {
         "file": "sun-blender.glb",
-        "sha256": "8fae0ee87227dd411ad7dc5d079deb53bbf6ac1ce95e2b6ce6e400dc380bd6be"
+        "sha256": "e701ba628253cd60543e48509a6a2b73c10405eed334f370296ffd0640ca0f1c"
       },
       "triangles": {
-        "default": 300,
+        "default": 299,
         "default-rays": 560
       },
       "note": {
@@ -39,7 +39,7 @@
       "make": "make.sculta",
       "glb": {
         "file": "sun-sculta.glb",
-        "sha256": "b16bb6e5dbc14b1865c5e4dc12fbdcba1a1b9373b6a971a3e9f83d7d9dcbbf48"
+        "sha256": "2389ba07db8f493f9a994dae76250accc462793199eae54d7677deab806d7493"
       },
       "triangles": {
         "default": 300,

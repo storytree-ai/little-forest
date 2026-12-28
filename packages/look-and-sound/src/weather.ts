@@ -46,8 +46,6 @@ const CLOUD_HEIGHT = 6;
 // picture in the other corner, and on a tall screen too. It drifts down into place from this far up, over the top of the screen.
 const SUN_AT = [-5.7, 5.55] as const;
 const SUN_DRIFTS = 1.6;
-// How big it is drawn, of the size it is made, which is that of the old sun: about two cells over its rays, a cloud's width.
-const SUN_DRAWN = 0.35;
 const SUN_TURNS = 0.12;
 // Its face pales this far toward its middle, its rays hardly, and both are softened at the rim over this much of their turning
 // from her (0 edge on, 1 square on). It glows by itself, whatever the light on the ground.
@@ -288,7 +286,7 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
   const sunAt = right.clone().multiplyScalar(SUN_AT[0]).addScaledVector(up, SUN_AT[1]);
   // Along the camera's own line, which moves it nowhere on her screen, up to the height of the clouds.
   sunAt.addScaledVector(towards, (CLOUD_HEIGHT - sunAt.y) / towards.y);
-  const plain = () => coloured(new CircleGeometry(3, 28).rotateX((-ELEVATION_DEGREES * Math.PI) / 180), "#f7d45c");
+  const plain = () => coloured(new CircleGeometry(1.05, 28).rotateX((-ELEVATION_DEGREES * Math.PI) / 180), "#f7d45c");
   const made = kinds?.draw(SUN_KIND, "default", 1, plain, new Texture());
   const disc = (made?.geometry ?? plain()).clone();
   disc.computeBoundingBox();
@@ -301,7 +299,6 @@ export function buildWeather(kinds?: Pick<ArtKinds, "geometry" | "draw">, surfac
     face.add(mesh);
   }
   face.rotation.y = azimuth;
-  face.scale.setScalar(SUN_DRAWN);
   const turning = rays === undefined ? undefined : face.children[0]!;
   // The way it faces, in its own frame: what its rays turn about.
   const facing = new Vector3(0, Math.sin((ELEVATION_DEGREES * Math.PI) / 180), Math.cos((ELEVATION_DEGREES * Math.PI) / 180));
