@@ -124,10 +124,13 @@ one's remake starts, not where it must end. A size that proves wrong is a change
   leaf lies on the water; its flower is a moving part, which the game leaves out of a lily that has none (`src/lilies.ts`).
 - The heron has two states: `stand`, which it is sized by, tall on its two long legs with its wings folded, and `fly`, its wings spread
   and its legs trailing (`src/herons.ts`). The fish swims with its back at the top of the water (`src/fish.ts`).
-- The game draws its six clouds at 1.3 to 1.6 times this size.
+- The rain cloud faces the fixed camera too, its front to +Z. As the thought bubble does, it leans back to the camera's height by
+  itself, so that turned to the camera it is square to it, and it is only a front. The game draws its six clouds at 1 to 1.3 times
+  this size (`CLOUDS` in `src/weather.ts`) and thins their outlines to nothing; the line-up shows one, at the middle of those sizes,
+  its outline whole.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
-size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times). The line-up shows them as the game does.
+size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times; the rain cloud 1.15). The line-up shows them as the game does.
 
 The pines, boulders, stone heaps, logs, ferns and bushes are not assets: they are the painted scenery, pictures the
 kit-flattening step makes, sized in `flatten/flatten.json`.

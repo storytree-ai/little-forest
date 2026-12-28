@@ -13,6 +13,7 @@ import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeig
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
 import { placeThought, POP_SECONDS, THOUGHT_KIND } from "./thoughts.ts";
+import { buildWeather, CLOUD_KIND, GATHER_SECONDS } from "./weather.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
@@ -231,6 +232,16 @@ test("a plant's drawn scale is how much bigger than its asset the game draws it 
 test("a thought bubble's drawn scale is how much bigger than its asset the game draws it, once it has popped up", () => {
   const drawnAt = new Vector3().setFromMatrixScale(placeThought(new Matrix4(), 0, 1, 0, POP_SECONDS, 0));
   for (const picture of ["grass", "water", "bowl"]) assert.ok(Math.abs(drawnScale(THOUGHT_KIND, picture) - drawnAt.y) < 1e-6, picture);
+});
+
+test("the rain cloud's drawn scale is the middle size of the six the game draws, which the style sheet gives", () => {
+  const weather = buildWeather();
+  for (let t = 0; t <= GATHER_SECONDS + 0.2; t += 1 / 30) weather.update(t, true);
+  const sizes = weather.clouds.children.map((cloud) => cloud.scale.z);
+  const [least, most] = [Math.min(...sizes), Math.max(...sizes)];
+  assert.ok(Math.abs(drawnScale(CLOUD_KIND, "default") - (least + most) / 2) < 1e-6, `${drawnScale(CLOUD_KIND, "default")} of ${least} to ${most}`);
+  const sheet = readFileSync(new URL("../art/style-sheet.md", import.meta.url), "utf8");
+  assert.ok(sheet.includes(`six clouds at ${least} to ${most} times`), `${least} to ${most} times`);
 });
 
 test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", async () => {
