@@ -2,16 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
+import { Color, InstancedMesh, Matrix4, Vector3, Quaternion } from "three";
 
 import { createMeadow, DROWNING, FLOWER, LONG_GRASS, MEADOW_SIZE, PLANT_SPREAD, SHRUB, TREE, type Meadow } from "@little-forest/meadow/meadow";
+import { TICK_HZ } from "@little-forest/meadow/clock";
 import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeight, TUFT_LEAST } from "./meadow-plants.ts";
-import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
-import { sceneryPieces } from "./scenery.ts";
+import { bareAt, buildMeadowStage, CRACKS_OPEN, grassGreen, GROUND_PALETTE } from "./meadow-stage.ts";
+import { footprint, sceneryPieces, sceneryRound } from "./scenery.ts";
 import { placeThought, POP_SECONDS, THOUGHT_KIND } from "./thoughts.ts";
 import { buildWeather, CLOUD_KIND, GATHER_SECONDS, SUN_KIND } from "./weather.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
@@ -527,4 +528,125 @@ test("ADR-0045 D1 the grass is drawn from the art factory's tuft, fuller and tal
     assert.ok(tall >= 0.3 && tall <= 0.5, `under her knees and the long grass (${tall.toFixed(2)})`);
   });
   assert.ok(new Set(lush.map(({ tall }) => tall.toFixed(2))).size > 5, "not one stamp repeated");
+});
+
+// The colour a tuft is drawn in on the whole: its blades' own, by its tint.
+function tuftColour(plants: MeadowPlants, tuft: number): Color {
+  const own = plants.tufts.geometry.getAttribute("color");
+  const mean = new Color(0, 0, 0);
+  for (let i = 0; i < own.count; i += 1) mean.add(new Color(own.getX(i), own.getY(i), own.getZ(i)));
+  const tint = new Color();
+  plants.tufts.getColorAt(tuft, tint);
+  return mean.multiplyScalar(1 / own.count).multiply(tint);
+}
+// How far a colour is from green toward straw: as red as it is green, or nearly.
+const strawy = ({ r, g }: Color): number => r / g;
+
+test("a tuft pales to straw as far as the grass of the ground it stands on has: grazed, dried or cracked", async () => {
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.ground.fill(1);
+  const [lush, grazed, drying, dried, cracked] = [9, 10, 11, 12, 13];
+  meadow.grass.fill(1);
+  meadow.grass[grazed] = 0;
+  meadow.dry[drying] = 0.5;
+  meadow.dry[dried] = 1;
+  meadow.cracked[cracked] = 1;
+  for (const art of [false, true]) {
+    const plants = await drawn(meadow, art);
+    const tint = new Color();
+    plants.tufts.getColorAt(lush, tint);
+    assert.deepEqual(tint.toArray(), [1, 1, 1], "lush, it is its own green");
+    const [green, straw] = [strawy(tuftColour(plants, lush)), strawy(GROUND_PALETTE.straw)];
+    // As far along as the ground's own grass is.
+    for (const [tuft, left] of [[grazed, 0], [cracked, 0], [drying, grassGreen(1, 0.5)], [dried, grassGreen(1, 1)]] as const) {
+      const colour = tuftColour(plants, tuft);
+      const white = tuftColour(plants, lush);
+      const bare = tuftColour(plants, grazed);
+      assert.ok(Math.abs(colour.r - (bare.r + (white.r - bare.r) * left)) < 1e-4, `as far paled as its ground (${left})`);
+      assert.ok(strawy(colour) > green, "toward straw");
+    }
+    assert.ok(Math.abs(strawy(tuftColour(plants, grazed)) - straw) < 0.01, "and with no green left it is the ground's straw");
+  }
+});
+
+test("a tuft pales over the time its ground's cracks take to open, not at once", async () => {
+  const meadow = createMeadow({ seed: 2, size: 8 });
+  meadow.ground.fill(1);
+  meadow.grass.fill(1);
+  const plants = await drawn(meadow);
+  const red = (): number => tuftColour(plants, 9).r;
+  // The meadow's clock run on, its land held as it is.
+  const later = (seconds: number): Meadow => Object.create(meadow, { ticks: { value: meadow.ticks + seconds * TICK_HZ } }) as Meadow;
+  plants.update(later(0), 0);
+  const green = red();
+  meadow.cracked[9] = 1;
+  plants.update(later(CRACKS_OPEN / 2), CRACKS_OPEN / 2);
+  const half = red();
+  plants.update(later(CRACKS_OPEN), CRACKS_OPEN);
+  const straw = red();
+  assert.ok(Math.abs(half - (green + straw) / 2) < 1e-4 && straw > green, `half way there half way through (${green.toFixed(2)}, ${half.toFixed(2)}, ${straw.toFixed(2)})`);
+});
+
+test("no tuft stands in a burrow's footprint, from when it is dug", async () => {
+  const meadow = createMeadow({ seed: 2 });
+  meadow.ground.fill(1);
+  const plants = await drawn(meadow);
+  const half = meadow.size / 2;
+  // One tuft after another that stands where a burrow can be dug.
+  let dug = 0;
+  for (let tuft = 0; tuft < meadow.grass.length && dug < 5; tuft += 1) {
+    const { position, scale } = placed(plants.tufts, tuft);
+    if (scale.y < 0.1 || !meadow.dig(position.x + half, position.z + half)) continue;
+    dug += 1;
+    // Not a tick later: the rabbits dig between them.
+    plants.update(meadow, 0);
+    assert.equal(placed(plants.tufts, tuft).scale.y, 0, "none in its mouth");
+  }
+  assert.equal(dug, 5);
+  meadow.reset(2);
+  meadow.ground.fill(1);
+  plants.update(meadow);
+  assert.ok(Array.from(meadow.grass, (_, tuft) => placed(plants.tufts, tuft).scale.y).filter((tall) => tall > 0).length > 1000, "and the grass is back with the burrows gone");
+});
+
+test("no tuft comes up through a burrow's mound, which swells past its footprint", async () => {
+  const meadow = createMeadow({ seed: 2 });
+  meadow.ground.fill(1);
+  const plants = await drawn(meadow);
+  const mound = (await loadArtKinds([asset("burrow")])).geometry("burrow", "default", () => assert.fail("the burrow has its art"));
+  mound.computeBoundingBox();
+  const wide = (mound.boundingBox!.max.x - mound.boundingBox!.min.x) / 2;
+  const half = meadow.size / 2;
+  let dug = 0;
+  for (let tuft = 0; tuft < meadow.grass.length && dug < 5; tuft += 1) {
+    const { position, scale } = placed(plants.tufts, tuft);
+    // Rooted by the edge of the mound, past the footprint.
+    const off = wide - 0.02;
+    if (scale.y < 0.1 || !meadow.dig(position.x + half + off, position.z + half)) continue;
+    dug += 1;
+    plants.update(meadow, 0);
+    assert.equal(placed(plants.tufts, tuft).scale.y, 0, `none ${off.toFixed(2)} from its middle`);
+  }
+  assert.equal(dug, 5);
+});
+
+test("no tuft stands in a stone's footprint, a crossing's stones too, and those in the ferns and under the trees still do", async () => {
+  const meadow = createMeadow({ seed: 7, size: 384 });
+  const pieces = sceneryRound(meadow.size, 7, meadow.river)(meadow.live);
+  // Every kind of thing, and one of the river's stones, set out on green land.
+  const step = { ...pieces.find(({ kind }) => kind === "boulder")!, x: 190.5, y: 200.5, step: true };
+  const things = [...pieces, step];
+  meadow.ground.fill(1);
+  meadow.desert.fill(0);
+  meadow.standStill(things.map(footprint));
+  const plants = await drawn(meadow);
+  const under = { stone: 0, soft: 0 };
+  for (let tuft = 0; tuft < plants.tufts.count; tuft += 1) {
+    const { position, scale } = placed(plants.tufts, tuft);
+    const [x, y] = [position.x + meadow.size / 2, position.z + meadow.size / 2];
+    const over = things.filter((piece) => Math.hypot(piece.x - x, piece.y - y) < footprint(piece).radius);
+    if (over.some(({ kind }) => kind === "boulder" || kind === "stone-heap")) (under.stone += 1), assert.equal(scale.y, 0, `none through the ${over[0]!.kind}`);
+    else if (over.length > 0 && scale.y > 0) under.soft += 1;
+  }
+  assert.ok(under.stone > 3 && under.soft > 3, `stones (${under.stone}) and the rest (${under.soft}) both`);
 });
