@@ -16,6 +16,32 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## The remade rain on a quiet box (2026-12-28)
+
+Measured for increment_0cc528a8d421: the remade rain keeps to the budget. Three builds turn about: just before the rain was remade
+(`cbb67fa`), just after (`299c5bc`, which adds nothing else), and main (`24c04c3`).
+
+The box was never quiet for a whole `perf.ts`, so its walk was run alone, by a throwaway script: the same crowd, seed, taps, warm-up and
+Chrome, 8 s a walk. Each began when other work was using under 2 of the 12 cores, and counts here only if that work averaged at most 3
+through it: 41 of 69 did.
+
+| p95 ms; work mean ms, of each walk | before the remake | after it | main |
+|---|---|---|---|
+| 4x, 50:300, rain | 16.8, 16.8, 16.8; 8.2, 10.0, 10.3 | 16.8, 16.7, 16.7; 9.1, 9.3, 7.1 | 16.8, 16.8, 16.8; 10.3, 9.6, 9.6 |
+| 4x, 50:300, sun | 16.7; 9.7 | 16.8; 9.6 | 16.8; 9.0 |
+| 4x, 100:600, rain | 16.8, 16.8, 16.8; 8.8, 11.0, 9.6 | 16.8, 16.7, 16.7; 9.6, 9.2, 9.3 | 33.3, 16.8, 16.8; 12.7, 8.8, 10.3 |
+| 4x, 100:600, sun | 16.8; 10.7 | 16.8; 11.2 | 33.3; 12.5 |
+| 6x, 50:300, rain | 33.4, 33.2; 15.4, 11.5 | 33.4, 16.8; 15.1, 11.6 | 33.4, 33.4; 13.6, 15.3 |
+| 6x, 50:300, sun | 33.3; 11.9 | 33.3; 11.5 | 50.0; 18.6 |
+| 6x, 100:600, rain | 33.4; 17.8 | 33.4, 33.4; 15.1, 18.1 | 50.0, 50.0; 18.6, 17.4 |
+| 6x, 100:600, sun | 33.4; 15.2 | 33.3; 14.6 | 49.9; 16.6 |
+
+At 4x, the budget's own throttle, every walk held it, at twice the crowd too. Before and after read alike at every count and throttle, so
+the slow runs of 2026-12-27 were the busy box's: with other work on 11 of the 12 cores, before and after alike went to 50.0 and 66.7 in the
+rain. `DROPS` and `RING_LASTS` stay as they are. At 6x, which has no budget of its own, main read 50 with 100:600, in the sun as in the
+rain (and once with 50:300, in the sun), where neither earlier build did: that is something landed since, not the rain. Most sun and 6x cells are one or two walks. Not
+measured: standing in the rain, foxes and a full swamp (increment_b44528c07310), or her tablet itself.
+
 ## With the first rabbit to trust her (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_84c5c5ddcfd2 (ADR-0047 D3), this branch and main (`942a1e5`) in the order run, `--throttle 4 --measure 4`:
@@ -307,6 +333,8 @@ At 4x, 50:300, runs of 5 s, this branch and main turn about:
 This branch kept to the budget in one run of its five. Main read up to 66.7 too, and this branch's slow runs were as slow in the sun,
 where nothing of this is drawn, so they look to be the busy box's; but it had more of them than main, and only a quiet box would settle
 it. 6x and 100:600 were not measured, nor was her tablet itself.
+
+A quiet box has since settled it: the rain is within the budget ("The remade rain on a quiet box", above).
 
 ## With the thought bubbles remade (2026-12-27, the same box, loaded by other work)
 
