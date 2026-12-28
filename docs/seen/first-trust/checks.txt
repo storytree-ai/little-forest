@@ -1,0 +1,34 @@
+ok   standing: it begins by itself, she stands
+ok   standing-tablet: it begins by itself, she stands
+ok   standing: her taps do nothing, the switch's among them
+ok   standing-tablet: her taps do nothing, the switch's among them
+ok   standing: her walking is hers again, the camera as it was, 7.2 s after it began, the page hidden in it
+ok   standing: the camera came in nearer (1.60)
+ok   standing: it sniffs her and rubs its chin on her
+ok   standing: no tap was kept
+ok   standing-tablet: her walking is hers again, the camera as it was, 7.2 s after it began, the page hidden in it
+ok   standing-tablet: the camera came in nearer (1.60)
+ok   standing-tablet: it sniffs her and rubs its chin on her
+ok   standing-tablet: no tap was kept
+ok   sitting: it begins by itself, she sits
+ok   sitting-tablet: it begins by itself, she sits
+ok   standing: it does not come twice
+ok   standing-tablet: it does not come twice
+ok   standing: a tap walks her again
+ok   sitting: her taps do nothing, the switch's among them
+ok   standing-tablet: a tap walks her again
+ok   sitting-tablet: her taps do nothing, the switch's among them
+ok   sitting: her walking is hers again, the camera as it was, 7.2 s after it began, the page hidden in it
+ok   sitting: the camera came in nearer (1.60)
+ok   sitting: it sniffs her and rubs its chin on her
+ok   sitting: no tap was kept
+ok   sitting-tablet: her walking is hers again, the camera as it was, 7.2 s after it began, the page hidden in it
+ok   sitting-tablet: the camera came in nearer (1.60)
+ok   sitting-tablet: it sniffs her and rubs its chin on her
+ok   sitting-tablet: no tap was kept
+ok   sitting: it does not come twice
+ok   sitting-tablet: it does not come twice
+ok   sitting: a tap walks her again
+ok   sitting-tablet: a tap walks her again
+
+every check passed

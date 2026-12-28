@@ -329,6 +329,10 @@ export interface Rabbits {
   // it has, in seconds.
   readonly showing: Uint8Array;
   readonly shown: Float32Array;
+  // The step of trust (CURIOUS to BONDED) it came to her at, while it is on its way to her or by her.
+  readonly cameAt: Uint8Array;
+  // Has one on its way to her come round to this side of her instead (an angle from her, as `heading` is), or as near it as it can.
+  comeRound(rabbit: number, angle: number): void;
   // 1 while it is safe from a fox in cover; and, caught, how high it is held, in cells.
   readonly covered: Uint8Array;
   readonly aloft: Float32Array;
@@ -952,13 +956,17 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     shown[rabbit] = what !== 0 && what === before ? shown[rabbit]! + TICK_SECONDS : 0;
   }
 
-  // It comes to her: to its own side of her, clear of the others there.
-  function come(rabbit: number): void {
-    const { x: hx, y: hy } = she!;
-    const spot = spotRound(rabbit, hx, hy, step().near, Math.atan2(y[rabbit]! - hy, x[rabbit]! - hx), (px, py) => {
+  // A place by her, the way `angle` says from her or as near that as may be, clear of the others there.
+  function byHer(rabbit: number, angle: number): { x: number; y: number } | undefined {
+    return spotRound(rabbit, she!.x, she!.y, step().near, angle, (px, py) => {
       for (let other = 0; other < count; other += 1) if (other !== rabbit && (state[other] === COMING || state[other] === WITH_HER) && Math.hypot(spotX[other]! - px, spotY[other]! - py) < SIT_APART) return false;
       return true;
     });
+  }
+
+  // It comes to her: to its own side of her, clear of the others there.
+  function come(rabbit: number): void {
+    const spot = byHer(rabbit, Math.atan2(y[rabbit]! - she!.y, x[rabbit]! - she!.x));
     if (spot === undefined) {
       shy[rabbit] = COMES_AGAIN;
       return;
@@ -1609,6 +1617,11 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     tucked,
     showing,
     shown,
+    cameAt,
+    comeRound(rabbit, angle) {
+      const spot = she === undefined || state[rabbit] !== COMING ? undefined : byHer(rabbit, angle);
+      if (spot !== undefined) [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];
+    },
     covered,
     aloft,
     beware(fx, fy, reach) {

@@ -50,6 +50,7 @@ import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createOpening, type Opening } from "./opening.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
 import { guardPage } from "./toddler-page.ts";
+import { createFirstTrust, type TrustEvent } from "./trust-event.ts";
 
 guardPage(window);
 
@@ -61,7 +62,8 @@ guardPage(window);
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks). A held meadow opens green, as if her opening were long past, but with &opening, which opens it
 // as the game does: all desert, and the opening's cutscene (opening.ts) first, its clock held till the check runs it.
-// She goes home at dusk (home-event.ts) in a held meadow only with &opening or &home, so that no check of something else is taken away to it.
+// She goes home at dusk (home-event.ts) in a held meadow only with &opening or &home, and the first rabbit to trust her (trust-event.ts)
+// is an event there only with &opening or &trust, so that no check of something else is taken away to them.
 const query = new URLSearchParams(location.search);
 const seed = query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 31);
 const still = query.has("ticks") ? Number(query.get("ticks")) : undefined;
@@ -73,12 +75,13 @@ const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 const crowd = readCrowd(query);
 const opens = crowd === undefined && (still === undefined || query.has("opening"));
 const goesHome = opens || query.has("home");
+const meetsRabbits = opens || query.has("trust");
 const perf = wantsPerf(query);
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
-// The rabbits run from her or come to her (ADR-0047 D4), but take no notice of her while an event has her.
-const her = (): { x: number; y: number } | undefined => (events.locked ? undefined : spirit);
+// The rabbits run from her or come to her (ADR-0047 D4), but take no notice of her while an event has her, unless it is theirs.
+const her = (): { x: number; y: number } | undefined => (events.locked && !(scene !== undefined && "idling" in scene) ? undefined : spirit);
 const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, desert: opens, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting(), her }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"), her);
 const { meadow, bees, rabbits, foxes, frogs, fish, herons, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
@@ -281,6 +284,8 @@ const play = createPlay(
 // What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to.
 const idles = createIdles(aroundHer(forest));
 const hand = new Vector3();
+// The first rabbit to trust her (trust-event.ts).
+const firstTrust = createFirstTrust(meadow, rabbits, spirit, () => idles.now);
 const tray = createTray();
 const trayView = mountTray(document.body);
 let controls = !bare;
@@ -299,6 +304,7 @@ function restart(): void {
   scenery.reseed(forest.seed, meadow.river);
   // The home was that forest's: this one's first night finds her another.
   home.startOver();
+  firstTrust.startOver();
   scenery.makeRoom();
   asideFor = 0;
   spirit.stand(half, half);
@@ -312,14 +318,14 @@ function restart(): void {
 }
 // Whether this forest has its opening still to play (opening.ts): once, before anything else in it.
 let toOpen = opens;
-// The moments that take her walking from her for a while (ADR-0047 D3): a forest's opening, the first fox, and her going home each night. None of her taps in one is kept, nor one
+// The moments that take her walking from her for a while (ADR-0047 D3): a forest's opening, the first rabbit to trust her, the first fox, and her going home each night. None of her taps in one is kept, nor one
 // begun in it.
 const eventsView = mountEvents(document.body);
 // How much nearer the camera comes to what an event shows.
 const EVENT_NEARER = 0.6;
 const nearer = (): number => 1 + EVENT_NEARER * events.nearer;
 // The one that has her now.
-let scene: Opening | FoxEvent | HomeEvent | undefined;
+let scene: Opening | FoxEvent | HomeEvent | TrustEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
 let touched = { x: half, y: half };
 const aimed = (x: number, y: number) => aim(x, y, window.innerWidth, window.innerHeight, { x: follow.x - touched.x, y: follow.y - touched.y });
@@ -376,7 +382,7 @@ if (still !== undefined) {
       trees,
       nearer,
       // What she is doing in an event; and where on the screen, in pixels, a place in the meadow shows.
-      moment: () => scene?.moment,
+      moment: () => (scene !== undefined && "moment" in scene ? scene.moment : undefined),
       onScreen(x: number, y: number) {
         const at = view(x, y);
         return { x: ((at.x + 1) / 2) * window.innerWidth, y: ((1 - at.y) / 2) * window.innerHeight };
@@ -519,9 +525,9 @@ function draw(alpha = 1): void {
     const { x, y } = opening.look();
     follow.jump(x, y);
   } else if (foxes.scene !== undefined && !events.locked) events.begin((scene = createFoxEvent(foxes, rabbits, spirit)));
-  else if (goesHome && !events.locked && !health.collapsed) {
-    const goes = home.due();
-    if (goes !== undefined) events.begin((scene = goes));
+  else if (!events.locked && !health.collapsed) {
+    const due = (goesHome ? home.due() : undefined) ?? (meetsRabbits ? firstTrust.due() : undefined);
+    if (due !== undefined) events.begin((scene = due));
   }
   events.step(passed);
   spirit.step(passed);
@@ -540,7 +546,9 @@ function draw(alpha = 1): void {
   makeRoom();
   setOut();
   figure.before(homeDoor.covers(spirit.x, spirit.y));
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, scene?.moment ?? spirit.dance, scene?.moment === undefined ? spirit.dancing : scene.through, idles.now);
+  const acts = scene !== undefined && "moment" in scene ? scene : undefined;
+  const idling = scene !== undefined && "idling" in scene ? scene.idling : idles.now;
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling);
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand));
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);
