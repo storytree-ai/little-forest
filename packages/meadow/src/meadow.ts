@@ -7,6 +7,12 @@ import { createLilies, type Lily } from "./lilies.ts";
 import { createRiver, FOOTHILLS, type River, RIVER_EMPTIES, RIVER_FILLS, RIVER_OPENS, slopeAt, TRICKLE, VALLEY } from "./river.ts";
 import { landAt, lower, naturalHeights, raise } from "./terrain.ts";
 import {
+  creep,
+  CREEPS_AFTER,
+  CREEPS_BACK,
+  CREEPS_MOST,
+  CREEPS_OVER,
+  CREEPS_SHEDS,
   FLOOD_SINKS,
   nearestShore,
   OPEN_ABOVE,
@@ -663,6 +669,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   let tries = 0;
   let blossoms = 0;
   let ticks = 0;
+  // How long the ground has been soaking in rain left on, in seconds (water.ts).
+  let soaking = 0;
+  // What share of the living land, out of the river's channel, stands under water, as last looked at.
+  let flooded = 0;
   let greened = 0;
   // The whole map's weather: each time it was switched, oldest first, the last of them the weather now; and the tick each
   // cell last lived.
@@ -699,6 +709,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     seeded = fresh;
     skies = [{ from: 0, weather: "clear" }];
     ticks = 0;
+    soaking = flooded = 0;
     behind = { cells: [], to: 0 };
     patch = undefined;
     random = mulberry32(fresh);
@@ -1265,7 +1276,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (rivered && ticks % WASH_LOOK === 0) wash();
     holdRiver();
     if (riverLevel < TRICKLE !== trickled) rewater();
-    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, landWater && raining ? RAIN_RATE : 0, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
+    // Rain left on soaks the ground till its pools creep over the green, and the sun draws them back (water.ts).
+    if (raining && flooded < CREEPS_MOST) soaking = Math.min(CREEPS_AFTER + CREEPS_OVER, soaking + TICK_SECONDS);
+    else if (raining || dries) soaking = Math.max(0, soaking - CREEPS_BACK * TICK_SECONDS);
+    const falls = landWater && raining ? RAIN_RATE * (1 + CREEPS_SHEDS * creep(soaking)) : 0;
+    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, falls, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
     greenPatch();
@@ -1452,12 +1467,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // and where that has changed works out the water again.
   function lookAtWater(): void {
     let moved = false;
+    let [land, under] = [0, 0];
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) {
       const cell = y * size + x;
       const deep = flow.depth[cell]!;
       const wet = deep > OPEN_ABOVE ? 1 : deep < OPEN_BELOW ? 0 : valley[cell] === 2 ? 1 : open[cell]!;
       if (wet !== open[cell]) [open[cell], moved] = [wet, true];
+      if (valley[cell] !== 2) [land, under] = [land + 1, under + wet];
     }
+    flooded = under / land;
     if (moved) rewater();
   }
 

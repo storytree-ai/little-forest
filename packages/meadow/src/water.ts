@@ -33,8 +33,8 @@ export function nearestShore(waters: readonly WaterBody[], x: number, y: number)
 // Rain's water on the land (ADR-0039; flow.ts): while it rains, over the whole map (ADR-0043 D3), it falls at RAIN_RATE cells
 // of depth a second, slowly, and runs down into small pools in the hollows that widen for some minutes. Water standing
 // deeper than POOL_KEEPS sinks away as it rains too, FLOOD_SINKS of what is over it a second, so the pools come to hold all
-// that falls, and rain left on however long never floods the land away (ADR-0043 D4; Mick, voice.note_2944851c59b1: "it flooded the
-// area really, really quickly"). A cell is open water once it stands deeper than OPEN_ABOVE, and dry again below OPEN_BELOW,
+// that falls, creeping wider only in a long rain (below), and rain left on however long never floods the land away
+// (ADR-0043 D4; Mick, voice.note_2944851c59b1: "it flooded the area really, really quickly"). A cell is open water once it stands deeper than OPEN_ABOVE, and dry again below OPEN_BELOW,
 // so its edge never flickers; past FLOODED it is flooded.
 //
 // Nothing dries for the first minute after the rain stops (meadow.ts's DRY_HOLDS). Then every cell loses POOL_DRYING cells
@@ -51,3 +51,20 @@ export const POOL_KEEPS = 0.1;
 export const FLOOD_SINKS = 0.02;
 export const POOL_CELL = 0.55;
 export const RAIN_POUR = 0.05;
+
+// Rain left on does its damage (ADR-0051 D10; Mick, voice.note_6c5d0956644c: "flooding and rain still need to do their
+// damage"). Once the ground has been soaking CREEPS_AFTER seconds, longer than passing rain lasts, it takes in less and less:
+// over CREEPS_OVER seconds more, up to CREEPS_SHEDS times as much again runs off it as had. So the pools creep on slowly
+// over the low green, and clear it as they come. But while CREEPS_MOST of the land round her is under water, and once the
+// sun is drying the land, the soaking goes CREEPS_BACK times as fast as it came. So most of it always stays land; in the sun
+// the pools draw back in some minutes and what they cleared greens again; and rain that comes and goes never adds up to this.
+export const CREEPS_AFTER = 240;
+export const CREEPS_OVER = 960;
+export const CREEPS_SHEDS = 20;
+export const CREEPS_MOST = 0.33;
+export const CREEPS_BACK = 4;
+
+// How far the pools have crept (0 to 1) once the ground has been soaking for this many seconds.
+export function creep(soaking: number): number {
+  return Math.min(1, Math.max(0, (soaking - CREEPS_AFTER) / CREEPS_OVER));
+}

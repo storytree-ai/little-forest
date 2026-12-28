@@ -1,0 +1,45 @@
+ok   a new forest opens on its scene, all desert
+ok   and is hers at 17 s
+the river: on screen first at 0 s, for 63% of the play; she stood by it never
+ok   no plant but a tree stood long in open water (30 s at the most)
+ok   no text
+
+  0 min  clear  river 0.83  under water 0%  worn 0%  green 2%  sand 69%  flowers 0  long grass 0  shrubs 0  trees 0  in water 0  cleared by water 0  rabbits 0 (0 out)  bees 0  frogs 0  fish 0  health 1.00
+  1 min  rain   river 0.99  under water 14%  worn 5%  green 4%  sand 0%  flowers 4  long grass 0  shrubs 0  trees 0  in water 0  cleared by water 0  rabbits 1 (1 out)  bees 0  frogs 0  fish 0  health 1.00
+  2 min  clear  river 1.00  under water 15%  worn 6%  green 7%  sand 0%  flowers 7  long grass 1  shrubs 1  trees 0  in water 0  cleared by water 0  rabbits 2 (2 out)  bees 1  frogs 0  fish 0  health 1.00
+  3 min  clear  river 0.93  under water 15%  worn 6%  green 8%  sand 0%  flowers 13  long grass 2  shrubs 3  trees 0  in water 0  cleared by water 0  rabbits 2 (2 out)  bees 2  frogs 0  fish 0  health 1.00
+  4 min  clear  river 0.82  under water 9%  worn 6%  green 8%  sand 0%  flowers 16  long grass 5  shrubs 4  trees 0  in water 0  cleared by water 0  rabbits 2 (2 out)  bees 3  frogs 0  fish 0  health 1.00
+  5 min  clear  river 0.71  under water 9%  worn 5%  green 10%  sand 1%  flowers 18  long grass 5  shrubs 4  trees 0  in water 0  cleared by water 0  rabbits 2 (2 out)  bees 4  frogs 0  fish 0  health 1.00
+  6 min  rain   river 0.86  under water 15%  worn 6%  green 20%  sand 0%  flowers 23  long grass 7  shrubs 5  trees 0  in water 0  cleared by water 0  rabbits 2 (1 out)  bees 5  frogs 0  fish 0  health 1.00
+  7 min  clear  river 0.95  under water 15%  worn 6%  green 33%  sand 0%  flowers 46  long grass 10  shrubs 5  trees 0  in water 0  cleared by water 0  rabbits 3 (3 out)  bees 6  frogs 0  fish 0  health 1.00
+  8 min  clear  river 0.88  under water 12%  worn 5%  green 46%  sand 0%  flowers 87  long grass 20  shrubs 7  trees 0  in water 0  cleared by water 0  rabbits 3 (1 out)  bees 8  frogs 0  fish 0  health 1.00
+  9 min  rain   river 1.00  under water 17%  worn 4%  green 48%  sand 0%  flowers 96  long grass 35  shrubs 11  trees 0  in water 11  cleared by water 2  rabbits 3 (1 out)  bees 8  frogs 0  fish 1  health 0.97
+ 10 min  rain   river 1.00  under water 18%  worn 4%  green 61%  sand 0%  flowers 100  long grass 35  shrubs 19  trees 0  in water 1  cleared by water 18  rabbits 5 (1 out)  bees 8  frogs 0  fish 3  health 0.98
+ 11 min  rain   river 1.00  under water 18%  worn 4%  green 68%  sand 0%  flowers 98  long grass 39  shrubs 18  trees 0  in water 0  cleared by water 20  rabbits 5 (1 out)  bees 8  frogs 0  fish 4  health 0.99
+ 12 min  rain   river 1.00  under water 18%  worn 4%  green 74%  sand 0%  flowers 105  long grass 41  shrubs 19  trees 0  in water 0  cleared by water 23  rabbits 5 (1 out)  bees 8  frogs 0  fish 6  health 0.99
+ 13 min  rain   river 1.00  under water 19%  worn 4%  green 77%  sand 0%  flowers 101  long grass 40  shrubs 20  trees 0  in water 0  cleared by water 27  rabbits 5 (1 out)  bees 8  frogs 1  fish 7  health 0.99
+ 14 min  rain   river 1.00  under water 22%  worn 4%  green 76%  sand 0%  flowers 100  long grass 43  shrubs 17  trees 0  in water 2  cleared by water 35  rabbits 5 (1 out)  bees 8  frogs 2  fish 8  health 0.99
+ 15 min  rain   river 1.00  under water 25%  worn 4%  green 74%  sand 0%  flowers 102  long grass 43  shrubs 20  trees 0  in water 3  cleared by water 42  rabbits 5 (1 out)  bees 8  frogs 3  fish 7  health 0.98
+ 16 min  rain   river 1.00  under water 30%  worn 4%  green 67%  sand 0%  flowers 106  long grass 44  shrubs 17  trees 0  in water 4  cleared by water 44  rabbits 5 (1 out)  bees 8  frogs 4  fish 7  health 0.98
+ 17 min  rain   river 1.00  under water 31%  worn 4%  green 68%  sand 0%  flowers 103  long grass 43  shrubs 17  trees 0  in water 1  cleared by water 48  rabbits 5 (1 out)  bees 8  frogs 5  fish 8  health 0.99
+ 18 min  rain   river 1.00  under water 27%  worn 4%  green 70%  sand 0%  flowers 104  long grass 44  shrubs 18  trees 1  in water 0  cleared by water 48  rabbits 5 (1 out)  bees 8  frogs 6  fish 8  health 1.00
+ 19 min  rain   river 1.00  under water 29%  worn 4%  green 68%  sand 0%  flowers 106  long grass 44  shrubs 16  trees 1  in water 7  cleared by water 48  rabbits 5 (1 out)  bees 8  frogs 7  fish 6  health 0.99
+ 20 min  rain   river 1.00  under water 38%  worn 4%  green 61%  sand 0%  flowers 103  long grass 43  shrubs 17  trees 1  in water 2  cleared by water 54  rabbits 5 (1 out)  bees 8  frogs 8  fish 6  health 0.99
+ 21 min  rain   river 1.00  under water 30%  worn 5%  green 69%  sand 0%  flowers 100  long grass 43  shrubs 18  trees 1  in water 1  cleared by water 55  rabbits 5 (1 out)  bees 8  frogs 8  fish 7  health 1.00
+ 22 min  rain   river 1.00  under water 27%  worn 4%  green 70%  sand 0%  flowers 105  long grass 45  shrubs 17  trees 1  in water 0  cleared by water 57  rabbits 5 (1 out)  bees 8  frogs 8  fish 8  health 0.99
+ 23 min  rain   river 1.00  under water 36%  worn 5%  green 61%  sand 0%  flowers 100  long grass 46  shrubs 14  trees 3  in water 0  cleared by water 57  rabbits 5 (1 out)  bees 8  frogs 8  fish 7  health 1.00
+ 24 min  rain   river 1.00  under water 28%  worn 5%  green 68%  sand 0%  flowers 102  long grass 47  shrubs 13  trees 6  in water 0  cleared by water 57  rabbits 5 (1 out)  bees 8  frogs 8  fish 6  health 0.99
+ 25 min  rain   river 1.00  under water 31%  worn 5%  green 68%  sand 0%  flowers 100  long grass 46  shrubs 14  trees 5  in water 0  cleared by water 58  rabbits 5 (1 out)  bees 8  frogs 8  fish 8  health 0.99
+ 26 min  rain   river 1.00  under water 33%  worn 5%  green 65%  sand 0%  flowers 105  long grass 48  shrubs 15  trees 6  in water 1  cleared by water 58  rabbits 5 (1 out)  bees 8  frogs 8  fish 8  health 0.99
+ 27 min  rain   river 1.00  under water 31%  worn 5%  green 65%  sand 0%  flowers 101  long grass 48  shrubs 13  trees 6  in water 1  cleared by water 58  rabbits 5 (1 out)  bees 8  frogs 8  fish 7  health 1.00
+ 28 min  rain   river 1.00  under water 29%  worn 5%  green 70%  sand 0%  flowers 104  long grass 48  shrubs 12  trees 8  in water 0  cleared by water 58  rabbits 5 (1 out)  bees 8  frogs 8  fish 7  health 1.00
+ 29 min  clear  river 1.00  under water 27%  worn 4%  green 71%  sand 0%  flowers 104  long grass 47  shrubs 13  trees 7  in water 1  cleared by water 58  rabbits 5 (1 out)  bees 8  frogs 8  fish 6  health 1.00
+ 30 min  clear  river 0.90  under water 21%  worn 5%  green 70%  sand 0%  flowers 105  long grass 51  shrubs 14  trees 8  in water 0  cleared by water 58  rabbits 7 (7 out)  bees 8  frogs 9  fish 8  health 1.00
+ 31 min  clear  river 0.79  under water 15%  worn 2%  green 76%  sand 0%  flowers 100  long grass 46  shrubs 14  trees 7  in water 0  cleared by water 58  rabbits 6 (6 out)  bees 8  frogs 6  fish 6  health 1.00
+ 32 min  rain   river 0.70  under water 10%  worn 4%  green 85%  sand 0%  flowers 106  long grass 55  shrubs 15  trees 7  in water 0  cleared by water 58  rabbits 8 (3 out)  bees 8  frogs 6  fish 5  health 1.00
+ 33 min  rain   river 0.95  under water 15%  worn 5%  green 83%  sand 0%  flowers 105  long grass 55  shrubs 15  trees 8  in water 0  cleared by water 58  rabbits 8 (3 out)  bees 8  frogs 6  fish 6  health 1.00
+ 34 min  clear  river 0.96  under water 16%  worn 5%  green 81%  sand 0%  flowers 101  long grass 51  shrubs 14  trees 7  in water 0  cleared by water 58  rabbits 10 (9 out)  bees 8  frogs 6  fish 7  health 1.00
+ 35 min  clear  river 0.86  under water 11%  worn 4%  green 86%  sand 0%  flowers 104  long grass 53  shrubs 13  trees 8  in water 0  cleared by water 58  rabbits 10 (10 out)  bees 8  frogs 6  fish 7  health 1.00
+ 36 min  clear  river 0.75  under water 12%  worn 5%  green 85%  sand 0%  flowers 102  long grass 55  shrubs 14  trees 8  in water 0  cleared by water 58  rabbits 10 (7 out)  bees 8  frogs 7  fish 8  health 1.00
+ 37 min  clear  river 0.64  under water 9%  worn 4%  green 89%  sand 0%  flowers 104  long grass 53  shrubs 13  trees 8  in water 0  cleared by water 58  rabbits 10 (10 out)  bees 8  frogs 7  fish 5  health 1.00
+ 38 min  rain   river 0.73  under water 11%  worn 4%  green 89%  sand 0%  flowers 106  long grass 55  shrubs 14  trees 8  in water 0  cleared by water 58  rabbits 10 (0 out)  bees 8  frogs 7  fish 5  health 1.00
