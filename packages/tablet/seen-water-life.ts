@@ -50,7 +50,7 @@ async function profile(tablet: boolean): Promise<void> {
   const page: Page = await context.newPage();
   page.on("pageerror", (error) => check(false, `${name}: ${error.message}`));
   page.on("console", (message) => {
-    if (message.type() === "error" && !/404|radius is NaN/.test(message.text())) check(false, `${name}: ${message.text()}`);
+    if (message.type() === "error" && !/404/.test(message.text())) check(false, `${name}: ${message.text()}`);
   });
   await page.goto(`${url}?seed=${values.seed}&ticks=20&fps=0&foxes=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
