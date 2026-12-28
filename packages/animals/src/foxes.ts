@@ -12,8 +12,9 @@ import { createWays } from "./ways.ts";
 //
 // A fox works as a rabbit does: it has its hunger, and hunts only when hungry, which is not often (voice.note_4036457d8eb3).
 // It comes out by day in the dry and stalks the rabbits. They warn first: they stop, thump and stare at it. Then it runs.
-// A rabbit with cover near is safe in it before the fox is there (rabbits.ts), so a healthy forest guards them; one caught in
-// the open is caught in plain sight, is still, and is carried home. No blood, no struggle. When the rabbits are few the
+// A rabbit with cover near is safe in it before the fox is there (rabbits.ts), so a healthy forest guards them; but now and then
+// one stays frozen, staring, as the others run, and cover near does not save it. One caught is caught in plain sight, is
+// still, and is carried home. No blood, no struggle. When the rabbits are few the
 // family leaves (voice.note_6185b30b13a2), and it never takes one that would leave fewer than FOX_LEAVES, so their
 // numbers rise and fall and never crash.
 //
@@ -34,6 +35,9 @@ export const CUBS = 3;
 export const HUNGRY_AFTER = 300;
 const SETTLES = 25;
 const RESTS = 70;
+// The grown rabbit it goes for freezes, rather than run, by this much more of a chance for each hunt since it last ate that
+// caught nothing: never on the first, so most get away, and surely in the end, so a glade full of cover still feeds a fox.
+const FREEZES = 0.2;
 // It stops WATCHES cells from a rabbit, which every rabbit within WARY_WITHIN of it sees, for WARN_SECONDS: the warning.
 export const WATCHES = 4.6;
 const WARY_WITHIN = 7;
@@ -177,6 +181,9 @@ interface LiveFox extends Going {
   rests: number;
   few: number;
   prey: number;
+  // Hunts since it last ate that ran at a rabbit and caught none; and the rabbit frozen before it now, by its id, or -1.
+  missed: number;
+  frozen: number;
   under: number;
   lastUnder: number;
   off: boolean;
@@ -241,7 +248,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
 
   function family(den: Den): LiveFox {
     const inside = (): Going => ({ x: den.x, y: den.y, lastX: den.x, lastY: den.y, heading: DEN_FACES });
-    const fox: LiveFox = { ...inside(), id: nextId, den, state: DENNED, since: 0, hunger: HUNGRY_AFTER - SETTLES, rests: 0, few: 0, prey: -1, under: 1, lastUnder: 1, off: false, cubs: Array.from({ length: CUBS }, () => ({ ...inside(), out: 0, lastOut: 0 })), way: undefined, trail: [] };
+    const fox: LiveFox = { ...inside(), id: nextId, den, state: DENNED, since: 0, hunger: HUNGRY_AFTER - SETTLES, rests: 0, few: 0, prey: -1, missed: 0, frozen: -1, under: 1, lastUnder: 1, off: false, cubs: Array.from({ length: CUBS }, () => ({ ...inside(), out: 0, lastOut: 0 })), way: undefined, trail: [] };
     nextId += 1;
     foxes.push(fox);
     return fox;
@@ -292,10 +299,12 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
     return points.length === 0 ? "there" : "going";
   }
 
+  const tooFew = (fox: LiveFox): boolean => rabbits.within(fox.den.x, fox.den.y, FEEDS_WITHIN) <= FOX_LEAVES;
+
   // The rabbit it goes for: out where it can get to it, one with no cover near before any other, then the nearest. For the
-  // scene it must be such a one, grown, and where she can see it.
+  // scene it must be grown, and where she can see it.
   function preyFor(fox: LiveFox): number {
-    if (rabbits.within(fox.den.x, fox.den.y, FEEDS_WITHIN) <= FOX_LEAVES) return -1;
+    if (tooFew(fox)) return -1;
     const door = before(fox.den, DOOR);
     const region = ways.regionOf(door.x, door.y);
     let best = -1;
@@ -304,9 +313,8 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
       const [x, y] = [rabbits.x[k]!, rabbits.y[k]!];
       const away = near(fox.den, x, y);
       if (away > FEEDS_WITHIN || !rabbits.outside(k) || ways.regionOf(x, y) !== region) continue;
-      const exposed = rabbits.exposed(k);
-      if (!told && (!exposed || rabbits.grown[k]! < 1 || near(meadow.focus, x, y) > SEEN_WITHIN)) continue;
-      const cost = away + (exposed ? 0 : 1000);
+      if (!told && (rabbits.grown[k]! < 1 || near(meadow.focus, x, y) > SEEN_WITHIN)) continue;
+      const cost = away + (rabbits.exposed(k) ? 0 : 1000);
       if (cost < bestAway) [best, bestAway] = [k, cost];
     }
     return best;
@@ -335,6 +343,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
     }
     fox.prey = -1;
     fox.hunger = 0;
+    fox.missed = 0;
   }
 
   // Far from her it is as if it had gone straight home.
@@ -364,7 +373,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
     if (fox.state >= STALKING && fox.state <= POUNCING && (prey < 0 || meadow.weather === "rain")) callOff(fox);
     switch (fox.state) {
       case DENNED: {
-        fox.few = rabbits.within(fox.den.x, fox.den.y, FEEDS_WITHIN) <= FOX_LEAVES ? fox.few + 1 : 0;
+        fox.few = tooFew(fox) ? fox.few + 1 : 0;
         if (scene !== undefined) break;
         if (fox.few >= LEAVES_AFTER * TICK_HZ && daytime()) {
           fox.off = true;
@@ -402,9 +411,14 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
         let nearest = Infinity;
         for (let k = 0; k < rabbits.count; k += 1) if (rabbits.outside(k)) nearest = Math.min(nearest, near(fox, rabbits.x[k]!, rabbits.y[k]!));
         if (near(fox, x, y) <= WATCHES || (nearest <= WATCHES - 1.2 && near(fox, x, y) <= WARY_WITHIN)) {
+          // Some may have gone since it set out.
+          if (tooFew(fox)) {
+            callOff(fox);
+            break;
+          }
           if (!told) {
             // The first hunt's scene begins with the warning; if she cannot watch it now after all, it waits for another time.
-            if (!audience() || !rabbits.exposed(prey)) {
+            if (!audience()) {
               callOff(fox);
               break;
             }
@@ -422,7 +436,9 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
         rabbits.beware(fox.x, fox.y, WARY_WITHIN);
         if (mine) scene!.rabbit = { x: rabbits.x[prey]!, y: rabbits.y[prey]! };
         if (fox.since + 1e-6 < WARN_SECONDS) break;
-        rabbits.bolt(fox.x, fox.y);
+        // The scene is the one hunt that always catches.
+        fox.frozen = mine || (rabbits.grown[prey]! >= 1 && random() < fox.missed * FREEZES) ? fox.prey : -1;
+        rabbits.bolt(fox.x, fox.y, fox.frozen);
         become(fox, DASHING);
         if (mine) setPhase("hunt");
         break;
@@ -434,7 +450,7 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
           become(fox, SEARCHING);
           break;
         }
-        rabbits.bolt(fox.x, fox.y);
+        rabbits.bolt(fox.x, fox.y, fox.frozen);
         fox.heading = Math.atan2(y - fox.y, x - fox.x);
         if (fox.since < AFTER_THEM) break;
         if (near(fox, x, y) <= POUNCES) become(fox, POUNCING);
@@ -485,7 +501,9 @@ export function createFoxes(meadow: Meadow, rabbits: Rabbits, { seed = 1, story 
       case SEARCHING:
         if (fox.since < 0.15) break;
         fox.heading += Math.sin(fox.since * 2.6) * 0.09;
-        if (fox.since >= LOOKS_ABOUT) callOff(fox);
+        if (fox.since < LOOKS_ABOUT) break;
+        fox.missed += 1;
+        callOff(fox);
         break;
       case TROTTING_HOME: {
         const went = walk(fox, door.x, door.y, TROT_SPEED);

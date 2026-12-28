@@ -5,7 +5,7 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { DAY_SECONDS } from "@little-forest/meadow/day";
 import { createMeadow, type Meadow, TREE } from "@little-forest/meadow/meadow";
 
-import { CARRYING, CUBS, DASHING, DENNED, FOX_COMES, FOX_LEAVES, type Foxes, createFoxes, GIVE_AFTER, HUNGRY_AFTER, POUNCING, WARN_SECONDS, WATCHING } from "./foxes.ts";
+import { CARRYING, CUBS, DASHING, DENNED, FOX_COMES, FOX_LEAVES, type Foxes, createFoxes, GIVE_AFTER, HOLDING, HUNGRY_AFTER, POUNCING, SEARCHING, WARN_SECONDS, WATCHING } from "./foxes.ts";
 import { CAUGHT, createRabbits, GRAZING, type Rabbits, SHELTERING, WARY } from "./rabbits.ts";
 
 const SECOND = TICK_HZ;
@@ -108,22 +108,41 @@ test("4.3 a rabbit in the open is caught, lies still, and is carried off to the 
   assert.ok(!rabbits.id.slice(0, rabbits.count).includes(prey));
 });
 
-test("4.4 cover near by saves the rabbits: a bush, a tree or a burrow within reach, and the fox goes home with nothing", () => {
-  const den = open(9, { story: false });
-  const { meadow, rabbits, foxes } = den;
-  const { min } = meadow.glade;
-  for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) meadow.plant(min + 1.6 + i * 2.2, min + 1.6 + j * 2.2, TREE);
-  let [hunts, hidden, before] = [0, 0, DENNED as number];
-  run(den, 12 * MINUTE, () => {
+// Trees all over the glade, so every rabbit has cover near.
+function wooded(den: Den): Den {
+  const { min } = den.meadow.glade;
+  for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) den.meadow.plant(min + 1.6 + i * 2.2, min + 1.6 + j * 2.2, TREE);
+  return den;
+}
+
+test("4.4 cover near by saves most rabbits: they reach a bush, a tree or a burrow, and the fox goes home with nothing; now and then one freezes, and is caught", () => {
+  const den = wooded(open(12, { story: false }));
+  const { rabbits, foxes } = den;
+  let [hidden, before, frozen] = [0, DENNED as number, false];
+  // How each hunt that ran at a rabbit ended, in turn.
+  const caught: boolean[] = [];
+  run(den, 25 * MINUTE, () => {
     const fox = foxes.foxes[0];
     if (fox === undefined) return;
-    if (fox.state === DASHING && before !== DASHING) hunts += 1;
+    if (fox.state === DASHING) {
+      const prey = rabbits.indexOf(fox.prey);
+      if (before !== DASHING) frozen = rabbits.state[prey] === WARY;
+      if (frozen) assert.deepEqual([rabbits.x[prey], rabbits.y[prey]], [rabbits.lastX[prey], rabbits.lastY[prey]], "one frozen stays where it is");
+      hidden = Math.max(hidden, Array.from(rabbits.covered.slice(0, rabbits.count)).reduce((a, b) => a + b, 0));
+    }
+    if (fox.state !== before && (fox.state === SEARCHING || fox.state === HOLDING)) {
+      caught.push(fox.state === HOLDING);
+      assert.equal(fox.state === HOLDING, frozen, "only one frozen is caught");
+    }
     before = fox.state;
-    if (fox.state === DASHING) hidden = Math.max(hidden, Array.from(rabbits.covered.slice(0, rabbits.count)).reduce((a, b) => a + b, 0));
   });
-  assert.ok(hunts >= 2, `it hunted (${hunts})`);
+  const took = caught.filter(Boolean).length;
   assert.ok(hidden >= 3, "they hid");
-  assert.equal(rabbits.count, 9, "and every one was saved");
+  assert.ok(took >= 1, `one is caught now and then (${took} of ${caught.length})`);
+  assert.ok(took <= caught.length / 2, `and most hunts catch nothing (${took} of ${caught.length})`);
+  assert.equal(caught[0], false, "nor does the first");
+  assert.ok(caught.every((catches, k) => !catches || !caught[k - 1]), "nor two in a row");
+  assert.equal(rabbits.count, 12 - took);
 });
 
 test("4.5 a fox hunts only when it is hungry, which is not often", () => {
@@ -208,6 +227,12 @@ test("4.8 the first fox comes with its scene: dropped before the den, given to t
   assert.equal(rabbits.count, 8, "the cubs have it");
   run(den, 10 * SECOND);
   assert.ok(states(rabbits).includes(GRAZING) && !states(rabbits).includes(WARY), "the others nibble, safe");
+});
+
+test("4.8 the scene comes soon, and is seen through, where every rabbit has cover near", () => {
+  const den = wooded(open(9));
+  assert.deepEqual(toEnd(den, toAsking(den)), WHOLE);
+  assert.equal(den.rabbits.count, 8);
 });
 
 test("4.8 with no tap the scene waits a while and then ends by itself", () => {
