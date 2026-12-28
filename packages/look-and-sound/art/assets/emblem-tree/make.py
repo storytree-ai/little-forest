@@ -4,7 +4,8 @@
 #   pnpm art make emblem-tree blender
 # How it tells the forest's health is the game's (src/emblem-tree.ts), and the shapes here are made for it: each bough is a
 # moving part, jointed at the trunk, so it can bow; and each leaf is a closed shape of its own, touching no other's corners,
-# so the game can dry it, let it hang and draw it in to nothing about its own stalk, leaving the twigs under it bare.
+# so the game can dry it, let it hang and draw it in to nothing about its own stalk, leaving the twigs under it bare. Every
+# second leaf stays, and curls up into a small soft clump: that one is a ball pressed flat, which the game rounds out again.
 # The same parts, sizes and colours as make.sculta.
 import math
 import os
@@ -41,7 +42,7 @@ for k, turn in enumerate((20, 115, 200, 290)):
     x, y = math.cos(math.radians(turn)), math.sin(math.radians(turn))
     limb(f"root{k}", (0.10 * x, 0.10 * y, 0.16), (0.44 * x, 0.44 * y, 0.05), 0.12, 0.06)
 tree.fuse()
-fewer(tree.skin, 126)
+fewer(tree.skin, 96)
 
 
 def join(part, shape, paint, matrix):
@@ -62,20 +63,22 @@ def wood(part, start, end, corners, thick, thin):
     join(part, cone(corners, thick, thin, along.length), "bark", lf.Matrix.Translation((start + end) / 2) @ turn)
 
 
-def leaf(part, middle, paint, around, out, z, droop, long, wide):
-    """A thin round leaf pointing out from a cloud's middle, hanging this far down from level, its face raised a little."""
-    shape = cone(9, 1, 0, 1)
-    shape.data.transform(lf.Matrix.Diagonal((long, wide, 0.32 * wide, 1)))
+def leaf(part, k, middle, paint, around, out, z, droop, long, wide):
+    """A part's k-th leaf: thin and round, pointing out from a cloud's middle, hanging this far down from level.
+
+    Every second one is a flattened ball, the game's to round out into a clump (STAY_OF in src/emblem-tree.ts); the others
+    have a face raised a little, and only draw in.
+    """
+    if k % 2:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, calc_uvs=False)
+        shape = bpy.context.active_object
+        shape.data.transform(lf.Matrix.Diagonal((long, wide, 0.16 * wide, 1)))
+    else:
+        shape = cone(9, 1, 0, 1)
+        shape.data.transform(lf.Matrix.Diagonal((long, wide, 0.32 * wide, 1)))
     turn = lf.tilt(UP, around)
     at = lf.Vector(middle) + turn @ lf.Vector((out, 0, z))
     join(part, shape, paint, lf.Matrix.Translation(at) @ (turn @ lf.tilt(SIDE, droop)).to_matrix().to_4x4())
-
-
-def heart(part, middle, r, paint):
-    """The shade inside a cloud of leaves."""
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, calc_uvs=False)
-    shape = bpy.context.active_object
-    join(part, shape, paint, lf.Matrix.Translation(lf.Vector(middle) - lf.Vector((0, 0, 0.1 * r))) @ lf.Matrix.Diagonal((0.62 * r, 0.62 * r, 0.42 * r, 1)))
 
 
 # Five boughs all round: which way each goes (degrees), how high it leaves the trunk, how far out and how high its cloud
@@ -94,20 +97,19 @@ for part, (turn, foot, out, high, r) in BOUGHS.items():
     wood(part, aim @ lf.Vector((0.6 * out, 0, foot + 0.6 * (high - foot))), middle + aim @ lf.Vector((0.05, 0.30, 0.10)), 3, 0.035, 0)
     wood(part, aim @ lf.Vector((0.75 * out, 0, foot + 0.75 * (high - foot))), middle + aim @ lf.Vector((0.10, -0.30, 0.04)), 3, 0.035, 0)
     for k, around in enumerate((-96, -32, 32, 96)):
-        leaf(part, middle, "kit-grass-deep", turn + around, 0.56 * r, 0.0, 38, 0.56 * r, 0.50 * r)
+        leaf(part, k, middle, "kit-grass-deep", turn + around, 0.56 * r, 0.0, 38, 0.56 * r, 0.50 * r)
     for k, around in enumerate((-60, 50)):
-        leaf(part, middle, "leaf", turn + around, 0.30 * r, (0.36 + 0.06 * k) * r, 22, 0.56 * r, 0.52 * r)
+        leaf(part, k, middle, "leaf", turn + around, 0.30 * r, (0.36 + 0.06 * k) * r, 22, 0.56 * r, 0.52 * r)
 
 # The high crown, over them all.
 middle = lf.Vector((0.0, 0.0, 2.36))
 wood("crown", (0, 0, 1.28), middle, 4, 0.095, 0.03)
 wood("crown", (0, 0, 1.80), middle + lf.Vector((0.32, 0.10, 0.05)), 3, 0.035, 0)
 wood("crown", (0, 0, 1.90), middle + lf.Vector((-0.28, -0.16, 0.10)), 3, 0.035, 0)
-heart("crown", middle, 0.72, "leaf-deep")
 for k in range(5):
-    leaf("crown", middle, "leaf-deep", 72 * k + 10, 0.42, 0.0, 38, 0.41, 0.40)
+    leaf("crown", k, middle, "leaf-deep", 72 * k + 10, 0.42, 0.0, 38, 0.41, 0.40)
 for k in range(3):
-    leaf("crown", middle, "spirit-leaf", 120 * k + 45, 0.24, 0.26 + 0.04 * k, 22, 0.39, 0.37)
+    leaf("crown", 5 + k, middle, "spirit-leaf", 120 * k + 45, 0.24, 0.26 + 0.04 * k, 22, 0.39, 0.37)
 
 tree.paint()
 print("TRIANGLES", sum(sum(len(p.vertices) - 2 for p in shape.data.polygons) for shape, _ in tree._all_details()) + len(tree.skin.data.polygons))
