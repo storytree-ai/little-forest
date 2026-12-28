@@ -2,7 +2,8 @@
 // How the little forest sounds: quiet, like a real forest, with every sound coming from something in it. A fresh
 // forest has no bed of wind, birds or insects, and no music. Bees hum softly where they are and rabbits munch, each heard from its side of the screen
 // while it is in view; a rabbit running through grass makes a very soft rustle, now and then, never a steady patter; a
-// rabbit thumps as it comes in through the gap and when it goes hungry; and rain is heard while it rains. Planting and the sun make no sound of their own. Every file is CC0, listed with its
+// rabbit thumps as it comes in through the gap and when it goes hungry; a frog in view croaks faintly as its throat puffs,
+// once in a long while, most of its puffs silent (ADR-0051 D4); and rain is heard while it rains. Planting and the sun make no sound of their own. Every file is CC0, listed with its
 // source in sounds/manifest.json.
 //
 // One AudioContext, made and resumed only on the release of her first tap (a touch's press is no user activation, its
@@ -16,6 +17,7 @@ export const SOUNDS = {
   munch: "rabbit-munch.mp3",
   thump: "rabbit-thump.mp3",
   rustle: "grass-rustle.mp3",
+  croak: "frog-croak.mp3",
   rain: "gentle-rain.mp3",
 } as const;
 export type SoundPart = keyof typeof SOUNDS;
@@ -34,8 +36,8 @@ export interface SoundEntry {
 // The whole mix, before the limiter: low, for a child.
 export const MASTER = 0.5;
 // Each part's own level in the mix (the files are loudness-normalised alike, so these are the balance).
-// Every voice is soft: the bees a low hum, a rabbit's rustle barely there.
-const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, rain: 0.45 };
+// Every voice is soft: the bees a low hum, a rabbit's rustle barely there, a frog's croak fainter still at its loudest.
+const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, croak: 0.08, rain: 0.45 };
 // The parts that play for as long as what makes them is there (each silent until it is), and the rest one-shots.
 const LAYERS = ["bees", "munch", "rain"] as const;
 // How gently a voice follows the animals, and the rain the weather, in seconds: slow, so nothing starts sharply.
@@ -46,6 +48,12 @@ export const RUSTLE_GAP = 1.8;
 export const RUSTLE_GRASS = 0.3;
 // Each rustle a little lower than the recording, and never quite the same, so it is slow and soft and no patter.
 const RUSTLE_RATES = [0.92, 0.86, 0.97, 0.89, 0.95];
+// However many frogs there are, a croak is heard at most this often (seconds).
+export const CROAK_GAP = 45;
+// It comes from a frog well inside the screen (1 is its edge), so its throat is seen to puff.
+const CROAK_SEEN = 0.9;
+// And each a little different, as from another frog.
+const CROAK_RATES = [0.96, 0.88, 1, 0.92];
 
 /** An animal voice: how loud (0 to 1) and where across the screen (-1 left to 1 right). */
 export interface Voice {
@@ -121,6 +129,28 @@ export function createRustles(gap = RUSTLE_GAP): (count: number, ids: ArrayLike<
   };
 }
 
+/** Whether a croak is heard now (in seconds), and where across the screen: from a frog well in view, as its throat begins to
+ * puff, and from all of them together at most once every gap seconds, so most puffs are silent. */
+export function createCroaks(gap = CROAK_GAP): (frogs: readonly { id: number; x: number; y: number; croak: number }[], view: (x: number, y: number) => { x: number; y: number }, now: number) => number | undefined {
+  let puffing = new Set<number>();
+  let last = -Infinity;
+  return (frogs, view, now) => {
+    // Started over, the clock is back at nothing.
+    if (now < last) last = -Infinity;
+    const were = puffing;
+    puffing = new Set();
+    let heard: number | undefined;
+    for (const { id, x, y, croak } of frogs) {
+      if (croak <= 0) continue;
+      puffing.add(id);
+      if (were.has(id) || now - last < gap) continue;
+      const at = view(x, y);
+      if (Math.abs(at.x) < CROAK_SEEN && Math.abs(at.y) < CROAK_SEEN) [heard, last] = [at.x, now];
+    }
+    return heard;
+  };
+}
+
 // What the soundscape uses of a Web Audio context (a real AudioContext has all of it; a test's fake has just this).
 export type AudioLike = Pick<
   AudioContext,
@@ -145,6 +175,7 @@ export interface Soundscape {
   /** One-shots, each at its place across the screen (-1 to 1). */
   thump(pan?: number): void;
   rustle(pan?: number): void;
+  croak(pan?: number): void;
 }
 
 /** The soundscape, making its AudioContext with make on her first tap's release, and fetching each file's bytes with
@@ -160,6 +191,7 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
   const layers = new Map<SoundPart, { gain: GainNode; pan: StereoPannerNode }>();
   const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
   let rustles = 0;
+  let croaks = 0;
 
   // The mix: everything into one low gain, then a soft limiter (a compressor with a wide knee and a high ratio), so
   // nothing sudden is ever loud.
@@ -295,6 +327,10 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     rustle(pan) {
       once("rustle", pan, RUSTLE_RATES[rustles % RUSTLE_RATES.length]);
       rustles += 1;
+    },
+    croak(pan) {
+      once("croak", pan, CROAK_RATES[croaks % CROAK_RATES.length]);
+      croaks += 1;
     },
   };
 }

@@ -4,7 +4,7 @@
 // music and no stream (ADR-0043 D2); greened and grown
 // a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum softly, the
 // munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
-// while it rains and stops with it; and once a drought, on land without rain's pools, has emptied the forest, nothing
+// while it rains and stops with it; a swamp's frogs croak, once, faintly; and once a drought, on land without rain's pools, has emptied the forest, nothing
 // is heard. Each time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it
 // plays. Last, the page is hidden: the audio context suspends, and resumes on return.
 //
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { build, preview } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
-import { RUSTLE_GAP } from "@little-forest/look-and-sound/sound";
+import { CROAK_GAP, RUSTLE_GAP } from "@little-forest/look-and-sound/sound";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -46,6 +46,7 @@ interface Heard {
   rabbits: number;
   munching: number;
   rustles: number;
+  croaks: number;
   levels: Record<Layer | "mix", number>;
 }
 
@@ -61,10 +62,12 @@ type Game = {
   rabbits: import("@little-forest/animals/rabbits").Rabbits;
   health: import("@little-forest/meadow/health").ForestHealth;
   spirit: import("@little-forest/hands/spirit").Spirit;
+  frogs: import("@little-forest/animals/frogs").Frogs;
+  follow: import("@little-forest/look-and-sound/follow").Follow;
   sound: import("@little-forest/look-and-sound/sound").Soundscape;
   advance(ticks: number): void;
 };
-type Window = { littleForest: Game; heard?: { analysers: Map<string, AnalyserNode>; rustles: number; record(seconds: number): Promise<string> } };
+type Window = { littleForest: Game; heard?: { analysers: Map<string, AnalyserNode>; rustles: number; croaks: number; record(seconds: number): Promise<string> } };
 
 const soundState = () => page.evaluate(() => (window as unknown as Window).littleForest.sound.state);
 const contextState = () => page.evaluate(() => (window as unknown as Window).littleForest.sound.graph?.context.state ?? "none");
@@ -73,8 +76,8 @@ const contextState = () => page.evaluate(() => (window as unknown as Window).lit
 // else in the game (but its release is still a user activation); then puts an analyser on each layer, after its own
 // gain, one on the whole mix, a count of the rustles, and a recorder on the whole mix. The first time, it checks the press and the release on their own.
 const fingertip = { radiusX: 6, radiusY: 6 };
-async function open(first = false, land = ""): Promise<void> {
-  await page.goto(`${url}?map=48&seed=7&ticks=0${land === "" ? "" : `&land=${land}`}`);
+async function open(first = false, land = "", query = "map=48&seed=7&ticks=0"): Promise<void> {
+  await page.goto(`${url}?${query}${land === "" ? "" : `&land=${land}`}`);
   // The game is ready once it has fetched and laid out its pictures; then a moment to draw.
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
@@ -110,9 +113,15 @@ async function open(first = false, land = ""): Promise<void> {
       w.heard!.rustles += 1;
       rustle(pan);
     };
+    const croak = sound.croak.bind(sound);
+    sound.croak = (pan) => {
+      w.heard!.croaks += 1;
+      croak(pan);
+    };
     w.heard = {
       analysers,
       rustles: 0,
+      croaks: 0,
       record(seconds) {
         return new Promise((done) => {
           const recorder = new MediaRecorder(tape.stream, { mimeType: "audio/webm;codecs=opus" });
@@ -177,6 +186,7 @@ async function settledRun(until = "", land = ""): Promise<void> {
 // and each voice's level (RMS) over the same seconds, and the rustles heard.
 async function listen(name: string, seconds = 5): Promise<Heard> {
   await page.evaluate(() => ((window as unknown as Window).heard!.rustles = 0));
+  await page.evaluate(() => ((window as unknown as Window).heard!.croaks = 0));
   const clip = page.evaluate((s) => (window as unknown as Window).heard!.record(s), seconds);
   const moving = play(seconds);
   const levels = await page.evaluate(async (n) => {
@@ -200,12 +210,12 @@ async function listen(name: string, seconds = 5): Promise<Heard> {
     const { bees, rabbits } = (window as unknown as Window).littleForest;
     let munching = 0;
     for (let k = 0; k < rabbits.count; k += 1) munching += rabbits.munching[k]!;
-    return { bees: bees.count, rabbits: rabbits.count, munching, rustles: (window as unknown as Window).heard!.rustles };
+    return { bees: bees.count, rabbits: rabbits.count, munching, rustles: (window as unknown as Window).heard!.rustles, croaks: (window as unknown as Window).heard!.croaks };
   });
   const heard = { ...reading, levels: levels as Heard["levels"] };
   const db = (level: number) => (level > 0 ? `${(20 * Math.log10(level)).toFixed(0)} dB` : "silent");
   console.log(
-    `     ${name}: ${heard.bees} bees, ${heard.rabbits} rabbits (${heard.munching} munching), ${heard.rustles} rustles; heard the whole mix ${db(heard.levels.mix)}, ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
+    `     ${name}: ${heard.bees} bees, ${heard.rabbits} rabbits (${heard.munching} munching), ${heard.rustles} rustles, ${heard.croaks} croaks; heard the whole mix ${db(heard.levels.mix)}, ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
   );
   return heard;
 }
@@ -249,6 +259,49 @@ await page.evaluate(() => (window as unknown as Window).littleForest.meadow.swit
 await page.waitForTimeout(8000);
 const after = await listen("after-rain", 3);
 check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
+
+// Frogs: beside a slow bend of the river, rained on now and again for twenty minutes (as seen-swamp's), frogs have come to
+// the lilies. One croak is heard, faintly, however many of them puff their throats, and quiet either side of it.
+await open(false, "", "seed=7&ticks=20&foxes=0");
+await page.evaluate(() => {
+  const { meadow, spirit, follow } = (window as unknown as Window).littleForest;
+  let best = { x: 120.5, y: 120.5, score: -Infinity };
+  for (let y = meadow.live.minY; y < meadow.live.maxY; y += 1) {
+    for (let x = meadow.live.minX; x < meadow.live.maxX; x += 1) {
+      if (!meadow.river!.slow(x + 0.5, y + 0.5)) continue;
+      let many = 0;
+      for (let j = -4; j <= 4; j += 1) for (let i = -3; i <= 3; i += 1) if (meadow.river!.slow(x + i + 0.5, y + j + 0.5)) many += 1;
+      const score = many - 0.4 * Math.hypot(x - 120, y - 120);
+      if (score > best.score) best = { x: x + 0.5, y: y + 0.5, score };
+    }
+  }
+  const [x, y] = [best.x + (best.x > 120 ? -4 : 4), best.y + 1];
+  spirit.stand(x, y);
+  follow.jump(x, y);
+});
+await page.waitForTimeout(300);
+for (let half = 0; half < 41; half += 1) {
+  await page.evaluate((rains) => (window as unknown as Window).littleForest.meadow.switchTo(rains ? "rain" : "clear"), half % 9 < 3);
+  await advance(300);
+}
+await page.evaluate(() => (window as unknown as Window).littleForest.meadow.switchTo("clear"));
+// She goes to stand by a frog at home; then a croak's whole gap passes unheard, till no throat is puffing.
+await page.evaluate(() => {
+  const { frogs, spirit, follow } = (window as unknown as Window).littleForest;
+  const frog = frogs.frogs.find(({ state }) => state === 1 /* at home */);
+  if (frog === undefined) return;
+  spirit.stand(frog.x, frog.y);
+  follow.jump(frog.x, frog.y);
+});
+await page.waitForTimeout(300);
+const frogs = await page.evaluate((ticks) => {
+  const { frogs, advance } = (window as unknown as Window).littleForest;
+  for (let t = 0; t < 2 * ticks && (t < ticks || frogs.frogs.some(({ croak }) => croak > 0)); t += 1) advance(1);
+  return frogs.frogs.length;
+}, CROAK_GAP * 10);
+const swamp = await listen("frogs", 40);
+check(frogs > 0 && swamp.croaks === 1, `frogs: one croak is heard from ${frogs} frogs in 40 s (${swamp.croaks})`);
+check(swamp.levels.mix < SOFT, "frogs: the whole mix is soft");
 
 // Drought, on to collapse and dusk, on land without its own water, as seen-health's: a pool keeps the flowers and the
 // animals by it through a drought (the forest is forgiving), so only land without one can empty.

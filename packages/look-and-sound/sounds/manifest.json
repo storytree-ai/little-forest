@@ -38,6 +38,15 @@
       "edit": { "start": 2.5, "length": 1.0, "loop": false, "filter": "highpass=f=150,lowpass=f=6000" }
     },
     {
+      "file": "frog-croak.mp3",
+      "title": "Frog Croaking (UK Common Frog)",
+      "source": "https://freesound.org/people/shaunhillyard/sounds/532235/",
+      "author": "shaunhillyard",
+      "licence": "CC0-1.0",
+      "preview": "https://cdn.freesound.org/previews/532/532235_4759831-hq.mp3",
+      "edit": { "start": 11.3, "length": 2.2, "loop": false, "filter": "highpass=f=300,lowpass=f=1800" }
+    },
+    {
       "file": "gentle-rain.mp3",
       "title": "Gentle Rain.wav",
       "source": "https://freesound.org/people/shelbyshark/sounds/501243/",
