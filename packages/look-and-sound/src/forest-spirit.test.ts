@@ -308,7 +308,7 @@ test("the spirit's shade reads as a shadow and still stands out: darker than the
   };
   const hue = (hex: string) => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }).h * 360;
   const shade = palette["spirit-shadow"]!;
-  for (const ground of ["kit-grass", "kit-grass-deep", "kit-olive", "ground-dirt", "ground-sand", "meadow-1", "meadow-3"]) {
+  for (const ground of ["kit-grass", "kit-grass-deep", "kit-olive", "ground-dirt", "ground-sand"]) {
     assert.ok(luminance(shade) < luminance(palette[ground]!) * 0.6, `darker than ${ground}, as a shadow is`);
   }
   assert.ok(hue(shade) > 240 && hue(shade) < 290, `violet (${hue(shade).toFixed(0)} degrees), where the forest is green`);

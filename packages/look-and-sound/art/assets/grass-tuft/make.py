@@ -1,9 +1,9 @@
-# The short grass in Blender, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045): lush, grazed and dry. One
-# stands in every green cell, so it is ten slim blades and no more: a small soft fountain, each blade rising from one foot and
-# arching over, wide and low, so that from above she sees their lit backs and not dark spikes. Most wear the painted ground's
-# own green, so that tufts side by side read as one soft meadow.
+# The short grass in Blender, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045), lush: the
+# game draws grazed grass as the same tuft, smaller. One stands in every green cell, so it is ten slim blades and no more: a
+# small soft fountain, each blade rising from one foot and arching over, wide and low, so that from above she sees their lit
+# backs and not dark spikes. Most wear the painted ground's own green, so that tufts side by side read as one soft meadow.
 #   pnpm art make grass-tuft blender
-# The same blades, sizes and colours as make.sculta, in cells, each state at its true height.
+# The same blades, sizes and colours as make.sculta, in cells, at its true height.
 import os
 import sys
 
@@ -34,7 +34,7 @@ CUTS = ((0, 0, 0.8), (0.74, 0.4, 1))
 
 
 class Tuft:
-    """One state: blades, each a shape of its own, round one foot."""
+    """The tuft: blades, each a shape of its own, round one foot."""
 
     def __init__(self, name, height):
         self.model, self.shapes = lf.Model(name, cells=height, along=SIZE["along"]), []
@@ -62,21 +62,11 @@ class Tuft:
         (self.model.skin, paint), *self.model.details = self.shapes
         self.model.part("blade", (0, 0, 0), (1, 1, 1), paint)
         self.model.paint()
-        # The tips give in the wind and the foot stays still; cropped stubs hardly move.
+        # The tips give in the wind and the foot stays still.
         return self.model.finish(sway=lambda part, point: point.z / SIZE["cells"])
 
 
-def tuft(name, tall, reach, paints=None):
-    """Every blade this much of its lush height and reach."""
-    made = Tuft(name, SIZE["cells"] * tall)
-    for turn, high, out, wide, paint in BLADES:
-        made.blade(turn, high * tall, out * reach, wide, (paints or {}).get(paint, paint))
-    return made.finish()
-
-
-DRY = {"leaf": "kit-olive", "kit-grass": "kit-olive", "spirit-leaf": "ground-straw"}
-lf.export(lf.out_path("grass-tuft.glb"), {
-    "lush": tuft("lush", 1, 1),
-    "grazed": tuft("grazed", 0.4, 0.6),
-    "dry": tuft("dry", 0.7, 1.2, DRY),
-})
+tuft = Tuft("lush", SIZE["cells"])
+for blade in BLADES:
+    tuft.blade(*blade)
+lf.export(lf.out_path("grass-tuft.glb"), {"lush": tuft.finish()})

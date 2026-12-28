@@ -57,6 +57,10 @@ test("the in-game scene holds the research pass's counts: about 50 animals and 3
   assert.equal(plants, 300);
 });
 
+test("the in-game scene's short grass is lush, the one state the game draws", () => {
+  assert.deepEqual(SCENE_COUNTS.filter((thing) => thing.kind === "grass-tuft").map((thing) => thing.state), ["lush"]);
+});
+
 // A modular edge's layout, as the forest edge's gap declared it before it went (ADR-0036 D3): the edge tiles every 2
 // cells, the gap takes 3, the corner 1.
 const EDGE: Layout = { pitch: { gap: 3, edge: 2, "edge-corner": 1 }, run: "edge", corner: "edge-corner", opening: "gap" };

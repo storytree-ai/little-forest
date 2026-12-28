@@ -30,7 +30,11 @@ const TUFT_HIGH = 0.46;
 const TUFT_NARROW = 0.6;
 const TUFT_BROAD = 1.6;
 // The least of that height and breadth a tuft has as its own, so that the grass is not one stamp repeated.
-const TUFT_LEAST = 0.78;
+export const TUFT_LEAST = 0.78;
+// A tuft's height in cells, and how broad it is drawn of its asset's own breadth, on grass this lush (0 to 1), before its
+// own share of both. The art factory's scene and line-up draw it by these too.
+export const tuftHeight = (lush: number): number => TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush;
+export const tuftBreadth = (lush: number): number => TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush;
 // Under a puddle a tuft sinks to a hair, hidden by the water.
 const SUNK = 0.001;
 // Each kind's art (its asset's kind) and its three stages' states, first sprout to full size, by the meadow's stage.
@@ -253,8 +257,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const cell = tuftCell[tuft]!;
       const grows = ashore[tuft] === 1 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
       const lush = state.grass[cell]!;
-      const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * (TUFT_LOW + (TUFT_HIGH - TUFT_LOW) * lush)) / tuftTall;
-      const breadth = ownSize[tuft]! * (TUFT_NARROW + (TUFT_BROAD - TUFT_NARROW) * lush);
+      const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * tuftHeight(lush)) / tuftTall;
+      const breadth = ownSize[tuft]! * tuftBreadth(lush);
       tufts.setMatrixAt(tuft, matrix.compose(at.set(tuftX[tuft]!, tuftY[tuft]!, tuftZ[tuft]!), ownTurn[tuft]!, grows ? scale.set(breadth, height, breadth) : scale.setScalar(0)));
     }
     tufts.count = cells;

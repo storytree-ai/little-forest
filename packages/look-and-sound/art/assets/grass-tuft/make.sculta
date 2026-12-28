@@ -1,9 +1,9 @@
-# The short grass in Sculta, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045): lush, grazed and dry. One
-# stands in every green cell, so it is ten slim blades and no more: a small soft fountain, each blade rising from one foot and
-# arching over, wide and low, so that from above she sees their lit backs and not dark spikes. Most wear the painted ground's
-# own green, so that tufts side by side read as one soft meadow.
+# The short grass in Sculta, made again for the 5.6 art pass (increment_42f0d03722cf, ADR-0045), lush: the
+# game draws grazed grass as the same tuft, smaller. One stands in every green cell, so it is ten slim blades and no more: a
+# small soft fountain, each blade rising from one foot and arching over, wide and low, so that from above she sees their lit
+# backs and not dark spikes. Most wear the painted ground's own green, so that tufts side by side read as one soft meadow.
 #   pnpm art make grass-tuft sculta
-# In cells, each state at its true height (0.3, 0.12, 0.21). make.py makes the same blades at the same sizes.
+# In cells, at its true height (0.3). make.py makes the same blades at the same sizes.
 
 # A blade, a closed skin lofted over three-cornered slices, foot to tip: it rises, arches over and ends in a small blunt tip.
 # Each slice is how high up it is, how far out along the blade's reach, and how much of its breadth it has.
@@ -13,53 +13,17 @@ def slice(out, half, thick) = [(out + thick, 0), (out - thick, half), (out - thi
 def blade(turn, tall, reach, wide) = loft([(tall * up, slice(_foot + reach * out, 0.5 * wide * broad, 0.12 * wide * broad)) for (up, out, broad) in _cuts]) | rot(0, 0, turn)
 
 # Seven blades arch over all round, long and short by turns, and three stand up in the middle. Sculta cuts shapes of one named part where they meet,
-# which adds faces, so each blade is a part of its own. tall and reach are how much of its lush height and reach it has.
-def a_of(tall, reach) = blade(0, 0.18 * tall, 0.3 * reach, 0.075)
-def b_of(tall, reach) = blade(48, 0.23 * tall, 0.24 * reach, 0.07)
-def c_of(tall, reach) = blade(100, 0.17 * tall, 0.31 * reach, 0.075)
-def d_of(tall, reach) = blade(150, 0.22 * tall, 0.25 * reach, 0.07)
-def e_of(tall, reach) = blade(204, 0.18 * tall, 0.3 * reach, 0.075)
-def f_of(tall, reach) = blade(255, 0.23 * tall, 0.23 * reach, 0.07)
-def g_of(tall, reach) = blade(308, 0.17 * tall, 0.3 * reach, 0.075)
-def h_of(tall, reach) = blade(25, 0.28 * tall, 0.11 * reach, 0.065)
-def i_of(tall, reach) = blade(140, 0.3 * tall, 0.09 * reach, 0.065)
-def j_of(tall, reach) = blade(265, 0.27 * tall, 0.12 * reach, 0.065)
+# which adds faces, so each blade is a part of its own.
+lush_a = blade(0, 0.18, 0.3, 0.075) | paint("kit-grass") | group("lush")
+lush_b = blade(48, 0.23, 0.24, 0.07) | paint("leaf") | group("lush")
+lush_c = blade(100, 0.17, 0.31, 0.075) | paint("kit-grass") | group("lush")
+lush_d = blade(150, 0.22, 0.25, 0.07) | paint("spirit-leaf") | group("lush")
+lush_e = blade(204, 0.18, 0.3, 0.075) | paint("kit-grass") | group("lush")
+lush_f = blade(255, 0.23, 0.23, 0.07) | paint("leaf") | group("lush")
+lush_g = blade(308, 0.17, 0.3, 0.075) | paint("kit-grass") | group("lush")
+lush_h = blade(25, 0.28, 0.11, 0.065) | paint("kit-grass") | group("lush")
+lush_i = blade(140, 0.3, 0.09, 0.065) | paint("leaf") | group("lush")
+lush_j = blade(265, 0.27, 0.12, 0.065) | paint("spirit-leaf") | group("lush")
 
-# Lush: every blade at its full height.
-lush_a = a_of(1, 1) | paint("kit-grass") | group("lush")
-lush_b = b_of(1, 1) | paint("leaf") | group("lush")
-lush_c = c_of(1, 1) | paint("kit-grass") | group("lush")
-lush_d = d_of(1, 1) | paint("spirit-leaf") | group("lush")
-lush_e = e_of(1, 1) | paint("kit-grass") | group("lush")
-lush_f = f_of(1, 1) | paint("leaf") | group("lush")
-lush_g = g_of(1, 1) | paint("kit-grass") | group("lush")
-lush_h = h_of(1, 1) | paint("kit-grass") | group("lush")
-lush_i = i_of(1, 1) | paint("leaf") | group("lush")
-lush_j = j_of(1, 1) | paint("spirit-leaf") | group("lush")
-
-# Grazed: the same blades cropped to stubs.
-grazed_a = a_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
-grazed_b = b_of(0.4, 0.6) | paint("leaf") | group("grazed")
-grazed_c = c_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
-grazed_d = d_of(0.4, 0.6) | paint("spirit-leaf") | group("grazed")
-grazed_e = e_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
-grazed_f = f_of(0.4, 0.6) | paint("leaf") | group("grazed")
-grazed_g = g_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
-grazed_h = h_of(0.4, 0.6) | paint("kit-grass") | group("grazed")
-grazed_i = i_of(0.4, 0.6) | paint("leaf") | group("grazed")
-grazed_j = j_of(0.4, 0.6) | paint("spirit-leaf") | group("grazed")
-
-# Dry: gone to straw and laid out low.
-dry_a = a_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_b = b_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_c = c_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_d = d_of(0.7, 1.2) | paint("ground-straw") | group("dry")
-dry_e = e_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_f = f_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_g = g_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_h = h_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_i = i_of(0.7, 1.2) | paint("kit-olive") | group("dry")
-dry_j = j_of(0.7, 1.2) | paint("ground-straw") | group("dry")
-
-# The tips give in the wind and the foot stays still; cropped stubs hardly move.
-#| sway lush_a,lush_b,lush_c,lush_d,lush_e,lush_f,lush_g,lush_h,lush_i,lush_j,grazed_a,grazed_b,grazed_c,grazed_d,grazed_e,grazed_f,grazed_g,grazed_h,grazed_i,grazed_j,dry_a,dry_b,dry_c,dry_d,dry_e,dry_f,dry_g,dry_h,dry_i,dry_j z 0 0.3
+# The tips give in the wind and the foot stays still.
+#| sway lush_a,lush_b,lush_c,lush_d,lush_e,lush_f,lush_g,lush_h,lush_i,lush_j z 0 0.3

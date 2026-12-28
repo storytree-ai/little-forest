@@ -3,11 +3,6 @@
   "meadow": ["ground-straw", "ground-dirt", "ground-sand", "ground-water", "ground-baked", "ground-desert"],
   "kit": ["kit-grass", "kit-grass-deep", "kit-olive", "ground-sand", "ground-dirt", "kit-pine", "kit-pine-light", "kit-bark", "kit-stone", "kit-stone-dark", "kit-shadow"],
   "colours": {
-    "meadow-1": "#6fa83a",
-    "meadow-2": "#7fb845",
-    "meadow-3": "#8fc653",
-    "meadow-4": "#a1d264",
-
     "ground-straw": "#cfc48c",
     "ground-dirt": "#a89683",
     "ground-sand": "#d3cbb0",

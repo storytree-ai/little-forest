@@ -3,9 +3,7 @@
   "kind": "grass-tuft",
   "category": "plant",
   "states": [
-    "lush",
-    "grazed",
-    "dry"
+    "lush"
   ],
   "size": {
     "cells": 0.3,
@@ -19,11 +17,9 @@
       "make": "make.py",
       "glb": {
         "file": "grass-tuft-blender.glb",
-        "sha256": "cd4ac7837608df4543c7052b040a1e7a46ce8262754b92504a7812caa5f8e381"
+        "sha256": "5a21472f9569b4c9b4e547a5bc8c20260e0b15c37fa29d5f08de04c8ec684765"
       },
       "triangles": {
-        "dry": 100,
-        "grazed": 100,
         "lush": 100
       },
       "note": {
@@ -36,16 +32,14 @@
       "make": "make.sculta",
       "glb": {
         "file": "grass-tuft-sculta.glb",
-        "sha256": "74285e075c7d8b9c0c6e2001cd1201681c12497acf7ceec40121190e85f0e0e0"
+        "sha256": "67a56a1588aa936e209ab881b8615e334b0e04452629da96de15c1333ec5b6a7"
       },
       "triangles": {
-        "dry": 140,
-        "grazed": 140,
         "lush": 140
       },
       "note": {
         "well": "Its own loft makes the same blades from the same slices in one line each. At game size it cannot be told from Blender's.",
-        "badly": "Its loft wants a slice at the tip, not a point, so a blade is 14 triangles and a tuft 140, two fifths dearer in every cell. Blades that touch are cut where they meet, so each had to be a part of its own: thirty named parts for three states, in a file over twice the size.",
+        "badly": "Its loft wants a slice at the tip, not a point, so a blade is 14 triangles and a tuft 140, two fifths dearer in every cell. Blades that touch are cut where they meet, so each had to be a part of its own: ten named parts, in a file over twice the size.",
         "animates": "The same sway as Blender's, as free of gaps."
       }
     }
