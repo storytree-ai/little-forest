@@ -28,6 +28,7 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 export { dirtAt };
 import { type Area, BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 import { type River, rockAt, upMountains } from "@little-forest/meadow/river";
+import { landAt } from "@little-forest/meadow/terrain";
 
 import { CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
@@ -260,6 +261,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const running = { value: 0 };
   const water = new Mesh(waterSheet(), waterMaterial(running));
   water.receiveShadow = true;
+  // Always about her, so never looked at whether it is in sight.
+  water.frustumCulled = false;
   scene.add(water);
   scene.add(new HemisphereLight("#fff8e7", "#5b7f3a", 1.6));
   const sun = new DirectionalLight("#fffbe8", 1.8);
@@ -463,8 +466,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     geometry.computeBoundingSphere();
   }
 
-  // The sheet: each cell's middle at the water's surface where it stands open, else
-  // sunk under the ground, so the shore is where the sheet meets the ground, rounded between the cells' middles.
+  // The sheet: each cell's middle at the water's surface where the meadow holds it open, else sunk under the ground, however wet: so
+  // what looks like water is water, and drowns what stands in it (ADR-0046 D5). Where it meets the ground between them is the shore.
   function paintWater(land: Land): void {
     over(land);
     const geometry = water.geometry;
@@ -475,11 +478,11 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     if (land.mud !== undefined) stain(land, land.mud);
     const bog = swamp.image.data as Uint8Array;
     let turned = false;
+    lieShore(land);
     for (let vertex = 0; vertex < GROUND_CELLS * GROUND_CELLS; vertex += 1) {
       const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
       const deep = land.depth[cell]!;
-      const surface = land.height[cell]! + deep;
-      position.setY(vertex, land.open[cell] === 1 || deep > SHEET_THIN ? surface - shrinks(land, vertex) : Math.min(beside(land, cell, vertex), land.height[cell]! - SHEET_UNDER));
+      position.setY(vertex, land.height[cell]! + (shore[vertex]! > 0 ? deep - shrinks(land, vertex) : SHELVES * shore[vertex]!));
       colour.copy(SHALLOW_WATER).lerp(GROUND_PALETTE.water, smooth(deep / WATER_BANDS[0])).lerp(DEEP_WATER, smooth((deep - WATER_BANDS[0]) / (WATER_BANDS[1] - WATER_BANDS[0])));
       const mud = stains[vertex]!;
       if (mud > 0) colour.lerp(MUDDY_WATER, MUDDY * Math.min(1, mud * 1.1));
@@ -491,8 +494,8 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       colours.setXYZ(vertex, colour.r, colour.g, colour.b);
     }
     if (turned) swamp.needsUpdate = true;
+    between(land, position.array as Float32Array, colours.array as Float32Array);
     position.needsUpdate = colours.needsUpdate = true;
-    geometry.computeBoundingSphere();
   }
 
   // How muddy the water is drawn at each vertex of the sheet: where none stands, as the muddiest water beside it, so its colour runs
@@ -520,19 +523,43 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     return river === undefined || Number.isNaN(downAt[vertex]!) ? 0 : RIVER_THINS * (1 - (land.riverLevel ?? 1)) ** 3;
   }
 
-  // The water's level just off a cell with none over it, the mean of the open cells' round it, so the sheet runs on level under
-  // the bank and its shore is a clean line; by the river, the river's own; well under the ground with none.
-  function beside(land: Land, cell: number, vertex: number): number {
-    if (river !== undefined && !Number.isNaN(downAt[vertex]!)) return river.surface(downAt[vertex]!, land.riverLevel ?? 1) - shrinks(land, vertex);
-    let [sum, many] = [0, 0];
-    const [x, y] = [cell % size, Math.floor(cell / size)];
-    for (let b = Math.max(0, y - 1); b <= Math.min(size - 1, y + 1); b += 1) {
-      for (let a = Math.max(0, x - 1); a <= Math.min(size - 1, x + 1); a += 1) {
-        const near = b * size + a;
-        if (land.open[near] === 1) [sum, many] = [sum + land.height[near]! + land.depth[near]!, many + 1];
+  // How far inside the water each cell's middle lies, over 0 in it and below 0 on dry land: the cells' own steps smoothed away, but no
+  // cell ever put on the other side, so the shore is a soft line that keeps to the meadow's water.
+  const shore = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  const smoothing = new Float32Array(GROUND_CELLS * GROUND_CELLS);
+  const wet = new Uint8Array(GROUND_CELLS * GROUND_CELLS);
+  function lieShore(land: Land): void {
+    const last = GROUND_CELLS - 1;
+    for (let vertex = 0; vertex < wet.length; vertex += 1) {
+      const cell = (area.minY + Math.floor(vertex / GROUND_CELLS)) * size + area.minX + (vertex % GROUND_CELLS);
+      wet[vertex] = land.open[cell] === 1 && land.depth[cell]! > shrinks(land, vertex) ? 1 : 0;
+      shore[vertex] = wet[vertex] === 1 ? 1 : -1;
+    }
+    for (let pass = 0; pass < SHORE_SMOOTHED; pass += 1) {
+      for (let y = 0; y < GROUND_CELLS; y += 1) {
+        const row = y * GROUND_CELLS;
+        for (let x = 0; x < GROUND_CELLS; x += 1) smoothing[row + x] = (shore[row + (x === 0 ? 0 : x - 1)]! + 2 * shore[row + x]! + shore[row + (x === last ? last : x + 1)]!) / 4;
+      }
+      for (let y = 0; y < GROUND_CELLS; y += 1) {
+        const [row, above, below] = [y * GROUND_CELLS, Math.max(0, y - 1) * GROUND_CELLS, Math.min(last, y + 1) * GROUND_CELLS];
+        for (let x = 0; x < GROUND_CELLS; x += 1) shore[row + x] = (smoothing[above + x]! + 2 * smoothing[row + x]! + smoothing[below + x]!) / 4;
       }
     }
-    return many === 0 ? land.height[cell]! - SHEET_SUNK : sum / many;
+    for (let vertex = 0; vertex < wet.length; vertex += 1) shore[vertex] = wet[vertex] === 1 ? Math.max(SHORE_LEAST, shore[vertex]!) : Math.min(-SHORE_LEAST, shore[vertex]!);
+  }
+
+  // The sheet's vertices between the cells' middles: as the middles round each, but by the shore as far over the ground there or under
+  // it as it lies inside the water, so the shore runs where that says, however steep the bank.
+  function between(land: Land, at: Float32Array, colours: Float32Array): void {
+    for (let k = 0; k < SHEET_BETWEEN.length; k += 4) {
+      const vertex = GROUND_CELLS * GROUND_CELLS + k / 4;
+      const [a, b, c, d] = [SHEET_BETWEEN[k]!, SHEET_BETWEEN[k + 1]!, SHEET_BETWEEN[k + 2]!, SHEET_BETWEEN[k + 3]!];
+      const many = wet[a]! + wet[b]! + wet[c]! + wet[d]!;
+      if (many === 0 || many === 4) at[vertex * 3 + 1] = (at[a * 3 + 1]! + at[b * 3 + 1]! + at[c * 3 + 1]! + at[d * 3 + 1]!) / 4;
+      else at[vertex * 3 + 1] = landAt(land.height, size, at[vertex * 3]! + GROUND_CELLS / 2 + area.minX, at[vertex * 3 + 2]! + GROUND_CELLS / 2 + area.minY) + (SHELVES * (shore[a]! + shore[b]! + shore[c]! + shore[d]!)) / 4;
+      // Under the ground on every side its colour is never seen.
+      if (many > 0) for (let part = 0; part < 3; part += 1) colours[vertex * 3 + part] = (colours[a * 3 + part]! + colours[b * 3 + part]! + colours[c * 3 + part]! + colours[d * 3 + part]!) / 4;
+    }
   }
 
   // Which way the river runs over the cells drawn: how far along its course each vertex of the sheet is, how far across it, and
@@ -556,7 +583,13 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
       else course.setXYZ(vertex, brook.brook.joins - brook.along, brook.side * brook.away, smooth((brook.half + 0.9 - brook.away) / 0.9));
       moved = true;
     }
-    if (moved) course.needsUpdate = true;
+    if (!moved) return;
+    const flows = course.array;
+    for (let k = 0; k < SHEET_BETWEEN.length; k += 1) {
+      const part = 3 * (GROUND_CELLS * GROUND_CELLS + Math.floor(k / 4));
+      for (let of = 0; of < 3; of += 1) flows[part + of] = (k % 4 === 0 ? 0 : flows[part + of]!) + flows[SHEET_BETWEEN[k]! * 3 + of]! / 4;
+    }
+    course.needsUpdate = true;
   }
 
   return {
@@ -660,11 +693,11 @@ function smooth(t: number): number {
 // How much lighter or darker a slope is drawn for each step its facing turns to or from the sun (the cosine's change
 // from flat ground's).
 const HILLSHADE = 1.6;
-// Where the water stands no deeper than a cell's open-water line, the sheet sinks this far under the ground.
-const SHEET_SUNK = 0.15;
-const SHEET_UNDER = 0.02;
-// Water this deep is drawn though its cell is not open water yet, so a flood's shore is no row of teeth.
-const SHEET_THIN = 0.015;
+// How many times over the shore's line is smoothed; how far inside the water, or out of it, a cell's middle lies at the least; and how
+// far over or under the ground the sheet stands by the shore for how far inside it is.
+const SHORE_SMOOTHED = 2;
+const SHORE_LEAST = 0.12;
+const SHELVES = 0.4;
 const RIVER_THINS = 0.05;
 // How far either side of the river's banks its bed's picture tells how far off they are, in cells.
 const BED_SEEN = 2;
@@ -709,17 +742,35 @@ function cellKey(left: number, top: number): number {
   return (top + 4096) * 8192 + left + 4096;
 }
 
-// The water's sheet: a vertex at each cell's middle, two triangles to each square between four, each vertex coloured
-// by how deep the water stands there.
+// The water's sheet: a vertex at each cell's middle, row by row, each coloured by how deep the water stands there; then those between
+// (SHEET_BETWEEN: the four cells' middles round each, or two of them twice), one half way to each next middle and one at the middle of each square of four;
+// and eight triangles to each square, round its middle.
+const SHEET_BETWEEN = sheetBetween();
+function sheetBetween(): Int32Array {
+  const round: number[] = [];
+  const [cells, last] = [GROUND_CELLS, GROUND_CELLS - 1];
+  for (let j = 0; j < cells; j += 1) for (let i = 0; i < last; i += 1) round.push(j * cells + i, j * cells + i + 1, j * cells + i, j * cells + i + 1);
+  for (let j = 0; j < last; j += 1) for (let i = 0; i < cells; i += 1) round.push(j * cells + i, (j + 1) * cells + i, j * cells + i, (j + 1) * cells + i);
+  for (let j = 0; j < last; j += 1) for (let i = 0; i < last; i += 1) round.push(j * cells + i, j * cells + i + 1, (j + 1) * cells + i, (j + 1) * cells + i + 1);
+  return Int32Array.from(round);
+}
 function waterSheet(): BufferGeometry {
   const half = GROUND_CELLS / 2;
   const positions: number[] = [];
-  for (let j = 0; j < GROUND_CELLS; j += 1) for (let i = 0; i < GROUND_CELLS; i += 1) positions.push(i + 0.5 - half, -SHEET_SUNK, j + 0.5 - half);
+  for (let j = 0; j < GROUND_CELLS; j += 1) for (let i = 0; i < GROUND_CELLS; i += 1) positions.push(i + 0.5 - half, -SHELVES, j + 0.5 - half);
+  for (let k = 0; k < SHEET_BETWEEN.length; k += 4) {
+    const round = [...SHEET_BETWEEN.subarray(k, k + 4)];
+    for (const part of [0, 1, 2]) positions.push(round.reduce((sum, near) => sum + positions[near * 3 + part]!, 0) / 4);
+  }
   const index: number[] = [];
+  const [across, down, middle] = [GROUND_CELLS * GROUND_CELLS, GROUND_CELLS * (2 * GROUND_CELLS - 1), GROUND_CELLS * (3 * GROUND_CELLS - 2)];
   for (let j = 0; j + 1 < GROUND_CELLS; j += 1) {
     for (let i = 0; i + 1 < GROUND_CELLS; i += 1) {
-      const [a, b, c, d] = [j * GROUND_CELLS + i, (j + 1) * GROUND_CELLS + i, j * GROUND_CELLS + i + 1, (j + 1) * GROUND_CELLS + i + 1];
-      index.push(a, b, c, c, b, d);
+      const from = j * GROUND_CELLS + i;
+      const top = across + j * (GROUND_CELLS - 1) + i;
+      // Round its edge, against the clock as seen from over it.
+      const round = [from, down + from, from + GROUND_CELLS, top + GROUND_CELLS - 1, from + GROUND_CELLS + 1, down + from + 1, from + 1, top];
+      round.forEach((vertex, k) => index.push(middle + j * (GROUND_CELLS - 1) + i, vertex, round[(k + 1) % round.length]!));
     }
   }
   const geometry = new BufferGeometry();
