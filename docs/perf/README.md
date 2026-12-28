@@ -16,6 +16,29 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Why `capture.ts` missed the budget: the busy box (2026-12-29)
+
+Measured for increment_45258a698a5f. `capture.ts` had missed its frame budget (its point 11) on every run beside other work. Its two crowds
+were opened as it opens them, by a throwaway script, and read in windows of 2 s, each with the cores other work was using through it. Vulkan
+on the box's card, main at `c8cf781`, pages not filmed:
+
+| cores other work used | 4x, 50:300 | 4x, 100:600 | 6x, 50:300 | 6x, 100:600 |
+|---|---|---|---|---|
+| 3 or fewer | none | 16.8; 0 of 239 (2) | 16.8; 0 of 707 (6) | 25.0; 1 of 455 (4) |
+| 3 to 5 | 16.8; 6 of 575 (5) | 16.8; 0 of 956 (8) | 50.0; 19 of 176 (2) | 33.4; 42 of 450 (5) |
+| 5 to 7 | 16.7; 3 of 465 (4) | 25.0; 27 of 1091 (10) | 33.4; 35 of 428 (5) | 50.0; 77 of 338 (5) |
+| 7 to 9 | 33.3; 15 of 658 (6) | 33.4; 20 of 718 (7) | 50.1; 71 of 404 (6) | 50.1; 116 of 425 (7) |
+| more than 9 | 50.0; 520 of 2677 (40) | 66.8; 1941 of 4829 (98) | 83.3; 811 of 1310 (36) | 116.6; 1336 of 1683 (64) |
+
+Each cell is the median window's p95 in ms, the frames over 33.4 ms of all drawn, and how many windows. The misses are the box's, not the
+game's: with other work on 3 cores or fewer every window held the budget, at 6x too (the worst p95 was 33.3). Quiet windows were few, and
+at 4x with 50:300 there was none, but the same crowd held at 6x.
+
+`capture.ts` had also been filming the 4x page as it read it. With other work on more than 9 cores, a filmed page drew 23.6 fps against 28.1
+(100:600) and 31.8 against 35.1 (50:300); with less, no clear difference. It now reads pages it does not film, and says the box's load beside
+each reading. Run so, with the load at 12 to 13, the 4x profile passed every check (p95 33.3 and 16.8). The 6x profile still missed
+at load 16 to 19 (p95 83.3 and 50.0): believe a miss only when the box is quiet.
+
 ## The remade rain on a quiet box (2026-12-28)
 
 Measured for increment_0cc528a8d421: the remade rain keeps to the budget. Three builds turn about: just before the rain was remade
