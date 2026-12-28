@@ -24,9 +24,9 @@ Measured for increment_84c5c5ddcfd2 (ADR-0047 D3), this branch and main (`942a1e
 |---|---|---|---|---|---|---|
 | branch | 15 | 16.7 | 33.4 | **50.1** | **50.0** | **33.4** |
 | main | 11 | 16.8 | 16.8 | **50.0** | 33.4 | **49.9** |
-| branch | 9 | 16.8 | 16.7 | 33.4 | 16.8 | 33.4 |
+| branch | 9 | 16.8 | 16.7 | **33.4** | 16.8 | 33.4 |
 
-Bold failed the check (two readings of 33.4 fall either side of it by a hair). Standing, the branch held the budget both times; walking misses it on main
+Bold failed the check (a reading of 33.4 falls either side of it by a hair). Standing, the branch held the budget both times; walking misses it on main
 too, which is queued already (increment_b44528c07310). In every run she walked about 19 cells, short of the check's whole screen, on main too.
 
 The crowd never sees the event, so it was timed apart: seed 7 with five rabbits at 4x, each frame's whole work (its share of the ticks and the
