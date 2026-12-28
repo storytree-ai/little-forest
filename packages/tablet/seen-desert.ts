@@ -125,11 +125,13 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await choose("weather");
   await tapAt({ x: sand.x + 1, y: sand.y });
   await stood(page, 12);
-  // At its best as it grows: the rabbits come and graze it down again.
+  // Measured round where she stands, for her green spreads out from there (ADR-0046 D4). At its best as it grows: the rabbits
+  // come and graze it down again.
+  const stands = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
   let lush = 0;
   for (let waited = 0; waited < 100; waited += 5) {
     await advance(5);
-    lush = Math.max(lush, await share(sand, 2.5, "m.ground[c] > 0.8 && m.grass[c] > 0.4", true));
+    lush = Math.max(lush, await share(stands, 2.5, "m.ground[c] > 0.8 && m.grass[c] > 0.4", true));
   }
   await picture("7-brought-back");
   check(lush > 0.9, `and where she stands it grows green again (${(lush * 100).toFixed(0)}%)`);
