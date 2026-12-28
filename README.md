@@ -170,6 +170,7 @@ meadow, a strip of pictures each: the ground greens as she dances, and it rains 
 `node packages/tablet/seen-cracks.ts docs/seen/cracks-remade/after` shoots the cracked ground at both sizes, close up, and coming in and going moment by moment.
 `node packages/tablet/seen-plant-moves.ts docs/seen/plant-moves/after` lays each kind of plant's moments side by side at both sizes and close up: growing, tapped, drying, drowning and getting well.
 `node packages/tablet/seen-sun.ts docs/seen/sun-remade/after` shoots the sun and its light as the rain stops, at both sizes, at dusk, close up and moment by moment.
+`node packages/tablet/seen-night-sky.ts docs/seen/moon-remade/after` shoots the moon and stars at both sizes, close up, and as night comes on and goes.
 `node packages/tablet/seen-rain.ts docs/seen/rain-remade/after` shoots the rain clouds and the rain at both sizes, by night, close up, and
 gathering and clearing moment by moment.
 

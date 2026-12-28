@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { Box3, BufferGeometry, Mesh, Vector3 } from "three";
+
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { CYCLE_SECONDS, DAWN_SECONDS, DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, timeOfDay } from "@little-forest/meadow/day";
 
@@ -72,6 +74,63 @@ test("1.5 the moon and stars come out for the night alone, the stars only over a
   assert.ok(sky.moon.visible && !sky.stars.visible, "a sick forest's night has no stars");
   sky.update(3, at(NIGHT), 1, 1);
   assert.equal(sky.group.visible, false, "behind the rain clouds");
+});
+
+// Each outline of a flat shape: its corners in order, and how plain (0 to 1) it is drawn at each.
+function outlines(geometry: BufferGeometry): { x: number; y: number; plain: number }[][] {
+  const [at, colour] = [geometry.getAttribute("position"), geometry.getAttribute("color")];
+  const name = (k: number): string => `${at.getX(k).toFixed(4)},${at.getY(k).toFixed(4)}`;
+  const corners = new Map(Array.from({ length: at.count }, (_, k) => [name(k), { x: at.getX(k), y: at.getY(k), plain: colour?.itemSize === 4 ? colour.getW(k) : 1 }]));
+  // Only an outline's edges have a face on one side alone.
+  const edges = new Map<string, [string, string]>();
+  const order = Array.from({ length: geometry.index?.count ?? at.count }, (_, k) => name(geometry.index?.getX(k) ?? k));
+  for (let k = 0; k < order.length; k += 3) {
+    const face = order.slice(k, k + 3);
+    if (new Set(face).size < 3) continue;
+    face.forEach((from, side) => {
+      const to = face[(side + 1) % 3]!;
+      if (!edges.delete(`${to} ${from}`)) edges.set(`${from} ${to}`, [from, to]);
+    });
+  }
+  const next = new Map(edges.values());
+  const loops: { x: number; y: number; plain: number }[][] = [];
+  while (next.size > 0) {
+    const loop: { x: number; y: number; plain: number }[] = [];
+    for (let here = [...next.keys()][0]; here !== undefined && next.has(here); ) {
+      loop.push(corners.get(here)!);
+      const to: string = next.get(here)!;
+      next.delete(here);
+      here = to;
+    }
+    loops.push(loop);
+  }
+  return loops;
+}
+
+test("1.5 the moon, its glow and the stars are soft as the sun is: they thin to nothing at their outlines, which have no sharp point", () => {
+  const sky = buildNightSky();
+  const shapes = [sky.stars, ...(sky.moon.children as Mesh[])].map((mesh) => mesh.geometry);
+  assert.ok(shapes.length >= 2);
+  for (const geometry of shapes) {
+    const loops = outlines(geometry);
+    assert.ok(loops.length > 0);
+    for (const loop of loops) {
+      assert.ok(loop.every(({ plain }) => plain === 0), "no hard edge");
+      loop.forEach((here, k) => {
+        const [before, after] = [loop.at(k - 1)!, loop[(k + 1) % loop.length]!];
+        const turn = Math.atan2(after.y - here.y, after.x - here.x) - Math.atan2(here.y - before.y, here.x - before.x);
+        const sharp = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+        assert.ok(sharp < Math.PI / 3, `turns ${((sharp * 180) / Math.PI).toFixed(0)} degrees at one corner`);
+      });
+    }
+  }
+});
+
+test("1.5 the moon is small, no bigger than the sun with its rays, its glow and all", () => {
+  const { moon } = buildNightSky();
+  moon.quaternion.identity();
+  const size = new Box3().setFromObject(moon).getSize(new Vector3());
+  assert.ok(Math.max(size.x, size.y) < 2.2, `${size.x.toFixed(2)} by ${size.y.toFixed(2)} cells`);
 });
 
 test("1.5 rain stopping by night brings no sun out", () => {
