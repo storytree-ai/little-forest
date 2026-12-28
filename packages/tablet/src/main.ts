@@ -33,7 +33,7 @@ import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/
 import { buildNightSky } from "@little-forest/look-and-sound/night-sky";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, floodClears, footprint, type SceneryPiece, washedAt } from "@little-forest/look-and-sound/scenery";
-import { createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
+import { createCroaks, createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { type TimeOfDay, timeOfDay } from "@little-forest/meadow/day";
@@ -263,6 +263,8 @@ const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.s
 const thumps = createCues(HUNGRY_RABBIT, WARY);
 // A rabbit running through grass rustles, softly and now and then.
 const rustles = createRustles();
+// A frog croaks faintly as its throat puffs, once in a long while.
+const croaks = createCroaks();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather's switch in the top-left corner turns the sun to rain over the whole
@@ -595,6 +597,8 @@ function draw(alpha = 1): void {
       const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
       if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.rustle(at.x);
     }
+    const croak = croaks(frogs.frogs, view, meadow.ticks * TICK_SECONDS);
+    if (croak !== undefined) sound.croak(croak);
   }
   startOver.show(resting() && !events.shown);
   trayView.show(meadow.weather);

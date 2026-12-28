@@ -79,7 +79,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   balanced; as it wobbles its boughs bow and its leaves dry, hang, thin leaf by leaf and drop, and come back the same way); its sound (`sound.ts`: quiet, like a real forest, every sound
   from something in it and no bed or music; bees humming softly and rabbits munching while they are in view, panned
   to their side of the screen; a very soft rustle, now and then, from a rabbit running through grass; a rabbit's thump
-  as it comes in, as it goes hungry and as it warns of a fox; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
+  as it comes in, as it goes hungry and as it warns of a fox; a frog's faint croak as its throat puffs, while it is in view, at most one in 45 seconds from all of them; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
   low through a soft limiter; every file CC0, listed with its source, author and licence in `sounds/manifest.json` and
   made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
@@ -267,7 +267,7 @@ well again it must be the picture it was.
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
 time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
 greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
-once each every couple of seconds; rain is heard while it falls and not after; a forest emptied by a drought, on land without rain's pools, is
+once each every couple of seconds; rain is heard while it falls and not after; of a swamp's frogs, one croak is heard in forty seconds, faintly (the bees held silent there, as their hum covers it); a forest emptied by a drought, on land without rain's pools, is
 silent; and the audio context is suspended while the page is hidden.
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
