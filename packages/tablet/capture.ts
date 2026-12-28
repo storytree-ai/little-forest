@@ -18,7 +18,7 @@
 // Writes <profile>-*.png, <profile>-session.webm (desktop and 4x) and capture-results.json, prints every check, and exits non-zero if
 // one fails. About two minutes a profile; its last readings (11) want a box not busy with much else.
 import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { loadavg, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -129,15 +129,10 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     if (!ok) failures.push(`[${profile.name}] ${point}: ${said}`);
   };
   const videos = mkdtempSync(path.join(tmpdir(), "little-forest-video-"));
-  const context = await browser.newContext({
-    viewport: { width: WIDTH, height: HEIGHT },
-    deviceScaleFactor: profile.scale,
-    hasTouch: profile.touch,
-    isMobile: profile.touch,
-    ...(record ? { recordVideo: { dir: videos, size: { width: WIDTH, height: HEIGHT } } } : {}),
-  });
-  async function open(query: string): Promise<{ page: Page; cdp: import("playwright").CDPSession }> {
-    const page = await context.newPage();
+  const screenAs = { viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: profile.scale, hasTouch: profile.touch, isMobile: profile.touch };
+  const context = await browser.newContext({ ...screenAs, ...(record ? { recordVideo: { dir: videos, size: { width: WIDTH, height: HEIGHT } } } : {}) });
+  async function open(query: string, on = context): Promise<{ page: Page; cdp: import("playwright").CDPSession }> {
+    const page = await on.newPage();
     page.on("pageerror", (error) => result.errors.push(`${query}: ${error.message}`));
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: profile.throttle });
@@ -282,9 +277,12 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       page.evaluate(
         ([n, stop]) => {
           const g = (window as unknown as { littleForest: Game }).littleForest;
-          const w = window as unknown as { track?: Track };
+          const w = window as unknown as { track?: Track; her?: Point[] };
           const track = (w.track ??= { bees: {}, rabbits: {} });
+          // Where she is at each tick, for the rabbits run from her or come to her: kept for the meadow grown headlessly below.
+          const her = (w.her ??= []);
           for (let t = 0; t < n; t += 1) {
+            her.push({ x: g.spirit.x, y: g.spirit.y });
             g.advance(1);
             for (const [kind, herd] of [["bees", g.bees], ["rabbits", g.rabbits]] as const) {
               const here = new Set<number>();
@@ -374,24 +372,28 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await game(page, (g) => g.freeze(true));
     const stable = await shoot(page, "05-grazing");
     await game(page, (g) => g.freeze(false));
-    // The same meadow grown headlessly: as big, the same still things standing on it, the same plants, and kept at the
-    // same moment: with its bees and rabbits, without bees, without rabbits.
+    // The same meadow grown headlessly: as big, the same still things standing on it, the same plants, her in the same
+    // places, and kept at the same moment: with its bees and rabbits, without bees, without rabbits.
     const still = await game(page, (g) => g.meadow.still.map((thing) => ({ ...thing })));
     const stands = await page.evaluate(() => (window as unknown as { stands: Stand[] }).stands);
+    const herAt = await page.evaluate(() => (window as unknown as { her: Point[] }).her);
+    check(4, herAt.length === settled.ticks, `where she was is known at every tick (${herAt.length} of ${settled.ticks})`);
     const twin = (sizes: { bees?: number; rabbits?: number }, seed = 7) => {
-      const forest = createForest(seed, { size: MEADOW_SIZE, ...sizes });
+      let ticked = 0;
+      const forest = createForest(seed, { size: MEADOW_SIZE, her: () => herAt[ticked], ...sizes });
       forest.meadow.standStill(still);
       for (const f of planted) forest.meadow.plant(f.x, f.y);
       let next = 0;
       for (let t = 0; t < settled.ticks; t += 1) {
         for (; stands[next]?.tick === t; next += 1) stands[next]!.at === undefined ? forest.meadow.leave() : forest.meadow.stay(...stands[next]!.at!);
         if (t === keptAt) keep(forest);
+        ticked = t;
         forest.tick();
       }
       return forest;
     };
     const [same, noRabbits] = [twin({}), twin({ rabbits: 0 })];
-    check(4, settled.flowers === same.meadow.flowerCount, `the game's meadow is the seeded one: ${settled.flowers} flowers there, ${same.meadow.flowerCount} headlessly`);
+    check(4, settled.flowers === same.meadow.flowerCount && settled.rabbits === same.rabbits.count, `the game's meadow is the seeded one: ${settled.flowers} flowers and ${settled.rabbits} rabbits there, ${same.meadow.flowerCount} and ${same.rabbits.count} headlessly`);
     // What the bees add is a tenth or so, less than one forest differs from the next by chance, so it is added up over ten
     // of them; and only flowers count, for long grass and bushes come up without bees.
     const flowersIn = ({ meadow }: Pick<Game, "meadow">): number => meadow.flowerKind.slice(0, meadow.flowerCount).filter((kind) => kind === FLOWER).length;
@@ -551,9 +553,12 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   }
 
-  // ---- 11. The research record's target and headroom crowds, measured through the game's own ?perf reading.
+  // ---- 11. The research record's target and headroom crowds, measured through the game's own ?perf reading, on pages
+  // that are not filmed: on a busy box filming one takes frames from it.
+  const unfilmed = await browser.newContext(screenAs);
   for (const crowd of ["50:300", "100:600"]) {
-    const { page } = await open(`seed=7&crowd=${crowd}&perf&fps=0`);
+    const { page } = await open(`seed=7&crowd=${crowd}&perf&fps=0`, unfilmed);
+    await page.waitForFunction(() => "littleForestPerf" in window, null, { timeout: 60_000 });
     await page.evaluate(() => (window as unknown as { littleForestPerf: { reset(): void } }).littleForestPerf.reset());
     await page.waitForTimeout(6000);
     const reading = await page.evaluate(() => (window as unknown as { littleForestPerf: { reading(): FrameReading } }).littleForestPerf.reading());
@@ -561,7 +566,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await shoot(page, `11-crowd-${crowd.replace(":", "-")}`);
     const [animals, plants] = crowd.split(":").map(Number);
     check(11, counts.bees + counts.rabbits === animals && counts.plants === plants, `${crowd}: the crowd holds ${counts.bees + counts.rabbits} animals and ${counts.plants} plants`);
-    const at = `${reading.fps.toFixed(1)} fps, p95 ${reading.p95.toFixed(1)} ms, work ${reading.workMean.toFixed(1)} ms, ${reading.ticksPerSecond.toFixed(1)} ticks/s`;
+    const at = `${reading.fps.toFixed(1)} fps, p95 ${reading.p95.toFixed(1)} ms, work ${reading.workMean.toFixed(1)} ms, ${reading.ticksPerSecond.toFixed(1)} ticks/s, the box at load ${loadavg()[0]!.toFixed(1)}`;
     if (profile.touch) check(11, reading.p95 <= FRAME_BUDGET_MS && reading.fps >= 30, `${crowd} at ${profile.throttle}x: ${at} (budget p95 <= ${FRAME_BUDGET_MS} ms, >= 30 fps)`);
     else check(11, reading.fps >= 58, `${crowd} on the desktop: ${at} (60 fps wanted)`);
     check(11, Math.abs(reading.ticksPerSecond - 10) < 0.5, `${crowd}: the meadow ticks at its own 10 Hz (${reading.ticksPerSecond.toFixed(1)})`);
@@ -569,6 +574,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     await page.close();
   }
 
+  await unfilmed.close();
   await context.close();
   if (record) {
     const video = await filmed?.video()?.path();
