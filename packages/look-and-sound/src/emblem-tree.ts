@@ -9,8 +9,8 @@ import { coloured } from "./shapes.ts";
 
 // The emblem tree: one big old tree at the meadow's edge that a parent can point at, drawn from the art factory's asset
 // (art/assets/emblem-tree). Balanced, it is full and green, and its boughs sway one after another. As the forest wobbles
-// its boughs bow and its crown hangs its head; its leaves dry to straw a few at a time and hang on their stalks, and most
-// of them draw in to nothing, leaving bare twigs, while dry leaves drift down and lie a while on the grass. So "the tree
+// its boughs bow and its crown hangs its head; its leaves dry to straw a few at a time and hang on their stalks; half of
+// them draw in to nothing, baring the twigs, and the rest curl up into small soft clumps at the boughs' ends, while dry leaves drift down and lie a while on the grass. So "the tree
 // is sad, what does the meadow need?" can be asked without a word. It reads the same smoothed health as the light, and
 // all of it follows from that health alone, little by little, so it never jumps and comes back the way it went.
 
@@ -38,15 +38,21 @@ const ASIDE = new Vector3(1, 0, -0.35).normalize();
 // A balanced tree's boughs sway this far (radians), this fast.
 const SWAY = 0.045;
 const SWAY_SPEED = 1.3;
-// Of every STAY_OF leaves of a bough one stays, dry, and the rest draw in to nothing.
+// Of every STAY_OF leaves of a bough one stays, dry, and the rest draw in to nothing (make.py makes those that stay round).
 const STAY_OF = 2;
-// How much smaller a leaf that stays is once dry and curled up.
-const CURL = 0.3;
+// A leaf that stays curls up into a soft clump: this much smaller across (some more, some less), this many times as thick for its width,
+// and drawn this much of the way in to its bough's middle, so that a bough's clumps sit together as one.
+const CURL = 0.36;
+const UNEVEN = 0.3;
+const PLUMP = 4.2;
+const GATHER = 0.25;
 // Falling leaves: at most this many at once, each this long from the tree to the grass, resting there and gone.
 const FALLERS = 14;
 const FALL_SECONDS = 6.5;
 const LANDS = 0.68;
-const FALLER_SIZE = 0.13;
+// A falling leaf's half length, and how wide it is for that.
+const FALLER_SIZE = 0.1;
+const FALLER_WIDTH = 0.5;
 
 // Its wood, by the palette's name, which never dries; and what each of its greens dries to, a leaf in shade or in the
 // light: the ground's own straw and a darker one (the kit has no yellow; its sand and dirt read as stones, not a tree).
@@ -73,18 +79,25 @@ export function emblemPose(health: number, seconds: number): EmblemPose {
   };
 }
 
-// How dry a leaf is and how much of its size it has, on a tree this far drooped: each in its turn (0 first to 1 last).
-export function leafPose(droop: number, turn: number, stays: boolean): { dry: number; size: number } {
+// How dry a leaf is, how much of its size it has and how far it is curled up into a clump (0 flat to 1), on a tree this far
+// drooped: each in its turn (0 first to 1 last).
+export function leafPose(droop: number, turn: number, stays: boolean): { dry: number; size: number; curled: number } {
   return {
+    curled: stays ? smooth(droop / 0.8) : 0,
     dry: smooth((droop - 0.45 * turn) / 0.5),
-    size: stays ? 1 - CURL * smooth(droop) : 1 - smooth((droop - 0.2 - 0.4 * turn) / 0.4),
+    size: stays ? 1 - (CURL + UNEVEN * (turn - 0.5)) * smooth(droop) : 1 - smooth((droop - 0.2 - 0.4 * turn) / 0.4),
   };
 }
 
-// One leaf of a drawn part: its corners, the stalk it hangs by, the level way it points, and its turn.
+// One leaf of a drawn part: its corners, their middle, the way its flat face looks, the stalk it hangs by, the level way it
+// points, and its turn.
 interface Leaf {
   readonly corners: number[];
+  readonly middle: Vector3;
+  readonly face: Vector3;
   readonly stalk: Vector3;
+  // From its stalk to where its stalk is once it is curled up.
+  readonly gather: Vector3;
   readonly limp: Vector3;
   readonly turn: number;
   readonly stays: boolean;
@@ -115,15 +128,8 @@ export interface EmblemTree {
 
 const hex = (colours: ArrayLike<number>, corner: number): string => `#${new Color(colours[corner * 3]!, colours[corner * 3 + 1]!, colours[corner * 3 + 2]!).getHexString()}`;
 
-// A part's own copy of its geometry, to be bent leaf by leaf, each leaf a shape touching no other.
-function leafy(source: BufferGeometry, taken: { leaves: number }): Leafy {
-  const geometry = source.clone();
-  for (const name of ["position", "normal", "color", "sway"]) (geometry.getAttribute(name) as BufferAttribute | undefined)?.setUsage(DynamicDrawUsage);
-  const copy = (name: string): Float32Array => Float32Array.from(geometry.getAttribute(name)?.array ?? []);
-  const [at, facing, green, give] = [copy("position"), copy("normal"), copy("color"), copy("sway")];
-  const dry = green.slice();
-
-  // Corners at one spot join their triangles into one shape.
+// Which closed shape each triangle is of, by its first triangle's number: triangles with a corner at one spot are one shape.
+export function closedShapes(at: ArrayLike<number>): number[] {
   const parent = Array.from({ length: at.length / 9 }, (_, t) => t);
   const root = (t: number): number => {
     while (parent[t] !== t) t = parent[t] = parent[parent[t]!]!;
@@ -136,12 +142,24 @@ function leafy(source: BufferGeometry, taken: { leaves: number }): Leafy {
     if (spots.has(spot)) parent[root(triangle)] = root(spots.get(spot)!);
     else spots.set(spot, triangle);
   }
+  return parent.map((_, triangle) => root(triangle));
+}
+
+// A part's own copy of its geometry, to be bent leaf by leaf, each leaf a shape touching no other.
+function leafy(source: BufferGeometry, taken: { leaves: number }): Leafy {
+  const geometry = source.clone();
+  for (const name of ["position", "normal", "color", "sway"]) (geometry.getAttribute(name) as BufferAttribute | undefined)?.setUsage(DynamicDrawUsage);
+  const copy = (name: string): Float32Array => Float32Array.from(geometry.getAttribute(name)?.array ?? []);
+  const [at, facing, green, give] = [copy("position"), copy("normal"), copy("color"), copy("sway")];
+  const dry = green.slice();
+
+  const root = closedShapes(at);
   const shapes = new Map<number, number[]>();
   for (let corner = 0; corner < at.length / 3; corner += 1) {
     const dries = DRIES[hex(green, corner)];
     if (dries === undefined) continue;
     new Color(dries).toArray(dry, corner * 3);
-    const shape = root(Math.floor(corner / 3));
+    const shape = root[Math.floor(corner / 3)]!;
     if (!shapes.has(shape)) shapes.set(shape, []);
     shapes.get(shape)!.push(corner);
   }
@@ -151,29 +169,36 @@ function leafy(source: BufferGeometry, taken: { leaves: number }): Leafy {
   const middle = mean([...shapes.values()].flat());
   const leaves = [...shapes.values()].map((corners, k): Leaf => {
     const stalk = corners.map(point).reduce((nearest, spot) => (spot.distanceTo(middle) < nearest.distanceTo(middle) ? spot : nearest));
-    const out = mean(corners).sub(middle).setY(0);
+    const own = mean(corners);
+    // A flat shape's corner nearest its middle is the top or the foot of its thin way.
+    const face = corners.map((corner) => point(corner).sub(own)).reduce((least, spot) => (spot.lengthSq() < least.lengthSq() ? spot : least)).normalize();
+    const out = own.clone().sub(middle).setY(0);
     // Turned about this, what points out swings down.
     const limp = out.lengthSq() < 1e-6 ? new Vector3(1, 0, 0) : new Vector3(out.z, 0, -out.x).normalize();
     const turn = (taken.leaves * 0.618) % 1;
     taken.leaves += 1;
-    return { corners, stalk, limp, turn, stays: k % STAY_OF === 1 };
+    return { corners, middle: own, face, stalk, gather: middle.clone().sub(own).multiplyScalar(GATHER * (1 - CURL)), limp, turn, stays: k % STAY_OF === 1 };
   });
   return { geometry, leaves, at, facing, green, dry, give };
 }
 
 const spot = new Vector3();
+const round = new Vector3();
 const hang = new Quaternion();
 
 // Bends a part's leaves to a tree this far drooped; how much leaf is left on it, and how much of that is dry, by area.
 function bend(part: Leafy, droop: number): { left: number; dry: number; whole: number } {
   const [position, normal, colour, sway] = ["position", "normal", "color", "sway"].map((name) => part.geometry.getAttribute(name) as BufferAttribute | undefined);
   const sum = { left: 0, dry: 0, whole: 0 };
-  for (const { corners, stalk, limp, turn, stays } of part.leaves) {
-    const { dry, size } = leafPose(droop, turn, stays);
+  for (const { corners, middle, face, stalk, gather, limp, turn, stays } of part.leaves) {
+    const { dry, size, curled } = leafPose(droop, turn, stays);
     hang.setFromAxisAngle(limp, LIMP * dry);
     for (const corner of corners) {
-      spot.fromArray(part.at, corner * 3).sub(stalk).applyQuaternion(hang).multiplyScalar(size).add(stalk).toArray(position!.array, corner * 3);
-      spot.fromArray(part.facing, corner * 3).applyQuaternion(hang).toArray(normal!.array, corner * 3);
+      // Curling up, it thickens about its middle, and its light goes round it as round a ball.
+      round.fromArray(part.at, corner * 3).sub(middle);
+      round.addScaledVector(face, round.dot(face) * (PLUMP - 1) * curled);
+      spot.copy(round).add(middle).sub(stalk).applyQuaternion(hang).multiplyScalar(size).add(stalk).addScaledVector(gather, curled).toArray(position!.array, corner * 3);
+      spot.fromArray(part.facing, corner * 3).lerp(round.normalize(), curled).normalize().applyQuaternion(hang).toArray(normal!.array, corner * 3);
       for (let c = corner * 3; c < corner * 3 + 3; c += 1) colour!.array[c] = part.green[c]! + (part.dry[c]! - part.green[c]!) * dry;
     }
     const area = corners.length * size * size;
@@ -187,19 +212,20 @@ function bend(part: Leafy, droop: number): { left: number; dry: number; whole: n
   return sum;
 }
 
-// One of its own leaves, small, dry and about its middle, to fall.
+// One of its own leaves, small, narrow, dry, level and about its middle, to fall.
 function fallen({ geometry, leaves, at, dry }: Leafy): BufferGeometry {
-  const corners = leaves.at(-1)!.corners;
+  const { corners, face } = leaves.at(-1)!;
   const leaf = geometry.clone();
   const pick = (from: ArrayLike<number>): BufferAttribute => new BufferAttribute(Float32Array.from(corners.flatMap((corner) => [0, 1, 2].map((c) => from[corner * 3 + c]!))), 3);
   leaf.setAttribute("position", pick(at));
   leaf.setAttribute("normal", pick(geometry.getAttribute("normal").array));
   leaf.setAttribute("color", pick(dry));
   leaf.setAttribute("sway", new BufferAttribute(new Float32Array(corners.length), 1));
+  leaf.applyQuaternion(new Quaternion().setFromUnitVectors(face, new Vector3(0, 1, 0)));
   leaf.center();
   leaf.computeBoundingSphere();
   const scale = FALLER_SIZE / leaf.boundingSphere!.radius;
-  return leaf.scale(scale, scale, scale);
+  return leaf.scale(scale, scale, scale * FALLER_WIDTH);
 }
 
 // A plain tree to stand until the asset is there: a trunk and one round of leaf.
