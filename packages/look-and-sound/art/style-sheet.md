@@ -145,8 +145,8 @@ kit-flattening step makes, sized in `flatten/flatten.json`.
 
 `palette.json` names every colour an asset may use. Its `meadow` list names the meadow stage's own ground colours
 (`src/meadow-stage.ts`; a test keeps them equal): grazed straw, worn dirt, the island's sand, a puddle's water and
-baked, cracked earth. The ground's grass is the art factory's flattened, painterly ground, so it has no single green;
-the four `meadow-*` greens are its earlier banded greens, kept for the grass tuft that uses them.
+baked, cracked earth. The ground's grass is the art factory's flattened, painterly ground, so it has no single green
+here.
 
 Its `kit` list names the colours of Mick's two pictures of storytree 0.2's pine-kit forest (ADR-0030 D1), the family
 every live asset (the rabbit, the bee, the spirit, the flowers, the emblem tree) is retuned toward, one session per

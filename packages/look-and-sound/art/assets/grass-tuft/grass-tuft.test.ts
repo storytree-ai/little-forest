@@ -12,7 +12,7 @@ import { parseGlb, stateMeshes } from "../../check/glb.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const factory = loadFactory(path.join(here, "..", ".."));
-const record = JSON.parse(readFileSync(path.join(here, "asset.json"), "utf8")) as { drawn: string; versions: Record<string, { triangles: Record<string, number> }> };
+const record = JSON.parse(readFileSync(path.join(here, "asset.json"), "utf8")) as { drawn: string; states: string[]; versions: Record<string, { triangles: Record<string, number> }> };
 // A quarter of a million triangles a frame at the very most, for the 48 by 48 cells that live round her.
 const MOST = 108;
 
@@ -21,18 +21,15 @@ test("the tuft the game draws is light enough to stand in every cell", () => {
 });
 
 for (const tool of TOOLS) {
-  test(`the ${tool} tuft, lush, spreads its blades wide and low, and grazed it is cropped short`, () => {
+  test(`the ${tool} tuft, lush alone, spreads its blades wide and low`, () => {
     const meshes = stateMeshes(parseGlb(readFileSync(path.join(here, `grass-tuft-${tool}.glb`))));
-    const size = (state: string): number[] => {
-      const mesh = meshes.find((each) => each.name === state)!;
-      return [0, 1, 2].map((axis) => {
-        const along = mesh.positions.flatMap((position) => Array.from({ length: position!.count }, (_, i) => position!.get(i, axis)));
-        return Math.max(...along) - Math.min(...along);
-      });
-    };
-    const [wide, tall, deep] = size("lush") as [number, number, number];
+    // The game draws grazed grass as the same tuft, smaller, so nothing else is made for her to download.
+    assert.deepEqual([record.states, meshes.map((mesh) => mesh.name)], [["lush"], ["lush"]]);
+    const [wide, tall, deep] = [0, 1, 2].map((axis) => {
+      const along = meshes[0]!.positions.flatMap((position) => Array.from({ length: position!.count }, (_, i) => position!.get(i, axis)));
+      return Math.max(...along) - Math.min(...along);
+    }) as [number, number, number];
     assert.ok(Math.min(wide, deep) >= 0.55 && Math.max(wide, deep) <= 1, `over most of its cell, not past it (${wide.toFixed(2)} by ${deep.toFixed(2)})`);
     assert.ok(Math.abs(tall - factory.style.sizes["grass-tuft"]!.cells) < 0.02);
-    assert.ok(size("grazed")[1]! < tall / 2, "grazed, less than half as tall");
   });
 }

@@ -345,6 +345,10 @@ test("the bee wears petal-yellow, cream and kit-shadow, and no colour is kept in
   assert.deepEqual(Object.keys(factory.palette.colours).filter((name) => name.startsWith("bee-")), []);
 });
 
+test("the ground's earlier banded greens are gone, for no asset wears them", () => {
+  assert.deepEqual(Object.keys(factory.palette.colours).filter((name) => name.startsWith("meadow-")), []);
+});
+
 test("the heron's bill has a soft gold of its own beside the kit family, which has none", () => {
   for (const tool of TOOLS) assert.ok(worn("heron", tool).includes("bill-gold"), tool);
   assert.ok(!(factory.palette.kit ?? []).includes("bill-gold"));

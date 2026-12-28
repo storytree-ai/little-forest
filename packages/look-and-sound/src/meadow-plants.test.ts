@@ -9,7 +9,7 @@ import { waterDistance } from "@little-forest/meadow/water";
 
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildMeadowPlants, drawnScale, type MeadowPlants } from "./meadow-plants.ts";
+import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeight, TUFT_LEAST } from "./meadow-plants.ts";
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
@@ -396,6 +396,24 @@ test("ADR-0032 D1 no grass tuft stands on a dirt patch, and one stands on the gr
     if (bare < 0.05 && dry && meadow.ground[cell]! >= 0.85) (onGrass += 1), assert.ok(scale.y > 0, "a tuft on the green ground, out of the water");
   }
   assert.ok(onDirt > 20 && onGrass > 500, `dirt (${onDirt}) and grass (${onGrass}) both`);
+});
+
+test("a tuft is drawn at the size the art factory's scene shows it: its height and breadth by how lush its grass is", async () => {
+  const meadow = createMeadow({ seed: 2 });
+  meadow.ground.fill(1);
+  const plants = await drawn(meadow, true);
+  const tall = modelHeight(plants.tufts);
+  for (const lush of [0, 0.5, 1]) {
+    meadow.grass.fill(lush);
+    plants.update(meadow);
+    const stood = Array.from(meadow.grass, (_, cell) => placed(plants.tufts, cell).scale).filter((scale) => scale.y > 0.01);
+    assert.ok(stood.length > 500);
+    for (const { x, y } of stood) {
+      const own = x / tuftBreadth(lush);
+      assert.ok(own > TUFT_LEAST - 1e-5 && own < 1 + 1e-5, `its own share of the breadth (${own.toFixed(3)})`);
+      assert.ok(Math.abs((y * tall) / tuftHeight(lush) - own) < 1e-4, "and the same share of the height");
+    }
+  }
 });
 
 test("ADR-0032 grass tufts grow on the ground she greens and go as it browns", async () => {

@@ -40,7 +40,7 @@ import { FLY_HEIGHT } from "../../src/bees.ts";
 import { buildEmblemTree } from "../../src/emblem-tree.ts";
 import { buildFlatPieces, type FlatPlacement, gameFlatSources } from "../../src/flattened.ts";
 import { buildForestSpirit, SPIRIT_KIND, SPIRIT_SCALE } from "../../src/forest-spirit.ts";
-import { drawnScale } from "../../src/meadow-plants.ts";
+import { drawnScale, tuftBreadth, tuftHeight, TUFT_LEAST } from "../../src/meadow-plants.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, CELLS_ACROSS, ELEVATION_DEGREES, GROUND_CELLS, groundPictures } from "../../src/meadow-stage.ts";
 import { KIND_SCALE, PIECES, type SceneryKind, sceneryPieces } from "../../src/scenery.ts";
 import { facingTurn, framePieces, growthRow, herdOf, LINEUP_SCENERY, meadowSpread, rowAlong, runPieces, SCENE_COUNTS, seeded, type Faces, type Layout, type Piece, type Spread } from "./shots.ts";
@@ -92,6 +92,10 @@ const at = (record: ArtRecord, position: Vector3, turn: number, from: ArtKinds =
 };
 // A state's size as drawn, its moving parts with it (the spirit's hair hangs wider than her body).
 const boxOf = (from: ArtKinds, kind: string, state: string) => new Box3().setFromObject(from.draw(kind, state, 1, missing, ramp));
+// How much bigger than its asset the game draws a thing full grown: the short grass on lush ground broader and taller each
+// by its own measure (src/meadow-plants.ts), anything else the same every way.
+const gameScale = (kind: string, state: string): Vector3 =>
+  kind === "grass-tuft" ? new Vector3(tuftBreadth(1), tuftHeight(1) / boxOf(kinds, kind, state).max.y, tuftBreadth(1)) : new Vector3().setScalar(drawnScale(kind, state));
 // A three-quarter turn, so the asset's +X front shows to the camera.
 const QUARTER = 0.5;
 
@@ -114,14 +118,14 @@ interface Thing {
 }
 
 function assetThing(record: ArtRecord, state: string): Thing {
-  const scale = drawnScale(record.kind, state);
+  const scale = gameScale(record.kind, state);
   const box = boxOf(kinds, record.kind, state);
   return {
-    wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * scale,
-    tall: box.max.y * scale,
+    wide: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * scale.x,
+    tall: box.max.y * scale.y,
     stand(position) {
       const herd = kinds.draw(record.kind, state, 1, missing, ramp);
-      herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turnOf(record, state, QUARTER), 0)), new Vector3().setScalar(scale)));
+      herd.setMatrixAt(0, new Matrix4().compose(position, new Quaternion().setFromEuler(new Euler(0, turnOf(record, state, QUARTER), 0)), scale));
       stage.scene.add(herd);
     },
   };
@@ -294,7 +298,8 @@ if (view === "close" || view === "silhouette") {
   const random = seeded(11);
   const place = (kind: string, state: string, matrices: Matrix4[]) => {
     const herd = kinds.draw(kind, state, matrices.length, missing, ramp);
-    matrices.forEach((matrix, i) => herd.setMatrixAt(i, matrix.scale(new Vector3().setScalar(drawnScale(kind, state)))));
+    const scale = gameScale(kind, state);
+    matrices.forEach((matrix, i) => herd.setMatrixAt(i, matrix.scale(scale)));
     stage.scene.add(herd);
   };
   const turned = (x: number, y: number, z: number, turn: number, scale = new Vector3(1, 1, 1)) =>
@@ -320,7 +325,9 @@ if (view === "close" || view === "silhouette") {
     if (kind === SPIRIT_KIND || kind === "rabbit" || kind === "bee") continue;
     place(kind, state, Array.from({ length: count }, () => {
       const p = kind === "flower" ? spot(patches[Math.floor(random() * patches.length)], 2.6) : spot();
-      return turned(p.x, 0, p.z, random() * 6.3);
+      // Each tuft has its own share of its size, as in the game.
+      const own = kind === "grass-tuft" ? TUFT_LEAST + (1 - TUFT_LEAST) * random() : 1;
+      return turned(p.x, 0, p.z, random() * 6.3, new Vector3().setScalar(own));
     }));
   }
   const count = (kind: string) => SCENE_COUNTS.find((thing) => thing.kind === kind)!.count;
