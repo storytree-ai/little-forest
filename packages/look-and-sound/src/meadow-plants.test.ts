@@ -12,6 +12,7 @@ import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeight, TUFT_LEAST } from "./meadow-plants.ts";
 import { bareAt, buildMeadowStage } from "./meadow-stage.ts";
 import { sceneryPieces } from "./scenery.ts";
+import { placeThought, POP_SECONDS, THOUGHT_KIND } from "./thoughts.ts";
 import type { Flattened } from "../art/flatten/checks.ts";
 
 function placed(mesh: InstancedMesh, index: number): { position: Vector3; scale: Vector3 } {
@@ -225,6 +226,11 @@ test("a plant's drawn scale is how much bigger than its asset the game draws it 
     assert.ok(Math.abs(drawnScale(art, state) - plantAt(plants, plant).scale.y) < 1e-6, `${art}/${state}`);
   }
   assert.equal(drawnScale("rabbit", "default"), 1, "what is no plant is drawn at its own size");
+});
+
+test("a thought bubble's drawn scale is how much bigger than its asset the game draws it, once it has popped up", () => {
+  const drawnAt = new Vector3().setFromMatrixScale(placeThought(new Matrix4(), 0, 1, 0, POP_SECONDS, 0));
+  for (const picture of ["grass", "water", "bowl"]) assert.ok(Math.abs(drawnScale(THOUGHT_KIND, picture) - drawnAt.y) < 1e-6, picture);
 });
 
 test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", async () => {

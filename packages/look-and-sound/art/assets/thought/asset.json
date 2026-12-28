@@ -1,6 +1,6 @@
 {
   "id": "thought",
-  "kind": "hunger-thought",
+  "kind": "thought",
   "category": "scenery",
   "states": [
     "grass",

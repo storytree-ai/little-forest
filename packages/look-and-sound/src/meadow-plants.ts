@@ -8,6 +8,7 @@ import { dirtAt } from "@little-forest/meadow/dirt";
 
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, groundDrift, sandiness } from "./meadow-stage.ts";
 import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
+import { THOUGHT_KIND, THOUGHT_SCALE } from "./thoughts.ts";
 
 // The meadow's plants: a tuft of short grass, the art factory's own (ADR-0045 D1), in every cell of green ground (in a flood
 // it thins and sinks as its ground goes bare, ADR-0046 D5), standing taller and fuller where the grass is lusher (and sunk under a puddle); and what grows, the flowers that open by
@@ -53,8 +54,9 @@ export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
 // them still reads tidy. Each kind's footprint (meadow.ts, PLANT_SPREAD) is its grown crown's.
 const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56], [LONG_GRASS]: [1, 1, 1] };
 // How much bigger than its asset a plant is drawn full grown in one of its art's states (a bloom's every colourway as its
-// last); 1 for what is no plant. For the art factory's line-up, which shows things as the game does.
+// last), and a thought bubble once it has popped up; 1 for anything else. For the art factory's line-up, which shows things as the game does.
 export function drawnScale(art: string, state: string): number {
+  if (art === THOUGHT_KIND) return THOUGHT_SCALE;
   const kind = PLANT_KINDS.find((each) => PLANT_ART[each] === art);
   if (kind === undefined) return 1;
   const stage = PLANT_STATES[kind].indexOf(state);

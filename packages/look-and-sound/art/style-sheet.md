@@ -53,7 +53,7 @@ ceiling per state, which the checks enforce:
 | `animal` | the rabbit, the bee, the butterfly, the forest spirit | 1,500 |
 | `plant` | flowers, grass tufts, long grass | 400 |
 | `tree` | trees and shrubs, each growth state; the emblem tree | 900 |
-| `scenery` | the burrow, the thought bubbles, the rain cloud, the sun | 900 |
+| `scenery` | the burrow, the thought bubble, the rain cloud, the sun | 900 |
 
 Where the facet size and the ceiling disagree, the ceiling wins: a tree 2.5 cells tall has far more surface than 900
 faces of the rabbit's size, so it is decimated to its ceiling and its faces come out larger. Both libraries do this
@@ -91,8 +91,7 @@ outline still reads smooth. A ceiling is the most a state may have, not a target
 | long grass (full grown) | 0.85 | height (y) | `plant` |
 | burrow | 0.87 | length (x) | `scenery` |
 | emblem tree | 3 | height (y) | `tree` |
-| hunger-thought (the empty bowl's bubble) | 0.56 | width (z) | `scenery` |
-| thirst-thought (the water drop's bubble) | 0.56 | width (z) | `scenery` |
+| thought (the thought bubble) | 0.56 | width (z) | `scenery` |
 | rain cloud | 2 | length (x) | `scenery` |
 | sun (with its rays) | 3.9 | height (y) | `scenery` |
 | fox (nose to the tip of its tail) | 1.6 | length (x) | `animal` |
@@ -111,13 +110,14 @@ A kind's category (`categories` in `style.json`) sets its ceiling, and the recor
 The shrub grows as the tree does: `sprout`, `young` and `grown`, sized by `grown`, under the tree ceiling, for a leafy
 mound has far more surface than 400 faces of the family's size.
 
-The eight from the butterfly to the sun are the things the game still draws in code (ADR-0045 D2), at the sizes it draws them today: where each
+The seven from the butterfly to the sun are the things the game still draws in code (ADR-0045 D2), at the sizes it draws them today: where each
 one's remake starts, not where it must end. A size that proves wrong is a change to this table, its own increment.
 - Long grass has the states `short`, `tall` and `long`, sized by `long`.
 - The burrow's mouth faces +X, and the rabbits go in at it (`src/burrow-trip.ts`); its foot and spread soil go a little
   below the ground in the game, so that it sits into a slope.
-- The bubbles and the sun face the fixed camera. The two bubbles are one shape, 0.74 cells tall with its trail, told apart
-  by what is in it.
+- The thought bubble and the sun face the fixed camera. The bubble is one asset, one cloud with its two puffs, in three states
+  told apart by the picture in it: `grass`, `water` and `bowl`. It leans back to the camera's height by itself, so that turned
+  to the camera it is square to it, and it is only a front.
 - A fox's cub is the fox, drawn small, with a baby's big head and short legs, as a baby rabbit is. The den's mouth faces +X, and the
   foxes go in at it (`src/foxes.ts`).
 - The frog is made sitting, its hind legs folded, and about as long as three quarters of a lily's leaf, which it sits on. The lily's
@@ -127,7 +127,7 @@ one's remake starts, not where it must end. A size that proves wrong is a change
 - The game draws its six clouds at 1.3 to 1.6 times this size.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
-size, a grown tree a little over half; the spirit one and a half times). The line-up shows them as the game does.
+size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times). The line-up shows them as the game does.
 
 The pines, boulders, stone heaps, logs, ferns and bushes are not assets: they are the painted scenery, pictures the
 kit-flattening step makes, sized in `flatten/flatten.json`.

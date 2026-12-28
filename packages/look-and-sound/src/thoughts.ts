@@ -8,19 +8,19 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
 import { coloured } from "./shapes.ts";
 
-export const THOUGHT_KIND = "hunger-thought";
+export const THOUGHT_KIND = "thought";
 export type Picture = "grass" | "water" | "bowl";
 
 export const POP_SECONDS = 0.5;
 // How far past its size it pops: about a tenth.
 const PAST = 1.70158;
 // Drawn this much bigger than it is made, about as wide as a rabbit is long, so that its picture reads at game size.
-const DRAWN = 1.3;
+export const THOUGHT_SCALE = 1.3;
 const BOB = 0.04;
 // The asset leans back to the camera's height by itself, so only its front, its +x, is turned to the camera.
 export const THOUGHT_TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ((AZIMUTH_DEGREES - 90) * Math.PI) / 180);
 // Its lowest puff, from its middle: where it grows from.
-const FOOT = new Vector3(0.28 * DRAWN, 0, 0).applyQuaternion(THOUGHT_TURN);
+const FOOT = new Vector3(0.28 * THOUGHT_SCALE, 0, 0).applyQuaternion(THOUGHT_TURN);
 
 // How big a thought is this long after it came, of its full size.
 export function popped(age: number): number {
@@ -37,7 +37,7 @@ const size = new Vector3();
 export function placeThought(matrix: Matrix4, x: number, y: number, z: number, age: number, seconds: number, phase = 0): Matrix4 {
   const big = popped(age);
   at.set(x, y + BOB * Math.sin(seconds * 2 + phase), z).addScaledVector(FOOT, 1 - big);
-  return matrix.compose(at, THOUGHT_TURN, size.setScalar(DRAWN * big));
+  return matrix.compose(at, THOUGHT_TURN, size.setScalar(THOUGHT_SCALE * big));
 }
 
 export interface ThoughtsSince {
