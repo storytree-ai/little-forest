@@ -241,7 +241,7 @@ test("ADR-0046 D1 the river is drawn at its own height, its bed as gravel betwee
     const [position, course] = [stage.water.geometry.getAttribute("position"), stage.water.geometry.getAttribute("course")];
     const paths = stage.paths.image;
     let running = 0;
-    for (let vertex = 0; vertex < position.count; vertex += 1) {
+    for (let vertex = 0; vertex < GROUND_CELLS ** 2; vertex += 1) {
       const [x, y] = [live.minX + (vertex % GROUND_CELLS), live.minY + Math.floor(vertex / GROUND_CELLS)];
       const { away, half, at, along } = river.near(x + 0.5, y + 0.5);
       const texel = (((y * 8 + 4) % paths.height) * paths.width + ((x * 8 + 4) % paths.width)) * 4;
