@@ -261,7 +261,8 @@ const after = await listen("after-rain", 3);
 check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
 // Frogs: beside a slow bend of the river, rained on now and again for twenty minutes (as seen-swamp's), frogs have come to
-// the lilies. One croak is heard, faintly, however many of them puff their throats, and quiet either side of it.
+// the lilies. One croak is heard, faintly, however many of them puff their throats, and quiet either side of it. The bees there are
+// held silent for this clip: their hum would cover it.
 await open(false, "", "seed=7&ticks=20&foxes=0");
 await page.evaluate(() => {
   const { meadow, spirit, follow } = (window as unknown as Window).littleForest;
@@ -299,9 +300,12 @@ const frogs = await page.evaluate((ticks) => {
   for (let t = 0; t < 2 * ticks && (t < ticks || frogs.frogs.some(({ croak }) => croak > 0)); t += 1) advance(1);
   return frogs.frogs.length;
 }, CROAK_GAP * 10);
+await page.evaluate(() => (window as unknown as Window).littleForest.sound.graph!.layers.get("bees")!.disconnect());
+// And the last of the rain has faded.
+await page.waitForTimeout(12000);
 const swamp = await listen("frogs", 40);
 check(frogs > 0 && swamp.croaks === 1, `frogs: one croak is heard from ${frogs} frogs in 40 s (${swamp.croaks})`);
-check(swamp.levels.mix < SOFT, "frogs: the whole mix is soft");
+check(swamp.levels.mix > SILENT && swamp.levels.mix < SOFT, "frogs: it sounds, and softly");
 
 // Drought, on to collapse and dusk, on land without its own water, as seen-health's: a pool keeps the flowers and the
 // animals by it through a drought (the forest is forgiving), so only land without one can empty.

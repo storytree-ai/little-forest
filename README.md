@@ -267,7 +267,7 @@ well again it must be the picture it was.
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
 time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
 greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
-once each every couple of seconds; rain is heard while it falls and not after; of a swamp's frogs, one croak is heard in forty seconds, faintly; a forest emptied by a drought, on land without rain's pools, is
+once each every couple of seconds; rain is heard while it falls and not after; of a swamp's frogs, one croak is heard in forty seconds, faintly (the bees held silent there, as their hum covers it); a forest emptied by a drought, on land without rain's pools, is
 silent; and the audio context is suspended while the page is hidden.
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
