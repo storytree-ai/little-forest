@@ -75,9 +75,9 @@ async function session(name: string, scale: number, touch: boolean): Promise<voi
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // A shader that does not compile is a console error, not a page's. (Three's one about a bounding sphere comes on any page.)
+  // A shader that does not compile is a console error, not a page's.
   page.on("console", (message) => {
-    if (message.type() === "error" && !/404|computeBoundingSphere/.test(message.text())) errors.push(message.text());
+    if (message.type() === "error" && !/404/.test(message.text())) errors.push(message.text());
   });
   await page.goto(`${url}?map=48&seed=${SEED}&ticks=60&foxes=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
