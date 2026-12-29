@@ -2,8 +2,8 @@
 // whose autoplay policy wants a user gesture (as a tablet's does). It checks no audio runs before her first touch, nor
 // on its press, and that it runs from its release. Then it listens: a fresh forest is silent, with no bed, no
 // music and no stream (ADR-0043 D2); greened and grown
-// a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum softly, the
-// munching rabbits are heard, and a rabbit running through grass rustles, now and then, never a patter; rain is heard
+// a stable run (eight flowers on her green, three minutes: bees and a rabbit come), the bees in view hum, all but too faintly
+// to hear, and then a long quiet follows; a rabbit running through grass rustles, once, and no patter; rain is heard
 // while it rains and stops with it; a swamp's frogs croak, once, faintly; and once a drought, on land without rain's pools, has emptied the forest, nothing
 // is heard. Each time it records a clip of the game's whole mix and measures it, and each voice of the sound, as it
 // plays. Last, the page is hidden: the audio context suspends, and resumes on return.
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { build, preview } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
-import { CROAK_GAP, RUSTLE_GAP } from "@little-forest/look-and-sound/sound";
+import { CROAK_GAP } from "@little-forest/look-and-sound/sound";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -37,14 +37,13 @@ const browser = await openChrome(chrome, ["--autoplay-policy=user-gesture-requir
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const touch = await page.context().newCDPSession(page);
 
-const LAYERS = ["bees", "munch", "rain"] as const;
+const LAYERS = ["bees", "rain"] as const;
 // The layers that come from what lives in the forest, and the weather: none plays in a fresh or emptied forest.
-const LIVING = ["bees", "munch", "rain"] as const;
+const LIVING = ["bees", "rain"] as const;
 type Layer = (typeof LAYERS)[number];
 interface Heard {
   bees: number;
   rabbits: number;
-  munching: number;
   rustles: number;
   croaks: number;
   levels: Record<Layer | "mix", number>;
@@ -167,11 +166,15 @@ async function play(seconds: number): Promise<void> {
   }, seconds * 10);
 }
 
+// Leaves the bees out of what is heard, so the turn to sound goes to another.
+const holdBees = () => page.evaluate(() => void Object.defineProperty((window as unknown as Window).littleForest.bees, "count", { get: () => 0 }));
+
 // Opens a fresh game, greens the glade where she plants (a fresh forest opens mostly dirt, flowers go only on green, and
 // a rabbit comes only once she has greened), plants eight flowers there and grows it three minutes (or until a rabbit
 // has come). On dry land, rain leaves no pools.
-async function settledRun(until = "", land = ""): Promise<void> {
+async function settledRun(until = "", land = "", humless = false): Promise<void> {
   await open(false, land);
+  if (humless) await holdBees();
   await page.evaluate(() => {
     const { meadow } = (window as unknown as Window).littleForest;
     const { min } = meadow.glade;
@@ -208,14 +211,12 @@ async function listen(name: string, seconds = 5): Promise<Heard> {
   writeFileSync(path.join(out, `sound-${name}.webm`), Buffer.from(await clip, "base64"));
   const reading = await page.evaluate(() => {
     const { bees, rabbits } = (window as unknown as Window).littleForest;
-    let munching = 0;
-    for (let k = 0; k < rabbits.count; k += 1) munching += rabbits.munching[k]!;
-    return { bees: bees.count, rabbits: rabbits.count, munching, rustles: (window as unknown as Window).heard!.rustles, croaks: (window as unknown as Window).heard!.croaks };
+    return { bees: bees.count, rabbits: rabbits.count, rustles: (window as unknown as Window).heard!.rustles, croaks: (window as unknown as Window).heard!.croaks };
   });
   const heard = { ...reading, levels: levels as Heard["levels"] };
   const db = (level: number) => (level > 0 ? `${(20 * Math.log10(level)).toFixed(0)} dB` : "silent");
   console.log(
-    `     ${name}: ${heard.bees} bees, ${heard.rabbits} rabbits (${heard.munching} munching), ${heard.rustles} rustles, ${heard.croaks} croaks; heard the whole mix ${db(heard.levels.mix)}, ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
+    `     ${name}: ${heard.bees} bees, ${heard.rabbits} rabbits, ${heard.rustles} rustles, ${heard.croaks} croaks; heard the whole mix ${db(heard.levels.mix)}, ${LAYERS.map((layer) => `${layer} ${db(heard.levels[layer])}`).join(", ")}`,
   );
   return heard;
 }
@@ -225,6 +226,8 @@ const HEARD = 10 ** (-60 / 20);
 const SILENT = 10 ** (-75 / 20);
 // Soft: the whole mix well below a level that could startle.
 const SOFT = 10 ** (-30 / 20);
+// Barely there: the bees' own level, before the mix is turned down.
+const BARELY = 10 ** (-50 / 20);
 const quietForest = (name: string, heard: Heard) => {
   for (const layer of LIVING) check(heard.levels[layer] < SILENT, `${name}: no ${layer} plays`);
   check(heard.levels.mix < SOFT, `${name}: the whole mix is soft`);
@@ -236,25 +239,25 @@ check(fresh.bees + fresh.rabbits === 0, "a fresh forest holds no animals");
 quietForest("a fresh forest", fresh);
 check(fresh.levels.mix < SILENT, "a fresh forest: silent");
 
-// Stable: bees hum softly where they are, and the munching rabbits are heard.
+// Stable: bees hum where they are, barely there, and after them a long quiet.
 await settledRun();
 const stable = await listen("stable", 12);
-check(stable.bees > 0 && stable.levels.bees > HEARD, `stable: the ${stable.bees} bees in view are heard humming`);
-check(stable.levels.bees < 10 ** (-20 / 20), "stable: the bees' hum is soft");
-check(stable.munching === 0 || stable.levels.munch > HEARD, `stable: the ${stable.munching} munching rabbits are heard`);
+check(stable.bees > 0 && stable.levels.bees > SILENT, `stable: the ${stable.bees} bees in view hum`);
+check(stable.levels.bees < BARELY, "stable: so faintly it is hard to hear");
 check(stable.levels.rain < SILENT, "stable: no rain, no rain heard");
+const quiet = await listen("quiet", 15);
+check(quiet.bees > 0 && quiet.levels.mix < SILENT && quiet.rustles + quiet.croaks === 0, `stable: then a long quiet, ${quiet.bees} bees and ${quiet.rabbits} rabbits there or no`);
 
-// Rabbits: grown until the first rabbits come in, they run through the grass and rustle, softly and now and then.
-await settledRun("rabbit");
+// Rabbits: grown until the first rabbits come in, one runs through the grass and rustles, softly, once.
+await settledRun("rabbit", "", true);
 const running = await listen("rabbits", 12);
-check(running.rabbits > 0 && running.rustles > 0, `rabbits: a rabbit running through grass rustles (${running.rustles} from ${running.rabbits} rabbits in 12 s)`);
-check(running.rustles <= running.rabbits * Math.ceil(12 / RUSTLE_GAP + 1), `rabbits: gently and slowly, never a patter (at most one each ${RUSTLE_GAP} s)`);
-check(running.levels.mix < 10 ** (-20 / 20), "rabbits: the whole mix stays soft");
+check(running.rabbits > 0 && running.rustles === 1, `rabbits: a rabbit running through grass rustles once, never a patter (${running.rustles} from ${running.rabbits} rabbits in 12 s)`);
+check(running.levels.mix > SILENT && running.levels.mix < SOFT, "rabbits: it sounds, and softly");
 
 // Rain: heard while it falls, gone when it stops.
 await page.evaluate(() => (window as unknown as Window).littleForest.meadow.switchTo("rain"));
 const rain = await listen("rain", 4);
-check(rain.levels.rain > HEARD, "while it rains, the rain is heard");
+check(rain.levels.rain > HEARD && rain.levels.mix < SOFT, "while it rains, the rain is heard, softly");
 await page.evaluate(() => (window as unknown as Window).littleForest.meadow.switchTo("clear"));
 await page.waitForTimeout(8000);
 const after = await listen("after-rain", 3);
@@ -262,8 +265,9 @@ check(after.levels.rain < SILENT, "the rain stopped, it is heard no more");
 
 // Frogs: beside a slow bend of the river, rained on now and again for twenty minutes (as seen-swamp's), frogs have come to
 // the lilies. One croak is heard, faintly, however many of them puff their throats, and quiet either side of it. The bees there are
-// held silent for this clip: their hum would cover it.
+// left out of this clip: it would be their turn.
 await open(false, "", "seed=7&ticks=20&foxes=0");
+await holdBees();
 await page.evaluate(() => {
   const { meadow, spirit, follow } = (window as unknown as Window).littleForest;
   let best = { x: 120.5, y: 120.5, score: -Infinity };
@@ -300,7 +304,6 @@ const frogs = await page.evaluate((ticks) => {
   for (let t = 0; t < 2 * ticks && (t < ticks || frogs.frogs.some(({ croak }) => croak > 0)); t += 1) advance(1);
   return frogs.frogs.length;
 }, CROAK_GAP * 10);
-await page.evaluate(() => (window as unknown as Window).littleForest.sound.graph!.layers.get("bees")!.disconnect());
 // And the last of the rain has faded.
 await page.waitForTimeout(12000);
 const swamp = await listen("frogs", 40);

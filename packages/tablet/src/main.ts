@@ -1,7 +1,6 @@
 import { Mesh, type Object3D, PCFShadowMap, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
-import { HUNGRY as HUNGRY_RABBIT, WARY } from "@little-forest/animals/rabbits";
 
 import { createAim } from "@little-forest/hands/aim";
 import { createEvents, EVENT_BEHIND } from "@little-forest/hands/events";
@@ -32,7 +31,7 @@ import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/
 import { buildNightSky } from "@little-forest/look-and-sound/night-sky";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, floodClears, footprint, type SceneryPiece, washedAt } from "@little-forest/look-and-sound/scenery";
-import { createCroaks, createCues, createRustles, createSoundscape, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
+import { createCroaks, createRustles, createSoundscape, createTurns, fetchGameSound, heardAnimals, heardRain, listenForUnlock } from "@little-forest/look-and-sound/sound";
 import { buildWeather } from "@little-forest/look-and-sound/weather";
 import { createClock, TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { type TimeOfDay, timeOfDay } from "@little-forest/meadow/day";
@@ -254,11 +253,11 @@ const view = (x: number, y: number): { x: number; y: number } => {
 };
 // A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
 const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
-// A rabbit thumps as it comes in from the edge, as it goes hungry, and to warn of a fox.
-const thumps = createCues(HUNGRY_RABBIT, WARY);
-// A rabbit running through grass rustles, softly and now and then.
+// The animals' sounds take turns, with a long quiet after each.
+const turns = createTurns();
+// A rabbit running through grass rustles, softly.
 const rustles = createRustles();
-// A frog croaks faintly as its throat puffs, once in a long while.
+// A frog croaks faintly as its throat puffs.
 const croaks = createCroaks();
 let heardTick = -1;
 
@@ -567,30 +566,27 @@ function draw(alpha = 1): void {
   nightSky.update(now, time, shown, weather.overcast, looking, nearer(), events.cue);
   homeDoor.update(home.tree === undefined ? undefined : { ...home.tree, floor: ground(home.tree.x, home.tree.y) }, now, home.grown, home.open, Math.max(nightfall(time), home.inside), home.inside);
   emblem.update(shown, now);
-  // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
+  // The sound comes only from what is in the forest: the animals in view, one at a time, and the rain while it rains.
   sound.hear({
     rain: heardRain(meadow.weather === "rain"),
-    bees: heardAnimals(bees.count, bees.x, bees.y, view, buzz),
-    munching: heardAnimals(rabbits.count, rabbits.x, rabbits.y, view, (rabbit) => rabbits.munching[rabbit]!),
+    bees: turns.hum(heardAnimals(bees.count, bees.x, bees.y, view, buzz), meadow.ticks * TICK_SECONDS),
   });
   if (heardTick !== meadow.ticks) {
     heardTick = meadow.ticks;
-    // All of them warn of a fox at once: one thump is heard for them.
-    let warned = false;
-    for (const rabbit of thumps(rabbits.count, rabbits.id, rabbits.state)) {
-      if (rabbits.state[rabbit] === WARY && warned) continue;
-      warned ||= rabbits.state[rabbit] === WARY;
-      const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
-      if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.thump(at.x);
-    }
+    const heardAt = meadow.ticks * TICK_SECONDS;
     const moved = (rabbit: number): number => Math.hypot(rabbits.x[rabbit]! - rabbits.lastX[rabbit]!, rabbits.y[rabbit]! - rabbits.lastY[rabbit]!);
     const grass = (rabbit: number): number => meadow.grass[Math.floor(rabbits.y[rabbit]!) * meadow.size + Math.floor(rabbits.x[rabbit]!)] ?? 0;
-    for (const rabbit of rustles(rabbits.count, rabbits.id, moved, grass, meadow.ticks * TICK_SECONDS)) {
+    for (const rabbit of rustles(rabbits.count, rabbits.id, moved, grass, heardAt)) {
       const at = view(rabbits.x[rabbit]!, rabbits.y[rabbit]!);
-      if (Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1) sound.rustle(at.x);
+      if (Math.abs(at.x) >= 1.1 || Math.abs(at.y) >= 1.1 || !turns.free("rustle", heardAt)) continue;
+      turns.took("rustle", heardAt);
+      sound.rustle(at.x);
     }
-    const croak = croaks(frogs.frogs, view, meadow.ticks * TICK_SECONDS);
-    if (croak !== undefined) sound.croak(croak);
+    const croak = croaks(frogs.frogs, view, heardAt, turns.free("croak", heardAt));
+    if (croak !== undefined) {
+      turns.took("croak", heardAt);
+      sound.croak(croak);
+    }
   }
   startOver.show(resting() && !events.shown);
   trayView.show(meadow.weather);

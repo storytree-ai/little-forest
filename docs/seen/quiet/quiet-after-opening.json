@@ -1,0 +1,33 @@
+{
+  "seconds": 591.1,
+  "from": "opening",
+  "silentUnderDb": -75,
+  "reading": {
+    "mix": {
+      "silentPercent": 79.7,
+      "longestQuietSeconds": 63.2,
+      "heardDb": -50.4,
+      "loudestDb": -45.4
+    },
+    "bees": {
+      "silentPercent": 94.2,
+      "longestQuietSeconds": 357.2,
+      "heardDb": -55.9,
+      "loudestDb": -49.2
+    },
+    "gentle-rain": {
+      "silentPercent": 85,
+      "longestQuietSeconds": 286.1,
+      "heardDb": -44.2,
+      "loudestDb": -40.7
+    },
+    "grass-rustle": {
+      "silentPercent": 99.2,
+      "longestQuietSeconds": 175.5,
+      "heardDb": -51,
+      "loudestDb": -44.8,
+      "times": 5
+    }
+  },
+  "errors": []
+}

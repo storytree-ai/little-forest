@@ -1,9 +1,12 @@
 /// <reference types="vite/client" />
-// How the little forest sounds: quiet, like a real forest, with every sound coming from something in it. A fresh
-// forest has no bed of wind, birds or insects, and no music. Bees hum softly where they are and rabbits munch, each heard from its side of the screen
-// while it is in view; a rabbit running through grass makes a very soft rustle, now and then, never a steady patter; a
-// rabbit thumps as it comes in through the gap and when it goes hungry; a frog in view croaks faintly as its throat puffs,
-// once in a long while, most of its puffs silent (ADR-0051 D4); and rain is heard while it rains. Planting and the sun make no sound of their own. Every file is CC0, listed with its
+// How the little forest sounds: like a real forest, where there is often nothing to hear, and every sound comes from
+// something in it (ADR-0051 D4). There is no bed of wind, birds or insects, and no music. Bees hum so faintly they are
+// almost hard to hear, a rabbit running through grass makes a very soft rustle, and a frog in view croaks faintly as its
+// throat puffs, each from its side of the screen while it is in view. They take turns, one at a time, with a long quiet
+// after each, however much lives there; so most rustles and puffs are silent. Rain is heard, softly, for as long as it
+// rains. Nothing knocks: a rabbit's munching (a run of sharp crunches, round and round) and its thump sounded like
+// chopping, and are gone; its warning of a fox is seen, in how it stands up and stares. Planting and the sun make no
+// sound of their own. Every file is CC0, listed with its
 // source in sounds/manifest.json.
 //
 // One AudioContext, made and resumed only on the release of her first tap (a touch's press is no user activation, its
@@ -14,8 +17,6 @@
 /** Each part of the soundscape, and the file it plays (in packages/look-and-sound/sounds/). */
 export const SOUNDS = {
   bees: "bees.mp3",
-  munch: "rabbit-munch.mp3",
-  thump: "rabbit-thump.mp3",
   rustle: "grass-rustle.mp3",
   croak: "frog-croak.mp3",
   rain: "gentle-rain.mp3",
@@ -36,13 +37,13 @@ export interface SoundEntry {
 // The whole mix, before the limiter: low, for a child.
 export const MASTER = 0.5;
 // Each part's own level in the mix (the files are loudness-normalised alike, so these are the balance).
-// Every voice is soft: the bees a low hum, a rabbit's rustle barely there, a frog's croak fainter still at its loudest.
-const MIX: Record<SoundPart, number> = { bees: 0.3, munch: 0.5, thump: 0.35, rustle: 0.18, croak: 0.08, rain: 0.45 };
+// Every voice is soft: the bees barely there, a rabbit's rustle a breath, a frog's croak fainter still at its loudest.
+const MIX: Record<SoundPart, number> = { bees: 0.05, rustle: 0.1, croak: 0.05, rain: 0.15 };
 // The parts that play for as long as what makes them is there (each silent until it is), and the rest one-shots.
-const LAYERS = ["bees", "munch", "rain"] as const;
+const LAYERS = ["bees", "rain"] as const;
 // How gently a voice follows the animals, and the rain the weather, in seconds: slow, so nothing starts sharply.
-const VOICE_SECONDS = 0.4;
-const RAIN_SECONDS = 1.5;
+const VOICE_SECONDS = 1.2;
+const RAIN_SECONDS = 2.5;
 // A rabbit running through grass rustles at most this often (seconds), and only through grass this long or longer.
 export const RUSTLE_GAP = 1.8;
 export const RUSTLE_GRASS = 0.3;
@@ -55,16 +56,23 @@ const CROAK_SEEN = 0.9;
 // And each a little different, as from another frog.
 const CROAK_RATES = [0.96, 0.88, 1, 0.92];
 
+// The animals' sounds take turns: after each, nothing of theirs is heard for this long (seconds), a little different each
+// time, so it never keeps a beat.
+const QUIET_SECONDS = [35, 50, 40, 60, 45];
+// The bees' turn: a hum that comes and goes.
+const HUM_SECONDS = 6;
+// The kind heard last waits this much longer for its next turn, so the others get theirs.
+const AGAIN_SECONDS = 15;
+
 /** An animal voice: how loud (0 to 1) and where across the screen (-1 left to 1 right). */
 export interface Voice {
   gain: number;
   pan: number;
 }
 
-/** What the soundscape hears each frame: the bees' and munching rabbits' voices, and the rain's. */
+/** What the soundscape hears each frame: the bees' voice, and the rain's. */
 export interface Heard {
   bees: Voice;
-  munching: Voice;
   rain: Voice;
 }
 
@@ -91,20 +99,47 @@ export function heardRain(raining: boolean): Voice {
   return { gain: raining ? 1 : 0, pan: 0 };
 }
 
-/** Of the animals now (first count of ids and states), which have just come (an id not heard before) or just gone into
- * one of the states in cues: the moments a rabbit thumps. */
-export function createCues(...cues: number[]): (count: number, ids: ArrayLike<number>, states: ArrayLike<number>) => number[] {
-  let before = new Map<number, number>();
-  return (count, ids, states) => {
-    const now = new Map<number, number>();
-    const cued: number[] = [];
-    for (let k = 0; k < count; k += 1) {
-      const was = before.get(ids[k]!);
-      if (was === undefined || (states[k] !== was && cues.includes(states[k]!))) cued.push(k);
-      now.set(ids[k]!, states[k]!);
+/** Whose turn it is to be heard: the bees' hum, a rustle or a croak. */
+export type Turn = "hum" | "rustle" | "croak";
+export interface Turns {
+  /** Whether the quiet since the last sound has been long enough for this kind to break it, now (in seconds). */
+  free(kind: Turn, now: number): boolean;
+  /** This kind is heard now: the quiet begins again. */
+  took(kind: Turn, now: number): void;
+  /** The bees' voice as it is heard now: theirs, while it is their turn, else silent. */
+  hum(bees: Voice, now: number): Voice;
+}
+
+/** The animals' sounds, taking turns with long quiets between, however many animals there are. */
+export function createTurns(): Turns {
+  let quiets = 0;
+  let last: Turn | undefined;
+  let lastAt = -Infinity;
+  let freeAt = -Infinity;
+  let humsUntil = -Infinity;
+  const free = (kind: Turn, now: number): boolean => {
+    // Started over, the clock is back at nothing.
+    if (now < lastAt) {
+      last = undefined;
+      lastAt = freeAt = humsUntil = -Infinity;
     }
-    before = now;
-    return cued;
+    return now >= freeAt + (kind === last ? AGAIN_SECONDS : 0);
+  };
+  const took = (kind: Turn, now: number): void => {
+    const ends = kind === "hum" ? now + HUM_SECONDS : now;
+    if (kind === "hum") humsUntil = ends;
+    last = kind;
+    lastAt = now;
+    freeAt = ends + QUIET_SECONDS[quiets % QUIET_SECONDS.length]!;
+    quiets += 1;
+  };
+  return {
+    free,
+    took,
+    hum(bees, now) {
+      if (bees.gain > 0 && free("hum", now)) took("hum", now);
+      return now >= lastAt && now < humsUntil ? bees : { gain: 0, pan: 0 };
+    },
   };
 }
 
@@ -130,11 +165,11 @@ export function createRustles(gap = RUSTLE_GAP): (count: number, ids: ArrayLike<
 }
 
 /** Whether a croak is heard now (in seconds), and where across the screen: from a frog well in view, as its throat begins to
- * puff, and from all of them together at most once every gap seconds, so most puffs are silent. */
-export function createCroaks(gap = CROAK_GAP): (frogs: readonly { id: number; x: number; y: number; croak: number }[], view: (x: number, y: number) => { x: number; y: number }, now: number) => number | undefined {
+ * puff, and from all of them together at most once every gap seconds, and only when it may (it is a croak's turn), so most puffs are silent. */
+export function createCroaks(gap = CROAK_GAP): (frogs: readonly { id: number; x: number; y: number; croak: number }[], view: (x: number, y: number) => { x: number; y: number }, now: number, may?: boolean) => number | undefined {
   let puffing = new Set<number>();
   let last = -Infinity;
-  return (frogs, view, now) => {
+  return (frogs, view, now, may = true) => {
     // Started over, the clock is back at nothing.
     if (now < last) last = -Infinity;
     const were = puffing;
@@ -143,7 +178,7 @@ export function createCroaks(gap = CROAK_GAP): (frogs: readonly { id: number; x:
     for (const { id, x, y, croak } of frogs) {
       if (croak <= 0) continue;
       puffing.add(id);
-      if (were.has(id) || now - last < gap) continue;
+      if (!may || were.has(id) || now - last < gap) continue;
       const at = view(x, y);
       if (Math.abs(at.x) < CROAK_SEEN && Math.abs(at.y) < CROAK_SEEN) [heard, last] = [at.x, now];
     }
@@ -164,8 +199,8 @@ export interface Soundscape {
   readonly ready: Promise<void>;
   /** For a check of what is heard: the context, once made, the mix's bus, and each looped voice's own gain. */
   readonly graph: { context: AudioLike; bus: GainNode; layers: ReadonlyMap<SoundPart, GainNode> } | undefined;
-  /** The levels last set: the master, the animals' and the rain's voices. */
-  readonly levels: { master: number; bees: Voice; munching: Voice; rain: Voice };
+  /** The levels last set: the master, the bees' and the rain's voices. */
+  readonly levels: { master: number; bees: Voice; rain: Voice };
   /** On the release of a tap (a user activation): makes the one AudioContext, or resumes it. */
   unlock(): void;
   /** The page hid or showed: suspend the sound with the simulation, or resume it. */
@@ -173,7 +208,6 @@ export interface Soundscape {
   /** Each frame: the animals in view, and the weather. */
   hear(heard: Heard): void;
   /** One-shots, each at its place across the screen (-1 to 1). */
-  thump(pan?: number): void;
   rustle(pan?: number): void;
   croak(pan?: number): void;
 }
@@ -189,7 +223,7 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
   let ready = Promise.resolve();
   let isHidden = false;
   const layers = new Map<SoundPart, { gain: GainNode; pan: StereoPannerNode }>();
-  const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
+  const levels = { master: MASTER, bees: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
   let rustles = 0;
   let croaks = 0;
 
@@ -256,7 +290,6 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
     };
     set("rain", levels.rain.gain, RAIN_SECONDS, levels.rain.pan);
     set("bees", levels.bees.gain, VOICE_SECONDS, levels.bees.pan);
-    set("munch", levels.munching.gain, VOICE_SECONDS, levels.munching.pan);
   }
 
   // A one-shot at a place across the screen, at a rate (pitch), lasting its whole length or the seconds given. It is
@@ -315,14 +348,10 @@ export function createSoundscape(make: () => AudioLike, fetchSound: (file: strin
       if (hidden) void context.suspend();
       else void context.resume();
     },
-    hear({ bees, munching, rain }) {
+    hear({ bees, rain }) {
       levels.bees = bees;
-      levels.munching = munching;
       levels.rain = rain;
       apply();
-    },
-    thump(pan) {
-      once("thump", pan);
     },
     rustle(pan) {
       once("rustle", pan, RUSTLE_RATES[rustles % RUSTLE_RATES.length]);

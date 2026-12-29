@@ -79,10 +79,11 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
   night, rosy at dawn), goes grey and dim at any hour as it wobbles, and is ashen over a collapsed one; and the
   emblem tree low on the left, from the art factory, full and green, its boughs swaying one after another, when the forest is
-  balanced; as it wobbles its boughs bow and its leaves dry, hang, thin leaf by leaf and drop, and come back the same way); its sound (`sound.ts`: quiet, like a real forest, every sound
-  from something in it and no bed or music; bees humming softly and rabbits munching while they are in view, panned
-  to their side of the screen; a very soft rustle, now and then, from a rabbit running through grass; a rabbit's thump
-  as it comes in, as it goes hungry and as it warns of a fox; a frog's faint croak as its throat puffs, while it is in view, at most one in 45 seconds from all of them; rain while it rains, and a wash of water where she makes it; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
+  balanced; as it wobbles its boughs bow and its leaves dry, hang, thin leaf by leaf and drop, and come back the same way); its sound (`sound.ts`: as in a real forest, there is often nothing to hear,
+  every sound comes from something in it, and there is no bed or music; bees hum so faintly they are almost hard to hear, a rabbit running
+  through grass makes a very soft rustle and a frog a faint croak as its throat puffs, each while it is in view and panned to its side of the
+  screen; they take turns, one at a time, with 35 to 60 quiet seconds after each, however much lives there; nothing knocks, so a rabbit's
+  munching and thump are not heard and its warning of a fox is seen; soft rain while it rains; one AudioContext, made on the release of her first tap and suspended while the page is hidden; the mix kept
   low through a soft limiter; every file CC0, listed with its source, author and licence in `sounds/manifest.json` and
   made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
@@ -130,7 +131,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   with none sleeps in the open), growing no hungrier or thirstier, and they come up again at dawn and a little after.
   Foxes (`foxes.ts`, ADR-0046) come once seven rabbits have lived near by for a while: a mother and three cubs, in a den of
   their own near the rabbits, and up to four families as her forest spreads. A fox hunts only when it is hungry, about every
-  five minutes, by day while the rabbits are out, and never in the rain. The rabbits warn first, sitting up, staring at it and thumping,
+  five minutes, by day while the rabbits are out, and never in the rain. The rabbits warn first, sitting up and staring at it without a sound,
   before it runs; one that reaches a bush, a tree, long grass or a burrow is safe, and the fox goes home with nothing. Now and then one freezes
   instead and is caught, likelier with each hunt that has caught nothing, so most get away but not all; in the first fox's scene one always does.
   One caught in the open lies still and is carried to the den, with no blood and no struggle, and none is a favourite. When
@@ -267,9 +268,14 @@ well again it must be the picture it was.
 `node packages/tablet/seen-sound.ts docs/seen/sound` opens the same fixed meadow in a Chrome whose autoplay wants a
 user gesture, checks no audio runs before her first touch nor on its press, only from its release, then listens, each
 time recording a clip of the whole mix (`sound-*.webm`) and measuring it and each voice: a fresh forest is silent;
-greened and grown, the bees in view hum softly and the munching rabbits are heard; rabbits running through grass rustle, at most
-once each every couple of seconds; rain is heard while it falls and not after; of a swamp's frogs, one croak is heard in forty seconds, faintly (the bees held silent there, as their hum covers it); a forest emptied by a drought, on land without rain's pools, is
+greened and grown, the bees in view hum, all but too faintly to hear, and a long quiet follows; a rabbit running through grass rustles once
+and no patter; rain is heard while it falls and not after; of a swamp's frogs, one croak is heard in forty seconds, faintly (the bees
+left out of that clip and the rabbit's, as it would be their turn); a forest emptied by a drought, on land without rain's pools, is
 silent; and the audio context is suspended while the page is hidden.
+
+`node packages/tablet/seen-quiet.ts docs/seen/quiet after-grown 10 grown` plays ten minutes in real time, from the opening or in a
+garden already grown, records what the tablet would play, and reads off how much of it is silent and how loud each sound is
+(`docs/seen/quiet/README.md`).
 
 `node packages/tablet/capture.ts docs/captures/<date>/session` is the arc's capture: one seeded session through every
 end-state point, in a desktop browser (1280x800, a mouse) and a tablet-emulated one (1280x800 CSS at 1.5x, touch, the

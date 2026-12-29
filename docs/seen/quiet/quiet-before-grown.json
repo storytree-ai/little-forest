@@ -1,0 +1,46 @@
+{
+  "seconds": 591.9,
+  "from": "grown",
+  "silentUnderDb": -75,
+  "reading": {
+    "mix": {
+      "silentPercent": 2.9,
+      "longestQuietSeconds": 4.8,
+      "heardDb": -41.6,
+      "loudestDb": -29.8
+    },
+    "bees": {
+      "silentPercent": 6.5,
+      "longestQuietSeconds": 36.1,
+      "heardDb": -38.6,
+      "loudestDb": -32.1
+    },
+    "rabbit-munch": {
+      "silentPercent": 71,
+      "longestQuietSeconds": 239.6,
+      "heardDb": -39.6,
+      "loudestDb": -23.9
+    },
+    "gentle-rain": {
+      "silentPercent": 88.8,
+      "longestQuietSeconds": 287,
+      "heardDb": -34,
+      "loudestDb": -31.1
+    },
+    "rabbit-thump": {
+      "silentPercent": 99.6,
+      "longestQuietSeconds": 396.8,
+      "heardDb": -36,
+      "loudestDb": -24.6,
+      "times": 4
+    },
+    "grass-rustle": {
+      "silentPercent": 82.9,
+      "longestQuietSeconds": 128.7,
+      "heardDb": -44,
+      "loudestDb": -33.4,
+      "times": 171
+    }
+  },
+  "errors": []
+}
