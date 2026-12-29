@@ -71,10 +71,10 @@ test("ADR-0040 D5 a tap lands on what was under her finger when she touched it, 
 
 test("ADR-0040 D5 a plant she touched while the view moved is the one that wiggles", () => {
   const { meadow, spirit, follow, reader, reacted, frames, seen } = walking();
-  meadow.plant(MIDDLE + 6, MIDDLE + 5);
+  meadow.plant(MIDDLE + 6, MIDDLE + 3);
   spirit.goTo(MIDDLE + 12, MIDDLE - 6, () => {});
   frames(0.8);
-  const at = { id: 1, ...seen(MIDDLE + 6, MIDDLE + 5) };
+  const at = { id: 1, ...seen(MIDDLE + 6, MIDDLE + 3) };
   const from = follow.x;
   reader.down({ ...at, time: 1000 });
   frames(0.5);

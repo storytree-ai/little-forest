@@ -52,6 +52,12 @@ function run(meadow: Meadow, rabbits: Rabbits, ticks: number, watch: (tick: numb
 const all = (rabbits: Rabbits): number[] => Array.from({ length: rabbits.count }, (_, rabbit) => rabbit);
 const moved = (rabbits: Rabbits, k: number): number => Math.hypot(rabbits.x[k]! - rabbits.lastX[k]!, rabbits.y[k]! - rabbits.lastY[k]!);
 
+test("ADR-0051 D3 an ordinary hop is slower, but a frightened bolt is just as quick", () => {
+  assert.equal(HOP_SPEED, 1.2, "was 1.5 cells a second");
+  assert.equal(BOLT_SPEED, 3, "a bolt stays 3 cells a second");
+  assert.ok(BOLT_SPEED >= 2.5 * HOP_SPEED);
+});
+
 test("3.5 the moment rain starts every rabbit bolts for its burrow, faster than it grazes, and goes down it; in the sun they come out, not all at once", () => {
   const { meadow, rabbits, min } = gladeOf();
   for (const [x, y] of [[2, 2], [4, 7], [8, 3]] as const) rabbits.home[rabbits.crowdIn(min + x, min + y)] = 0;

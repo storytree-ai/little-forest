@@ -8,7 +8,7 @@ import { Color, ShaderMaterial, Vector3 } from "three";
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { createTrail, DANCES, FACE, idlePose, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
+import { between, createTrail, DANCES, FACE, goingPose, idlePose, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
 const folder = new URL("../art/assets/forest-spirit/", import.meta.url);
 const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
@@ -59,6 +59,18 @@ function go(spirit: ForestSpirit, speed: number, seconds: number, see: () => voi
   }
 }
 const DANCE_NAMES = ["green", "rain"] as const satisfies readonly SpiritDance[];
+
+test("ADR-0051 D3 poses ease in and out, across views and by the shortest turn", () => {
+  const walking = { ...goingPose(0.2, 0), upperL: -0.8, spin: 2 * Math.PI - 0.1 };
+  const standing = { ...STAND, upperL: 1.4, spin: 0.1 };
+  const half = between(walking, standing, 0.5);
+  assert.equal(half.view, "stand");
+  assert.ok(Math.abs(half.upperL - 0.3) < 1e-9, `her arms meet between the poses (${half.upperL})`);
+  assert.ok(Math.abs(Math.atan2(Math.sin(half.spin), Math.cos(half.spin))) < 1e-9, `through the turn shared by both ends, not backwards (${half.spin})`);
+  const early = between({ ...STAND, upperL: 0 }, { ...STAND, upperL: 1 }, 0.1);
+  assert.ok(Math.abs(early.upperL - 0.028) < 1e-9, `smoothstep starts gently (${early.upperL})`);
+});
+
 // Dances her through a dance, looking at her each frame.
 function dances(spirit: ForestSpirit, dance: SpiritDance, see: (through: number) => void): void {
   spirit.place(20, 20, 1, false);
@@ -332,7 +344,20 @@ test("ADR-0040 D2 dancing, she faces the camera where she stopped, and stands ag
   }
 });
 
-test("ADR-0040 D2 each dance is its own: she spins to green and sways for rain", async () => {
+test("ADR-0051 D3 a movement is still easing in a fifth of a second later, and an interruption starts from the blended pose", async () => {
+  const spirit = await drawn();
+  spirit.place(20, 20, 1, false);
+  spirit.place(20, 20, 1.1, false, "green", 0);
+  spirit.place(20, 20, 1.3, false, "green", 0.2);
+  const target = DANCES.green(0.2);
+  assert.ok(spirit.pose.upperL < target.upperL - 0.05, `her arms are still opening (${spirit.pose.upperL} toward ${target.upperL})`);
+  const interrupted = spirit.pose.upperL;
+  spirit.place(20, 20, 1.32, true);
+  assert.equal(spirit.pose.view, "side");
+  assert.ok(Math.abs(spirit.pose.upperL - interrupted) < 0.05, "walking begins from where her arms had reached, not the walk's first frame");
+});
+
+test("ADR-0040 D2 each dance is its own: she skips and turns slowly to green and sways for rain", async () => {
   const kinds = await assetKinds();
   const seen = Object.fromEntries(
     DANCE_NAMES.map((dance) => {
@@ -350,7 +375,10 @@ test("ADR-0040 D2 each dance is its own: she spins to green and sways for rain",
   ) as Record<SpiritDance, { lift: number; lean: number; spin: number; skirt: number; hands: number; foot: number; other: number; crown: number }[]>;
   const most = (dance: SpiritDance, of: "lift" | "lean" | "spin" | "skirt" | "hands" | "foot" | "other") => Math.max(...seen[dance].map((now) => now[of]));
 
-  assert.ok(most("green", "spin") > 3.9 * 2 * Math.PI, "round and round, a turn a beat");
+  assert.ok(most("green", "spin") > 1.9 * 2 * Math.PI && most("green", "spin") < 2.1 * 2 * Math.PI, "two slow turns, not the old four in two seconds");
+  assert.ok(most("green", "lift") > 0.035, `a little skipping hop on each beat (${most("green", "lift").toFixed(3)})`);
+  assert.ok(DANCES.green(0.125).footLv > DANCES.green(0.125).footRv + 0.02, "the first skip lifts one foot");
+  assert.ok(DANCES.green(0.375).footRv > DANCES.green(0.375).footLv + 0.02, "the next lifts the other");
   assert.ok(most("green", "skirt") > 0.36, `her skirt flying out (${most("green", "skirt").toFixed(2)} across)`);
   assert.equal(most("rain", "spin"), 0, "as her rain dance does not");
 

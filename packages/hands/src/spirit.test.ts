@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BEATS, createSpirit, DANCE_SECONDS } from "./spirit.ts";
+import { BEATS, createSpirit, DANCE_SECONDS, RAIN_DANCE_SECONDS } from "./spirit.ts";
 
 function fly(spirit: ReturnType<typeof createSpirit>, seconds: number, fps = 60): void {
   for (let frame = 0; frame < Math.round(seconds * fps); frame += 1) spirit.step(1 / fps);
@@ -42,7 +42,7 @@ test("2.2 a tap while the spirit travels retargets it from where it is, rather t
 
 // Every power is a dance (ADR-0040 D2; Mick, voice.note_8e55628e823e: "we'll make everything like a dance").
 test("ADR-0040 D2 sent to use a power, the spirit dances its dance where it lands, a beat at a time, then has done", () => {
-  assert.ok(DANCE_SECONDS >= 1.5 && DANCE_SECONDS <= 2.4, `long enough to read as a dance, never a wait (${DANCE_SECONDS} s)`);
+  assert.equal(DANCE_SECONDS, 4.8, "the growing dance was 2 s: slow enough to watch each skipping step");
   const spirit = createSpirit(10, 10);
   const beats: number[] = [];
   let done = 0;
@@ -71,6 +71,16 @@ test("ADR-0040 D2 sent to use a power, the spirit dances its dance where it land
   assert.equal(done, 2);
 });
 
+test("ADR-0051 D3 the rain dance is slower too, and each dance keeps its own length", () => {
+  assert.equal(RAIN_DANCE_SECONDS, 3.2, "was 2 s");
+  const spirit = createSpirit(10, 10);
+  spirit.goTo(10, 10, () => {}, { dance: "rain" });
+  fly(spirit, RAIN_DANCE_SECONDS - 0.1);
+  assert.equal(spirit.dance, "rain");
+  fly(spirit, 0.2);
+  assert.equal(spirit.dance, undefined);
+});
+
 test("ADR-0040 D2 a long frame skips no beat of the dance", () => {
   const spirit = createSpirit(10, 10);
   const beats: number[] = [];
@@ -89,7 +99,7 @@ test("2.2 a tap during a dance drops the rest of it: the spirit runs to the new 
   spirit.goTo(14, 10, () => acts.push("second"), { dance: "green" });
   assert.equal(spirit.dancing, -1, "it leaves off dancing");
   assert.ok(spirit.travelling);
-  fly(spirit, 4);
+  fly(spirit, 7);
   assert.deepEqual(acts, ["first 0", "second"]);
 });
 
@@ -105,7 +115,7 @@ test("ADR-0040 D5 the longest walk she can tap is no dash: its pace stays near i
   }
   const average = 16 / (frames / 60);
   assert.ok(fastest < 1.6 * average && fastest < 11, `${fastest.toFixed(1)} cells a second at most, ${average.toFixed(1)} on average`);
-  assert.ok(frames / 60 < 3, "nor a long wait");
+  assert.ok(frames / 60 > 3 && frames / 60 < 3.5, `slower than the old 2.6 s, but not a long wait (${(frames / 60).toFixed(2)} s)`);
 });
 
 test("ADR-0040 D5 a forest started over has the spirit back where she starts, with nothing left to do", () => {

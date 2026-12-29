@@ -82,7 +82,7 @@ const LONGEST = 0.1;
 const STRIDE = { walk: 0.45, run: 1.15 } as const;
 const QUICKEST = { walk: 2.2, run: 3 } as const;
 // How long she takes to pass from one thing she does to the next, in seconds.
-const EASE = 0.14;
+const EASE = 0.32;
 
 export interface ForestSpirit {
   readonly group: Group;
