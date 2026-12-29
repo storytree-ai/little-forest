@@ -198,15 +198,16 @@ async function session(profile: Profile): Promise<void> {
     await game("g.advance(a)", seconds * TICK_HZ);
     await tap(middleOf("weather"), 1500);
   };
-  // The cells of open water; how many of them lie in the lower half of the land; and how many are
+  // The cells of open water, and which they are; how many of them lie in the lower half of the land; and how many are
   // flooded outside the hole.
-  const pools = async (): Promise<{ cells: number; low: number; flooded: number }> => {
+  const pools = async (): Promise<{ cells: number; wet: number[]; low: number; flooded: number }> => {
     const wet = await game<{ cell: number; depth: number }[]>("return Array.from(g.meadow.open.keys()).filter((c) => g.meadow.open[c] === 1).map((cell) => ({ cell, depth: g.meadow.depth[cell] }))");
     const height = await game<number[]>("return Array.from(g.meadow.height)");
     const middling = [...height].sort((a, b) => a - b)[height.length / 2]!;
     const fromHole = (c: number) => Math.hypot((c % MEADOW_SIZE) + 0.5 - hole.x, Math.floor(c / MEADOW_SIZE) + 0.5 - hole.y);
     return {
       cells: wet.length,
+      wet: wet.map(({ cell }) => cell),
       low: wet.filter(({ cell }) => height[cell]! <= middling).length,
       flooded: wet.filter(({ cell, depth }) => depth > FLOODED && fromHole(cell) > HOLE_REACH).length,
     };
@@ -232,8 +233,18 @@ async function session(profile: Profile): Promise<void> {
     `and does not flood the land away (${widened.cells} of ${MEADOW_SIZE * MEADOW_SIZE} cells under water, ${widened.flooded} of them deep outside the hole)`,
   );
   const wide = await shot("06-rain-kept-up");
-  const middle = { x: WIDTH / 2, y: HEIGHT / 2 };
-  check(blue(wide, middle, 120) > blue(fresh, middle, 120) + 0.04, `the widened pools show blue (${blue(fresh, middle, 120).toFixed(3)} → ${blue(wide, middle, 120).toFixed(3)})`);
+  // Read where the pools have widened to, cell by cell: they lie apart, with greened land between them.
+  const before = new Set(pooled.wet);
+  // Anywhere on the screen, clear of its edge and of the weather's switch.
+  const onScreen = (p: Point) => p.x > 10 && p.y > 10 && p.x < WIDTH - 10 && p.y < HEIGHT - 10 && !(p.x < 120 && p.y < 120);
+  const reached: Point[] = [];
+  for (const cell of widened.wet) {
+    if (before.has(cell)) continue;
+    const at = await onLand({ x: (cell % MEADOW_SIZE) + 0.5, y: Math.floor(cell / MEADOW_SIZE) + 0.5 });
+    if (onScreen(at)) reached.push(at);
+  }
+  const mean = (pixels: { data: Buffer; width: number }): number => reached.reduce((sum, at) => sum + blue(pixels, at, 5), 0) / reached.length;
+  check(reached.length > 0 && mean(wide) > mean(fresh) + 0.04, `the widened pools show blue (${mean(fresh).toFixed(3)} → ${mean(wide).toFixed(3)} over the ${reached.length} cells in sight they widened to)`);
 
   check(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors.join("; ")}` : ""}`);
   await context.close();
