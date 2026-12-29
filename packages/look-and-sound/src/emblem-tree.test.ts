@@ -213,7 +213,7 @@ test("the emblem tree wears quiet palette colours in the scenery's own light, an
   assert.deepEqual(worn(), ["bark", "ground-straw", "wilt"]);
 });
 
-test("its reach is as the scenery and the corner's picture take it", () => {
+test("its reach is as the scenery takes it", () => {
   const tree = built();
   const box = new Box3().setFromPoints(corners(tree));
   for (const reach of [-box.min.x, box.max.x, -box.min.z, box.max.z]) assert.ok(reach > CROWN_RADIUS && reach < CROWN_RADIUS + 0.2, `${reach.toFixed(2)} cells`);
