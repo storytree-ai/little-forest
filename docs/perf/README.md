@@ -16,6 +16,34 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## The walk with foxes and a full swamp, on a quiet box (2026-12-29)
+
+Measured for increment_b44528c07310, main at `7bda73e`: with everything in, the walk keeps to the budget at 4x, so nothing was cut. The
+crowd of 50:300 with `--swamp 1 --foxes 4` and without either, turn about, by a throwaway script: `perf.ts`'s own walk, seed, taps, warm-up
+and Chrome flags, 8 s of walking (5.6 in the sunshine). Each began when other work was using under 2.5 of the 12 cores, and counts here only if that
+work averaged at most 3 through it: 24 of 48 did.
+
+| 4x, 50:300, walking | p95 ms, without | p95 ms, with everything | work mean ms, without | work mean ms, with everything | frames over 33.4 ms, without; with |
+|---|---|---|---|---|---|
+| in the sun | 16.8, 16.8, 16.8, 16.8 | 16.8, 16.8, 16.8, 16.8 | 8.7, 10.4, 8.9, 8.6 | 11.6, 11.0, 11.2, 11.0 | 7 of 1893; 12 of 1869 |
+| in the rain | 16.8, 16.8, 16.8, 33.3 | 16.8, 16.8, 16.8, 16.8 | 7.5, 10.7, 9.3, 11.2 | 11.6, 11.3, 10.8, 11.2 | 15 of 1868; 12 of 1873 |
+| in the sunshine after it | 16.8, 16.8, 16.8, 16.8 | 16.8, 16.8, 33.3, 16.8 | 11.1, 11.7, 9.1, 9.7 | 11.7, 11.9, 14.2, 12.4 | 15 of 1501; 15 of 1475 |
+
+Every walk went past a whole screen of new land (31 cells; 25 in the shorter sunshine). So the misses of 2026-12-28 were the busy box's.
+
+What the extras cost was also set apart from the box's load: the same walk run frame for frame in a held page (`?ticks=0`), unthrottled, 480
+frames, each frame's lowest time of four repeats. The box was busy, so these are for setting against each other, not the budget.
+
+| work ms a frame | mean | p50 | p95 |
+|---|---|---|---|
+| neither | 3.63 | 2.40 | 10.90 |
+| four families of foxes | 3.85 | 2.60 | 10.30 |
+| a full swamp | 4.20 | 3.00 | 10.50 |
+| both | 4.44 | 3.20 | 10.20 |
+
+They cost about 0.8 ms a frame, most of it the swamp's, and do not raise the p95: the slowest frames are as slow without them. Not measured:
+100:600 or 6x with them on a quiet box, or her tablet itself.
+
 ## Why `capture.ts` missed the budget: the busy box (2026-12-29)
 
 Measured for increment_45258a698a5f. `capture.ts` had missed its frame budget (its point 11) on every run beside other work. Its two crowds
