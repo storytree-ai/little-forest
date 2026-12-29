@@ -51,7 +51,7 @@ At her tablet's size: [green](green-tablet.jpg), [drying](drying-tablet.jpg), [d
 | Heron | fits | The clearest outline after hers |
 | Painted scenery and ground | fits | The other half of the style; pines, bushes and ferns brown in desert |
 | River and pools | fall short at the edge only | Colour and streaks fit; the shore is cut straight or saw-toothed, and flowers and grass stand in it: increment_e4752cd508be, already queued |
-| Badge and control pictures | fit | Clear and flat, as pictures on buttons should be; the badge follows the emblem tree |
+| Control pictures | fit | Clear and flat, as pictures on buttons should be |
 
 ![The shortfalls, close up](shortfalls.jpg)
 

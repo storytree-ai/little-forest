@@ -17,6 +17,5 @@ taps back to the sun. The pictures are 1.6 seconds after that tap.
   warms and brightens. It is whole in under a second and gone within six. The forest is seen through it.
 - **The sun** is a small soft one, about 120 px across where the old was about 220. It drifts in over the top of the screen as the
   clouds part, beside the switch she tapped, and goes in after 8 seconds (it was 12).
-- **It hangs on the left**, the side the forest's shadows have always fallen from; the old one hung on the other. That also keeps it
-  clear of the emblem tree's small picture in the right corner.
+- **It hangs on the left**, the side the forest's shadows have always fallen from; the old one hung on the other.
 - **At any time of day** but full night it is the same sun and light, over the hour's own colour. By night the moon comes out, as before.

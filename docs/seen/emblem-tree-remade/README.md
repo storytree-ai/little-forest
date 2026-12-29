@@ -18,4 +18,3 @@ tree where she starts, at 1280x800 and at the tablet's 1.5 device pixel ratio.
   show. The boughs bow, the crown hangs its head, and dry leaves drift down and lie a while on the ground.
 - **It never jumps.** All of it follows from the health alone. Down and up again in 120 steps with the clock held, no step changed
   the picture by more than 9% of the whole change, and well again it was the same picture. The old tree's clumps vanished whole.
-- The corner's round picture shows the same tree ([docs/seen/emblem](../emblem/README.md)).

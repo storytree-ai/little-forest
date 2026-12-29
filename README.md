@@ -257,10 +257,6 @@ raining, well, wobbling and collapsed, at both sizes: a healthy dusk must be gol
 collapsed forest ashen at every hour, and one cycle of the meadow's ticks must hold ten seconds of night. The other picture
 checks are lit as at noon.
 
-`node packages/tablet/seen-emblem.ts docs/seen/emblem` sets her down at two places far apart, the emblem tree out of
-sight, and shoots each forest stable and then wobbling, at 1280x800 and at her tablet's size: the tree in the corner's
-round picture must be green, then straw and thinner, and where she starts the corner must be empty.
-
 `node packages/tablet/seen-emblem-tree.ts <out dir>` shoots the emblem tree itself where she starts, at six healths from balanced
 to wobbling, at both sizes, and takes the health down and up again in small steps: no step may change its picture by much, and
 well again it must be the picture it was.

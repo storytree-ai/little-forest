@@ -24,7 +24,6 @@
     "./night-sky": "./src/night-sky.ts",
     "./home": "./src/home.ts",
     "./emblem-tree": "./src/emblem-tree.ts",
-    "./emblem-badge": "./src/emblem-badge.ts",
     "./sound": "./src/sound.ts",
     "./capture-chrome": "./art/render/chrome.ts"
   },

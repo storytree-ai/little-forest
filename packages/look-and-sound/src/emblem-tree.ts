@@ -15,8 +15,7 @@ import { coloured } from "./shapes.ts";
 // all of it follows from that health alone, little by little, so it never jumps and comes back the way it went.
 
 // Where it stands, in meadow cells: just outside the near-left side of the forest edge, low on the left of her screen,
-// beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts. Once
-// she has walked out of sight of it, it shows in the corner of her screen as well (emblem-badge.ts).
+// beside the meadow rather than over it. On a bigger map (ADR-0040 D5) it stands in the same spot by where she starts.
 export const EMBLEM_AT = { x: 22.6, y: 30.4 } as const;
 export const emblemAt = (size: number): { x: number; y: number } => ({ x: EMBLEM_AT.x + (size - MEADOW_SIZE) / 2, y: EMBLEM_AT.y + (size - MEADOW_SIZE) / 2 });
 export const EMBLEM_KIND = "emblem-tree";

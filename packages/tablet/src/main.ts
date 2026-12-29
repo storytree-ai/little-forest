@@ -16,8 +16,7 @@ import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
-import { buildEmblemBadge, emblemAway } from "@little-forest/look-and-sound/emblem-badge";
-import { buildEmblemTree, CROWN_HEIGHT, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
+import { buildEmblemTree, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
 import { applyMood, forestMood, nightfall, NOON } from "@little-forest/look-and-sound/forest-mood";
 import { buildFish } from "@little-forest/look-and-sound/fish";
 import { buildFoxes } from "@little-forest/look-and-sound/foxes";
@@ -205,10 +204,6 @@ const wading = buildHerons(kinds, ramp, meadow.size, ground, surface);
 // The emblem tree a parent can point at: full and bright while the forest is balanced, drooping and dropping its
 // leaves as it wobbles; and the light over everything, by the time of day, muted as it wobbles, ashen once the meadow has collapsed.
 const emblem = buildEmblemTree(meadow.size, kinds, ramp);
-// And once she has walked out of sight of it, the same tree in a small round picture in the corner.
-const badge = buildEmblemBadge(kinds, ramp);
-const crown = new Vector3();
-let badged = !bare;
 if (!bare) stage.scene.add(scenery.group, hopping.group, prowling.group, floating.group, leaping.group, swimming.group, wading.group, flying.group, emblem.group, homeDoor.group);
 // The rain lands on the land, or on the water where it stands.
 const weather = buildWeather(kinds, (x, z) => {
@@ -418,7 +413,6 @@ if (still !== undefined) {
       showPlants(shown: boolean) {
         plants.group.visible = figure.group.visible = scenery.group.visible = flying.group.visible = hopping.group.visible = prowling.group.visible = floating.group.visible = leaping.group.visible = swimming.group.visible = wading.group.visible = emblem.group.visible = shown;
         controls = shown;
-        badged = shown;
       },
       // Freezes the drawing's clock (every sway and bob) at its present moment, or lets it run again.
       freeze(held: boolean) {
@@ -450,9 +444,9 @@ if (still !== undefined) {
           flowers: plants.count(),
         };
       },
-      // And the emblem tree alone, in the forest and in the corner.
+      // And the emblem tree alone.
       showEmblem(shown: boolean) {
-        emblem.group.visible = badged = shown;
+        emblem.group.visible = shown;
       },
     },
   });
@@ -573,8 +567,6 @@ function draw(alpha = 1): void {
   nightSky.update(now, time, shown, weather.overcast, looking, nearer(), events.cue);
   homeDoor.update(home.tree === undefined ? undefined : { ...home.tree, floor: ground(home.tree.x, home.tree.y) }, now, home.grown, home.open, Math.max(nightfall(time), home.inside), home.inside);
   emblem.update(shown, now);
-  crown.copy(emblem.group.position).setY(emblem.group.position.y + CROWN_HEIGHT);
-  badge.update(badged && !events.shown ? emblemAway(crown, stage.camera) : 0, shown, now);
   // The sound comes only from what is in the forest: the animals in view, and the rain while it rains.
   sound.hear({
     rain: heardRain(meadow.weather === "rain"),
@@ -626,7 +618,6 @@ function draw(alpha = 1): void {
   }
   wiggled = wiggling;
   renderer.render(stage.scene, stage.camera);
-  badge.render(renderer, window.innerWidth, window.innerHeight);
 }
 
 function fit(): void {
