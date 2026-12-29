@@ -23,7 +23,7 @@ import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 import type { ArtKinds } from "./art-kinds.ts";
 import { buildGoingRabbits, BURROW_SUNK, doorAt, GOING_REACH, goingPose, OUT_REACH, roundToMouth } from "./burrow-trip.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
-import { type Does, legsShort, poseRabbit, rabbitMoves } from "./rabbit-moves.ts";
+import { type Does, legsShort, poseRabbit, rabbitMoves, showLids } from "./rabbit-moves.ts";
 import { coloured } from "./shapes.ts";
 import { placeThought, THOUGHT_KIND, thoughtGeometry, thoughtsSince } from "./thoughts.ts";
 
@@ -117,6 +117,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const grazing = kinds.draw(RABBIT_KIND, "default", most, rabbitGeometry, ramp);
   // The same rabbit again, every part of it, for those that want something.
   const hungry = kinds.draw(RABBIT_KIND, "default", most, () => grazing.geometry, ramp);
+  // The herds with a rabbit whose eyes are shut, this frame.
+  const shut = new Set<InstancedMesh>();
   const inAndOut = buildGoingRabbits(grazing, most);
   const going = inAndOut.mesh;
   const thoughts = kinds.draw(THOUGHT_KIND, "grass", most, thoughtGeometry, ramp);
@@ -288,7 +290,7 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       const herd = low ? hungry : grazing;
       const instance = low ? sad : well;
       herd.setMatrixAt(instance, matrix);
-      poseRabbit(herd, instance, pose, young);
+      if (poseRabbit(herd, instance, pose, young)) shut.add(herd);
       if (low) {
         hungry.setColorAt(sad, HUNGRY_TINT);
         const thirsty = rabbits.thirsty[rabbit] === 1;
@@ -310,6 +312,8 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       burrows.setMatrixAt(burrow, matrix.compose(at.set(at.x + x - half, at.y + ground(x, y), at.z + y - half), turn, flat));
     }
     wanting.settle();
+    for (const herd of [grazing, hungry]) showLids(herd, shut.has(herd));
+    shut.clear();
     grazing.count = well;
     hungry.count = sad;
     going.count = inOut;

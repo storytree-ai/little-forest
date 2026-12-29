@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, type BufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { createRabbits, DIGGING, DRINKING, FLOPS, GRAZING, HUNGRY, LEAP_SECONDS, LEAPS, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, WARY, WITH_HER } from "@little-forest/animals/rabbits";
 import { createMeadow } from "@little-forest/meadow/meadow";
@@ -296,4 +296,43 @@ test("ADR-0047 D5 nothing is drawn over a rabbit that trusts her", async () => {
     show(rabbit, what);
     assert.deepEqual([rabbit.drawn.thoughts.count, rabbit.drawn.thirsts.count, rabbit.drawn.hungry.count, rabbit.drawn.grazing.count], [0, 0, 0, 1]);
   }
+});
+
+test("increment_06c6ee8f15a5 a napping rabbit shuts its eyes, and opens them as it wakes; one awake beside it keeps its own open", async () => {
+  const { rabbits, drawn, place } = await one();
+  rabbits.crowdIn(26, 24);
+  rabbits.home[1] = -1;
+  rabbits.state[1] = GRAZING;
+  const parts = drawn.grazing.userData.parts as Record<string, InstancedMesh>;
+  const lids = parts["lids"]!;
+  // The eyes: the dark corners of the head. And a rabbit's lids, in its head's own frame.
+  const [corners, colours] = [parts["head"]!.geometry.getAttribute("position"), parts["head"]!.geometry.getAttribute("color")];
+  const eyes = new Box3();
+  for (let k = 0; k < corners.count; k += 1) if (colours.getX(k) < 0.1) eyes.expandByPoint(new Vector3().fromBufferAttribute(corners, k));
+  const lidsOf = (rabbit: number) => {
+    const [head, own] = [new Matrix4(), new Matrix4()];
+    parts["head"]!.getMatrixAt(rabbit, head);
+    lids.getMatrixAt(rabbit, own);
+    return new Box3().setFromBufferAttribute(lids.geometry.getAttribute("position") as BufferAttribute).applyMatrix4(head.invert().multiply(own));
+  };
+  const open = (rabbit: number) => lidsOf(rabbit).max.z < eyes.max.z - 0.01;
+
+  place();
+  assert.ok(!lids.visible && open(0) && open(1), "awake, its lids are out of sight, and not drawn at all");
+  rabbits.state[0] = SHELTERING;
+  rabbits.tucked[0] = 1;
+  place(10);
+  assert.ok(!lids.visible, "sitting out the rain it is awake");
+  rabbits.state[0] = SLEEPING;
+  for (const grown of [1, 0]) {
+    rabbits.grown[0] = grown;
+    place(20 + 10 * (1 - grown));
+    assert.ok(lids.visible);
+    assert.ok(lidsOf(0).containsBox(eyes), `its lids cover its eyes, grown ${grown}`);
+    assert.ok(open(1), "the other is awake");
+  }
+  rabbits.state[0] = GRAZING;
+  rabbits.tucked[0] = 0;
+  place(40);
+  assert.ok(!lids.visible && open(0), "awake again");
 });
