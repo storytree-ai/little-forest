@@ -30,3 +30,17 @@ Each saw one sheet of strips and was not told which row was which.
 - Both were sure at once which rabbits were in need. Hungry and thirsty they told apart by the pose (nose down and roaming, or sat up with
   its head raised) and by the ground (bare, or good grass left alone), and said that the ground did much of the work. A drinking rabbit looks well: only
   the water tells what it is doing.
+
+## The frame budget
+
+Not measured in frames: the box's graphics driver did not match its library, so Chrome drew in software (llvmpipe, some 3 fps), which says
+nothing of her tablet. increment_c5f65e3b5948 measures it once the box has been restarted. What this change touches was measured beside main, in
+Node, three turns each, with 25 rabbits, all thirsty with no water:
+
+| | main | without the clouds |
+| --- | --- | --- |
+| triangles of the rabbits' drawing | 57,175 | 34,850 |
+| drawing them, a frame | 318 to 329 µs | 314 to 328 µs |
+| their tick, ten a second | 44 to 60 µs | 61 to 73 µs |
+
+Two meshes fewer are drawn, and none is added.
