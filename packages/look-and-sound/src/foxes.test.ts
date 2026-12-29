@@ -14,7 +14,6 @@ import { FOX_DOES, FOX_JOINTS, FOX_PARTS, foxMoves } from "./fox-moves.ts";
 import { buildFoxes, CUB_SIZE } from "./foxes.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
 import { buildRabbits } from "./rabbits.ts";
-import { createCues } from "./sound.ts";
 
 function asset(id: string) {
   const folder = new URL(`../art/assets/${id}/`, import.meta.url);
@@ -126,14 +125,6 @@ test("ADR-0046 D6 a wary rabbit stands tall and still; a caught one hangs, and p
     assert.ok(before.every((value, k) => Math.abs(value - after[k]!) < 1e-6), "it does not struggle, nor breathe");
     assert.equal(up() > 0.9, high, high ? "hanging as it is held" : "on its side");
   }
-});
-
-test("ADR-0046 D6 a rabbit thumps as it grows wary of a fox, once", () => {
-  const cues = createCues(5, WARY);
-  cues(2, [1, 2], [0, 0]);
-  assert.deepEqual(cues(2, [1, 2], [0, WARY]), [1]);
-  assert.deepEqual(cues(2, [1, 2], [0, WARY]), []);
-  assert.deepEqual(cues(2, [1, 2], [5, 0]), [0]);
 });
 
 // CARRYING is what a fox with a rabbit does: it holds its head up for it.

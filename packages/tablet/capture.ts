@@ -410,12 +410,19 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     check(5, glade(settled.grass) < glade(noRabbits.meadow.grass) - 0.02, `they eat the grass: the glade's grass ${glade(settled.grass).toFixed(2)} against ${glade(noRabbits.meadow.grass).toFixed(2)} with no rabbits`);
     result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithBees, flowersWithoutBees, bees: settled.bees, rabbits: settled.rabbits, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
 
-    // 9. The sound: no bed, only the animals' voices while they are in view.
+    // 9. The sound: no bed, only what is in the forest, the animals in turns with a long quiet after each: moved on, a second
+    // at a time, until it is the bees' turn.
     const loaded = await game(page, (g) => Promise.race([g.sound.ready.then(() => true), new Promise((done) => setTimeout(() => done(false), 5000))]));
+    await game(page, async (g) => {
+      for (let t = 0; t < 120 && g.sound.levels.bees.gain === 0; t += 1) {
+        g.advance(10 /* ticks */);
+        await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+      }
+    });
     const heard = await game(page, (g) => ({ state: g.sound.state, levels: g.sound.levels }));
     check(9, heard.state === "running" && loaded === true, `the audio context runs and the sounds are loaded (${heard.state})`);
     check(9, heard.levels.rain.gain === 0, "no bed plays: nothing is heard but what is in the forest");
-    check(9, heard.levels.bees.gain > 0 && heard.levels.munching.gain > 0, `the animals are heard: bees ${heard.levels.bees.gain.toFixed(2)}, munching ${heard.levels.munching.gain.toFixed(2)}`);
+    check(9, heard.levels.bees.gain > 0, `the bees are heard: ${heard.levels.bees.gain.toFixed(2)}`);
     result.readings.sound = heard;
 
     // 6. The sun goes (as deep shade would; the glade she greened holds its own under a merely weak one, as

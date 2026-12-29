@@ -11,24 +11,6 @@
       "edit": { "start": 60, "length": 20, "loop": true, "filter": "highpass=f=90,lowpass=f=6000" }
     },
     {
-      "file": "rabbit-munch.mp3",
-      "title": "rabbit eating grass.wav",
-      "source": "https://freesound.org/people/BeeProductive/sounds/430027/",
-      "author": "BeeProductive",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
-      "edit": { "start": 56, "length": 12, "loop": true, "filter": "highpass=f=120,lowpass=f=5000" }
-    },
-    {
-      "file": "rabbit-thump.mp3",
-      "title": "Rabbit Thump on Soil",
-      "source": "https://freesound.org/people/kessir/sounds/386007/",
-      "author": "kessir",
-      "licence": "CC0-1.0",
-      "preview": "https://cdn.freesound.org/previews/386/386007_4521595-hq.mp3",
-      "edit": { "start": 3.78, "length": 0.7, "loop": false, "filter": "lowpass=f=3000" }
-    },
-    {
       "file": "grass-rustle.mp3",
       "title": "Rustling Grass",
       "source": "https://freesound.org/people/alegemaate/sounds/364712/",

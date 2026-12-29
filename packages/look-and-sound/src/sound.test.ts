@@ -6,7 +6,7 @@ import { createFrogs } from "@little-forest/animals/frogs";
 import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { createMeadow, type Meadow } from "@little-forest/meadow/meadow";
 
-import { createCroaks, createCues, createRustles, CROAK_GAP, createSoundscape, heardAnimals, heardRain, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
+import { createCroaks, createRustles, createTurns, CROAK_GAP, createSoundscape, heardAnimals, heardRain, listenForUnlock, SOUNDS, type AudioLike } from "./sound.ts";
 
 // A Web Audio context the test can see into: every node it made, each param's last target, and its state.
 interface FakeParam {
@@ -90,7 +90,7 @@ test("3.1 no audio context is made or resumed before her first tap is released",
     made.push(context);
     return context;
   }, fetchNothing);
-  sound.hear({ bees: { gain: 1, pan: 0 }, munching: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } });
+  sound.hear({ bees: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } });
   sound.rustle(0);
   sound.hidden(true);
   sound.hidden(false);
@@ -138,7 +138,7 @@ test("2.2 a tap released while hidden does not start the sound; it waits for the
   assert.equal(context.state, "running");
 });
 
-const quiet = { bees: { gain: 0, pan: 0 }, munching: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
+const quiet = { bees: { gain: 0, pan: 0 }, rain: { gain: 0, pan: 0 } };
 
 test("a quiet forest: a fresh game is silent, with no bed of wind, birds or insects, nor any music", async () => {
   for (const part of ["wind", "birds", "insects", "sun", "chime"]) assert.ok(!(part in SOUNDS), `no ${part}`);
@@ -159,7 +159,6 @@ test("a quiet forest: each looped voice is heard only while what makes it is the
   const layers = sound.graph!.layers;
   sound.hear({ ...quiet, bees: { gain: 0.6, pan: 0.2 } });
   assert.ok(layers.get("bees")!.gain.value > 0, "bees in view hum");
-  assert.ok(layers.get("bees")!.gain.value <= 0.3, "softly");
   sound.hear({ ...quiet, rain: { gain: 1, pan: 0 } });
   assert.equal(layers.get("bees")!.gain.value, 0, "the bees gone, their hum goes");
   assert.ok(layers.get("rain")!.gain.value > 0, "rain is heard while it rains");
@@ -209,7 +208,7 @@ test("a sound fault never reaches the game: a one-shot that the audio refuses is
   context.createBufferSource = () => {
     throw new Error("the audio refused");
   };
-  for (const cue of [sound.rustle, sound.thump, sound.croak]) assert.doesNotThrow(() => cue(0));
+  for (const cue of [sound.rustle, sound.croak]) assert.doesNotThrow(() => cue(0));
 });
 
 // The camera's view: a point in the meadow to screen x and y, -1 to 1 across the view.
@@ -226,7 +225,7 @@ test("3.4 a bee or a rabbit in view is heard, panned to its side; one out of vie
   const none = heardAnimals(0, xs, ys, view, () => 1);
   assert.equal(none.gain, 0, "no animals, no sound");
   const quiet = heardAnimals(1, xs, ys, view, () => 0);
-  assert.equal(quiet.gain, 0, "an animal not making its sound (a rabbit not munching) is not heard");
+  assert.equal(quiet.gain, 0, "an animal not making its sound is not heard");
   const many = heardAnimals(3, xs, ys, view, () => 1);
   assert.ok(many.gain <= 1, "a crowd never gets loud");
 });
@@ -292,8 +291,72 @@ test("a croak is faint: set lower than a rustle by half or more, as it is the de
   assert.ok(context.started[before]!.playbackRate.value <= 1);
 });
 
-test("3.4 every sound the game plays has a part, each from something in the forest: bees, munching, a thump, a rustle, a croak, rain", () => {
-  assert.deepEqual(Object.keys(SOUNDS).sort(), ["bees", "croak", "munch", "rain", "rustle", "thump"], "and none for a stream: there is none (ADR-0043 D2)");
+test("3.4 every sound the game plays has a part, each from something in the forest, and none of them knocks: no thump, no munching", () => {
+  assert.deepEqual(Object.keys(SOUNDS).sort(), ["bees", "croak", "rain", "rustle"], "and none for a stream: there is none (ADR-0043 D2)");
+});
+
+test("ADR-0051 D4 the bees are barely there: their hum is set far under the rain, itself soft", async () => {
+  const context = fakeContext();
+  const sound = createSoundscape(() => context, fetchNothing);
+  sound.unlock();
+  await sound.ready;
+  // The two files are of one loudness, so their gains are their levels.
+  sound.hear({ bees: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } });
+  const level = (part: "bees" | "rain") => sound.graph!.layers.get(part)!.gain.value;
+  assert.ok(level("bees") > 0 && level("bees") <= level("rain") / 2, `bees ${level("bees")}, rain ${level("rain")}`);
+  assert.ok(level("rain") <= 0.15, `a third of what it was, or less (${level("rain")})`);
+});
+
+// Ten minutes with bees in view all along, a rabbit running through grass every second and a frog puffing every three.
+test("3.3 the forest is mostly quiet however much lives in it: its sounds take turns, each with a long quiet after it", () => {
+  const turns = createTurns();
+  const sounding: boolean[] = [];
+  const heard = { hum: 0, rustle: 0, croak: 0 };
+  let humming = false;
+  for (let tick = 0; tick < 600 * TICK_HZ; tick += 1) {
+    const now = tick * TICK_SECONDS;
+    const hums = turns.hum({ gain: 0.6, pan: 0.2 }, now).gain > 0;
+    if (hums && !humming) heard.hum += 1;
+    humming = hums;
+    let shot = false;
+    for (const [kind, every] of [["rustle", 1], ["croak", 3]] as const) {
+      if (tick % (every * TICK_HZ) !== 0 || !turns.free(kind, now)) continue;
+      turns.took(kind, now);
+      heard[kind] += 1;
+      shot = true;
+    }
+    assert.ok(!(hums && shot), "one at a time");
+    sounding.push(hums || shot);
+  }
+  assert.ok(heard.hum >= 2 && heard.rustle + heard.croak >= 2, `all have their turn: ${JSON.stringify(heard)}`);
+  assert.ok(sounding.filter(Boolean).length < 0.15 * sounding.length, "nothing is heard most of the time");
+  let quiet = Infinity;
+  for (const sounds of sounding) {
+    if (sounds && quiet > 0) assert.ok(quiet * TICK_SECONDS >= 30, `a long quiet before each (${quiet * TICK_SECONDS} s)`);
+    quiet = sounds ? 0 : quiet + 1;
+  }
+});
+
+test("3.4 the bees' hum is theirs alone: none in view, none heard, and no turn spent", () => {
+  const turns = createTurns();
+  assert.equal(turns.hum({ gain: 0, pan: 0 }, 0).gain, 0);
+  assert.ok(turns.free("rustle", 0), "the quiet is still free to break");
+  assert.deepEqual(turns.hum({ gain: 0.6, pan: 0.4 }, 1), { gain: 0.6, pan: 0.4 }, "in view, they are heard from where they are");
+  assert.equal(turns.hum({ gain: 0, pan: 0 }, 2).gain, 0, "gone, their hum goes with them");
+});
+
+test("a start-over, its clock back at nothing, does not leave the forest's sounds waiting", () => {
+  const turns = createTurns();
+  turns.took("rustle", 900);
+  assert.ok(!turns.free("croak", 901));
+  assert.ok(turns.free("croak", 0));
+});
+
+test("a frog whose turn it is not puffs in silence, and is not counted as heard", () => {
+  const croaks = createCroaks();
+  const puff = { x: 12, y: 12, croak: 0.1 };
+  assert.equal(croaks([{ ...puff, id: 1 }], view, 0, false), undefined);
+  assert.notEqual(croaks([{ ...puff, id: 2 }], view, 1, true), undefined);
 });
 
 test("for a child: the whole mix stays low and goes through a soft limiter", () => {
@@ -301,17 +364,6 @@ test("for a child: the whole mix stays low and goes through a soft limiter", () 
   const sound = createSoundscape(() => context, fetchNothing);
   sound.unlock();
   assert.ok(sound.levels.master <= 0.5, `master ${sound.levels.master}`);
-});
-
-test("3.4 a rabbit thumps as it comes in, and as it goes hungry; not again while it stays so", () => {
-  const HUNGRY = 2;
-  const cues = createCues(HUNGRY);
-  assert.deepEqual(cues(1, [7], [0]), [0], "a rabbit came");
-  assert.deepEqual(cues(1, [7], [1]), [], "it grazes");
-  assert.deepEqual(cues(2, [7, 9], [1, 0]), [1], "another came");
-  assert.deepEqual(cues(2, [7, 9], [HUNGRY, 1]), [0], "the first went hungry");
-  assert.deepEqual(cues(2, [7, 9], [HUNGRY, 1]), [], "and stays hungry, quietly");
-  assert.deepEqual(cues(1, [9], [1]), [], "one leaving is no thump");
 });
 
 test("ADR-0043 D3 rain is heard all round her while it rains over the map, and is silent when it stops", () => {
