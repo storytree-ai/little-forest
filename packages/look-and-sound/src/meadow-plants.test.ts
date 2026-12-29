@@ -232,7 +232,7 @@ test("a plant's drawn scale is how much bigger than its asset the game draws it 
 
 test("a thought bubble's drawn scale is how much bigger than its asset the game draws it, once it has popped up", () => {
   const drawnAt = new Vector3().setFromMatrixScale(placeThought(new Matrix4(), 0, 1, 0, POP_SECONDS, 0));
-  for (const picture of ["grass", "water", "bowl"]) assert.ok(Math.abs(drawnScale(THOUGHT_KIND, picture) - drawnAt.y) < 1e-6, picture);
+  assert.ok(Math.abs(drawnScale(THOUGHT_KIND, "bowl") - drawnAt.y) < 1e-6);
 });
 
 test("the rain cloud's drawn scale is the middle size of the six the game draws, which the style sheet gives", () => {

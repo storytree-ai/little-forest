@@ -115,8 +115,8 @@ one's remake starts, not where it must end. The sun's is now the size it was rem
 - Long grass has the states `short`, `tall` and `long`, sized by `long`.
 - The burrow's mouth faces +X, and the rabbits go in at it (`src/burrow-trip.ts`); its foot and spread soil go a little
   below the ground in the game, so that it sits into a slope.
-- The thought bubble faces the fixed camera. It is one asset, one cloud with its two puffs, in three states
-  told apart by the picture in it: `grass`, `water` and `bowl`. It leans back to the camera's height by itself, so that turned
+- The thought bubble faces the fixed camera. It is one cloud with its two puffs, in one state, `bowl`, named for
+  the picture in it: the hungry fox cubs' (ADR-0052 D7: what a rabbit wants is seen in what it does). It leans back to the camera's height by itself, so that turned
   to the camera it is square to it, and it is only a front.
 - A fox's cub is the fox, drawn small, with a baby's big head and short legs, as a baby rabbit is. The den's mouth faces +X, and the
   foxes go in at it (`src/foxes.ts`).

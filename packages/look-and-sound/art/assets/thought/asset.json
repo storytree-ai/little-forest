@@ -3,13 +3,9 @@
   "kind": "thought",
   "category": "scenery",
   "states": [
-    "grass",
-    "water",
     "bowl"
   ],
   "faces": {
-    "grass": "+X",
-    "water": "+X",
     "bowl": "+X"
   },
   "size": {
@@ -24,15 +20,13 @@
       "make": "make.py",
       "glb": {
         "file": "thought-blender.glb",
-        "sha256": "c8357f7b4c7aac2639fcc6f87ee56434af84633e7a8e1912a89996f8b50c2e37"
+        "sha256": "ea587d709bceb5057cef43948ba04f1bd8590a82b825d0fcd9a362ed95dd26dd"
       },
       "triangles": {
-        "bowl": 897,
-        "grass": 782,
-        "water": 893
+        "bowl": 897
       },
       "note": {
-        "well": "The drawn version. The eight lobes run into one soft, even cloud with a clean shaded edge all round, and the lofted blades and the drop come out crisp at their tips.",
+        "well": "The drawn version. The eight lobes run into one soft, even cloud with a clean shaded edge all round.",
         "badly": "Its metaballs swallowed the lobes at first and the cloud came out a plain oval; the lobes had to be made smaller and pushed out. A shape cut in half would not thin out until its doubled corners were joined.",
         "animates": "It pops up from its lowest puff and settles as one shape. It is only a front, so it can never be turned from the camera, and the picture cannot move apart from the cloud."
       }
@@ -41,15 +35,13 @@
       "make": "make.sculta",
       "glb": {
         "file": "thought-sculta.glb",
-        "sha256": "1ab12ed339403d1cb2d81cb93d3ddc5f727f0cf916e98e9114d17432d817b395"
+        "sha256": "75852c6481a37db11429f9f3eadc8419e1066af729c76b6412e62202ab043825"
       },
       "triangles": {
-        "bowl": 896,
-        "water": 848,
-        "grass": 782
+        "bowl": 896
       },
       "note": {
-        "well": "The lobes stand out more, a puffier cloud, straight from the sizes asked for, and one function makes every state's cloud, edge and puffs.",
+        "well": "The lobes stand out more, a puffier cloud, straight from the sizes asked for.",
         "badly": "The cloud's edge is a little angular and its lobes crease where they meet, and closing the back of each cut shape spends faces nobody sees, so the cloud gets fewer. Its GLB is over three times the size.",
         "animates": "The same pop, bob and limits as Blender's."
       }

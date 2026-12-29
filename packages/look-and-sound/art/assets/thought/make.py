@@ -1,5 +1,5 @@
 # The thought bubble in Blender (increment_52b30a0321b6, ADR-0045): a soft white cloud of a thought, with two puffs trailing
-# down to whoever thinks it, and in it one big picture of what is wanted: a clump of grass, a drop of water, or an empty bowl.
+# down to whoever thinks it, and in it one big picture of what is wanted: an empty bowl.
 #   pnpm art make thought blender
 # The same parts, sizes and colours as make.sculta, in cells. Each is laid out upright, facing +X, and then leans back by
 # LEAN, the camera's height over the forest, so that turned to the camera it is square to it (thought.test.ts holds that).
@@ -93,52 +93,10 @@ def bubble(state):
     return model
 
 
-# A blade's slices, from its foot to its tip: how far up each is, and how much of its breadth it has.
-CUTS = ((0, 0.75), (0.2, 1), (0.4, 1), (0.6, 0.85), (0.8, 0.55), (1, 0.04))
-
-
-def blade(model, foot, tall, bow, half, paint, front):
-    """A leaf of grass lofted over its slices, ridged down its middle, rising from its foot and bowing over to one side."""
-    points = []
-    for up, broad in CUTS:
-        y = foot + bow * up * up
-        points += [(front + 0.018, y, 0.385 + tall * up), (front, y - half * broad, 0.385 + tall * up), (front, y + half * broad, 0.385 + tall * up)]
-    faces = []
-    for k in range(0, len(points) - 3, 3):
-        for a, b in ((k + 1, k), (k, k + 2)):
-            faces += [(a, b, b + 3), (a, b + 3, a + 3)]
-    mesh = bpy.data.meshes.new("blade")
-    mesh.from_pydata(points, [], faces)
-    shape = bpy.data.objects.new("blade", mesh)
-    bpy.context.scene.collection.objects.link(shape)
-    place(model, shape, paint)
-
-
 def finish(model):
     model.paint()
     return model.finish()
 
-
-# Grass: five fat blades side by side in a clump, the middle one tall, the outer ones bowing over.
-grass = bubble("grass")
-for foot, tall, bow, half, paint, front in (
-    (-0.035, 0.27, -0.075, 0.036, "leaf-deep", 0.09),
-    (0.045, 0.25, 0.09, 0.036, "leaf-deep", 0.09),
-    (0.005, 0.31, 0.03, 0.038, "leaf", 0.11),
-    (-0.075, 0.17, -0.11, 0.036, "leaf", 0.115),
-    (0.08, 0.15, 0.115, 0.036, "leaf", 0.115),
-):
-    blade(grass, foot, tall, bow, half, paint, front)
-
-# Water: one fat drop with a glint in it.
-water = bubble("water")
-place(water, fused("drop", 176, [
-    ((0.08, 0, 0.455), (0.06, 0.108, 0.10)),
-    ((0.08, 0, 0.535), (0.05, 0.072, 0.075)),
-    ((0.08, 0, 0.605), (0.035, 0.038, 0.06)),
-    ((0.08, 0, 0.655), (0.02, 0.014, 0.045)),
-]), "ground-water")
-oval(water, (0.145, -0.045, 0.455), (0.012, 0.018, 0.032), "shine", segments=12)
 
 # The empty bowl, seen from a little above: a round wooden bowl, its pale rim, and nothing in the dark of it.
 bowl = bubble("bowl")
@@ -146,4 +104,4 @@ oval(bowl, (0.075, 0, 0.535), (0.05, 0.165, 0.155), "bark", rings=8, half=True)
 oval(bowl, (0.09, 0, 0.535), (0.045, 0.178, 0.062), "cut-wood", segments=24)
 oval(bowl, (0.13, 0, 0.537), (0.03, 0.143, 0.041), "bark-dark", segments=24)
 
-lf.export(lf.out_path("thought.glb"), {"grass": finish(grass), "water": finish(water), "bowl": finish(bowl)})
+lf.export(lf.out_path("thought.glb"), {"bowl": finish(bowl)})

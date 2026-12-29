@@ -18,3 +18,6 @@ baby on grass, and the same on bare dirt. The cubs are `seen-foxes.ts`'s "asking
   has three pictures, not two.
 - **It is bigger**, about as wide as a rabbit is long (1.3 times its asset), and most of the cloud is the picture.
 - **It pops up** from its lowest puff in half a second, goes a tenth past its size and settles. A change of want pops up anew.
+
+Since then (ADR-0052 D7, increment_cd16360781ec) no rabbit has a cloud, and the script that shot these is gone: see
+[what a rabbit wants, seen in what it does](../wants/README.md). The cubs keep their bowl.

@@ -1,5 +1,5 @@
 # The thought bubble in Sculta (increment_52b30a0321b6, ADR-0045): a soft white cloud of a thought, with two puffs trailing
-# down to whoever thinks it, and in it one big picture of what is wanted: a clump of grass, a drop of water, or an empty bowl.
+# down to whoever thinks it, and in it one big picture of what is wanted: an empty bowl.
 #   pnpm art make thought sculta
 # Upright and facing +X, in cells; then everything leans back 50 degrees, the camera's height over the forest, so that
 # turned to the camera it is square to it (thought.test.ts holds that). make.py makes the same parts at the same sizes.
@@ -26,38 +26,10 @@ def shade() = lean(cloud(0.022, 0.04, -0.03) | decimate(faces=170)) | flat() | p
 def puffs() = [oval(0.048, 0.056, 0.048, 0, -0.035, 0.195, 14), oval(0.032, 0.036, 0.032, 0, -0.075, 0.078, 14)] | flat() | paint("shine")
 def rings() = [oval(0.010, 0.074, 0.066, -0.03, -0.035, 0.195, 14), oval(0.010, 0.054, 0.050, -0.03, -0.075, 0.078, 14)] | flat() | paint("cloud-shade")
 
-grasscloud = white() | group("grass")
-grassedge = shade() | group("grass")
-grasspuffs = puffs() | group("grass")
-grassrings = rings() | group("grass")
-watercloud = white() | group("water")
-wateredge = shade() | group("water")
-waterpuffs = puffs() | group("water")
-waterrings = rings() | group("water")
 bowlcloud = white() | group("bowl")
 bowledge = shade() | group("bowl")
 bowlpuffs = puffs() | group("bowl")
 bowlrings = rings() | group("bowl")
-
-# Grass: five fat blades side by side in a clump, the middle one tall, the outer ones bowing over. Each is lofted over its
-# slices (how far up, and how much of its breadth), ridged down its middle.
-_cuts = [(0, 0.75), (0.2, 1), (0.4, 1), (0.6, 0.85), (0.8, 0.55), (1, 0.04)]
-def slice(y, half) = [(0.018, y), (0, y + half), (0, y - half)]
-def blade(foot, tall, bow, half, front) = lean(loft([(tall * up, slice(foot + bow * up * up, half * broad)) for (up, broad) in _cuts]) | move(front, 0, 0.385))
-grassa = blade(-0.035, 0.27, -0.075, 0.036, 0.09) | flat() | paint("leaf-deep") | group("grass")
-grassb = blade(0.045, 0.25, 0.09, 0.036, 0.09) | flat() | paint("leaf-deep") | group("grass")
-grassc = blade(0.005, 0.31, 0.03, 0.038, 0.11) | flat() | paint("leaf") | group("grass")
-grassd = blade(-0.075, 0.17, -0.11, 0.036, 0.115) | flat() | paint("leaf") | group("grass")
-grasse = blade(0.08, 0.15, 0.115, 0.036, 0.115) | flat() | paint("leaf") | group("grass")
-
-# Water: one fat drop with a glint in it.
-drop = lean(front(union([
-    blob(0.060, 0.108, 0.100, 0.08, 0, 0.455),
-    blob(0.050, 0.072, 0.075, 0.08, 0, 0.535),
-    blob(0.035, 0.038, 0.060, 0.08, 0, 0.605),
-    blob(0.020, 0.014, 0.045, 0.08, 0, 0.655)])
-  | remesh(voxel_size=0.011), 0.08) | decimate(faces=180)) | flat() | paint("ground-water") | group("water")
-glint = oval(0.012, 0.018, 0.032, 0.145, -0.045, 0.455, 12) | flat() | paint("shine") | group("water")
 
 # The empty bowl, seen from a little above: a round wooden bowl, its pale rim, and nothing in the dark of it.
 wood = lean(front(sphere(1, segs=20, rings=8) | rot(0, 90, 0), 0) | cut(box(4, 4, 2) | move(0, 0, 1)) | scale(0.05, 0.165, 0.155) | move(0.075, 0, 0.535)) | flat() | paint("bark") | group("bowl")
