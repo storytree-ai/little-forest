@@ -10,7 +10,8 @@ import { COMING, type Heron, STANDING, STRIKES_AT, STRIKING, SWALLOWING } from "
 
 import { type ArtRecord, loadArtKinds } from "./art-kinds.ts";
 import { buildFish, FISH_JOINT } from "./fish.ts";
-import { buildHerons, HERON_JOINTS } from "./herons.ts";
+import { buildHerons, HERON_JOINTS, HERON_KIND } from "./herons.ts";
+import { drawnScale } from "./meadow-plants.ts";
 import { buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 
 // The fish and the heron as drawn (ADR-0040 D7).
@@ -89,6 +90,17 @@ test("ADR-0040 D7 the heron stands with its feet on the bed where it is, and fli
   assert.ok(Math.min(...beats) > 3 && !drawn.standing.visible);
   drawn.place(undefined, 1, 0);
   assert.ok(!drawn.flying.visible && !drawn.standing.visible);
+});
+
+test("the heron's drawn scale is how much bigger than its asset the game draws it, standing and flying, which the style sheet gives", () => {
+  const drawn = buildHerons(kinds, ramp, 48);
+  const sheet = readFileSync(new URL("../art/style-sheet.md", import.meta.url), "utf8");
+  for (const [state, mesh, more] of [["stand", drawn.standing, {}], ["fly", drawn.flying, { state: COMING, high: 3, lastHigh: 3 }]] as const) {
+    drawn.place(heron(more), 1, 0);
+    const { y } = new Vector3().setFromMatrixScale(matrixOf(mesh));
+    assert.ok(Math.abs(drawnScale(HERON_KIND, state) - y) < 1e-6, `${state}: ${drawnScale(HERON_KIND, state)} of ${y}`);
+    assert.ok(sheet.includes(`the heron ${Number(y.toFixed(3))} times`), `the heron ${y} times`);
+  }
 });
 
 test("ADR-0040 D7 it strikes just where its prey is, feet still, and holds the catch in its bill till it swallows it", () => {
