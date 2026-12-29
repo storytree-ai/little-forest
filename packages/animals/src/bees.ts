@@ -27,7 +27,7 @@ export const LEAVE_BLOOMS_PER_BEE = 2;
 export const HUNGRY_AFTER = 5;
 export const HUNGRY_SECONDS = 6;
 // Flying speeds, in cells a second: brisk while foraging, slow and drooping when hungry, a tired pace on the way out.
-export const FLY_SPEED = 1.6;
+export const FLY_SPEED = 1.3;
 export const HUNGRY_SPEED = 0.5;
 export const LEAVE_SPEED = 0.9;
 // A bee hovers this long at a bloom before the visit counts and it moves on.

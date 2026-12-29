@@ -5,7 +5,7 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { DAY_SECONDS } from "@little-forest/meadow/day";
 import { createMeadow, type Meadow, TREE } from "@little-forest/meadow/meadow";
 
-import { CARRYING, CUBS, DASHING, DENNED, FOX_COMES, FOX_LEAVES, type Foxes, createFoxes, GIVE_AFTER, HOLDING, HUNGRY_AFTER, POUNCING, SEARCHING, WARN_SECONDS, WATCHING } from "./foxes.ts";
+import { CARRYING, CUBS, DASH_SPEED, DASHING, DENNED, FOX_COMES, FOX_LEAVES, type Foxes, createFoxes, GIVE_AFTER, HOLDING, HUNGRY_AFTER, POUNCING, SEARCHING, STALK_SPEED, TROT_SPEED, WARN_SECONDS, WATCHING } from "./foxes.ts";
 import { CAUGHT, createRabbits, GRAZING, type Rabbits, SHELTERING, WARY } from "./rabbits.ts";
 
 const SECOND = TICK_HZ;
@@ -42,6 +42,13 @@ function run({ meadow, rabbits, foxes }: Den, ticks: number, watch: (tick: numbe
 }
 
 const states = (rabbits: Rabbits): number[] => Array.from(rabbits.state.slice(0, rabbits.count));
+
+test("ADR-0051 D3 a fox's ordinary pace is slower, but its chase stays quick", () => {
+  assert.equal(STALK_SPEED, 1.2, "was 1.5 cells a second");
+  assert.equal(TROT_SPEED, 1.75, "was 2.2 cells a second");
+  assert.equal(DASH_SPEED, 5.6, "the frightened chase stays 5.6 cells a second");
+  assert.ok(DASH_SPEED > 3 * TROT_SPEED);
+});
 
 test("4.1 no fox comes while the rabbits are few, and a family dens near them, out of her sight, once there are many", () => {
   const few = open(FOX_COMES - 1);

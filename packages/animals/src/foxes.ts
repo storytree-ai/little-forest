@@ -50,9 +50,9 @@ const DASH_MOST = 7;
 const HOLDS = 1.4;
 const LOOKS_ABOUT = 2.2;
 // Speeds, in cells a second.
-export const STALK_SPEED = 1.5;
+export const STALK_SPEED = 1.2;
 export const DASH_SPEED = 5.6;
-export const TROT_SPEED = 2.2;
+export const TROT_SPEED = 1.75;
 // The den: its mouth looks to the camera, down her screen; a fox stands at its door this far out from its middle, and goes in
 // or out in DOOR_SECONDS. In its mouth a rabbit hangs this far before it, this high.
 export const DEN_FACES = Math.PI / 4;

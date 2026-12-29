@@ -26,6 +26,11 @@ import { forestEdge } from "./edges.ts";
 const SECOND = TICK_HZ;
 const MINUTE = 60 * TICK_HZ;
 
+test("ADR-0051 D3 ordinary bee travel is a little slower", () => {
+  assert.equal(FLY_SPEED, 1.3, "was 1.6 cells a second");
+  assert.ok(HUNGRY_SPEED < FLY_SPEED / 2, "a hungry bee is still plainly slower");
+});
+
 // A comfortable meadow the game's size, wet enough for its flowers to spread, whose flowers are planted in its glade
 // and grown at once to bloom. Its lush grass is left unflowered (ADR-0039), so its blooms are these and their seeds.
 function meadowWith(blooms: number, seed = 7, drying = true): Meadow {

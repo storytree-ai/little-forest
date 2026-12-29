@@ -101,13 +101,18 @@ const smooth = (t: number): number => {
 };
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-// One pose part way to another; from a different view, the other whole.
+// One pose part way to another. Even where her cut-out changes view, every joint eases from the pose just shown; a turn
+// goes the short way round, so a dance's whole turns never make her spin back to where she stands.
 export function between(a: Pose, b: Pose, t: number): Pose {
-  if (a.view !== b.view || t >= 1) return b;
+  if (t >= 1) return b;
+  const share = smooth(t);
   const out: Record<string, number | View> = { ...b };
   for (const key of Object.keys(b) as (keyof Pose)[]) {
-    if (key === "view" || key === "spin") continue;
-    out[key] = mix(a[key], b[key], t);
+    if (key === "view") continue;
+    if (key === "spin") {
+      const away = b.spin - a.spin;
+      out.spin = a.spin + (away - TURN * Math.round(away / TURN)) * share;
+    } else out[key] = mix(a[key], b[key], share);
   }
   return out as unknown as Pose;
 }
@@ -180,18 +185,25 @@ const beats = (through: number): { t: number; along: number } => {
 };
 const shine = (t: number): number => (t < 0.5 ? smooth((t - 0.38) / 0.12) : 1 - smooth((t - 0.5) / 0.4));
 
-// Greening: she spins round and round, a turn a beat, on one toe with her arms and her other foot out.
+// Greening: a slow skipping dance, one little hop and half a turn a beat. Each foot lifts in turn, her arms opening as
+// the green grows; her sway, skips and glow all return to rest at a beat's edge, so changing feet never snaps her pose.
 function twirl(through: number): Pose {
   const { t, along } = beats(through);
   const rise = Math.sin(Math.PI * t);
+  const skip = rise * rise;
+  const way = Math.floor(along) % 2 === 0 ? 1 : -1;
+  const sway = Math.sin(along * Math.PI);
   const open = smooth(along * 4) * smooth((DANCE_BEATS - along) * 4);
+  const left = Math.max(0, way);
+  const right = Math.max(0, -way);
   return {
-    ...STAND, y: 0.012 * open, head: 0.1 * Math.sin(along * TURN),
-    upperL: mix(ARM[0], 1.5 + 0.1 * rise, open), foreL: mix(ARM[1], 1.72 + 0.1 * rise, open), upperR: mix(ARM[0], 1.5 + 0.1 * rise, open), foreR: mix(ARM[1], 1.72 + 0.1 * rise, open),
-    footRu: mix(-FOOT[0], -0.004, open), footRv: FOOT[1] + 0.012 * open, footR: 0.35 * open,
+    ...STAND, x: 0.018 * sway * open, y: 0.012 * open, head: 0.08 * sway * open,
+    upperL: mix(ARM[0], 1.5 + 0.1 * rise + 0.08 * sway, open), foreL: mix(ARM[1], 1.72 + 0.1 * rise, open),
+    upperR: mix(ARM[0], 1.5 + 0.1 * rise - 0.08 * sway, open), foreR: mix(ARM[1], 1.72 + 0.1 * rise, open),
+    footLu: mix(FOOT[0], 0.12, open), footLv: FOOT[1] + (0.018 + 0.05 * left * rise) * open, footL: -0.4 * left * rise * open,
+    footRu: mix(-FOOT[0], -0.12, open), footRv: FOOT[1] + (0.018 + 0.05 * right * rise) * open, footR: 0.4 * right * rise * open,
     reach: mix(1, 1.15, open),
-    footLu: mix(FOOT[0], 0.17, open), footLv: mix(FOOT[1], 0.115, open), footL: -0.5 * open,
-    lift: 0.02 * rise, spin: along * TURN, glow: shine(t),
+    lift: 0.045 * skip * open, spin: (along * TURN) / 2, glow: shine(t),
   };
 }
 

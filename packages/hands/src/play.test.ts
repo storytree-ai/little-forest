@@ -296,7 +296,7 @@ test("a tap on a flower by the water leaves the spirit on the bank, as beside th
 // ADR-0043 D3: one switch for the whole map's weather, and the sky never waits on her.
 test("ADR-0043 D3 a tap on the weather's switch turns the sun to rain at once and she dances for it where she stands; the next turns it back", () => {
   const h = hands();
-  h.tap(500, 480);
+  h.tap(500, 480, { settle: 8 });
   const at = { x: h.spirit.x, y: h.spirit.y };
   const [button] = h.tray.layout(WIDTH, HEIGHT);
   const tap = (settle: number): void => h.tap(button!.x + button!.width / 2, button!.y + button!.height / 2, { settle });
@@ -334,7 +334,7 @@ test("ADR-0043 D3 mashing the switch leaves the sky as the last tap set it, and 
 test("ADR-0046 D4 switching to rain as she stands and greens, she dances for it and greens on", () => {
   const h = hands();
   h.meadow.ground.fill(0);
-  h.tap(500, 480, { settle: 6 });
+  h.tap(500, 480, { settle: 8 });
   const before = h.green();
   h.play.switchWeather();
   assert.equal(h.spirit.dance, "rain");

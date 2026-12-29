@@ -6,14 +6,15 @@
 
 // A trip takes a moment plus a little more the further it goes, never long, nor so quick that the land rushes by as the
 // camera goes with it (ADR-0040 D5).
-const TRIP_BASE = 0.5;
-const TRIP_PER_CELL = 0.12;
-const TRIP_LONGEST = 2.6;
+const TRIP_BASE = 0.7;
+const TRIP_PER_CELL = 0.16;
+const TRIP_LONGEST = 3.2;
 // Each of her powers, and the dance it is: greening and rain.
 export type Dance = "green" | "rain";
-// How long a dance takes, in seconds, and how many beats it has: long enough to read as a dance, never a wait. Beat k
-// falls halfway through its share of the dance, as its turn or sway comes to its height.
-export const DANCE_SECONDS = 2;
+// Seconds a dance takes. Greening is a slow, skipping dance; rain is a little shorter. Beat k falls halfway through its
+// share of either dance, as its skip or sway comes to its height.
+export const DANCE_SECONDS = 4.8;
+export const RAIN_DANCE_SECONDS = 3.2;
 export const BEATS = 4;
 
 // A dance to do on arrival, and what it does on each beat (0 to BEATS - 1).
@@ -95,7 +96,7 @@ export function createSpirit(x: number, y: number): Spirit {
       }
       if (dance !== undefined) {
         const now = dance;
-        now.done = Math.min(1, now.done + seconds / DANCE_SECONDS);
+        now.done = Math.min(1, now.done + seconds / (now.dancing.dance === "green" ? DANCE_SECONDS : RAIN_DANCE_SECONDS));
         while (now.beats < BEATS && now.done >= (now.beats + 0.5) / BEATS) {
           now.beats += 1;
           now.dancing.beat?.(now.beats - 1);

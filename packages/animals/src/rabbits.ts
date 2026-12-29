@@ -116,7 +116,7 @@ export const REST_SECONDS = 5;
 // down into its burrow over DOWN_SECONDS, out of sight, and comes back up out of it as long at the end.
 export const BED_FROM = 0.4;
 export const BED_LAST = 0.75;
-export const HOME_SPEED = 1;
+export const HOME_SPEED = 0.8;
 export const WAKE_FROM = 10;
 export const WAKE_LAST = 45;
 export const DOWN_SECONDS = 0.8;
@@ -144,7 +144,7 @@ export const FLEE_CLEAR = 2;
 const FLEE_COSTS = 0.02;
 // Hopping speeds, in cells a second: brisk while grazing, slow and short when hungry or thirsty, a tired pace on the way
 // out. Each hop takes HOP_SECONDS.
-export const HOP_SPEED = 1.5;
+export const HOP_SPEED = 1.2;
 export const HUNGRY_SPEED = 0.35;
 export const LEAVE_SPEED = 0.9;
 export const HOP_SECONDS = 0.4;
