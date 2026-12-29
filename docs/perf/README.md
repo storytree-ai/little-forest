@@ -65,6 +65,34 @@ rain. `DROPS` and `RING_LASTS` stay as they are. At 6x, which has no budget of i
 rain (and once with 50:300, in the sun), where neither earlier build did: that is something landed since, not the rain. Most sun and 6x cells are one or two walks. Not
 measured: standing in the rain, foxes and a full swamp (increment_b44528c07310), or her tablet itself.
 
+## With a napping rabbit's eyelids (2026-12-29, the same box, loaded by other work)
+
+Measured for increment_06c6ee8f15a5. A rabbit gains a ninth part, its eyelids, but its mesh is drawn only while a rabbit in
+sight naps: awake, a rabbit draws the eight of "A jointed crowd" below, of 1496 triangles in all with the lids (1500 before).
+The harness's crowd never naps, so it draws no more than before.
+
+The box was too busy to hold the budget with or without the change. 50:300 at 4x, 6 s a run, main and this branch in turn, p95 ms:
+
+| build, load average | standing | walking in the sun | in the rain | in the sunshine after it |
+|---|---|---|---|---|
+| main, 15 | 50.0 | 66.7 | 66.6 | 66.6 |
+| this branch, 25 | 50.0 | 83.4 | 49.9 | 50.0 |
+| main, 18 | 16.7 | 33.4 | 83.3 | 66.6 |
+| this branch, 23 | 50.0 | 66.7 | 83.3 | 83.3 |
+| main, 25 | 16.8 | 100.0 | 100.0 | 133.4 |
+
+A run of this branch before them, as the load rose from 4 to 13, read 16.8, 33.4, 33.3 and 50.1. These say nothing of the change, so
+its own cost was set apart: the CPU time of `place()` for 12 rabbits in Node, unthrottled, 4000 frames, main and this branch
+in turn, four times each:
+
+| us a frame | main | this branch |
+|---|---|---|
+| all awake | 86, 90, 94, 93 | 79, 100, 103, 77 |
+| all napping | 82, 84, 94, 88 | 86, 117, 82, 82 |
+
+The two cannot be told apart. Not measured: drawing the lids while one naps, one more small mesh and its shadow (a part added about
+0.35 ms at 4x in "A jointed crowd"), a quiet box, or her tablet itself.
+
 ## With the first rabbit to trust her (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_84c5c5ddcfd2 (ADR-0047 D3), this branch and main (`942a1e5`) in the order run, `--throttle 4 --measure 4`:

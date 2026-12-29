@@ -1,5 +1,6 @@
 # The rabbit in Sculta, remade on the 5.6 models (increment_8d7bf2a35748, ADR-0045): a pale, round rabbit with warm
-# brown ears and back, in nine pieces that meet at joints, so the game moves its head, ears, legs and tail by themselves.
+# brown ears and back, in ten pieces that meet at joints, so the game moves its head, ears, legs, tail and eyelids by
+# themselves.
 #   pnpm art make rabbit sculta
 # Facing +X, sitting up on its haunches, in modelling units about 0.8 long; the library fits it to 0.75 cells. make.py
 # makes the same parts at the same sizes. Each moving part (asset.json's "parts") is one named part of a few painted
@@ -7,27 +8,40 @@
 
 # The body: a high round rump in warm brown, and before it a pale chest and belly that the brown overlaps, so the line
 # between the two is one clean curve round its middle.
-rump = blob(0.212, 0.186, 0.190, -0.125, 0, 0.215) | remesh(voxel_size=0.018) | decimate(faces=206) | flat() | paint("fawn")
+rump = blob(0.212, 0.186, 0.190, -0.125, 0, 0.215) | remesh(voxel_size=0.018) | decimate(faces=186) | flat() | paint("fawn")
 chest = union([
     blob(0.200, 0.152, 0.145, 0.020, 0, 0.175),
     blob(0.110, 0.105, 0.110, 0.140, 0, 0.260)])
-  | remesh(voxel_size=0.018) | decimate(faces=156) | flat() | paint("cream")
+  | remesh(voxel_size=0.018) | decimate(faces=126) | flat() | paint("cream")
 
 # The head: a round skull and soft cheeks, and a face of two lit eyes and a nose. Its joint is the neck.
 _eye = sphere(1, segs=8, rings=4) | scale(0.024, 0.019, 0.034)
 _shine = sphere(1, segs=5, rings=3) | scale(0.010, 0.009, 0.012)
 head = [
     union([blob(0.150, 0.140, 0.134, 0.215, 0, 0.405), blob(0.082, 0.096, 0.068, 0.300, 0, 0.362)])
-      | remesh(voxel_size=0.016) | decimate(faces=184) | flat() | paint("cream"),
+      | remesh(voxel_size=0.016) | decimate(faces=160) | flat() | paint("cream"),
     [_eye | move(0.294, 0.114, 0.424), _eye | move(0.294, -0.114, 0.424)] | flat() | paint("eye-dark"),
     [_shine | move(0.303, 0.128, 0.437), _shine | move(0.303, -0.128, 0.437)] | flat() | paint("shine"),
-    blob(0.016, 0.023, 0.015, 0.377, 0, 0.380) | remesh(voxel_size=0.004) | decimate(faces=20) | flat() | paint("nose-pink")]
+    blob(0.016, 0.023, 0.015, 0.377, 0, 0.380) | remesh(voxel_size=0.004) | decimate(faces=16) | flat() | paint("nose-pink")]
   | move(0, 0, 0)
+
+# Its eyelids, one part: a cream lid over each eye and its shine, with the curved dark line of a shut eye. Modelled shut,
+# then drawn in toward the middle of the head till they are out of sight inside it, as a rabbit awake has them: the game
+# draws them this much bigger (LIDS_OUT in src/rabbit-moves.ts) about the same point to shut its eyes.
+# The line lies just clear of the lid, for a shape cut into another costs hundreds of faces.
+_lid = sphere(1, segs=8, rings=3) | scale(0.046, 0.030, 0.050)
+def line(side) = sweep([(0.005, 0), (-0.003, 0.0045), (-0.003, -0.0045)], [
+    (-0.0326, 0.0235 * side, 0.0125), (-0.0178, 0.0308 * side, -0.001), (0, 0.0328 * side, -0.0062),
+    (0.0178, 0.0308 * side, -0.001), (0.0326, 0.0235 * side, 0.0125)])
+lids = [
+    [_lid | move(0.295, 0.114, 0.425), _lid | move(0.295, -0.114, 0.425)] | flat() | paint("cream"),
+    [line(1) | move(0.295, 0.114, 0.425), line(-1) | move(0.295, -0.114, 0.425)] | flat() | paint("eye-dark")]
+  | move(-0.25, 0, -0.41) | scale(0.7142857) | move(0.25, 0, 0.41)
 
 # Two tall leaf-shaped ears, pink inside, each its own part: they lie back, droop and twitch one by one.
 def ear(side) = [
     union([blob(0.034, 0.050, 0.110, 0, 0, 0.10), blob(0.028, 0.041, 0.095, 0, 0, 0.19)])
-      | remesh(voxel_size=0.012) | decimate(faces=64) | flat() | paint("fawn"),
+      | remesh(voxel_size=0.012) | decimate(faces=60) | flat() | paint("fawn"),
     blob(0.016, 0.031, 0.105, 0.025, 0, 0.145) | remesh(voxel_size=0.006) | decimate(faces=20) | flat() | paint("ear-pink")]
   | rot(-13 * side, -14, 0) | move(0.170, 0.066 * side, 0.490)
 earl = ear(1)
@@ -48,7 +62,7 @@ forel = fore(1)
 forer = fore(-1)
 
 # The tail, a puff held up behind.
-tail = blob(0.082, 0.086, 0.086, -0.335, 0, 0.270) | remesh(voxel_size=0.012) | decimate(faces=64) | flat() | paint("cream")
+tail = blob(0.082, 0.086, 0.086, -0.335, 0, 0.270) | remesh(voxel_size=0.012) | decimate(faces=56) | flat() | paint("cream")
 
 # The ears' tips give a little in the air.
 #| sway earl,earr z 0.62 0.86

@@ -13,10 +13,11 @@ import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
 
 // The parts the art factory's rabbit is made of, each hung on its body or, as its ears are, on its head ("l" is its own
 // left), from the body outward; and where each turns: a test keeps these the asset.json's own.
-export const RABBIT_PARTS = ["head", "earl", "earr", "forel", "forer", "hindl", "hindr", "tail"] as const;
+export const RABBIT_PARTS = ["head", "lids", "earl", "earr", "forel", "forer", "hindl", "hindr", "tail"] as const;
 export type RabbitPart = (typeof RABBIT_PARTS)[number];
 export const RABBIT_JOINTS: Readonly<Record<RabbitPart, Joint>> = {
   head: { at: [0.165, 0.306, 0] },
+  lids: { at: [0.249, 0.385, 0], on: "head" },
   earl: { at: [0.179, 0.472, -0.057], on: "head" },
   earr: { at: [0.179, 0.472, 0.057], on: "head" },
   forel: { at: [0.142, 0.199, -0.063] },
@@ -47,13 +48,15 @@ export interface RabbitPose {
   earL: number;
   earR: number;
   droop: number;
+  // Its eyes, 1 shut.
+  shut: number;
   foreL: number;
   foreR: number;
   hindL: number;
   hindR: number;
   tail: number;
 }
-const KEYS = ["pitch", "sunk", "high", "wide", "side", "turn", "lift", "reach", "nod", "look", "tilt", "earL", "earR", "droop", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
+const KEYS = ["pitch", "sunk", "high", "wide", "side", "turn", "lift", "reach", "nod", "look", "tilt", "earL", "earR", "droop", "shut", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
 
 export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp", "lie", "stand", "sniff", "rub", "flop"] as const;
 export type Does = (typeof DOES)[number];
@@ -80,8 +83,8 @@ const POSES: Readonly<Record<Does, (t: number) => Partial<RabbitPose>>> = {
   lap: (t) => ({ pitch: -0.28, nod: -0.55 + 0.07 * Math.sin(t * 12), earL: 0.5, earR: 0.42, foreL: 0.55, foreR: 0.55, hindL: 0.28, hindR: 0.28 }),
   // Digging: its front paws going by turns, its haunches braced.
   dig: (t) => ({ pitch: -0.24 + 0.05 * Math.sin(t * 18), nod: -0.3 + 0.08 * Math.sin(t * 9), earL: 0.45 + 0.1 * Math.sin(t * 18), earR: 0.45 - 0.1 * Math.sin(t * 18), foreL: 0.55 + 0.75 * Math.sin(t * 18), foreR: 0.55 - 0.75 * Math.sin(t * 18), hindL: 0.1, hindR: 0.1, tail: 0.35 + 0.25 * Math.sin(t * 18) }),
-  // Napping, a loaf: its legs folded under it, its chin down, its ears laid along its back, breathing slowly.
-  nap: (t) => ({ sunk: 0.095, high: -0.04 + 0.03 * Math.sin(t * 1.5), wide: 0.08, nod: -0.34 + 0.02 * Math.sin(t * 1.5), earL: 1.5, earR: 1.5, droop: -0.2, foreL: -1.3, foreR: -1.3, hindL: 0.2, hindR: 0.2, tail: -0.4 }),
+  // Napping, a loaf: its legs folded under it, its chin down, its eyes shut, its ears laid along its back, breathing slowly.
+  nap: (t) => ({ sunk: 0.095, high: -0.04 + 0.03 * Math.sin(t * 1.5), wide: 0.08, nod: -0.34 + 0.02 * Math.sin(t * 1.5), earL: 1.5, earR: 1.5, droop: -0.2, shut: 1, foreL: -1.3, foreR: -1.3, hindL: 0.2, hindR: 0.2, tail: -0.4 }),
   // Sitting tight out of the rain: as low, its ears back, but its head up, its nose going.
   tuck: (t) => ({ sunk: 0.085, high: -0.04 + 0.012 * Math.sin(t * 5), wide: 0.05, nod: -0.02 + 0.03 * Math.sin(t * 13), look: 0.25 * Math.sin(t * 0.8), earL: 1.1, earR: 1.1, droop: -0.15, foreL: -1.3, foreR: -1.3, hindL: 0.2, hindR: 0.2, tail: -0.4 }),
   // Frozen, staring at a fox: up tall, its ears straight up, not a whisker moving but for the thump of a hind foot.
@@ -230,11 +233,16 @@ export const BABY_SHAPE = { head: 1.5, ear: 0.55, leg: 0.75 } as const;
 export function babyScale(part: RabbitPart, young: number): [x: number, y: number, z: number] {
   if (part === "head") return [1, 1, 1].map((one) => one + (BABY_SHAPE.head - 1) * young) as [number, number, number];
   if (part === "earl" || part === "earr") return [1, 1 - (1 - BABY_SHAPE.ear) * young, 1];
-  if (part === "tail") return [1, 1, 1];
+  if (part === "tail" || part === "lids") return [1, 1, 1];
   return [1, 1 - (1 - BABY_SHAPE.leg) * young, 1];
 }
 // A leg shorter by that much is let down to the ground with the rest of it.
 export const legsShort = (young: number): number => 0.2 * (1 - BABY_SHAPE.leg) * young;
+
+// Its eyelids rest inside its head, out of sight, and shut its eyes drawn this much bigger about their joint, the middle
+// of its head. Under this much shut they are still inside it, and need not be drawn.
+const LIDS_OUT = 1.4;
+const LIDS_SHOW = 0.02;
 
 const turn = new Quaternion();
 const euler = new Euler(0, 0, 0, "YZX");
@@ -254,11 +262,20 @@ function part(herd: InstancedMesh, name: RabbitPart, instance: number, back: num
   mesh.setMatrixAt(instance, own.multiply(sizing));
 }
 
-/** Turns one drawn rabbit's parts to its pose: after its body's matrix is set. `young` is 1 for a newborn, 0 grown. */
-export function poseRabbit(herd: InstancedMesh, instance: number, pose: RabbitPose, young: number): void {
+/** Draws a herd's eyelids only while `shut` says one of it has its eyes shut: a part no one sees costs a frame nothing. */
+export function showLids(herd: InstancedMesh, shut: boolean): void {
+  const lids = (herd.userData.parts as Record<string, InstancedMesh> | undefined)?.["lids"];
+  if (lids !== undefined) lids.visible = shut;
+}
+
+/** Turns one drawn rabbit's parts to its pose: after its body's matrix is set. `young` is 1 for a newborn, 0 grown. Says
+ * whether its eyelids show. */
+export function poseRabbit(herd: InstancedMesh, instance: number, pose: RabbitPose, young: number): boolean {
   const [hx, hy, hz] = babyScale("head", young);
   // A thin rabbit's head is not as thin as it is.
   part(herd, "head", instance, pose.nod, pose.tilt, pose.look, hx, hy, hz / (0.4 + 0.6 * pose.wide));
+  const shuts = pose.shut > LIDS_SHOW;
+  if (shuts) posePart(herd, "lids", instance, turn.identity(), 1 + (LIDS_OUT - 1) * pose.shut);
   const [ex, ey, ez] = babyScale("earl", young);
   part(herd, "earl", instance, pose.earL, -pose.droop, 0, ex, ey, ez);
   part(herd, "earr", instance, pose.earR, pose.droop, 0, ex, ey, ez);
@@ -268,4 +285,5 @@ export function poseRabbit(herd: InstancedMesh, instance: number, pose: RabbitPo
   part(herd, "hindl", instance, pose.hindL, 0, 0, lx, ly, lz);
   part(herd, "hindr", instance, pose.hindR, 0, 0, lx, ly, lz);
   part(herd, "tail", instance, -pose.tail, 0, 0);
+  return shuts;
 }
