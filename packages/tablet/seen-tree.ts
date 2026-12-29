@@ -17,10 +17,11 @@ import { build, preview } from "vite";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { footprint, sceneryPieces } from "@little-forest/look-and-sound/scenery";
-import { FOREST_SIZE, TREE } from "@little-forest/meadow/meadow";
+import { createMeadow, FOREST_SIZE, TREE } from "@little-forest/meadow/meadow";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const [WIDE, HIGH] = [480, 150];
+const SEED = 7;
 const [out = ".", chrome = "/usr/bin/google-chrome"] = process.argv.slice(2);
 
 const stage = buildMeadowStage();
@@ -45,7 +46,10 @@ const pine = pieces
   .filter((piece) => piece.kind === "pine" && seenAt(piece, 1).y > HIGH)
   .sort((a, b) => Math.hypot(a.x - half, a.y - half) - Math.hypot(b.x - half, b.y - half))[0];
 if (pine === undefined) throw new Error("no painted pine stands round where she starts");
-const free = ({ x, y }: Stood): boolean => pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) > footprint(piece).radius + 0.3);
+// Clear of the other still things, and out of the river, where nothing takes root.
+const land = createMeadow({ seed: SEED, size: FOREST_SIZE });
+const dry = (x: number, y: number): boolean => land.open[Math.floor(y) * land.size + Math.floor(x)] === 0;
+const free = ({ x, y }: Stood): boolean => dry(x, y) && pieces.every((piece) => Math.hypot(piece.x - x, piece.y - y) > footprint(piece).radius + 0.3);
 
 // Saplings, young ones and full grown ones, in a row; and as many as fit beside the pine.
 const GROWTHS = [0.05, 0.4, 0.6, 0.74, 1, 1];
@@ -64,7 +68,7 @@ const failures: string[] = groups[2]!.length > 0 ? [] : ["no room beside the pai
 
 async function shoot(name: string, scale: number, touch: boolean): Promise<void> {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });
-  await page.goto(`${url}?seed=7&ticks=0`);
+  await page.goto(`${url}?seed=${SEED}&ticks=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   // How high the land is under the pine and under each tree, or -99 for one that does not stand.

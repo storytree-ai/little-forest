@@ -2,7 +2,8 @@
 // the game, opens it on a fixed seed with the drawing's clock held, and stands in it one flower, shrub, tree and clump of long
 // grass. It runs the game on moment by moment and lays each plant's moments side by side, a strip to a plant: growing from
 // each stage into the next, tapped, on cracked ground and in a puddle till nearly gone, and brought back from each. It does so
-// at 1280x800, at her tablet's 1.5 device pixel ratio, and close up. Only what stands in a puddle as a seedling drowns.
+// at 1280x800, at her tablet's 1.5 device pixel ratio, and close up. In a puddle each stands as a seedling,
+// and all but the tree drown: a flood never harms a tree (ADR-0046 D5).
 //
 //   node packages/tablet/seen-plant-moves.ts [out dir] [chrome path] [--root <packages/tablet of another checkout>] [--only dry-close,tap]
 //
@@ -18,7 +19,7 @@ import { build, preview } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
-import { DROWNING, FLOWER, FOREST_SIZE, LONG_GRASS, type Meadow, type PlantKind, SHRUB, TREE, WILTING } from "@little-forest/meadow/meadow";
+import { DROWNING, FLOWER, FOREST_SIZE, HEALTHY, LONG_GRASS, type Meadow, type PlantKind, SHRUB, TREE, WILTING } from "@little-forest/meadow/meadow";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const NEARER = 3;
@@ -178,7 +179,7 @@ async function moments(profile: Profile, action: Action): Promise<void> {
     await shoot();
     for (let frame = 1; frame < FRAMES; frame += 1) {
       const harms = await hold(page, { growth, land, seconds: 2.6 });
-      if (harms.some((now) => now !== harm)) failures.push(`${action}${profile.name}: moment ${frame} holds harms ${harms.join()}`);
+      if (harms.some((now, k) => now !== (action === "drown" && KINDS[k]!.kind === TREE ? HEALTHY : harm))) failures.push(`${action}${profile.name}: moment ${frame} holds harms ${harms.join()}`);
       await shoot();
     }
     await sheet(action);
