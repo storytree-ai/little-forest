@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { createMeadow, DESERT_AFTER, DESERT_SECONDS, DRY_AFTER, FEED_REACH, GRASS_FLOOR, HEALTHY, WILTING, type Meadow } from "./meadow.ts";
+import { createMeadow, DESERT_AFTER, DESERT_SECONDS, DRY_AFTER, DRY_FROM, FEED_REACH, GRASS_FLOOR, HEALTHY, WILTING, type Meadow } from "./meadow.ts";
 
 // Land left long without water turns step by step to desert (ADR-0040 D3, ADR-0041 D5): straw first, then cracked and
 // wilting, then sand. Water or her greening brings it back, and land she greens, or by standing water, never goes.
@@ -28,8 +28,11 @@ test("3.5 land left without water turns to desert slowly and step by step: straw
   const meadow = lush();
   const shrub = meadow.plant(8.5, 8.5, 1);
   const full = meadow.grass[middle]!;
-  run(meadow, DRY_AFTER * 0.7);
-  assert.ok(meadow.grass[middle]! > full - 0.02 && meadow.desert.every((d) => d === 0), "for minutes nothing shows");
+  run(meadow, DRY_FROM);
+  assert.ok(meadow.grass[middle]! > full - 0.02, "for more than a minute nothing shows");
+  run(meadow, DRY_AFTER * 0.7 - DRY_FROM);
+  // Then it shrinks a little in the sun (ADR-0051 D7).
+  assert.ok(meadow.grass[middle]! > full * 0.75 && meadow.ground[middle] === 1 && meadow.desert.every((d) => d === 0), "for minutes nothing withers");
 
   let [paled, cracked, wilted, died, sandy, whole] = [0, 0, 0, 0, 0, 0];
   for (let second = DRY_AFTER * 0.7; second < 2 * DESERT_SECONDS && whole === 0; second += 1) {

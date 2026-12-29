@@ -48,8 +48,8 @@ const MINUTE = 60 * TICK_HZ;
 // A comfortable meadow the game's size, its ground all green and its grass grown lush (its green growing nothing by
 // itself, so only her flowers stand in it): by default she has greened it as many times as the most rabbits want, so
 // the glade's green and water decide, and dug a water hole in its far corner for them to drink at.
-function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(-1)!, planted = 0, hole = true }: { greened?: boolean; greenings?: number; planted?: number; hole?: boolean } = {}): Meadow {
-  const meadow = createMeadow({ seed, growing: false, flowering: false, landWater: false });
+function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(-1)!, planted = 0, hole = true, drying = true }: { greened?: boolean; greenings?: number; planted?: number; hole?: boolean; drying?: boolean } = {}): Meadow {
+  const meadow = createMeadow({ seed, growing: false, flowering: false, landWater: false, drying });
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);
@@ -325,7 +325,7 @@ test("ADR-0036 D1 a rabbit walks in from a random spot along the edge, out of th
   assert.ok(widest > 10, `they came from far apart along the edge (${widest.toFixed(1)} cells)`);
 });
 
-test("3.2 ADR-0038 D4 a rabbit hops to the best grass nearby and munches it down, and the grass it eats goes back to dirt", () => {
+test("3.2 ADR-0051 D7 a rabbit hops to the best grass nearby and munches it down, and the grass it eats is left short, with no dirt", () => {
   const meadow = lushMeadow();
   const rabbits = createRabbits(meadow, { seed: 4 });
   const { min, max } = meadow.glade;
@@ -368,23 +368,23 @@ test("3.2 ADR-0038 D4 a rabbit hops to the best grass nearby and munches it down
   assert.ok(chosen > 5 && hops > 0, `rabbits chose grass and hopped to it (${chosen}, ${hops})`);
   assert.ok(eaten.size >= 6, `they graze round the glade (${eaten.size} cells)`);
   assert.ok([...greenAt.values()].every((ground) => ground > 0.95), "each was green when it was first munched");
-  // Each cell they ate browned, and those eaten down went to dirt (the ground draws as dirt about half way down).
-  assert.ok([...eaten].every((cell) => meadow.ground[cell]! < 0.95), "every cell they ate browned");
-  const dirt = [...eaten].filter((cell) => meadow.ground[cell]! < 0.5);
-  assert.ok(dirt.length >= eaten.size / 2, `the grass they ate went back to dirt (${dirt.length} of ${eaten.size} cells)`);
+  assert.ok([...eaten].every((cell) => meadow.ground[cell]! > 0.95), "and green it stays");
+  // Those by the water hole have had longest to mend.
+  const short = [...eaten].filter((cell) => meadow.grass[cell]! < 0.5);
+  assert.ok(short.length >= eaten.size / 2, `the grass they ate is short (${short.length} of ${eaten.size} cells)`);
 
-  // A cell eaten to its floor is dirt; grass with its ground green under it grows back from the floor.
+  // A cell eaten to its floor stays green too; healthy grass grows back from the floor.
   const cell = [...eaten][0]!;
   meadow.graze((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5, 10);
   assert.equal(meadow.grass[cell], GRASS_FLOOR, "never below the floor");
-  assert.ok(meadow.ground[cell]! < 0.05, "and dirt");
+  assert.ok(meadow.ground[cell]! > 0.95, "and no dirt");
   const alone = lushMeadow();
   alone.grass[cell] = GRASS_FLOOR;
   for (let tick = 0; tick < MINUTE; tick += 1) alone.tick();
   assert.ok(alone.grass[cell]! > 0.6, `it regrows from the floor (${alone.grass[cell]!.toFixed(2)})`);
 });
 
-test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt before it moves on, wet green round it or not", () => {
+test("ADR-0051 D7 a lone rabbit eats each lush cell it munches down short before it moves on, wet green round it or not, and leaves no dirt", () => {
   // The capture's forest (seed 7): three greenings off to one side, a hole and a short rain bring one rabbit, alone.
   const meadow = createMeadow({ seed: 7 });
   const rabbits = createRabbits(meadow, { seed: 7 });
@@ -392,7 +392,7 @@ test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt befo
   assert.ok(meadow.lower(25.5, 22.5), "dug");
   meadow.switchTo("rain");
   const lush = new Set<number>();
-  const left: number[] = [];
+  const left: { ground: number; grass: number }[] = [];
   const munched = new Int32Array(RABBITS_MOST).fill(-1);
   for (let t = 0; t < 5 * MINUTE; t += 1) {
     if (t === RAINS) meadow.switchTo("clear");
@@ -402,13 +402,14 @@ test("ADR-0038 D4 a lone rabbit eats each lush cell it munches back to dirt befo
     for (let rabbit = 0; rabbit < rabbits.count; rabbit += 1) {
       const cell = rabbits.munching[rabbit] === 1 ? rabbits.target[rabbit]! : -1;
       if (cell >= 0 && munched[rabbit] !== cell && meadow.ground[cell]! >= 0.9) lush.add(cell);
-      // It moved on from a cell it had found lush: how green is the ground it left?
-      if (munched[rabbit]! >= 0 && cell !== munched[rabbit] && lush.has(munched[rabbit]!)) left.push(meadow.ground[munched[rabbit]!]!);
+      // It moved on from a cell it had found lush: how did it leave it?
+      if (munched[rabbit]! >= 0 && cell !== munched[rabbit] && lush.has(munched[rabbit]!)) left.push({ ground: meadow.ground[munched[rabbit]!]!, grass: meadow.grass[munched[rabbit]!]! });
       munched[rabbit] = cell;
     }
   }
   assert.ok(left.length >= 3, `it munched a few lush cells (${left.length})`);
-  assert.ok(left.every((ground) => ground < 0.3), `each went back to dirt (${left.map((ground) => ground.toFixed(2)).join(", ")})`);
+  assert.ok(left.every(({ grass }) => grass < 0.3), `each eaten short (${left.map(({ grass }) => grass.toFixed(2)).join(", ")})`);
+  assert.ok(left.every(({ ground }) => ground >= 0.9), `and green (${left.map(({ ground }) => ground.toFixed(2)).join(", ")})`);
 });
 
 test("3.2 rabbits eat grass, never her flowers", () => {
@@ -425,23 +426,50 @@ test("3.2 rabbits eat grass, never her flowers", () => {
   for (const flower of dry()) assert.equal(meadow.flowerHealth[flower], 1);
 });
 
-test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the glade goes bare and they wander off one by one; she greens it and one comes again", () => {
+test("3.2 ADR-0051 D7 ten minutes of grazing in ordinary weather leaves the grass shorter, and no dirt inside it", () => {
+  // The same glade twice, rained on now and then: one grazed by rabbits, one by none.
+  const [grazed, left] = [lushMeadow(), lushMeadow()];
+  const rabbits = createRabbits(grazed, { seed: 4 });
+  const { min, max } = grazed.glade;
+  for (let k = 0; k < 4; k += 1) rabbits.crowdIn(min + 2 + k * 1.5, min + 5);
+  const mean = (meadow: Meadow): number => gladeGreen(meadow) / (max - min - NEAR_SIDE) ** 2;
+  let shortest = 1;
+  for (let tick = 0; tick < 10 * MINUTE; tick += 1) {
+    for (const meadow of [grazed, left]) {
+      if (tick % (3 * MINUTE) === 2 * MINUTE) meadow.switchTo("rain");
+      if (tick % (3 * MINUTE) === 2 * MINUTE + RAINS) meadow.switchTo("clear");
+      meadow.tick();
+    }
+    rabbits.tick();
+    if (tick % SECOND !== 0) continue;
+    shortest = Math.min(shortest, mean(grazed) / mean(left));
+    for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) {
+      const cell = y * grazed.size + x;
+      assert.ok(grazed.ground[cell]! >= left.ground[cell]! - 1e-6, `no dirt where they graze (${tick / SECOND} s)`);
+    }
+  }
+  assert.ok(rabbits.count >= 4, "they stay");
+  assert.ok(shortest < 0.9, `the glade they graze is shorter (${shortest.toFixed(2)} of the other at the least)`);
+});
+
+test("3.2 ADR-0051 D7 ADR-0014 too many overgraze it: left to them, the glade's grass is eaten short and they wander off one by one; she greens it and one comes again", () => {
   // Her water hole well off in the forest, so its water greens none of the glade.
-  const meadow = lushMeadow(9, { hole: false });
+  const meadow = lushMeadow(9, { hole: false, drying: false });
   const { min, max } = meadow.glade;
   waterHole(meadow, min - 8, (min + max) / 2);
   const rabbits = createRabbits(meadow, { seed: 6 });
   run(meadow, rabbits, 4 * MINUTE, () => {}, GRASS_MOST);
   const came = rabbits.count;
   assert.ok(came >= 3, `rabbits came (${came})`);
-  const dirtCells = (): number => {
+  const [shortCells, dirtCells] = [() => count(meadow.grass, 0.3), () => count(meadow.ground, 0.8)];
+  const count = (column: Float32Array, under: number): number => {
     let n = 0;
-    for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) n += meadow.ground[y * meadow.size + x]! < 0.2 ? 1 : 0;
+    for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) n += column[y * meadow.size + x]! < under ? 1 : 0;
     return n;
   };
   const counts: number[] = [];
   const greens: number[] = [];
-  let dirt = 0;
+  let [short, dirt] = [0, 0];
   const watch = watchLeaving(rabbits);
   let gone = 0;
   const all = new Set<number>();
@@ -451,9 +479,10 @@ test("ADR-0038 D4 ADR-0014 rabbits eat her green back to dirt: left to them, the
     if (tick % SECOND !== 0) return;
     counts.push(rabbits.count);
     greens.push(gladeGreen(meadow));
-    dirt = Math.max(dirt, dirtCells());
+    [short, dirt] = [Math.max(short, shortCells()), Math.max(dirt, dirtCells())];
   });
-  assert.ok(dirt >= 40, `the glade they grazed went to dirt (${dirt} cells at the most)`);
+  assert.ok(short >= 40, `the glade they grazed is short (${short} cells at the most)`);
+  assert.equal(dirt, 0, "but no dirt");
   assert.ok(Math.min(...greens) < HUNGRY_GRASS * came, `till little green was left (${Math.min(...greens).toFixed(1)})`);
   assert.ok(rabbits.count < came && gone === all.size - rabbits.count, `they wandered off, none died (${rabbits.count} of ${all.size} left)`);
   // Any babies came while it was still green (ADR-0040 D8).

@@ -4,15 +4,15 @@
 // state (window.littleForest.advance). A fresh forest, mostly dirt as it
 // opens, draws no rabbit for a minute; a small hole is dug just off the glade, in sight, and she switches on the rain till it fills it; she
 // taps once through Chrome's touch input, and where the spirit then stands the ground greens (ADR-0046 D4). One rabbit walks in from the forest's edge within
-// seconds, and grazes: a patch of grass it eats goes back to dirt. Minutes on it is still alone; she greens much more
+// seconds, and grazes: the grass it eats is left short, with no dirt. Minutes on it is still alone; she greens much more
 // of the glade, and only a minute after that does a second come. Then rabbits go and drink at the water, and one, well
 // fed and watered a while, digs a burrow and rests at home in it; and, at night, a rabbit goes down into its burrow, out
 // of sight while it sleeps, and comes back up out of it (ADR-0039 D5). Then the forest dries, held dry tick by tick (its rain
 // pools would green it again otherwise): the rabbits go hungry and wander off by the nearest edge, and the
 // burrow stays. It shoots each moment, the rabbits shown and hidden on the same
 // held frame: what differs where the rabbit it is about stands must be that rabbit. From the game's state it checks no
-// rabbit before she greened, the first soon after, no second till she greened much more, the grazed patch gone from
-// grass to dirt, each one coming in from the edge or born in a burrow, a drinking rabbit at the water's edge facing it, the burrow dug only
+// rabbit before she greened, the first soon after, no second till she greened much more, the grazed patch eaten
+// short and still green, each one coming in from the edge or born in a burrow, a drinking rabbit at the water's edge facing it, the burrow dug only
 // after a rabbit drank, a rabbit at rest in it, and each one leaving by the edge near the nearest to where it set off,
 // none dying.
 //
@@ -300,7 +300,7 @@ async function watch(name: string, scale: number): Promise<void> {
   const arriving = await inSight();
   await shoot("arriving", arriving);
 
-  // 4. It grazes, and the grass it eats goes back to dirt: the cell of green it sets to munching, gone to dirt once it
+  // 4. It grazes, and the grass it eats is left short, with no dirt (ADR-0051 D7): the cell of green it sets to munching, once it
   // has moved on; and the ground round it, shot as it starts and minutes on, the rabbits hidden so the ground shows.
   async function patch(what: string, at: Point): Promise<void> {
     await game("g.freeze(true); g.showRabbits(false)");
@@ -310,7 +310,7 @@ async function watch(name: string, scale: number): Promise<void> {
     await game("g.showRabbits(true); g.freeze(false)");
   }
   // Her patch is let grow as wide as it will first: she stands in real time while the meadow is moved on at once, so a
-  // patch still growing would green again what the rabbit has only just eaten.
+  // patch still growing would grow again what the rabbit has only just eaten.
   await page.waitForFunction((most) => (window as unknown as { littleForest: { play: { greening?: number } } }).littleForest.play.greening! > most, PATCH_SECONDS, { timeout: 180_000 });
   await advance(1200, "munching");
   const munching = (await now()).rabbits.find((r) => r.munching === 1);
@@ -319,13 +319,14 @@ async function watch(name: string, scale: number): Promise<void> {
   if (munching !== undefined && grazedAt !== undefined) {
     const cell = munching.target;
     const groundAt = () => game<number>("return g.meadow.ground[a]", cell);
-    const before = await groundAt();
+    const grassAt = () => game<number>("return g.meadow.grass[a]", cell);
+    const [before, tall] = [await groundAt(), await grassAt()];
     await shoot("grazing", munching, grazedAt);
     await patch("patch-grass", grazedAt);
     await advance(400, "eaten", cell);
     await advance(20);
-    const after = await groundAt();
-    check(before >= GREEN_GROUND && after < 0.5, `the cell it grazed went from grass to dirt (its ground ${before.toFixed(2)} to ${after.toFixed(2)})`);
+    const [after, short] = [await groundAt(), await grassAt()];
+    check(short < 0.6 * tall && after > before - 0.05, `the cell it grazed was eaten short, and left no dirt (its grass ${tall.toFixed(2)} to ${short.toFixed(2)}, its ground ${before.toFixed(2)} to ${after.toFixed(2)})`);
   }
 
   // 5. Minutes on, it is still alone: the second rabbit is hard to earn.

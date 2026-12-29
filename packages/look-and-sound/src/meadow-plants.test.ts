@@ -11,7 +11,7 @@ import { waterDistance } from "@little-forest/meadow/water";
 import { islandEdge } from "./island.ts";
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowPlants, drawnScale, type MeadowPlants, tuftBreadth, tuftHeight, TUFT_LEAST } from "./meadow-plants.ts";
-import { bareAt, buildMeadowStage, CRACKS_OPEN, grassGreen, GROUND_PALETTE } from "./meadow-stage.ts";
+import { bareAt, buildMeadowStage, CRACKS_OPEN, SHORT_GREEN, grassGreen, GROUND_PALETTE } from "./meadow-stage.ts";
 import { footprint, sceneryPieces, sceneryRound } from "./scenery.ts";
 import { placeThought, POP_SECONDS, THOUGHT_KIND } from "./thoughts.ts";
 import { buildWeather, CLOUD_KIND, GATHER_SECONDS, SUN_KIND } from "./weather.ts";
@@ -542,12 +542,13 @@ function tuftColour(plants: MeadowPlants, tuft: number): Color {
 // How far a colour is from green toward straw: as red as it is green, or nearly.
 const strawy = ({ r, g }: Color): number => r / g;
 
-test("a tuft pales to straw as far as the grass of the ground it stands on has: grazed, dried or cracked", async () => {
+test("a tuft pales to straw as far as the grass of the ground it stands on has: a little when grazed, all the way when dried bare or cracked", async () => {
   const meadow = createMeadow({ seed: 2, size: 8 });
   meadow.ground.fill(1);
-  const [lush, grazed, drying, dried, cracked] = [9, 10, 11, 12, 13];
+  const [lush, grazed, drying, dried, cracked, bared] = [9, 10, 11, 12, 13, 14];
   meadow.grass.fill(1);
-  meadow.grass[grazed] = 0;
+  meadow.grass[grazed] = meadow.grass[bared] = 0;
+  meadow.dry[bared] = 1;
   meadow.dry[drying] = 0.5;
   meadow.dry[dried] = 1;
   meadow.cracked[cracked] = 1;
@@ -558,14 +559,14 @@ test("a tuft pales to straw as far as the grass of the ground it stands on has: 
     assert.deepEqual(tint.toArray(), [1, 1, 1], "lush, it is its own green");
     const [green, straw] = [strawy(tuftColour(plants, lush)), strawy(GROUND_PALETTE.straw)];
     // As far along as the ground's own grass is.
-    for (const [tuft, left] of [[grazed, 0], [cracked, 0], [drying, grassGreen(1, 0.5)], [dried, grassGreen(1, 1)]] as const) {
+    for (const [tuft, left] of [[grazed, SHORT_GREEN], [bared, 0], [cracked, 0], [drying, grassGreen(1, 0.5)], [dried, grassGreen(1, 1)]] as const) {
       const colour = tuftColour(plants, tuft);
       const white = tuftColour(plants, lush);
-      const bare = tuftColour(plants, grazed);
+      const bare = tuftColour(plants, bared);
       assert.ok(Math.abs(colour.r - (bare.r + (white.r - bare.r) * left)) < 1e-4, `as far paled as its ground (${left})`);
       assert.ok(strawy(colour) > green, "toward straw");
     }
-    assert.ok(Math.abs(strawy(tuftColour(plants, grazed)) - straw) < 0.01, "and with no green left it is the ground's straw");
+    assert.ok(Math.abs(strawy(tuftColour(plants, bared)) - straw) < 0.01, "and with no green left it is the ground's straw");
   }
 });
 

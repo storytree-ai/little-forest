@@ -67,8 +67,11 @@ const PAINT_MEAN = new Color().setRGB(0.2083, 0.3261, 0.1346);
 const PAINT_LUMA = 0.2872;
 
 // How the grass greens with its lushness: quickly at first, so a meadow still filling in reads green-olive and only grass
-// grazed or dried nearly bare reads as straw.
+// dried nearly bare reads as straw.
 const LUSH_CURVE = 2.5;
+// How green grass at its floor is while its ground is not dry: eaten down by rabbits it is short, not straw, or it would look like a
+// patch of dirt in the middle of the grass (ADR-0051 D7; Mick, voice.note_d5df22d9135b: "you get like weird dirt patches").
+export const SHORT_GREEN = 0.75;
 
 // How much of its green the grass of ground gone dry has lost by the time the warning comes (ADR-0043 D4): the drying she
 // sees first, from a minute or so without rain.
@@ -81,7 +84,7 @@ export const CRACKS_CLOSE = 6;
 export const CRACKS_GREEN_OVER = 1;
 const GREENED = 0.5;
 
-// The ground's colours, from Mick's two pictures: grass grazed or dried to straw, bare dirt, the pale sand at the
+// The ground's colours, from Mick's two pictures: grass dried to straw, bare dirt, the pale sand at the
 // island's rim, water standing in a puddle, ground baked and cracked by drought, and the warm sand of a desert. The art factory's palette holds the
 // same (palette.json's "meadow"), kept equal by a test.
 export const GROUND_PALETTE = {
@@ -182,14 +185,15 @@ function lushness(biomass: number): number {
   return Math.min(1, Math.max(0, (biomass - GRASS_FLOOR) / (1 - GRASS_FLOOR)));
 }
 
-// How far the grass has greened from straw at that lushness, 0 to 1: what the ground's field holds for its shader.
-export function greening(biomass: number): number {
-  return 1 - (1 - lushness(biomass)) ** LUSH_CURVE;
+// How far the grass has greened from straw at that lushness, 0 to 1, given how far its ground has dried: short, it is still green,
+// but the less the drier.
+export function greening(biomass: number, dry = 0): number {
+  return 1 - (1 - SHORT_GREEN * (1 - dry)) * (1 - lushness(biomass)) ** LUSH_CURVE;
 }
 
 // How green the grass there still is, 1 lush to 0 all straw, given how far its ground has dried: what the ground's field holds.
 export function grassGreen(biomass: number, dry = 0): number {
-  return greening(biomass) * (1 - DRY_PALES * dry);
+  return greening(biomass, dry) * (1 - DRY_PALES * dry);
 }
 
 // How far a cell's cracks stand open, 0 to 1, this many seconds after they stood at `was`; as they stand for good, not told.
@@ -199,9 +203,9 @@ export function cracksOpen(was: number, cracked: boolean, ground: number, since 
 }
 
 // The colour a cell of grass wears on average (the painted grass's own strokes and drift play over it): the paint as
-// it is when lush, drying through olive to pale straw as it is grazed or dries. The shader's own sum, in JS.
-export function grassColour(biomass: number): Color {
-  return GROUND_PALETTE.straw.clone().lerp(PAINT_MEAN, greening(biomass));
+// it is when lush, going through olive to pale straw as it shrinks on ground this dry. The shader's own sum, in JS.
+export function grassColour(biomass: number, dry = 0): Color {
+  return GROUND_PALETTE.straw.clone().lerp(PAINT_MEAN, greening(biomass, dry));
 }
 
 // The pictures the ground is painted with, fetched by Vite from the art factory's flattened ground.
@@ -878,7 +882,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         vec2 meadowUv = (vGround + ${(GROUND_CELLS / 2).toFixed(1)}) / ${GROUND_CELLS.toFixed(1)};
         vec4 field = texture2D(groundField, meadowUv);
         float lush = field.r;
-        // Grazed or dried, the grass pales to straw but keeps its strokes.
+        // Dried, the grass pales to straw but keeps its strokes.
         vec3 grass = mix(groundStraw * paintLuma, paint, lush);
         vec4 bareGround = texture2D(groundPaths, meadowUv);
         float jitter = paintLuma - ${PAINT_LUMA.toFixed(4)};

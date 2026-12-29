@@ -96,10 +96,14 @@ for (const seed of [1, 2, 7]) {
 
 test("4.2 a dry spell she mends is not a collapse: the forest wobbles, then steadies", () => {
   const forest = settled(7, false);
-  // The ground dries for a while but its water comes back by itself.
+  // The ground dries for a while, and then she lets it rain, which mends its grass (ADR-0051 D7).
   forest.meadow.water.fill(0.1);
   let wobbled = false;
-  run(forest, 4 * MINUTE, () => (wobbled ||= forest.health.wobbling));
+  run(forest, MINUTE, () => (wobbled ||= forest.health.wobbling));
+  forest.meadow.switchTo("rain");
+  run(forest, MINUTE, () => (wobbled ||= forest.health.wobbling));
+  forest.meadow.switchTo("clear");
+  run(forest, 2 * MINUTE, () => (wobbled ||= forest.health.wobbling));
   assert.ok(wobbled);
   assert.equal(forest.health.wobbling, false, `steady again (${forest.health.health})`);
   assert.equal(forest.health.collapsed, false);
