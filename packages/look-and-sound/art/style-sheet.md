@@ -135,7 +135,8 @@ one's remake starts, not where it must end. The sun's is now the size it was rem
   with its rim whole.
 
 The game draws some assets bigger or smaller than they are made (`drawnScale` in `src/meadow-plants.ts`: a flower twice its
-size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times; the rain cloud 1.15). The line-up shows them as the game does.
+size, a grown tree a little over half; the spirit one and a half times; a thought bubble 1.3 times; the heron 1.25 times;
+the rain cloud 1.15). The line-up shows them as the game does.
 
 The pines, boulders, stone heaps, logs, ferns and bushes are not assets: they are the painted scenery, pictures the
 kit-flattening step makes, sized in `flatten/flatten.json`.

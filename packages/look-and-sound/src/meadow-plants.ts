@@ -7,6 +7,7 @@ import { islandEdge } from "./island.ts";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
+import { HERON_KIND, HERON_SCALE } from "./herons.ts";
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, cracksOpen, grassGreen, GROUND_PALETTE, groundDrift, sandiness } from "./meadow-stage.ts";
 import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
 import { ofStone } from "./scenery.ts";
@@ -62,9 +63,11 @@ export const BLOOMS = ["bloom", "bloom-pink", "bloom-violet"] as const;
 // them still reads tidy. Each kind's footprint (meadow.ts, PLANT_SPREAD) is its grown crown's.
 const DRAWN: Record<PlantKind, readonly [number, number, number]> = { [FLOWER]: [2, 2, 2], [SHRUB]: [1.3, 1.15, 1.05], [TREE]: [1, 0.75, 0.56], [LONG_GRASS]: [1, 1, 1] };
 // How much bigger than its asset a plant is drawn full grown in one of its art's states (a bloom's every colourway as its
-// last), a thought bubble once it has popped up, and the rain cloud at the middle of its six sizes; 1 for anything else. For the art factory's line-up, which shows things as the game does.
+// last), a thought bubble once it has popped up, the heron, and the rain cloud at the middle of its six sizes; 1 for anything
+// else. For the art factory's line-up, which shows things as the game does.
 export function drawnScale(art: string, state: string): number {
   if (art === THOUGHT_KIND) return THOUGHT_SCALE;
+  if (art === HERON_KIND) return HERON_SCALE;
   if (art === CLOUD_KIND) return CLOUD_SCALE;
   const kind = PLANT_KINDS.find((each) => PLANT_ART[each] === art);
   if (kind === undefined) return 1;
