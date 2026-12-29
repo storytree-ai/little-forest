@@ -143,19 +143,23 @@ test("3.5 ADR-0046 D4 on ground that is not desert her green lasts with no rain,
   }
 });
 
-test("3.5 ADR-0046 D4 what is grazed where she stands stays grazed: she greens each cell as the patch reaches it, not over and over", () => {
+test("ADR-0046 D4 ADR-0051 D7 what is grazed where she stands is not greened over and over: it stays short, its ground green, and only her work mends it, slowly", () => {
   const meadow = earth();
   stand(meadow, 5);
+  const ground = meadow.ground[middle]!;
+  const grown = meadow.grass[middle]!;
   meadow.graze(12.5, 12.5, 1);
-  assert.ok(meadow.ground[middle]! < 0.2, "eaten down, it is dirt");
+  assert.equal(meadow.ground[middle], ground, "eaten down, it leaves no dirt");
   for (let t = 50; t < 200; t += 1) {
     meadow.stay(12.5, 12.5, t / TICK_HZ);
     meadow.tick();
   }
-  assert.ok(meadow.ground[middle]! < GREEN_GROUND, "the rabbits' dirt is still dirt");
-  meadow.leave();
-  stand(meadow, 5);
-  assert.ok(meadow.ground[middle]! >= GREEN_GROUND, "till she comes and stands there again");
+  assert.ok(meadow.grass[middle]! < 0.5 * grown, `a quarter of a minute on it is still short (${meadow.grass[middle]!.toFixed(2)})`);
+  for (let t = 200; t < 1800; t += 1) {
+    meadow.stay(12.5, 12.5, t / TICK_HZ);
+    meadow.tick();
+  }
+  assert.ok(meadow.grass[middle]! > 0.8 * grown, `after some minutes of her it has grown back (${meadow.grass[middle]!.toFixed(2)})`);
 });
 
 test("ADR-0046 D4 her greening counts by the new ground she has stood over, not by her stops", () => {

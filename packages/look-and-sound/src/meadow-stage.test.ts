@@ -18,6 +18,7 @@ import {
   ELEVATION_DEGREES,
   grassColour,
   greening,
+  SHORT_GREEN,
   GROUND_CELLS,
   GROUND_PALETTE,
   groundBrown,
@@ -227,7 +228,7 @@ test("the sun stands low and casts long, soft shadows over the whole island", ()
   assert.ok(sun.shadow.radius > 1, "soft-edged");
 });
 
-test("the grass field wears its biomass: greener when lush, paler when grazed or dry, as a smooth drift rather than bands", () => {
+test("the grass field wears its biomass: greener when lush, a little paler when grazed, and straw only when dry, as a smooth drift rather than bands", () => {
   const meadow = createMeadow({ seed: 5 });
   assert.equal(meadow.size, GROUND_CELLS, "a ground cell for every meadow cell");
   meadow.graze(20, 30, 1);
@@ -237,8 +238,11 @@ test("the grass field wears its biomass: greener when lush, paler when grazed or
   assert.ok(stage.field.version > version, "the field is sent to the GPU again");
 
   // How far each cell's grass has greened is written into the ground's field, which the ground's shader tints the
-  // painted grass by: none at the floor, all of it at full grass, quickly at first.
-  assert.equal(greening(GRASS_FLOOR), 0);
+  // painted grass by: all of it at full grass, and at the floor, where rabbits have eaten it down, still most of it, so no
+  // patch of dirt shows in the middle of grass (ADR-0051 D7); but none of it at the floor of land long dried.
+  assert.equal(greening(GRASS_FLOOR), SHORT_GREEN);
+  assert.ok(SHORT_GREEN > 0.6 && SHORT_GREEN < 0.9, "short grass is green, and still seen to be shorter");
+  assert.equal(greening(GRASS_FLOOR, 1), 0);
   assert.equal(greening(1), 1);
   assert.ok(greening(0.3) > 0.4, "a meadow still filling in is already well on its way to green");
   const field = stage.field.image.data as Uint8Array;
@@ -248,7 +252,7 @@ test("the grass field wears its biomass: greener when lush, paler when grazed or
     assert.equal(field[cell * 4 + 2], 0, "no cracks");
   }
 
-  const levels = Array.from({ length: 21 }, (_, step) => GRASS_FLOOR + ((1 - GRASS_FLOOR) * step) / 20).map((biomass) => grassColour(biomass));
+  const levels = Array.from({ length: 21 }, (_, step) => GRASS_FLOOR + ((1 - GRASS_FLOOR) * step) / 20).map((biomass) => grassColour(biomass, 1));
   // Green's share of the colour, whatever its lightness; and how light it is.
   const greenness = levels.map((c) => c.g / (c.r + c.g + c.b));
   const lightness = levels.map((c) => c.r + c.g + c.b);
@@ -256,8 +260,8 @@ test("the grass field wears its biomass: greener when lush, paler when grazed or
     assert.ok(greenness[step]! >= greenness[step - 1]!, "lusher is never less green");
     assert.ok(lightness[step]! <= lightness[step - 1]! + 1e-9, "lusher is never paler");
   }
-  assert.ok(greenness.at(-1)! > greenness[0]! + 0.1, "lush is plainly greener than grazed bare");
-  assert.ok(lightness[0]! > lightness.at(-1)! * 1.3, "grazed bare is plainly paler than lush");
+  assert.ok(greenness.at(-1)! > greenness[0]! + 0.1, "lush is plainly greener than dried bare");
+  assert.ok(lightness[0]! > lightness.at(-1)! * 1.3, "dried bare is plainly paler than lush");
   const shades = new Set(levels.map((c) => c.getHexString()));
   assert.ok(shades.size >= 15, `a smooth drift, not a few bands (saw ${shades.size})`);
 });
@@ -274,7 +278,7 @@ test("3.2 and 3.3 a puddle shows as water and cracked ground as pale, cell by ce
   assert.equal(field[(20 * GROUND_CELLS + 20) * 4 + 1]! + field[(20 * GROUND_CELLS + 20) * 4 + 2]!, 0, "the rest wears its grass");
 
   assert.ok(PUDDLE_COLOUR.b > PUDDLE_COLOUR.g && PUDDLE_COLOUR.g > PUDDLE_COLOUR.r, "water is blue");
-  const palest = grassColour(GRASS_FLOOR);
+  const palest = grassColour(GRASS_FLOOR, 1);
   assert.ok(CRACKED_COLOUR.r + CRACKED_COLOUR.g + CRACKED_COLOUR.b > palest.r + palest.g + palest.b, "cracked ground is paler than the driest grass");
 });
 

@@ -12,8 +12,8 @@ function run(meadow: Meadow, ticks: number): void {
 
 // A meadow whose every cell has the same water and sun, its ground all green, so a test can name what the ground can
 // hold.
-function evenMeadow(water: number, sun: number, grass: number): Meadow {
-  const meadow = createMeadow({ seed: 1, size: 8 });
+function evenMeadow(water: number, sun: number, grass: number, drying = true): Meadow {
+  const meadow = createMeadow({ seed: 1, size: 8, drying });
   meadow.ground.fill(1);
   meadow.water.fill(water);
   meadow.restWater.fill(water);
@@ -23,7 +23,8 @@ function evenMeadow(water: number, sun: number, grass: number): Meadow {
 }
 
 test("2.1 grass grows logistically toward its capacity and settles", () => {
-  const meadow = evenMeadow(0.55, 0.6, GRASS_FLOOR);
+  // No drought, which shrinks it (grass-health.test.ts).
+  const meadow = evenMeadow(0.55, 0.6, GRASS_FLOOR, false);
   const capacity = meadow.capacity(0);
   assert.ok(capacity > 0.8, `good water and sun let a cell hold a lush meadow (${capacity})`);
 
@@ -44,7 +45,7 @@ test("2.1 grass grows logistically toward its capacity and settles", () => {
   run(meadow, MINUTE);
   assert.ok(Math.abs(meadow.grass[0]! - settled) < 0.005, "and holds there");
 
-  const dry = evenMeadow(0.05, 0.6, GRASS_FLOOR);
+  const dry = evenMeadow(0.05, 0.6, GRASS_FLOOR, false);
   const shaded = evenMeadow(0.55, 0.05, GRASS_FLOOR);
   assert.ok(dry.capacity(0) < capacity / 2, "dry ground holds less grass");
   assert.ok(shaded.capacity(0) < capacity / 2, "ground without sun holds less grass");

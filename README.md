@@ -40,6 +40,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
   warning, and by about twelve it is desert, unless it rains or she stands there. Land that comes into sight as she walks has
   had the same weather as the rest.
+  Each cell's grass has a hidden health, which its height follows (ADR-0051 D7). Rabbits eating it, a long sun and too little water
+  lower it; her working there, water near by and rain, till two minutes after it stops, raise it, all over minutes. So grazed
+  grass shrinks and grows again, and the ground under it stays green; it goes to straw only as the land dries.
   A flood clears every plant that is not a tree (ADR-0046 D5): what stands in open water, or in ground soaked to a puddle,
   droops and drowns, the grass under the water thins and its ground goes bare, to green again once the water goes, and the
   trees stand through it. Water held low cracks the ground and wilts what grows there, trees too: both take about half a minute after the warning shows, and both mend (the puddle and cracks
@@ -113,8 +116,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   while (a drought, a flood), one bee shows its hunger, flying slow and low round an empty spot, then leaves by the gap.
   The arriving and leaving lines differ, so bees never flicker in and out. Rabbits come once the glade's lushness (its
   mean grass) has held at 0.6 for a few seconds, more while there is grass for each, up to ten; each hops to the best
-  grass a few cells round it and munches it down, and the grass regrows from its floor. Too many for the grass (the sun
-  too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade goes pale and bare, and
+  grass a few cells round it and munches it down, and the grass there stands shorter, still green, with no dirt left. Too many for the grass (the sun
+  too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade is eaten short, and
   once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
   grass in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
   eat grass, never her flowers, and hunger or thirst never kills one: only a fox takes a rabbit. Two or more that have eaten, drunk, made a burrow and rested in it have babies,

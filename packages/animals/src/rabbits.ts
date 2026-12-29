@@ -13,8 +13,8 @@ import { CLEARANCE, createWays } from "./ways.ts";
 // slowly (ADR-0038 D4; Mick, voice.note_cddf0e712b5a: "one bunny ... just to get the game going. But your second bunny
 // should be relatively hard"): one soon after she first greens, the next only once she has greened much more of the
 // glade, with rain pooled in the land's hollows, and each further one harder again; never a horde. They hop to the best grass near them and munch it down, and the grass they
-// eat goes back to dirt (voice.note_1c3e09182658), greening again only where grass spreads from grass by water, or
-// where she stands still: her greening and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
+// eat stands shorter, with no dirt left (its hidden health, meadow.ts; ADR-0051 D7), growing again only slowly, after rain, by water or
+// where she works: her work and their grazing balance. Grazed past what is left of it (Noy-Meir 1975's tipping
 // point), the glade goes bare, and a rabbit shows its hunger, thin and slow, sniffing at bare ground, then wanders off
 // by the nearest edge; one by one they go until the green comes back. Every so often a rabbit gets thirsty and hops to
 // the nearest water (a rain pool, the only water there is, ADR-0043 D2) to drink at its edge; with none to drink at it shows
@@ -85,8 +85,7 @@ const FURTHER_COSTS = 0.05;
 // A rabbit munches a cell for up to MUNCH_SECONDS, eating EAT_RATE of its grass a second, and moves on sooner once it
 // has eaten it down to EATEN_DOWN: slowly, a lush cell's grass in under twenty seconds (no faster, for it is
 // out eating all day), so one rabbit eats a few cells
-// of her green back to dirt a minute. MUNCH_SECONDS leaves it time to, even where wet green round the cell spreads back
-// into it as it eats, so a lone rabbit leaves dirt behind it, not part-green.
+// of her green short a minute.
 export const MUNCH_SECONDS = 18;
 export const EAT_RATE = 0.05;
 const EATEN_DOWN = 0.12;

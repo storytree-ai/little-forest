@@ -71,10 +71,22 @@ export const GRASS_GROWTH = 0.15;
 // How fast grass above what its ground can hold dies back, per second: slower than it grows, so trouble shows for a
 // minute or so and can be undone.
 export const GRASS_DIEBACK = 0.04;
-// Grass eaten goes back to dirt (ADR-0038 D4; Mick, voice.note_1c3e09182658: "when the bunnies eat the grass, the grass
-// disappears"): the ground browns by GRAZED_BROWNS for each of grass eaten, so a lush cell eaten to its floor is dirt.
-// It greens again only as green does: from the green beside it where there is water, or where she stands still.
-export const GRAZED_BROWNS = 1 / (GRASS_MOST - GRASS_FLOOR);
+// The grass's hidden health (ADR-0051 D7; Mick, voice.note_d5df22d9135b: "as the score goes down, so rabbits eating it, too
+// much sunlight, not enough water, the grass just shrinks"): each cell's, 0 to 1, never shown but by the grass's height, which
+// it holds to that share of what its ground, water and sun would let it grow to. Eating lowers it by the share of that eaten, and the
+// ground under it stays green, so no dirt is left in the middle of grass. Once the land has gone DRY_FROM without water (below)
+// the sun lowers it, more and more, at up to SUN_WEARS a second in good sun, and water under GROUND_DRY by THIRST_WEARS for
+// each step under. What raises it: her working there, at HER_MENDS a second; rain, and the ground still wet for WET_AFTER
+// seconds after it, at RAIN_MENDS_GRASS; and water near by, at up to WATER_MENDS, most at its edge, where the sun wears nothing. With
+// none of them it holds as it is. All of it takes minutes ("it's a forest stuff changes slowly"). Grass at LUSH_HEALTH or more, on
+// lush ground, is lush.
+export const SUN_WEARS = 1 / 400;
+export const THIRST_WEARS = 1 / 120;
+export const HER_MENDS = 1 / 120;
+export const RAIN_MENDS_GRASS = 1 / 240;
+export const WET_AFTER = 120;
+export const WATER_MENDS = 1 / 600;
+export const LUSH_HEALTH = 0.7;
 
 // The living ground (ADR-0032, ADR-0038 D3): each cell's ground is somewhere between brown dirt (0) and lush green (1),
 // and below BROWNING its grass grows only as far as its ground is green, so grass on browning ground dies back and the
@@ -429,6 +441,8 @@ export interface Meadow {
   // Per cell, row by row (cell = y * size + x), each 0..1.
   readonly ground: Float32Array;
   readonly grass: Float32Array;
+  // The grass's hidden health, which its height follows; never drawn.
+  readonly grassHealth: Float32Array;
   readonly water: Float32Array;
   readonly sun: Float32Array;
   // The level each cell's water soaks back toward when left alone.
@@ -494,9 +508,9 @@ export interface Meadow {
   tick(): void;
   // Starts over: a fresh meadow from this seed, as createMeadow makes one, with nothing she planted left.
   reset(seed: number): void;
-  // What a cell's water and sun let its grass grow to.
+  // What a cell's ground, water and sun, and its grass's health, let its grass grow to.
   capacity(cell: number): number;
-  // Eats grass from the cell at (x, y), never below the floor, and browns its ground by as much as it ate.
+  // Eats grass from the cell at (x, y), never below the floor, and lowers its health by as much of it as was eaten.
   graze(x: number, y: number, amount: number): void;
   // She stands still at (x, y) and has greened there this long, in seconds: the ground round her is green to its first
   // stage as far as patchRadius, and is kept so till she leaves. It plants nothing.
@@ -581,6 +595,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const cells = size * size;
   const ground = new Float32Array(cells);
   const grass = new Float32Array(cells);
+  const grassHealth = new Float32Array(cells);
   const water = new Float32Array(cells);
   const sun = new Float32Array(cells);
   const restWater = new Float32Array(cells);
@@ -755,6 +770,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const wet = wave(0, 1, 2);
     const green = Math.min(1 - (1 - DIRT_GROUND) * dirtCell(x - size / 2, y - size / 2), smooth((wet - GREEN_START) / 0.15));
     ground[cell] = DIRT_GROUND + (1 - DIRT_GROUND) * green;
+    grassHealth[cell] = sandy ? 0 : 1;
     water[cell] = 0.5 + 0.25 * wet + (draw() - 0.5) * 0.04;
     restWater[cell] = water[cell]!;
     sun[cell] = 0.6 + 0.2 * wave(3, 4, 5) + (draw() - 0.5) * 0.04;
@@ -991,12 +1007,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       ground[cell] = Math.max(ground[cell]!, Math.min(1, (radius - away) / (radius - full)));
       water[cell] = Math.max(water[cell]!, restWater[cell]!);
       without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = fleeting[cell] = 0;
+      grassHealth[cell] = 1;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
     });
   }
 
-  // Greens the patch she stands in to its first stage; how many of its cells she had never stood over.
-  function greenPatch(): number {
+  // Greens the patch she stands in to its first stage, and mends its grass for this many seconds of her work; how many of its
+  // cells she had never stood over.
+  function greenPatch(seconds: number): number {
     if (patch === undefined) return 0;
     const { x, y, radius, before: was } = patch;
     patch.before = radius;
@@ -1008,8 +1026,10 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       const share = Math.min(1, inside);
       if (desert[cell]! > 0 && fleeting[cell] === 0) fleeting[cell] = without[cell]!;
       water[cell] = Math.max(water[cell]!, restWater[cell]! * share);
-      // Greened once as the patch reaches it: what the rabbits then eat stays eaten, though she stands there.
+      // Greened, and its grass grown, once as the patch reaches it: what the rabbits then eat comes back only as her work mends it.
+      grassHealth[cell] = Math.min(1, grassHealth[cell]! + HER_MENDS * share * seconds);
       if (share > inside - (radius - was) || fleeting[cell]! > 0) {
+        grassHealth[cell] = Math.max(grassHealth[cell]!, share);
         ground[cell] = Math.max(ground[cell]!, FIRST_GREEN * share);
         grass[cell] = Math.max(grass[cell]!, capacity(cell) * share);
       }
@@ -1030,6 +1050,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (without[cell]! > was * FADE_YELLOWS) {
       ground[cell] = Math.max(0, ground[cell]! - (FIRST_GREEN * share) / (1 - FADE_YELLOWS));
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - ((GRASS_MOST - GRASS_FLOOR) * share) / (1 - FADE_YELLOWS));
+      grassHealth[cell] = Math.max(0, grassHealth[cell]! - share / (1 - FADE_YELLOWS));
     }
     water[cell] = restWater[cell]! * (1 - without[cell]! / was);
     lushFor[cell] = wetFor[cell] = dryFor[cell] = 0;
@@ -1115,10 +1136,14 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   }
 
   function capacity(cell: number): number {
-    if (open[cell] === 1) return GRASS_FLOOR;
-    return GRASS_FLOOR + (GRASS_MOST - GRASS_FLOOR) * Math.min(1, ground[cell]! / BROWNING) * suits(water[cell]!, WATER_IDEAL, WATER_SPAN) * suits(sun[cell]!, SUN_IDEAL, SUN_SPAN);
+    return GRASS_FLOOR + grassHealth[cell]! * allows(cell);
   }
 
+  // How much grass over the floor a cell's ground, water and sun let it hold at full health.
+  function allows(cell: number): number {
+    if (open[cell] === 1) return 0;
+    return (GRASS_MOST - GRASS_FLOOR) * Math.min(1, ground[cell]! / BROWNING) * suits(water[cell]!, WATER_IDEAL, WATER_SPAN) * suits(sun[cell]!, SUN_IDEAL, SUN_SPAN);
+  }
 
   function cellAt(x: number, y: number): number {
     return Math.floor(y) * size + Math.floor(x);
@@ -1186,11 +1211,16 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
 
     // Nothing greens in the river's bed.
     if (valley[cell] === 2) ground[cell] = 0;
+    // What pulls the grass's health up, and what pushes it down.
+    let turns = feeding > 0 ? WATER_MENDS * ((feeding - GROUND_DRY) / (FED_WATER - GROUND_DRY)) : 0;
+    if (rained > 0 || sunny < WET_AFTER) turns += RAIN_MENDS_GRASS;
+    else if (feeding === 0 && drier) turns -= SUN_WEARS * dry[cell]! * (sun[cell]! / SUN_IDEAL) + THIRST_WEARS * Math.max(0, GROUND_DRY - wet);
+    grassHealth[cell] = Math.min(1, Math.max(0, grassHealth[cell]! + turns * seconds));
     const now = grass[cell]!;
     const held = capacity(cell);
     const next = now < held ? (seconds > 1 ? held / (1 + (held / now - 1) * Math.exp(-GRASS_GROWTH * seconds)) : now + GRASS_GROWTH * seconds * now * (1 - now / held)) : now - (now - held) * toward(GRASS_DIEBACK);
     grass[cell] = Math.max(GRASS_FLOOR, next);
-    lushFor[cell] = ground[cell]! >= LUSH_GROUND ? lushFor[cell]! + seconds : 0;
+    lushFor[cell] = ground[cell]! >= LUSH_GROUND && grassHealth[cell]! >= LUSH_HEALTH ? lushFor[cell]! + seconds : 0;
   }
 
   // A plant's growth and health for this many seconds, by the cell it stands on, and whether the sun was drying the land and
@@ -1283,7 +1313,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, falls, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
-    greenPatch();
+    greenPatch(TICK_SECONDS);
     if (ticks % TICK_HZ === 0) lilies.grow(ticks);
     for (let flower = 0; flower < flowerCount; flower += 1) if (lives(flowerX[flower]!, flowerY[flower]!)) grew(flower, TICK_SECONDS, dries);
     // Healthy blooms set seed, faster for their visits, and each set seed tries to sprout nearby.
@@ -1536,6 +1566,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     follow,
     ground,
     grass,
+    grassHealth,
     water,
     sun,
     restWater,
@@ -1632,12 +1663,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       const eaten = Math.min(amount, grass[cell]! - GRASS_FLOOR);
       if (eaten <= 0) return;
       grass[cell] = grass[cell]! - eaten;
-      ground[cell] = Math.max(0, ground[cell]! - eaten * GRAZED_BROWNS);
+      grassHealth[cell] = Math.max(0, grassHealth[cell]! - eaten / Math.max(eaten, allows(cell)));
     },
     stay(x, y, seconds) {
       const same = patch !== undefined && patch.x === x && patch.y === y;
       patch = { x, y, radius: patchRadius(seconds), before: same ? patch!.before : 0 };
-      countGreened(x, y, greenPatch());
+      countGreened(x, y, greenPatch(0));
     },
     leave() {
       patch = undefined;

@@ -44,6 +44,7 @@ function run(meadow: Meadow, rabbits: Rabbits, until: number, watch: () => void 
 function lush(meadow: Meadow): void {
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
+  meadow.grassHealth.fill(1);
   for (let cell = 0; cell < meadow.grass.length; cell += 1) meadow.grass[cell] = meadow.capacity(cell);
 }
 
