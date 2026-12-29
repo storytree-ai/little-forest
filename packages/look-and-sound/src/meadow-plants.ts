@@ -182,10 +182,10 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     }
     heights[kind] = PLANT_STATES[kind].map((state, stage) => modelTall[stageMesh.get(`${art}/${state}`)!]! * DRAWN[kind][stage]!) as [number, number, number];
   }
-  // The parts of a flower's drawing that bend, by the start of their names (each ends in its state's, as the art names them).
+  // Which of the parts that bend, a neck and a head, each drawing has.
   const bending = meshes.map((mesh) => {
-    const named = (start: string): string | undefined => partsOf(mesh).find((part) => part.name.startsWith(start))?.name;
-    return { neck: named("neck"), head: named("head") };
+    const has = (name: string): boolean => partsOf(mesh).some((part) => part.name === name);
+    return { neck: has("neck"), head: has("head") };
   });
   const meshOf = (flower: number, kind: PlantKind, stage: number): number => {
     const state = kind === FLOWER && stage === BLOOM ? BLOOMS[colourway(meadow.flowerX[flower]!, meadow.flowerY[flower]!)] : PLANT_STATES[kind][stage]!;
@@ -322,9 +322,9 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       facing.setFromAxisAngle(up, FACES_HER + aside * FACES_ASIDE);
       droop.setFromAxisAngle(acrossView, STEM_LEANS * side * hung);
       // A soaked seedling, all leaves, gives as the other plants do.
-      const squat = neck === undefined ? 0 : soaked;
-      move.gives = neck === undefined && soaked > 0 ? 1 : 0;
-      const wide = size * (head === undefined ? broad : 1) * (1 + SQUATS.broad * squat);
+      const squat = neck ? soaked : 0;
+      move.gives = !neck && soaked > 0 ? 1 : 0;
+      const wide = size * (head ? 1 : broad) * (1 + SQUATS.broad * squat);
       move.tall *= 1 - SQUATS.tall * squat;
       mesh.setMatrixAt(index, matrix.compose(at, clump.copy(facing).premultiply(droop), scale.set(wide, size * tall * (1 - SQUATS.tall * squat), wide)));
       const opened = broad * (1 - SHRIVELS * dry);
@@ -332,11 +332,11 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         // Across her view as it stands, seen from the flower as it is turned.
         hinge.copy(acrossView).applyQuaternion(facing.invert());
         const over = move.gives === 1 ? 0 : side * hung * (1 - LIGHTER * soaked);
-        if (neck !== undefined) posePart(mesh, neck, index, bows.setFromAxisAngle(hinge, NECK_BOWS * over));
-        if (head !== undefined) {
-          bows.setFromAxisAngle(hinge, (neck === undefined ? LEAVES_FLOP : HEAD_HANGS) * over);
-          if (neck !== undefined) bows.multiply(clump.setFromAxisAngle(up, HEAD_TURNS * over));
-          posePart(mesh, head, index, bows, opened);
+        if (neck) posePart(mesh, "neck", index, bows.setFromAxisAngle(hinge, NECK_BOWS * over));
+        if (head) {
+          bows.setFromAxisAngle(hinge, (neck ? HEAD_HANGS : LEAVES_FLOP) * over);
+          if (neck) bows.multiply(clump.setFromAxisAngle(up, HEAD_TURNS * over));
+          posePart(mesh, "head", index, bows, opened);
         }
       }
     } else {
@@ -422,7 +422,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       drawnIndex[flower] = index;
       standing += 1;
       // The last stage, as tall as it stood, drawing in as the next opens out of it; a bud the sooner, lost behind its petals.
-      const bud = own.last >= 0 && bending[own.last]!.neck !== undefined;
+      const bud = own.last >= 0 && bending[own.last]!.neck;
       const last = bud ? unfolding((now - own.changedAt) * BUD_SOONER).last : unfolds.last;
       if (unfolds.last === undefined || own.last < 0) own.lastHeight = look.height / sunk;
       else if (last !== undefined) {

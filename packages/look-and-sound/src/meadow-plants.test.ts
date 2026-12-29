@@ -331,7 +331,7 @@ test("3.2 and 3.3 a drooping or wilting plant leans and takes on its harm's look
 // Which way a flower's part points up its stem as drawn: straight up at rest, toward the ground for a head that hangs.
 function pointing(plants: MeadowPlants, flower: number, part: "neck" | "head"): Vector3 {
   const { mesh, index } = plants.drawnAt(flower);
-  const [, moving] = Object.entries(mesh.userData.parts as Record<string, InstancedMesh>).find(([name]) => name.startsWith(part))!;
+  const moving = (mesh.userData.parts as Record<string, InstancedMesh>)[part]!;
   const matrix = new Matrix4();
   moving.getMatrixAt(index, matrix);
   return new Vector3(0, 1, 0).transformDirection(matrix);
