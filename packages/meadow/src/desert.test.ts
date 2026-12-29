@@ -14,6 +14,7 @@ function run(meadow: Meadow, seconds: number): void {
 // A lush meadow, its every cell resting at this water in good sun, with no water of its own.
 function lush(size = 16, water = 0.6): Meadow {
   const meadow = createMeadow({ seed: 1, size, landWater: false, flowering: false, growing: false });
+  meadow.switchTo("clear");
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);
@@ -104,6 +105,7 @@ test("3.5 a desert is brought back: her greening greens it at once, to stay; rai
 
 test("3.5 land by a pool stays green as long as the pool stands, and nothing collapses into sand beside it, while with no river or stream all the rest goes", () => {
   const meadow = createMeadow({ seed: 7 });
+  meadow.switchTo("clear");
   const [px, py] = [30.5, 18.5];
   for (let tap = 0; tap < 3; tap += 1) assert.ok(meadow.lower(px, py), "a hollow for the pool");
   for (let shower = 0; shower < 3; shower += 1) meadow.rain(px, py);

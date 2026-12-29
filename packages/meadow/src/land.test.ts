@@ -120,6 +120,7 @@ test("ADR-0043 D4 a little rain never floods: the pools come slowly", () => {
 test("a flood, rain kept up all over the land, draws back visibly in the sun, then clears", () => {
   for (const seed of [2, 7]) {
     const meadow = createMeadow({ seed, growing: false, flowering: false });
+    meadow.switchTo("clear");
     const cells = land(meadow).length;
     for (const cell of land(meadow)) meadow.depth[cell] = meadow.depth[cell]! + 0.25;
     run(meadow, 20 * TICK_HZ);

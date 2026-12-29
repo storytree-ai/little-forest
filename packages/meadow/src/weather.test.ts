@@ -26,6 +26,7 @@ function run(meadow: Meadow, ticks: number): void {
 // itself, so only the flowers a test plants stand in it.
 function evenMeadow(water: number, sun = 0.6, size = 16): Meadow {
   const meadow = createMeadow({ seed: 1, size, flowering: false, landWater: false });
+  meadow.switchTo("clear");
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);

@@ -14,6 +14,7 @@ function run(meadow: Meadow, ticks: number): void {
 // hold.
 function evenMeadow(water: number, sun: number, grass: number, drying = true): Meadow {
   const meadow = createMeadow({ seed: 1, size: 8, drying });
+  meadow.switchTo("clear");
   meadow.ground.fill(1);
   meadow.water.fill(water);
   meadow.restWater.fill(water);

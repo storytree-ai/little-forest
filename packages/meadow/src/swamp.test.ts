@@ -14,6 +14,7 @@ const [px, py] = [30.5, 18.5];
 // A meadow of one screen with one hollow in it, filled deep enough to stand for the whole of a test, or left to the rain.
 function hollow(filled: boolean): Meadow {
   const meadow = createMeadow({ seed: 7, landWater: false, growing: false, flowering: false });
+  meadow.switchTo("clear");
   for (let tap = 0; tap < 4; tap += 1) assert.ok(meadow.lower(px, py));
   if (filled) fill(meadow);
   return meadow;

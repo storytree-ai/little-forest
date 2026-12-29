@@ -72,6 +72,7 @@ for (const seed of [1, 2, 7]) {
 
   test(`4.1 4.2 a drought run reads wobbling within seconds, and collapses only after the meadow has stayed bare and empty (seed ${seed})`, () => {
     const forest = settled(seed, false);
+    forest.meadow.switchTo("clear");
     forest.meadow.water.fill(0);
     forest.meadow.restWater.fill(0);
     let wobbledAt = -1;
@@ -111,6 +112,7 @@ test("4.2 a dry spell she mends is not a collapse: the forest wobbles, then stea
 
 test("4.2 starting over gives a fresh meadow from the next seed: nothing she planted, no animals, calm", () => {
   const forest = settled(5, false);
+  forest.meadow.switchTo("clear");
   forest.meadow.water.fill(0);
   forest.meadow.restWater.fill(0);
   run(forest, 4 * MINUTE + COLLAPSE_AFTER * SECOND);

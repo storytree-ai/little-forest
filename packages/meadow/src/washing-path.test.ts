@@ -9,6 +9,7 @@ import { bareForest, living, MINUTE, near, run, SEEDS, stream } from "./river-wa
 test("ADR-0046 D2 only bare ground in the water's path goes: out of it, bare ground is as it was, and nothing wears without the rain", () => {
   for (const seed of SEEDS) {
     const meadow = bareForest(seed);
+    meadow.switchTo("clear");
     run(meadow, 3 * MINUTE);
     assert.deepEqual(meadow.height, meadow.natural, `seed ${seed}: dry, nothing wears`);
     meadow.switchTo("rain");

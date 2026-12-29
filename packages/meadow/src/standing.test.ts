@@ -14,6 +14,7 @@ function run(meadow: Meadow, seconds: number): void {
 // Bare earth, its every cell resting at this water in good sun, with no water of its own.
 function earth(water = 0.6, size = 24): Meadow {
   const meadow = createMeadow({ seed: 1, size, landWater: false });
+  meadow.switchTo("clear");
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);

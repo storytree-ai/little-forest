@@ -26,6 +26,7 @@ const MINUTE = 60 * TICK_HZ;
 // (ADR-0039), so every flower is one of these or their seeds'.
 function blooming(seed = 3, wet = 0.65, growing = true): Meadow {
   const meadow = createMeadow({ drying: false, flowering: false, growing, seed, size: 16 });
+  meadow.switchTo("clear");
   meadow.water.fill(wet);
   meadow.restWater.fill(wet);
   meadow.sun.fill(0.6);
@@ -128,6 +129,7 @@ test("greenery spreads with the flowers: a dirt patch beside her blooms greens w
   // A dirt patch in green ground, with blooms round it.
   const patchy = (wet: number): { meadow: Meadow; patch: number[] } => {
     const meadow = createMeadow({ drying: false, flowering: false, seed: 8 });
+    meadow.switchTo("clear");
     meadow.water.fill(wet);
     meadow.restWater.fill(wet);
     meadow.sun.fill(0.6);

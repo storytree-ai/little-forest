@@ -13,6 +13,7 @@ const none: Visitors = { count: 0, hungry: 0 };
 // her is nearly all sand and nothing is alive in it.
 function leftToDesert(seed: number): { meadow: Meadow; health: ForestHealth; live(seconds: number, each?: () => void): void } {
   const meadow = createMeadow({ seed, size: FOREST_SIZE });
+  meadow.switchTo("clear");
   const health = createForestHealth();
   const middle = FOREST_SIZE / 2;
   const live = (seconds: number, each: () => void = () => {}): void => {

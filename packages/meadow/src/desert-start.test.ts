@@ -46,6 +46,7 @@ test("3.6 it is the same land, desert or green: the heights, the river and where
 test("3.5 what her opening dance wakes is green to last, through minutes of sun, and is not counted as her greening", () => {
   for (const seed of [1, 2, 7]) {
     const meadow = createMeadow({ seed, size: FOREST_SIZE, desert: true });
+    meadow.switchTo("clear");
     meadow.wake(MIDDLE, MIDDLE, WOKEN_RADIUS);
     assert.equal(meadow.greened, 0);
     for (let tick = 0; tick < 4 * 60 * TICK_HZ; tick += 1) meadow.tick();
