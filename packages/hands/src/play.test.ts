@@ -143,6 +143,7 @@ test("2.1 ADR-0046 D4 walking through greens nothing: not on the way, nor where 
 
 test("2.1 ADR-0046 D4 she leaves, and the meadow knows it: on desert the green fades behind her, and greens where she next stays", () => {
   const h = hands();
+  h.meadow.switchTo("clear");
   for (let tick = 0; tick < 9000; tick += 1) h.meadow.tick();
   assert.equal(h.green(), 0, "a long drought, and all is desert");
   h.tap(500, 350, { settle: 12 });
@@ -293,8 +294,8 @@ test("a tap on a flower by the water leaves the spirit on the bank, as beside th
   assert.deepEqual(reacted, [flower]);
 });
 
-// ADR-0043 D3: one switch for the whole map's weather, and the sky never waits on her.
-test("ADR-0043 D3 a tap on the weather's switch turns the sun to rain at once and she dances for it where she stands; the next turns it back", () => {
+// ADR-0051 D9: one switch holds rain, then sun, then lets the weather be its own again; the sky never waits on her.
+test("ADR-0051 D9 taps on the weather's picture hold rain, then sun, then let natural weather resume; she dances only for rain", () => {
   const h = hands();
   h.tap(500, 480, { settle: 8 });
   const at = { x: h.spirit.x, y: h.spirit.y };
@@ -311,18 +312,22 @@ test("ADR-0043 D3 a tap on the weather's switch turns the sun to rain at once an
   assert.ok(Math.hypot(h.spirit.x - at.x, h.spirit.y - at.y) < 1e-6, "she has gone nowhere");
   tap(0);
   assert.equal(h.meadow.weather, "clear", "at once");
+  assert.equal(h.meadow.weatherHeld, true, "the sun is held too");
   assert.equal(h.spirit.dance, undefined, "with no dance for the sun");
+  tap(0);
+  assert.equal(h.meadow.weatherHeld, false, "the next tap lets the weather be its own again");
   assert.equal(h.meadow.flowerCount, 0, "and nothing is planted");
 });
 
-test("ADR-0043 D3 mashing the switch leaves the sky as the last tap set it, and never in between; nor does it call her from where she is going", () => {
+test("ADR-0051 D9 mashing the switch follows its rain, sun, natural cycle, never in between; nor does it call her from where she is going", () => {
   const h = hands();
   h.meadow.ground.fill(0);
   h.tap(1000, 200, { settle: 0.4 });
   assert.ok(h.spirit.travelling);
   for (let taps = 1; taps <= 9; taps += 1) {
     h.play.switchWeather();
-    assert.equal(h.meadow.weather, taps % 2 === 1 ? "rain" : "clear", `${taps} taps`);
+    assert.equal(h.meadow.weather, taps % 3 === 1 ? "rain" : "clear", `${taps} taps`);
+    assert.equal(h.meadow.weatherHeld, taps % 3 !== 0, `${taps} taps: held rain, held sun, natural`);
     h.wait(0.1);
   }
   h.wait(8);

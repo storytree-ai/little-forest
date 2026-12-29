@@ -26,6 +26,7 @@ function run(meadow: Meadow, ticks: number): void {
 // itself, so only the flowers a test plants stand in it.
 function evenMeadow(water: number, sun = 0.6, size = 16): Meadow {
   const meadow = createMeadow({ seed: 1, size, flowering: false, landWater: false });
+  meadow.switchTo("clear");
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(sun);
@@ -152,8 +153,9 @@ test("3.3 a wilting flower recovers if rain comes before it dies, faster than it
 
 // The sun is the default weather, not a power (ADR-0041 D4). What it does to land left long without water, desert.test.ts
 // holds (ADR-0041 D5).
-test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass never falls below its floor", () => {
+test("2.3 and 3.3 cracked ground left in sun held by the switch browns, but its grass never falls below its floor", () => {
   const dry = evenMeadow(0.05);
+  dry.switchTo("clear");
   run(dry, 200 * SECOND);
   assert.ok(dry.cracked.every((c) => c === 1), "the ground cracks");
   assert.ok(dry.grass.every((grass) => grass >= GRASS_FLOOR), "its grass keeps its floor");
@@ -164,7 +166,7 @@ test("2.3 and 3.3 cracked ground left in the default sun browns, but its grass n
   assert.ok(dry.grass[cell(dry, 8, 8)]! > 0.6, "and watered and greened, it grows lush again");
 });
 
-test("ADR-0041 D4 a new forest left alone in the default sun does not wither for minutes", () => {
+test("ADR-0051 D9 a new forest left alone in natural weather does not wither for minutes", () => {
   for (const seed of [1, 7]) {
     const meadow = createMeadow({ seed });
     const green = () => meadow.ground.reduce((sum, ground) => sum + ground, 0);
@@ -172,7 +174,7 @@ test("ADR-0041 D4 a new forest left alone in the default sun does not wither for
     run(meadow, 4 * 60 * SECOND);
     assert.ok(meadow.cracked.every((cracked) => cracked === 0), "nothing cracks");
     assert.ok(green() >= before, `seed ${seed}: as green as it opened, or greener (${before.toFixed(0)} then ${green().toFixed(0)})`);
-    assert.equal(meadow.weather, "clear", "and it stays sunny until she makes it rain");
+    assert.equal(meadow.weatherHeld, false, "and the weather is still free to come and go");
   }
 });
 

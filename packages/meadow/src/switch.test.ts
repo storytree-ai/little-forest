@@ -4,9 +4,8 @@ import assert from "node:assert/strict";
 import { TICK_HZ } from "./clock.ts";
 import { createMeadow, DRY_AFTER, DRY_HOLDS, MEADOW_SIZE, type Meadow } from "./meadow.ts";
 
-// One rain and sun switch for the whole map, with slow effects (ADR-0043 D3 and D4; Mick, voice.note_6bff9137f4b4: "let's
-// make the rain and sun a toggle so it keeps raining until you switch it to sun"; voice.note_0832dc6e17eb: "Go whole map
-// but slow down the changes ... you have to not rain for a good minute or so before you notice a drying effect").
+// Natural whole-map weather, and one switch that can hold rain or sun until let go (ADR-0051 D9), with slow effects
+// (ADR-0043 D4; Mick, voice.note_0832dc6e17eb: "you have to not rain for a good minute or so before you notice a drying effect").
 
 const MINUTE = 60;
 
@@ -27,10 +26,12 @@ const mean = (meadow: Meadow, column: ArrayLike<number>, x: number, y: number, r
 test("3.1 a forest starts sunny; switched to rain it rains until she switches it to sun, and wets the whole map, slowly", () => {
   const meadow = createMeadow({ seed: 7 });
   assert.equal(meadow.weather, "clear");
+  assert.equal(meadow.weatherHeld, false, "but its weather has a life of its own");
   run(meadow, 5);
   const before = meadow.water.slice();
   meadow.switchTo("rain");
   assert.equal(meadow.weather, "rain", "at once");
+  assert.equal(meadow.weatherHeld, true);
   run(meadow, 5);
   assert.ok(meadow.water.every((water, cell) => meadow.open[cell] === 1 || water - before[cell]! < 0.05), "the ground answers slowly");
   run(meadow, 5 * MINUTE);
@@ -43,6 +44,28 @@ test("3.1 a forest starts sunny; switched to rain it rains until she switches it
   meadow.switchTo("rain");
   meadow.reset(2);
   assert.equal(meadow.weather, "clear", "a forest started over is sunny");
+  assert.equal(meadow.weatherHeld, false, "with natural weather again");
+});
+
+test("ADR-0051 D9 the meadow lets a held weather go back to its own rain and dry spells", () => {
+  const meadow = createMeadow({ seed: 7, size: 16, growing: false, flowering: false, landWater: false });
+  meadow.switchTo("rain");
+  run(meadow, 11 * MINUTE);
+  assert.equal(meadow.weather, "rain", "held rain does not stop by itself");
+  meadow.releaseWeather();
+  assert.equal(meadow.weatherHeld, false);
+  run(meadow, 2 * MINUTE);
+  assert.equal(meadow.weather, "clear", "let go, the rain has stopped by itself");
+  meadow.switchTo("clear");
+  run(meadow, 11 * MINUTE);
+  assert.equal(meadow.weather, "clear", "held sun does not rain by itself");
+  meadow.releaseWeather();
+  let rained = false;
+  for (let tick = 0; tick < 11 * MINUTE * TICK_HZ; tick += 1) {
+    meadow.tick();
+    rained ||= meadow.weather === "rain";
+  }
+  assert.equal(rained, true, "let go again, rain comes and goes by itself");
 });
 
 test("3.5 after the rain stops nothing visibly dries for a minute; by about two some has, and it goes on gradually", () => {
@@ -75,8 +98,9 @@ test("3.5 after the rain stops nothing visibly dries for a minute; by about two 
   }
 });
 
-test("3.5 a new forest left in the sun it starts in shows no drying for its first minute either", () => {
+test("3.5 a new forest with its switch held in the sun shows no drying for its first minute either", () => {
   const meadow = createMeadow({ seed: 7 });
+  meadow.switchTo("clear");
   run(meadow, MINUTE);
   assert.ok(meadow.dry.every((dry) => dry === 0));
   run(meadow, 1.5 * MINUTE);

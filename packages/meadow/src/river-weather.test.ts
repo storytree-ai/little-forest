@@ -41,6 +41,7 @@ test("ADR-0046 D1 her rain raises the river and the sun lets it fall back; a lon
 
 test("ADR-0046 D1, D6 beside the nearly dry river a long drought still makes desert: a trickle feeds nothing", () => {
   const meadow = forest(7);
+  meadow.switchTo("clear");
   run(meadow, 2 * DESERT_SECONDS);
   const { river, size } = meadow;
   const banks = living(meadow).filter((cell) => {
@@ -52,6 +53,7 @@ test("ADR-0046 D1, D6 beside the nearly dry river a long drought still makes des
 
 test("4.2 a forest by the river, left for good without rain, still ends: its nearly dry river keeps nothing green for ever", () => {
   const meadow = createMeadow({ seed: 7, size: FOREST_SIZE });
+  meadow.switchTo("clear");
   const health = createForestHealth();
   const none = { count: 0, hungry: 0 };
   let ended = -1;

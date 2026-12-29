@@ -1,8 +1,8 @@
-// How a forest opens, as seen (ADR-0046 D6): builds the game and opens it as she gets it, all desert with her opening to play, at
+// How a forest opens, as seen (ADR-0051 D6): builds the game and opens it as she gets it, all desert with her opening to play, at
 // 1280x800 on the desktop and at her tablet's 1.5 pixel ratio. It runs the opening through on a held clock, tapping all the while, and
 // takes a picture at each part of it: the desert and its riverbed, her walking on, her dance (a strip of it close up too), the
-// green spread, the rain, the river full, and her forest as it is hers. It checks the game's state: that all is desert first and the
-// green comes before the rain; that nothing she taps does anything till it is over, and a tap then walks her; that it plays once,
+// green spread, the river filling without rain, and her forest as it is hers. It checks the game's state: that all is desert first and
+// no rain ever falls; that nothing she taps does anything till it is over, and a tap then walks her; that it plays once,
 // and again for the next forest; and that no text shows.
 //
 //   node packages/tablet/seen-opening.ts [out dir] [chrome path] [--profiles desktop|tablet] [--seeds 7,2]
@@ -92,19 +92,20 @@ async function profile(seed: number, tablet: boolean): Promise<void> {
   writeFileSync(path.join(out, `opening-${seed}-dance${tail}.jpg`), await sheet.locator("body").screenshot({ type: "jpeg", quality: 90 }));
   await sheet.close();
   const danced = await state();
-  check(danced.green >= 30 && danced.weather === "clear" && danced.river === 0, `${said}: green spreads from her feet before any rain (${danced.green} cells)`);
+  check(danced.green >= 30 && danced.weather === "clear" && danced.river === 0, `${said}: green spreads from her feet in a clear sky (${danced.green} cells)`);
   // Taps all over, the switch among them, while it goes on.
   for (const [x, y] of [[50, 50], [900, 300], [400, 500]] as const) await page.mouse.click(x, y);
   await run(from + 7.5);
-  await shot("5-rain");
-  check((await state()).weather === "rain", `${said}: then it rains`);
+  await shot("5-river-rises");
+  check((await state()).weather === "clear", `${said}: still no rain`);
   await run(from + 10.9);
   await shot("6-river-fills");
+  check((await state()).weather === "clear", `${said}: the river fills without rain`);
   let over = clock;
   while ((await state()).locked && over < 40) await run((over += 0.25));
   const hers = await state();
   check(!hers.locked && over < 21, `${said}: it is over in ${over.toFixed(1)} s`);
-  check(hers.weather === "clear" && hers.river > 0.7 && hers.sand > 0.5 && hers.green >= danced.green, `${said}: in the sun, by a full river, green in the desert (${hers.green} cells, ${(hers.sand * 100).toFixed(0)}% of the sand left)`);
+  check(hers.weather === "clear" && hers.river > 0.7 && hers.sand > 0.5 && hers.green >= danced.green, `${said}: under a clear sky, by a full river, green in the desert (${hers.green} cells, ${(hers.sand * 100).toFixed(0)}% of the sand left)`);
   check(hers.x === 120 && hers.y === 120, `${said}: and none of her taps moved her`);
   await run(over + 1.5);
   await shot("7-hers");

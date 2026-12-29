@@ -51,6 +51,7 @@ const MINUTE = 60 * TICK_HZ;
 // the glade's green and water decide, and dug a water hole in its far corner for them to drink at.
 function lushMeadow(seed = 7, { greened = true, greenings = RABBIT_GREENINGS.at(-1)!, planted = 0, hole = true, drying = true }: { greened?: boolean; greenings?: number; planted?: number; hole?: boolean; drying?: boolean } = {}): Meadow {
   const meadow = createMeadow({ seed, growing: false, flowering: false, landWater: false, drying });
+  meadow.switchTo("clear");
   meadow.ground.fill(1);
   meadow.water.fill(0.55);
   meadow.restWater.fill(0.55);

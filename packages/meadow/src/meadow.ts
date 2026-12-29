@@ -25,14 +25,17 @@ import {
   type WaterBody,
 } from "./water.ts";
 import { createWashing, HOLDS_ROUND, WASH_LOOK } from "./washing.ts";
+import { createWeatherCycle, type Weather } from "./weather-cycle.ts";
+
+export type { Weather, WeatherSetting } from "./weather-cycle.ts";
 
 // The living meadow, headless: a square of cells, each with its ground (brown dirt to lush green), its grass, soil
 // water and sunlight, and a pool of plants: the flowers that open by themselves in lush grass (ADR-0039) and the
 // flowers they seed, and the long grass, shrubs and saplings that grow into trees which lush green grows by itself
 // (ADR-0038 D3), each with its kind, its health and whether it was sown (only a test or the harness sows). Green spreads from green where there is water. A flower's bloom sets seed,
 // faster the more bees and butterflies visit it, and its seed sprouts on free, comfortable green ground nearby with
-// enough water, greening the ground round it. It is sunny over the whole map till she switches it to rain, and rains, which
-// wets it all, till she switches it to sun; water left standing drowns everything in it but the trees, and too little cracks the
+// enough water, greening the ground round it. Rain comes and goes over the whole map by itself, or her switch holds rain
+// or sun until she lets it go (ADR-0051 D9); water left standing drowns everything in it but the trees, and too little cracks the
 // ground, and the plants there droop or wilt, then die; and land left long without water turns to desert. Structure of arrays in typed arrays, so a minute of forest runs in milliseconds and a test can read every cell.
 // It advances only by tick(), one fixed step of the clock, and draws on nothing but its seed.
 
@@ -221,13 +224,13 @@ const BUD_AT = 0.5;
 // Rain wets a disc of cells this wide (radius, in cells): this much at its middle, half that at its edge.
 export const RAIN_RADIUS = 2;
 export const RAIN_WATER = 0.15;
-// One switch turns the whole map's weather (ADR-0043 D3; Mick, voice.note_6bff9137f4b4: "a toggle so it keeps raining until
-// you switch it to sun"): it is sunny, as a forest starts, till she switches it to rain, and rains till she switches it
-// back. The sky changes at once and the land answers slowly (D4). Rain draws each cell's water up toward the level it soaks
+// Natural weather brings long sunny spells and shorter rains from the forest's seed (ADR-0051 D9). Her one switch can
+// instead hold sun or rain over the whole map until she lets it go (replacing ADR-0043 D3; Mick, voice.note_70af83e71050:
+// "rain happens randomly every once in a while, but if she wants, she can make it happen more frequently and keep it on").
+// The sky changes at once and the land answers slowly (D4). Rain draws each cell's water up toward the level it soaks
 // to, RAIN_SOAK of the gap a second: RAIN_WET, inside the flowers' comfortable band and wet enough for green to spread,
 // where the ground is middling, and RAIN_LEAN more or less for each step it rests wetter or drier, so only the wettest
 // ground puddles, after some minutes of it. While it rains nothing dries.
-export type Weather = "clear" | "rain";
 export const RAIN_WET = 0.78;
 const RAIN_LEAN = 0.4;
 export const RAIN_SOAK = 1 / 60;
@@ -584,8 +587,12 @@ export interface Meadow {
   pollinate(flower: number): void;
   // The weather now, over the whole map: clear, and sunny, or rain.
   readonly weather: Weather;
-  // Switches it, at once; it stays so till it is switched again.
+  // Whether her switch is keeping this weather on; false while natural weather comes and goes.
+  readonly weatherHeld: boolean;
+  // Switches it at once and keeps it so, whatever natural weather would have done.
   switchTo(weather: Weather): void;
+  // Lets the weather come and go by itself again, starting with the weather now.
+  releaseWeather(): void;
   // For tests and the harnesses only: one spot's shower. Rain falls on a disc around (x, y), wetting it and pouring water there.
   rain(x: number, y: number): void;
   flowersNear(x: number, y: number, radius: number, found: (flower: number) => void): void;
@@ -692,6 +699,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   // The whole map's weather: each time it was switched, oldest first, the last of them the weather now; and the tick each
   // cell last lived.
   let skies: { from: number; weather: Weather }[] = [];
+  // Natural weather has a random stream of its own, so neither planting nor walking changes when its rain comes.
+  let weatherCycle = createWeatherCycle(mulberry32(seed ^ 0xc2b2ae35));
   const livedAt = new Int32Array(cells);
   // The cells come to live that are still to be brought on, and to which tick.
   let behind: { cells: readonly number[]; to: number } = { cells: [], to: 0 };
@@ -723,6 +732,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   function reset(fresh: number): void {
     seeded = fresh;
     skies = [{ from: 0, weather: "clear" }];
+    weatherCycle = createWeatherCycle(mulberry32(fresh ^ 0xc2b2ae35));
     ticks = 0;
     soaking = flooded = 0;
     behind = { cells: [], to: 0 };
@@ -1291,7 +1301,19 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     return opened;
   }
 
+  // Records a sky change so land that has been out of sight still catches up with the same weather.
+  function changeSky(weather: Weather): void {
+    const now = skies.at(-1)!;
+    if (now.weather === weather) return;
+    // Switched back and forth within one tick, it never was the other.
+    if (now.from === ticks && skies.length > 1) skies.pop();
+    else skies.push({ from: ticks, weather });
+    // Skies longer past than any land is brought on from are forgotten, but for the last before: whether it ever rained.
+    while (skies.length > 3 && skies[2]!.from < ticks - CATCH_MOST / TICK_SECONDS) skies.splice(1, 1);
+  }
+
   function tick(): void {
+    if (weatherCycle.tick()) changeSky(weatherCycle.weather);
     bringOn(CATCH_A_TIME);
     const raining = skies.at(-1)!.weather === "rain";
     const sunny = sunFor();
@@ -1624,14 +1646,15 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     get weather() {
       return skies.at(-1)!.weather;
     },
+    get weatherHeld() {
+      return weatherCycle.setting !== "auto";
+    },
     switchTo(weather) {
-      const now = skies.at(-1)!;
-      if (now.weather === weather) return;
-      // Switched back and forth within one tick, it never was the other.
-      if (now.from === ticks && skies.length > 1) skies.pop();
-      else skies.push({ from: ticks, weather });
-      // Skies longer past than any land is brought on from are forgotten, but for the last before: whether it ever rained.
-      while (skies.length > 3 && skies[2]!.from < ticks - CATCH_MOST / TICK_SECONDS) skies.splice(1, 1);
+      weatherCycle.hold(weather);
+      changeSky(weather);
+    },
+    releaseWeather() {
+      weatherCycle.release();
     },
     get still() {
       return still;

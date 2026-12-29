@@ -17,6 +17,7 @@ function run(meadow: Meadow, seconds: number, watch: () => void = () => {}): voi
 // A lush meadow, its every cell resting at this water in good sun, with no water of its own.
 function lush(options: Parameters<typeof createMeadow>[0] = {}, water = 0.6): Meadow {
   const meadow = createMeadow({ seed: 5, size: 24, landWater: false, growing: false, ...options });
+  meadow.switchTo("clear");
   meadow.water.fill(water);
   meadow.restWater.fill(water);
   meadow.sun.fill(0.6);

@@ -261,8 +261,8 @@ const rustles = createRustles();
 const croaks = createCroaks();
 let heardTick = -1;
 
-// Her hands: a tap, read forgivingly, on the weather's switch in the top-left corner turns the sun to rain over the whole
-// map, or back, at once (ADR-0043 D3); anywhere else it walks the spirit there, and where she then stands still the ground
+// Her hands: a tap, read forgivingly, on the weather's picture in the top-left corner holds rain, then sun, then lets
+// natural weather come and go over the whole map (ADR-0051 D9); anywhere else it walks the spirit there, and where she
 // greens (ADR-0046 D4). A tap on a plant does the same, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined = still !== undefined && opens ? 0 : undefined;
@@ -589,7 +589,7 @@ function draw(alpha = 1): void {
     }
   }
   startOver.show(resting() && !events.shown);
-  trayView.show(meadow.weather);
+  trayView.show(meadow.weather, meadow.weatherHeld);
   if (behind < 2) stage.over(meadow);
   if (behind < 2 && shaped !== meadow.landChanges) {
     shaped = meadow.landChanges;

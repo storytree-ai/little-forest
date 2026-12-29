@@ -14,6 +14,7 @@ const plantAt = (meadow: Meadow, x: number, y: number): number => {
 
 function twoTrees(options: Parameters<typeof createMeadow>[0]): { meadow: Meadow; home: { x: number; y: number }; other: { x: number; y: number } } {
   const meadow = createMeadow({ seed: 3, growing: false, flowering: false, ...options });
+  meadow.switchTo("clear");
   const [a, b] = [meadow.plant(24.5, 24.5, TREE), meadow.plant(27.5, 24.5, TREE)];
   const at = (plant: number) => ({ x: meadow.flowerX[plant]!, y: meadow.flowerY[plant]! });
   return { meadow, home: at(a), other: at(b) };
