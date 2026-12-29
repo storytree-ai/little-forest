@@ -35,11 +35,12 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   A thirsty rabbit with no water near waits two minutes, showing its thirst, for her to make it rain before it wanders off.
   Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), ten minutes in all: a forest opens in
   the morning, its day turns to three minutes of golden dusk, then full night for ten seconds, dawn, and day again.
-  One switch turns the whole map's weather, sun or rain, till she taps it again (ADR-0043 D3), and the land answers slowly
-  (D4): rain soaks it over a minute or so and pools in the hollows, and ten minutes of it still leave most of the land dry
-  underfoot. After the rain nothing visibly dries for a minute; then the grass pales, by five minutes it browns, the
-  warning, and by about twelve it is desert, unless it rains or she stands there. Land that comes into sight as she walks has
-  had the same weather as the rest.
+  The weather has a life of its own (ADR-0051 D9): rain comes and goes over the whole map from the forest's seed, with no rain
+  in the opening. Her one picture switch cycles through held rain, held sun and a circling sun-and-cloud picture that lets
+  natural weather resume. The land answers slowly (ADR-0043 D4): rain soaks it over a minute or so and pools in the hollows,
+  and ten minutes of it still leave most of the land dry underfoot. After the rain nothing visibly dries for a minute; then
+  the grass pales, by five minutes it browns, the warning, and by about twelve it is desert, unless it rains or she stands
+  there. Land that comes into sight as she walks has had the same weather as the rest.
   Each cell's grass has a hidden health, which its height follows (ADR-0051 D7). Rabbits eating it, a long sun and too little water
   lower it; her working there, water near by and rain, till two minutes after it stops, raise it, all over minutes. So grazed
   grass shrinks and grows again, and the ground under it stays green; it goes to straw only as the land dries.
@@ -94,9 +95,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   what she planted, and the forest spirit that runs to the tap; a tap on a
   plant does the same, and the plant wiggles as well (ADR-0043 D5). Where she stops and stays, she twirls her greening dance
   and the ground greens outward from her, wider the longer she stays; walking through greens nothing (ADR-0046 D4). A picture-only weather switch sits flush into the top-left corner (a button about
-  2.5 cm). It is her only control. Every power she uses is a dance of the spirit's, each its own (ADR-0040 D2). A tap on the switch turns
-  the weather of the whole map at once, sun to rain or rain to sun, and it shows which it is; turning to rain, the spirit
-  sways for it if it has nothing else to do, and the sky never waits for the dance. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
+  2.5 cm). It is her only control. Its pictures cycle through held rain, held sun and natural weather, the last a little sun
+  and rain cloud going round each other; turning to rain, the spirit sways for it if it has nothing else to do, and the sky
+  never waits for the dance. She does not shape the land: its hills are its own (ADR-0043 D1). No tap ever removes or
   replaces anything. An event (`events.ts`, ADR-0047 D3) takes her walking from her for a short while: it opens with the
   camera easing over and nearer and two soft bars closing in, her taps do nothing but the one it asks for, and it gives her walking
   back the same way. Every forest begins with one, its

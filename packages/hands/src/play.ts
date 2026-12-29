@@ -11,8 +11,8 @@ import type { Spirit } from "./spirit.ts";
 // leaves). Walking through, or stopping for less than that moment, greens nothing.
 // A plant is never in the way (ADR-0043 D5): on one, her tap does just what it does on bare ground, where she tapped,
 // and the plant reacts as well (a wiggle).
-// The weather is one switch, over the whole map (ADR-0043 D3): a tap on its control turns the sun to rain, or the rain to
-// sun, at once, wherever she is and whatever she is doing, and it stays so till the next. As it turns to rain the spirit
+// The weather is one switch, over the whole map (ADR-0051 D9): its three pictures cycle through held rain, held sun and
+// natural weather. The sky changes at once, wherever she is and whatever she is doing. As it turns to rain the spirit
 // dances for it where it stands, if it is doing nothing else: the sky never waits for the dance, nor does the switch call
 // her away from where she was sent.
 // No tap plants anything (ADR-0039): flowers open by themselves where the green grows lush, and long grass, shrubs and
@@ -28,7 +28,7 @@ const GREEN_BEAT = 1;
 
 export interface Play {
   tap(target: Aim): void;
-  // Turns the weather, sun to rain or rain to sun.
+  // Cycles the one weather picture: hold rain, hold sun, then let natural weather come and go.
   switchWeather(): void;
   // Moves on what comes of her standing still, each frame, after the spirit's own step.
   step(seconds: number): void;
@@ -73,9 +73,11 @@ export function createPlay(
       return greening;
     },
     switchWeather() {
-      meadow.switchTo(meadow.weather === "rain" ? "clear" : "rain");
+      if (!meadow.weatherHeld) meadow.switchTo("rain");
+      else if (meadow.weather === "rain") meadow.switchTo("clear");
+      else meadow.releaseWeather();
       const { x, y } = spirit;
-      if (meadow.weather === "rain" && !spirit.travelling && spirit.dance === undefined) spirit.goTo(x, y, () => ashore(x, y), { dance: "rain" });
+      if (meadow.weather === "rain" && meadow.weatherHeld && !spirit.travelling && spirit.dance === undefined) spirit.goTo(x, y, () => ashore(x, y), { dance: "rain" });
     },
     tap({ x: tapX, y: tapY, flower }) {
       const [x, y] = [within(tapX), within(tapY)];

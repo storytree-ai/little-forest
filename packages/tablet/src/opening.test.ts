@@ -66,17 +66,17 @@ test("ADR-0046 D6 a forest opens as desert, and is not read as ended or in troub
   }
 });
 
-test("ADR-0046 D6 the opening: she walks on, dances, and the green comes; then the rain, and the river fills; then the sun, and it is hers", () => {
+test("ADR-0051 D6 the opening: she walks on, dances, and the green comes; the river fills without rain, and it is hers", () => {
   for (const [seed, fps] of [[1, 30], [2, 12], [7, 60]] as const) {
     const { forest, spirit, moments } = opened(seed, fps);
     const said = `seed ${seed}`;
     const first = (when: (moment: Moment) => boolean): number => moments.find(when)?.at ?? Infinity;
-    const [dances, greens, rains, fills] = [first(({ doing }) => doing === "wakes"), first(({ green }) => green > 10), first(({ weather }) => weather === "rain"), first(({ river }) => river > 0.5)];
+    const [dances, greens, fills] = [first(({ doing }) => doing === "wakes"), first(({ green }) => green > 10), first(({ river }) => river > 0.5)];
     const over = moments.at(-1)!.at;
     assert.ok(moments[0]!.x > 6, `${said}: she comes from off to the side`);
-    assert.ok(dances < greens && greens < rains && rains < fills && fills < over, `${said}: in turn (${[dances, greens, rains, fills, over].map((at) => at.toFixed(1))})`);
+    assert.ok(dances < greens && greens < fills && fills < over, `${said}: in turn (${[dances, greens, fills, over].map((at) => at.toFixed(1))})`);
     assert.ok(over < 21, `${said}: short (${over.toFixed(1)} s)`);
-    assert.equal(moments.findLast(({ weather }) => weather === "rain")!.at < over, true);
+    assert.ok(moments.every(({ weather }) => weather === "clear"), `${said}: no rain in the opening`);
     assert.equal(forest.meadow.weather, "clear", `${said}: the sun is out, and the switch is hers`);
     assert.deepEqual([spirit.x, spirit.y], [forest.meadow.size / 2, forest.meadow.size / 2]);
     assert.ok(forest.meadow.riverLevel >= RIVER_WOKEN, `${said}: the river stands high`);

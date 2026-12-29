@@ -1,7 +1,7 @@
 import { TAP_SLOP_PX } from "./taps.ts";
 
-// Her one control besides her taps on the forest: the weather, a picture button flush into the top-left corner, a switch
-// between sun and rain over the whole map (ADR-0043 D3), its picture the weather it is. A tap on the forest walks the spirit
+// Her one control besides her taps on the forest: the weather, a picture button flush into the top-left corner, cycling
+// through held rain, held sun and the weather's own ways over the whole map (ADR-0051 D9). A tap on the forest walks the
 // there, and where she stands still the ground greens (ADR-0046 D4), so there is nothing to choose: no action panel, no
 // greening, no digging or raising of the land (ADR-0043 D1), nor any flowers button (ADR-0039). The button runs to the very
 // corner, never the bottom, where her wrists rest, so a near miss into the gutter still hits (children miss targets set in

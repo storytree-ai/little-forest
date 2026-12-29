@@ -4,17 +4,17 @@ import { type SpiritMoment, WAKES_BY, WAKES_FROM } from "@little-forest/look-and
 import { AZIMUTH_DEGREES } from "@little-forest/look-and-sound/meadow-stage";
 import { type Meadow, RIVER_WOKEN, WOKEN_RADIUS } from "@little-forest/meadow/meadow";
 
-// How a forest opens (ADR-0046 D6; Mick, voice.note_58c3e4005f54: "Yes your version of B"; voice.note_93786dcacfa1: "I think we do
-// it as as an intro. cutscene where she walks on, does her dance"), an event (hands' events.ts) that plays once at the start of
-// every forest, on land that is all desert. The camera comes down the nearly dry riverbed; she walks on from the side of the
-// screen; she does a dance of its own (spirit-puppet.ts's wakes) and the green spreads out from her feet; then it rains, over the
-// whole map as ever, and the river comes down; and the sun comes out, and the forest is hers. She only watches: nothing in it waits
-// for a tap, and none does anything. It goes by its own clock, so it never sticks.
+// How a forest opens (ADR-0051 D6): an event (hands' events.ts) that plays once at the start of every forest, on land
+// that is all desert. The camera comes down the nearly dry riverbed; she walks on from the side of the screen; she does a
+// dance of its own (spirit-puppet.ts's wakes) and the green spreads out from her feet; then the river comes down, without
+// rain, and the forest is hers. She only watches: nothing in it waits for a tap, and none does anything. It goes by its own
+// clock, so it never sticks.
 //
-// The rain is far too short to turn the desert (meadow.ts's RAIN_MENDS), and the patch she wakes outlasts it by minutes.
+// The river fills by the opening's own magic, not weather. Natural weather is still in its first sunny spell, and no
+// switch is held when play begins. The patch she wakes outlasts the opening by minutes.
 export const WALKS_ON = 1;
 export const DANCES_FOR = 4.6;
-export const RAINS_FOR = 6.5;
+export const RIVER_FILLS_FOR = 6.5;
 // She walks at this pace, and is there by this long after she sets off whatever comes.
 const PACE = 2.7;
 const THERE_BY = 5;
@@ -25,7 +25,7 @@ const TOWARD_RIVER = 4.1;
 const PANS_FOR = 3;
 // How far off the middle of the screen, across it, she sets out: past its edge.
 const OFF_SCREEN = 12.5;
-// The river comes down over this share of the rain, from a moment after it begins.
+// The river comes down over this share of the filling, from a moment after it begins.
 const COMES_DOWN = [0.12, 0.92] as const;
 
 export interface Opening extends GameEvent {
@@ -96,14 +96,12 @@ export function createOpening(meadow: Meadow, spirit: Spirit): Opening {
       // However the frames fell, all of it is awake, and the river down, by the end.
       if (!woke) meadow.wake(dances.x, dances.y, WOKEN_RADIUS);
       woke = true;
-      const rained = (since - DANCES_FOR) / RAINS_FOR;
-      if (rained < 1) {
-        meadow.switchTo("rain");
-        meadow.riseTo(RIVER_WOKEN * Math.max(0, (rained - COMES_DOWN[0]) / (COMES_DOWN[1] - COMES_DOWN[0])));
+      const filled = (since - DANCES_FOR) / RIVER_FILLS_FOR;
+      if (filled < 1) {
+        meadow.riseTo(RIVER_WOKEN * Math.max(0, (filled - COMES_DOWN[0]) / (COMES_DOWN[1] - COMES_DOWN[0])));
         return true;
       }
       meadow.riseTo(RIVER_WOKEN);
-      meadow.switchTo("clear");
       return false;
     },
   };
