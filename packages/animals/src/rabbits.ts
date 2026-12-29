@@ -77,6 +77,14 @@ export const HUNGRY_GRASS = 4;
 export const FED_GRASS = 10;
 export const HUNGRY_AFTER = 5;
 export const HUNGRY_SECONDS = 6;
+// What it wants is seen in what it does (ADR-0052 D7). A hungry rabbit searches the ground, sniffing at a patch for SNIFFS_AT
+// seconds and going on to the next, the barest near it first; a thirsty one with no water to get to looks about for it from
+// one low place, where rain would lie, for LOOKS_FROM seconds, and then from another. Of places as good, it goes by CHANCE.
+export const SNIFFS_AT = 0.8;
+export const LOOKS_FROM = 4;
+// The next place is no further off than this, in cells.
+const SEARCH_REACH = 1;
+const CHANCE = 0.1;
 // How far a rabbit looks for grass, in cells, and how much less a cell's grass seems for each cell further off.
 export const GRAZE_REACH = 3;
 // It grazes no closer than this to the glade's near sides (its high x and y, nearest her), whose bushes would hide it.
@@ -446,6 +454,8 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const wentBy = new Int32Array(most);
   // Seconds till it may come to her again.
   const shy = new Float32Array(most);
+  // How long one searching has been at the place it came to, in seconds.
+  const stopped = new Float32Array(most);
   // Where she is, if they may mind her now; whether she walks; and how long she has stood still, in seconds.
   let she: { x: number; y: number } | undefined;
   let walking = false;
@@ -453,7 +463,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // Whether she has just now stood long enough for them to come.
   let settledDown = false;
   let trust = startsWith;
-  const columns = [showing, shown, cameAt, leaping, shy, id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
+  const columns = [showing, shown, cameAt, leaping, shy, stopped, id, x, y, lastX, lastY, heading, state, target, munching, picked, hop, thirst, drinking, thirsty, digging, home, under, lastUnder, grown, flooded, tucked, restingAt, content, drank, rested, timer, spotX, spotY, wayToX, wayToY, wayFor, along, avoid, comingUp, homing, wentBy, covered, aloft, scared, running];
   const edge = forestEdge(meadow.size);
   const ways = createWays(meadow);
   const { size } = meadow;
@@ -689,8 +699,27 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     thirsty[rabbit] = 1;
     timer[rabbit] = THIRSTY_SECONDS;
     parched = true;
-    // It hops slowly about, looking for water that is not there.
-    aimAt(rabbit, bestGrass(rabbit, () => 0));
+    // First of all from where it is.
+    hop[rabbit] = stopped[rabbit] = 0;
+  }
+
+  // How good a cell is to search next: for grass, the barer the better; for water, the lower.
+  const bare = (cell: number): number => CHANCE * random() - meadow.grass[cell]!;
+  const low = (cell: number): number => CHANCE * random() - meadow.heightAt((cell % size) + 0.5, Math.floor(cell / size) + 0.5);
+
+  function lookFor(rabbit: number, worth: (cell: number) => number): void {
+    aimAt(rabbit, bestGrass(rabbit, worth, SEARCH_REACH));
+    stopped[rabbit] = 0;
+  }
+
+  // One that wants something goes slowly from place to place looking for it, stopping `rests` seconds at each.
+  function search(rabbit: number, worth: (cell: number) => number, rests: number): void {
+    if (target[rabbit]! >= 0 && go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED) === MOVING) return;
+    stopped[rabbit] = stopped[rabbit]! + TICK_SECONDS;
+    if (stopped[rabbit]! < rests) return;
+    // Not the same place again.
+    avoid[rabbit] = target[rabbit]!;
+    lookFor(rabbit, worth);
   }
 
   function homedIn(burrow: number): number {
@@ -1115,8 +1144,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     content[rabbit] = 0;
     timer[rabbit] = HUNGRY_SECONDS;
     munching[rabbit] = 0;
-    // It hops slowly to the barest ground near it and sniffs there.
-    aimAt(rabbit, bestGrass(rabbit, (cell) => -meadow.grass[cell]!));
+    lookFor(rabbit, bare);
   }
 
   // Whether standing water within FLOOD_NEAR of the rabbit is rising, as of the last look.
@@ -1372,7 +1400,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
             leave(rabbit);
             break;
           }
-          if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
+          search(rabbit, low, LOOKS_FROM);
           break;
         }
         case DIGGING: {
@@ -1551,7 +1579,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
             leave(rabbit);
             break;
           }
-          if (target[rabbit]! >= 0) go(rabbit, spotX[rabbit]!, spotY[rabbit]!, HUNGRY_SPEED);
+          search(rabbit, bare, SNIFFS_AT);
           break;
         }
         case FLEEING: {

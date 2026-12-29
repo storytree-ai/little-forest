@@ -1,4 +1,4 @@
-// The thought bubble is one soft cloud in every state, square to the forest's fixed camera, told apart by the picture in it
+// The thought bubble is one soft cloud with a picture in it, square to the forest's fixed camera
 // (increment_52b30a0321b6, ADR-0045; src/thoughts.ts draws it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import { parseGlb, stateMeshes } from "../../check/glb.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const { palette } = loadFactory(path.join(here, "..", ".."));
-const PICTURES = { grass: ["leaf", "leaf-deep"], water: ["ground-water"], bowl: ["bark", "bark-dark", "cut-wood"] } as const;
+const PICTURES = { bowl: ["bark", "bark-dark", "cut-wood"] } as const;
 
 const lean = (ELEVATION_DEGREES * Math.PI) / 180;
 const linear = (hex: string, i: number): number => {

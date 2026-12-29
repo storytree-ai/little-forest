@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { Box3, type BufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
-import { createRabbits, DIGGING, DRINKING, FLOPS, GRAZING, HUNGRY, LEAP_SECONDS, LEAPS, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, WARY, WITH_HER } from "@little-forest/animals/rabbits";
+import { createRabbits, DIGGING, DRINKING, FLOPS, GRAZING, HUNGRY, LEAP_SECONDS, LEAPS, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, WARY, WITH_HER } from "@little-forest/animals/rabbits";
 import { createMeadow } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
@@ -111,6 +111,45 @@ test("2.4 a hungry rabbit shows it in its body: head hung, ears drooped out to i
   const tip = point("earr", ...EARTIP, 0.12);
   assert.ok(tip.y < well.tip.y - 0.2, `its ears droop (${tip.y} from ${well.tip.y})`);
   assert.ok(new Vector3().setFromMatrixScale(matrix("")).z < 0.85, "thin");
+});
+
+test("ADR-0052 D7 a hungry rabbit casts its nose about over the ground; a thirsty one stops and sits up to look for water", async () => {
+  const { rabbits, place, point, matrix } = await one();
+  place();
+  const rest = point("head", ...NOSE).y;
+  const nose = (state: number, thirsty: number, from: number) => {
+    [rabbits.state[0], rabbits.thirsty[0]] = [state, thirsty];
+    const at = Array.from({ length: 80 }, (_, k) => (place(from + k * 0.05), point("head", ...NOSE))).slice(20);
+    return { low: Math.min(...at.map(({ y }) => y)), high: Math.max(...at.map(({ y }) => y)), sways: Math.max(...at.map(({ z }) => z)) - Math.min(...at.map(({ z }) => z)) };
+  };
+  const [hungry, thirsty] = [nose(HUNGRY, 0, 10), nose(THIRSTY, 1, 20)];
+  assert.ok(hungry.high < rest * 0.6 && hungry.low > -0.03, `its nose stays down on the ground (${hungry.low} to ${hungry.high})`);
+  assert.ok(hungry.sways > 0.3, `casting from side to side (${hungry.sways})`);
+  assert.ok(thirsty.low > rest * 1.2, `its head is up, over what it is at rest (${thirsty.low}, ${rest})`);
+  assert.ok(thirsty.sways > 0.1, `looking round (${thirsty.sways})`);
+  const snout = point("head", ...NOSE).sub(point("head", 0.2, 0.35));
+  assert.ok(snout.y > 0.6 * snout.length(), `its nose to the sky, where rain comes from (${snout.y / snout.length()})`);
+  assert.ok(new Vector3().setFromMatrixScale(matrix("")).z > 0.95, "and not thin: that is hunger's");
+  // And on its way to the next hollow it keeps its head up, never as one that eats.
+  rabbits.hop[0] = 0.02;
+  for (let k = 0; k < 40; k += 1) {
+    place(30 + k * 0.05);
+    if (k > 15) assert.ok(point("head", ...NOSE).y > rest * 0.9, `${point("head", ...NOSE).y}, ${rest}`);
+  }
+});
+
+test("ADR-0052 D7 drinking, a rabbit leans out to the water, its nose well ahead of one that only nibbles", async () => {
+  const { rabbits, place, point } = await one();
+  const nose = (state: number, column: "munching" | "drinking", seconds: number): number => {
+    rabbits.state[0] = state;
+    rabbits.munching[0] = rabbits.drinking[0] = 0;
+    rabbits[column][0] = 1;
+    place(seconds);
+    place(seconds + 3);
+    return point("head", ...NOSE).x;
+  };
+  const [nibbles, drinks] = [nose(GRAZING, "munching", 10), nose(DRINKING, "drinking", 20)];
+  assert.ok(drinks > nibbles + 0.12, `${drinks} from ${nibbles}`);
 });
 
 test("digging, its front paws go by turns; napping, it lies low, ears back, and only breathes", async () => {
@@ -294,7 +333,7 @@ test("ADR-0047 D5 nothing is drawn over a rabbit that trusts her", async () => {
   const rabbit = await one();
   for (const what of [STANDS_UP, SNIFFS, RUBS, FLOPS, LEAPS]) {
     show(rabbit, what);
-    assert.deepEqual([rabbit.drawn.thoughts.count, rabbit.drawn.thirsts.count, rabbit.drawn.hungry.count, rabbit.drawn.grazing.count], [0, 0, 0, 1]);
+    assert.deepEqual([rabbit.drawn.hungry.count, rabbit.drawn.grazing.count], [0, 1]);
   }
 });
 

@@ -58,7 +58,7 @@ export interface RabbitPose {
 }
 const KEYS = ["pitch", "sunk", "high", "wide", "side", "turn", "lift", "reach", "nod", "look", "tilt", "earL", "earR", "droop", "shut", "foreL", "foreR", "hindL", "hindR", "tail"] as const satisfies readonly (keyof RabbitPose)[];
 
-export const DOES = ["sit", "nibble", "want", "lap", "dig", "nap", "tuck", "stare", "limp", "lie", "stand", "sniff", "rub", "flop"] as const;
+export const DOES = ["sit", "nibble", "search", "want", "seek", "lap", "dig", "nap", "tuck", "stare", "limp", "lie", "stand", "sniff", "rub", "flop"] as const;
 export type Does = (typeof DOES)[number];
 
 // 1 for a moment now and then (every `every` seconds or so), 0 between.
@@ -77,10 +77,14 @@ const POSES: Readonly<Record<Does, (t: number) => Partial<RabbitPose>>> = {
   }),
   // Its nose down in the grass, chewing quickly; every so often a tug.
   nibble: (t) => ({ pitch: -0.24, nod: -0.62 + 0.09 * Math.sin(t * 9) + 0.12 * nowAndThen(t, 1.9), earL: 0.12 + 0.07 * Math.sin(t * 9), earR: 0.12 - 0.07 * Math.sin(t * 9), foreL: 0.5, foreR: 0.42, hindL: 0.24, hindR: 0.24, tail: 0.15 }),
-  // Hungry or thirsty: thin, its head hung and its ears drooped, sniffing the ground from side to side.
-  want: (t) => ({ pitch: -0.12, high: -0.08, wide: -0.26, nod: -0.62 + 0.05 * Math.sin(t * 14), look: 0.22 * Math.sin(t * 1.5), earL: 0.35, earR: 0.35, droop: 1.75, foreL: 0.2, foreR: 0.2, hindL: 0.12, hindR: 0.12, tail: -0.5 }),
-  // Lapping: stretched down to the water, ears back out of it.
-  lap: (t) => ({ pitch: -0.28, nod: -0.55 + 0.07 * Math.sin(t * 12), earL: 0.5, earR: 0.42, foreL: 0.55, foreR: 0.55, hindL: 0.28, hindR: 0.28 }),
+  // Hungry: thin, its ears drooped, its nose on the ground casting about for food, the whole of it swinging from side to side after it.
+  search: (t) => ({ pitch: -0.2, high: -0.08, wide: -0.26, turn: 0.45 * Math.sin(t * 2.6), nod: -0.6 + 0.05 * Math.sin(t * 14), look: 0.55 * Math.sin(t * 2.6 + 0.5), earL: 0.35, earR: 0.35, droop: 1.75, foreL: 0.35, foreR: 0.35, hindL: 0.2, hindR: 0.2, tail: -0.5 }),
+  // Thirsty, on its way: its ears drooped, its head high and turning, on the look out for water.
+  want: (t) => ({ pitch: 0.2, nod: 0.3, look: 0.5 * Math.tanh(3 * Math.sin(t * 1.7)), earL: 0.35, earR: 0.35, droop: 1.75, foreL: -0.1, foreR: -0.1, hindL: -0.15, hindR: -0.15, tail: -0.5 }),
+  // Thirsty, stopped where there is no water: sat up on its haunches, its nose to the sky, where rain comes from, this way and that.
+  seek: (t) => ({ pitch: 0.8, lift: 0.09, nod: 0.3 + 0.05 * Math.sin(t * 13), look: 0.6 * Math.tanh(3 * Math.sin(t * 1.7)), earL: 0.5, earR: 0.5, droop: 1.3, foreL: -0.4, foreR: -0.5, hindL: -0.5, hindR: -0.5, tail: -0.3 }),
+  // Lapping: leant out and stretched down to the water, ears back out of it.
+  lap: (t) => ({ reach: 1, pitch: -0.28, nod: -0.55 + 0.07 * Math.sin(t * 12), earL: 0.5, earR: 0.42, foreL: 0.55, foreR: 0.55, hindL: 0.28, hindR: 0.28 }),
   // Digging: its front paws going by turns, its haunches braced.
   dig: (t) => ({ pitch: -0.24 + 0.05 * Math.sin(t * 18), nod: -0.3 + 0.08 * Math.sin(t * 9), earL: 0.45 + 0.1 * Math.sin(t * 18), earR: 0.45 - 0.1 * Math.sin(t * 18), foreL: 0.55 + 0.75 * Math.sin(t * 18), foreR: 0.55 - 0.75 * Math.sin(t * 18), hindL: 0.1, hindR: 0.1, tail: 0.35 + 0.25 * Math.sin(t * 18) }),
   // Napping, a loaf: its legs folded under it, its chin down, its eyes shut, its ears laid along its back, breathing slowly.
@@ -191,7 +195,7 @@ export function rabbitMoves(): RabbitMoves {
     },
     pose(id, does, through, strength, faces, seconds, leap = 0) {
       let was = all.get(id);
-      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, want: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0, lie: 0, stand: 0, sniff: 0, rub: 0, flop: 0 }, faces, seconds: -Infinity, leap: 0, side: 1 }));
+      if (was === undefined) all.set(id, (was = { share: { sit: 0, nibble: 0, search: 0, want: 0, seek: 0, lap: 0, dig: 0, nap: 0, tuck: 0, stare: 0, limp: 0, lie: 0, stand: 0, sniff: 0, rub: 0, flop: 0 }, faces, seconds: -Infinity, leap: 0, side: 1 }));
       const passed = seconds - was.seconds;
       const left = passed > 0 ? Math.exp(-passed * PASSES) : 0;
       const turnLeft = passed > 0 ? Math.exp(-passed * TURNS) : 0;
