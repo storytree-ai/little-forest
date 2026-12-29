@@ -70,8 +70,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   round it (`scenery.ts`); no hedge round the glade and nothing at its edge that reads as a gateway, only the animals'
   worn way in;
   the bees, hovering over the flowers or low,
-  drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or thin, dulled and
-  sniffing under a thought of grass when hungry, the grass painted greener or paler, cell by cell, by its biomass,
+  drooping and dulled when hungry, the rabbits, hopping and nibbling with their noses down, or, dulled, thin and
+  casting their noses about over the ground when hungry, nose to the sky for rain when thirsty with no water (nothing is drawn over any), the grass painted greener or paler, cell by cell, by its biomass,
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
   on it), puddles as water and cracked ground as pale baked earth under one net of faint creases (`cracked-ground.ts`) that opens and closes gently, tufts of short grass from the art factory, fuller where it is lusher, plants that
@@ -120,8 +120,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   mean grass) has held at 0.6 for a few seconds, more while there is grass for each, up to ten; each hops to the best
   grass a few cells round it and munches it down, and the grass there stands shorter, still green, with no dirt left. Too many for the grass (the sun
   too weak, or too strong, for it to hold as much) eat it past what it can regrow: the glade is eaten short, and
-  once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing bare ground,
-  grass in a thought bubble over it) and hops out by the gap, one at a time, until the grass recovers. They
+  once lushness has stayed under 0.3 for a while a rabbit shows its hunger (thin, slow, dulled, sniffing about
+  from one bare patch to the next) and hops out by the gap, one at a time, until the grass recovers. They
   eat grass, never her flowers, and hunger or thirst never kills one: only a fox takes a rabbit. Two or more that have eaten, drunk, made a burrow and rested in it have babies,
   up to two at a time and a minute and a half apart at the least, while the glade holds grass enough for one more and
   water is near; they come up out of the burrow small and are grown in two minutes. So a well-kept glade carries eight
@@ -217,8 +217,8 @@ and one digs a burrow and rests in it; then the forest is held dry and they go h
 edge, the burrow staying. Each picture with rabbits is set against the same frozen frame without them, each rabbit
 where the animal arrays put it.
 
-`node packages/tablet/seen-thoughts.ts docs/seen/thoughts-remade/after` stands hungry and thirsty rabbits on grass and on
-dirt at both sizes, and shoots their thought bubbles in the game, close up and popping up.
+`node packages/tablet/seen-wants.ts docs/seen/wants` lets content, hungry and thirsty rabbits live at both sizes, and shoots each
+scene and a sheet of them moment by moment, a letter to a row, for a fresh reader to say what each wants.
 
 `node packages/tablet/seen-babies.ts docs/seen/babies` keeps a forest well at 1280x800 and at her tablet's size, and
 shoots the first babies up out of the burrow, the same ones half grown, and the glade once eight rabbits live there.

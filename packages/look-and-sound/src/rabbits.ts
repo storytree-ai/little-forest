@@ -25,15 +25,15 @@ import { buildGoingRabbits, BURROW_SUNK, doorAt, GOING_REACH, goingPose, OUT_REA
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import { type Does, legsShort, poseRabbit, rabbitMoves, showLids } from "./rabbit-moves.ts";
 import { coloured } from "./shapes.ts";
-import { placeThought, THOUGHT_KIND, thoughtGeometry, thoughtsSince } from "./thoughts.ts";
 
 // The rabbits as drawn, through the art seam: the accepted rabbit asset (Mick's pick, the Sculta one), or a code-drawn
 // rabbit while there is none. Its head, ears, legs and tail move at their joints (rabbit-moves.ts). A rabbit doing well hops in little arcs and, where it munches, nibbles with its nose
 // down in the grass; at the water's edge it laps with its nose to the water; digging, it scrabbles head down; at home,
 // resting or asleep, it goes into its burrow at the mouth till it is out of sight, not drawn at all,
 // and comes back out of it (ADR-0039 D5; burrow-trip.ts); and with no burrow yet it naps curled up low where it is. Bolting from rain it goes home the same way, only faster, or sits tight as low by a bush or tree (ADR-0044 D1). One that trusts her tells it with its body alone (ADR-0047 D4): it stands up on its back legs to see her, sniffs her and rubs its chin on her, flops on its side by her or leaps for joy. A hungry or thirsty rabbit (and one on its way out, which
-// left because it was) shows it without words: thin, ears drooped, nose down sniffing at the ground, its colours dulled to a sad
-// grey, and over it a thought of grass, or of a drop of water (thoughts.ts). How fed or watered a rabbit is shows
+// left because it was) shows it without words: ears drooped, its colours dulled to a sad
+// grey; and which it is by what it does, with nothing drawn over it (ADR-0052 D7): a hungry one, thin, casts its nose about over the ground, a
+// thirsty one with no water stops and sits up, its nose to the sky, looking for rain. How fed or watered a rabbit is shows
 // only so: never a bar or a number. A baby (ADR-0040 D8) is the same rabbit, small, with a baby's big head and short ears, hopping lower, and grows. One instanced mesh for each, a soft shadow under every rabbit so she sees it leave
 // the ground when it hops, and each burrow an opening dug into the slope, facing down the hill.
 export const RABBIT_KIND = "rabbit";
@@ -53,10 +53,6 @@ const EVEN = 0.12;
 // The most burrows drawn at once: those of the few places whose rabbits live near her.
 const BURROWS_DRAWN = 4 * BURROWS_MOST;
 export const HUNGRY_TINT = new Color("#c4c0cc");
-// The thought bubble floats over the ears.
-export const THOUGHT_HEIGHT = 1;
-// How high a grown rabbit's ears reach: a smaller one's bubble floats as much lower as its ears are.
-const EARS = 0.67;
 
 // Within AT_DOOR cells of its burrow's middle, a rabbit is at its mouth. Which way one coming round faces is read LOOK
 // along its way. One whose way changes by a burrow moves over in MOVES_OVER seconds.
@@ -102,8 +98,6 @@ export interface DrawnRabbits {
   readonly hungry: InstancedMesh;
   // Those on their way into a burrow or out of one.
   readonly going: InstancedMesh;
-  readonly thoughts: InstancedMesh;
-  readonly thirsts: InstancedMesh;
   readonly shadows: InstancedMesh;
   readonly burrows: InstancedMesh;
   // Draws the rabbits as they are, alpha of the way from their last tick to this one, at this many seconds of real time,
@@ -121,20 +115,18 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const shut = new Set<InstancedMesh>();
   const inAndOut = buildGoingRabbits(grazing, most);
   const going = inAndOut.mesh;
-  const thoughts = kinds.draw(THOUGHT_KIND, "grass", most, thoughtGeometry, ramp);
-  const thirsts = kinds.draw(THOUGHT_KIND, "water", most, thoughtGeometry, ramp);
   const burrows = kinds.draw(BURROW_KIND, "default", BURROWS_DRAWN, burrowGeometry, ramp);
   const shadows = new InstancedMesh(
     new CircleGeometry(0.24, 14).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: "#2f4f1f", transparent: true, opacity: 0.25, depthWrite: false }),
     most,
   );
-  for (const mesh of [grazing, hungry, going, thoughts, thirsts, shadows, burrows]) {
+  for (const mesh of [grazing, hungry, going, shadows, burrows]) {
     mesh.count = 0;
     mesh.frustumCulled = false;
   }
   const group = new Group();
-  group.add(burrows, shadows, grazing, hungry, going, thoughts, thirsts);
+  group.add(burrows, shadows, grazing, hungry, going);
 
   const half = meadowSize / 2;
   const matrix = new Matrix4();
@@ -150,8 +142,6 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   const trips = new Map<number, Trip>();
   // And how each moves.
   const moves = rabbitMoves();
-  // And how long each has wanted what it does.
-  const wanting = thoughtsSince();
 
   // Which way the mouth of a burrow at (x, y) faces, turned down the hill, or on even ground toward the camera; and how
   // steep the hill is there.
@@ -220,8 +210,6 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
   function place(rabbits: Rabbits, alpha: number, seconds: number, dug: readonly Footprint[] = [], homes: readonly Footprint[] = dug): void {
     let well = 0;
     let sad = 0;
-    let meals = 0;
-    let drops = 0;
     let shadowed = 0;
     let inOut = 0;
     // The rabbits long gone are forgotten.
@@ -293,11 +281,6 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       if (poseRabbit(herd, instance, pose, young)) shut.add(herd);
       if (low) {
         hungry.setColorAt(sad, HUNGRY_TINT);
-        const thirsty = rabbits.thirsty[rabbit] === 1;
-        const age = wanting.age(rabbits.id[rabbit]!, thirsty ? "water" : "grass", seconds);
-        const over = placeThought(matrix, x, floor + THOUGHT_HEIGHT - (1 - big) * EARS, z, age, seconds, phase);
-        if (thirsty) thirsts.setMatrixAt(drops++, over);
-        else thoughts.setMatrixAt(meals++, over);
         sad += 1;
       } else well += 1;
       shadows.setMatrixAt(shadowed++, matrix.compose(at.set(bodyX, floor + 0.02, bodyZ), turn.identity(), size.setScalar(big / (1 + 2 * (lift + pose.lift * big)))));
@@ -311,21 +294,18 @@ export function buildRabbits(kinds: ArtKinds, ramp: Texture, meadowSize: number,
       at.set(0, -sunk, 0).applyQuaternion(turn);
       burrows.setMatrixAt(burrow, matrix.compose(at.set(at.x + x - half, at.y + ground(x, y), at.z + y - half), turn, flat));
     }
-    wanting.settle();
     for (const herd of [grazing, hungry]) showLids(herd, shut.has(herd));
     shut.clear();
     grazing.count = well;
     hungry.count = sad;
     going.count = inOut;
-    thoughts.count = meals;
-    thirsts.count = drops;
     shadows.count = shadowed;
     burrows.count = shown;
-    for (const mesh of [grazing, hungry, going, thoughts, thirsts, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [grazing, hungry, going, shadows, burrows]) mesh.instanceMatrix.needsUpdate = true;
     if (hungry.instanceColor) hungry.instanceColor.needsUpdate = true;
   }
 
-  return { group, grazing, hungry, going, thoughts, thirsts, shadows, burrows, place };
+  return { group, grazing, hungry, going, shadows, burrows, place };
 }
 
 // How far through its hop a rabbit is drawn, alpha of the way from its last tick to this one: it glides through the hop as
@@ -351,7 +331,8 @@ function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean,
   const shows = rabbits.state[rabbit] === COMING || rabbits.state[rabbit] === WITH_HER ? SHOWS[rabbits.showing[rabbit]!] : undefined;
   if (shows !== undefined) return shows;
   if (rabbits.state[rabbit] === WARY || rabbits.state[rabbit] === WATCHING || (rabbits.state[rabbit] === COMING && hop === 0)) return "stare";
-  if (low) return "want";
+  if (low && rabbits.thirsty[rabbit] === 0) return "search";
+  if (low) return hop === 0 ? "seek" : "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";
   if (rabbits.tucked[rabbit] === 1) return "tuck";
   if (rabbits.munching[rabbit] === 1) return "nibble";

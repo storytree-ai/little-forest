@@ -237,9 +237,9 @@ shadowed(swimming.group, false);
 // The spirit is a flat shadow of a little girl, lying square to the camera: a shadow casts none, its soft spot under it.
 shadowed(figure.group, false);
 shadowed(plants.tufts, false);
-// The soft spots under the animals and the spirit, and a hungry or thirsty rabbit's thought, are drawn marks, not things
+// The soft spots under the animals and the spirit, and the hungry cubs' thought, are drawn marks, not things
 // in the sun.
-for (const mark of [flying.shadows, hopping.shadows, figure.shadow, hopping.thoughts, hopping.thirsts, prowling.shadows, prowling.bowls, prowling.ring]) mark.castShadow = mark.receiveShadow = false;
+for (const mark of [flying.shadows, hopping.shadows, figure.shadow, prowling.shadows, prowling.bowls, prowling.ring]) mark.castShadow = mark.receiveShadow = false;
 document.body.append(renderer.domElement);
 
 // The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with

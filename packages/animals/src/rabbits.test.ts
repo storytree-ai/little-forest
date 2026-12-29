@@ -24,6 +24,7 @@ import {
   HUNGRY,
   HUNGRY_AFTER,
   HUNGRY_GRASS,
+  HUNGRY_SECONDS,
   HUNGRY_SPEED,
   LATER_AFTER,
   LEAVE_SPEED,
@@ -590,6 +591,53 @@ test("3.3 a hungry rabbit whose meadow comes back grazes again", () => {
   assert.equal(rabbits.state[0], HUNGRY);
   run(meadow, rabbits, 2 * SECOND, () => {}, 0.9);
   assert.equal(rabbits.state[0], GRAZING, "it eats again rather than leaving");
+});
+
+// ADR-0052 D7: what a rabbit wants is seen in what it does. How often it stopped, each stop a place of its own.
+function stopsOf(rabbits: Rabbits, id: number): { note: () => void; stops: [number, number][] } {
+  const stops: [number, number][] = [];
+  let still = 0;
+  return {
+    stops,
+    note() {
+      const rabbit = rabbits.indexOf(id);
+      if (rabbit < 0) return;
+      const [x, y] = [rabbits.x[rabbit]!, rabbits.y[rabbit]!];
+      still = x === rabbits.lastX[rabbit] && y === rabbits.lastY[rabbit] ? still + 1 : 0;
+      if (still === 5 && !stops.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 0.3)) stops.push([x, y]);
+    },
+  };
+}
+
+test("ADR-0052 D7 a hungry rabbit searches the ground: from one patch to the next, stopping to sniff at each", () => {
+  const meadow = lushMeadow();
+  const rabbits = createRabbits(meadow, { seed: 9 });
+  run(meadow, rabbits, (ARRIVE_AFTER + 2) * SECOND, () => {}, 0.9);
+  run(meadow, rabbits, 10 * SECOND, () => {}, 0.45);
+  const { note, stops } = stopsOf(rabbits, rabbits.id[0]!);
+  run(meadow, rabbits, (HUNGRY_AFTER + HUNGRY_SECONDS) * SECOND, () => (rabbits.state[0] === HUNGRY ? note() : undefined), levelFor(meadow, HUNGRY_GRASS / 2));
+  assert.ok(stops.length >= 2, `it sniffed at ${stops.length} places before it gave up`);
+});
+
+test("ADR-0052 D7 a thirsty rabbit with no water to drink goes looking for it, from hollow to hollow, where rain would lie", () => {
+  const meadow = lushMeadow(7, { hole: false });
+  const rabbits = createRabbits(meadow, { seed: 12 });
+  run(meadow, rabbits, (ARRIVE_AFTER + 10) * SECOND, () => {}, 0.9);
+  assert.equal(rabbits.count, 1);
+  rabbits.thirst[0] = THIRSTY_AFTER;
+  while (rabbits.state[0] !== THIRSTY) run(meadow, rabbits, 1, () => {}, 0.9);
+  const [x, y] = [rabbits.x[0]!, rabbits.y[0]!];
+  const { note, stops } = stopsOf(rabbits, rabbits.id[0]!);
+  let looking = 0;
+  run(meadow, rabbits, 40 * SECOND, () => (note(), (looking += rabbits.x[0] === rabbits.lastX[0] && rabbits.y[0] === rabbits.lastY[0] ? 1 : 0)), 0.9);
+  assert.ok(looking > 16 * SECOND, `most of the time it is stopped, looking (${looking / SECOND} s of 40)`);
+  assert.equal(rabbits.state[0], THIRSTY);
+  assert.ok(stops.length >= 3, `it looked in ${stops.length} places`);
+  // Lower than the land round where it began.
+  const round: number[] = [];
+  for (let j = -3; j <= 3; j += 1) for (let i = -3; i <= 3; i += 1) round.push(meadow.heightAt(x + i, y + j));
+  const mean = (all: number[]): number => all.reduce((sum, one) => sum + one, 0) / all.length;
+  assert.ok(mean(stops.map(([sx, sy]) => meadow.heightAt(sx, sy))) < mean(round), "low ground");
 });
 
 test("4.1 the rabbits say how many of them are hungry or leaving, for the forest's health", () => {

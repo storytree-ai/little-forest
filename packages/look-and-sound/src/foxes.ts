@@ -12,7 +12,7 @@ import { placeThought, THOUGHT_KIND, thoughtGeometry } from "./thoughts.ts";
 // The foxes as drawn (animals' foxes.ts), through the art seam: the fox and its den from the art factory, or plain shapes in
 // code while there are none. Its cubs are the same fox, small, with a cub's big head and short legs, so all of them are one
 // instanced mesh. A fox goes into its den's dark mouth till the mound hides all of it. In the first hunt's scene the cubs
-// show their hunger as a hungry rabbit does, in a thought over them, but of an empty bowl (thoughts.ts); and while the forest waits for her
+// show their hunger in a thought over them, of an empty bowl (thoughts.ts); and while the forest waits for her
 // tap, a soft ring breathes round the rabbit.
 export const FOX_KIND = "fox";
 export const DEN_KIND = "den";
