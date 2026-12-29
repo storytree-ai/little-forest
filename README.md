@@ -73,7 +73,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   sniffing under a thought of grass when hungry, the grass painted greener or paler, cell by cell, by its biomass,
   worn to dirt along the animals' way in, and the living ground drawn smoothly from the meadow's: its dirt patches
   bare until she greens them, and browning ground going dirt in ragged blobs that spread from the patches (no tufts
-  on it), puddles as water and cracked ground as pale baked earth under one net of cracks (`cracked-ground.ts`) that opens and closes gently, tufts of short grass from the art factory, fuller where it is lusher, plants that
+  on it), puddles as water and cracked ground as pale baked earth under one net of faint creases (`cracked-ground.ts`) that opens and closes gently, tufts of short grass from the art factory, fuller where it is lusher, plants that
   open out of one stage into the next, spring softly when tapped, curl in and pale to straw in drought (a flower hanging its head) and slump, a watery blue, in a flood (`plant-moves.ts`), as the ferns and bushes the forest was set out with do before it clears them for good, the soft rain clouds from the art factory, the fine rain and the rings it leaves where it lands, and the art factory's small soft sun that comes out after them, its warm light falling across the forest for a few seconds, and the
   forest spirit drawn in code, one instanced mesh per kind, the spirit through the art seam; the light, which tells
   the time of day by its colour over a balanced forest (clear by day, golden at dusk, bright blue with a moon and stars by
@@ -171,7 +171,7 @@ through the game's `paintAll`), since the painted ground wears no one exact colo
 `node packages/tablet/seen-dances.ts docs/seen/dances` holds and steps through each of her two dances on the same fixed
 meadow, a strip of pictures each: the ground greens as she dances, and it rains already as she begins to dance for rain.
 `node packages/tablet/seen-weather.ts docs/seen/weather-switch` shows the weather's switch turning the whole map's weather.
-`node packages/tablet/seen-cracks.ts docs/seen/cracks-remade/after` shoots the cracked ground at both sizes, close up, and coming in and going moment by moment.
+`node packages/tablet/seen-cracks.ts docs/seen/cracks-remade/after` shoots the cracked ground at both sizes, close up, and coming in and going moment by moment. `docs/seen/softer-ground` holds the softer look (ADR-0051 D8) beside it.
 `node packages/tablet/seen-plant-moves.ts docs/seen/plant-moves/after` lays each kind of plant's moments side by side at both sizes and close up: growing, tapped, drying, drowning and getting well.
 `node packages/tablet/seen-sun.ts docs/seen/sun-remade/after` shoots the sun and its light as the rain stops, at both sizes, at dusk, close up and moment by moment.
 `node packages/tablet/seen-night-sky.ts docs/seen/moon-remade/after` shoots the moon and stars at both sizes, close up, and as night comes on and goes.

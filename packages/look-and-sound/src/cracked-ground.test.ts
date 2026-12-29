@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { crackAt, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
+import { CRACK_DARKENS, crackAt, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 
 const net = crackNet();
 const PER_CELL = NET_TEXELS / NET_CELLS;
 const mid = 0.5;
-// How cracked each texel is drawn, opened this far.
-const drawn = (opened: number): Float32Array => Float32Array.from({ length: NET_TEXELS ** 2 }, (_, at) => crackAt(opened, net[at * 4]! / 255, net[at * 4 + 2]! / 255, mid));
-const share = (opened: number): number => drawn(opened).filter((dark) => dark > 0.5).length / NET_TEXELS ** 2;
+// How plain a crack is drawn at each texel, opened this far; and the share of them where one shows at all.
+const drawn = (opened: number, drift = mid): Float32Array => Float32Array.from({ length: NET_TEXELS ** 2 }, (_, at) => crackAt(opened, net[at * 4]! / 255, net[at * 4 + 2]! / 255, drift));
+const share = (opened: number, plain: number): number => drawn(opened).filter((dark) => dark > plain).length / NET_TEXELS ** 2;
 
 test("the cracks are one net: they run on from cell to cell, and no cell wears another's", () => {
-  const open = drawn(1);
+  // Where the net's cracks lie, however faint each is drawn.
+  const open = Float32Array.from({ length: NET_TEXELS ** 2 }, (_, at) => (net[at * 4]! / 255 < 0.18 ? 1 : 0));
   const at = (x: number, y: number): number => open[(((y % NET_TEXELS) + NET_TEXELS) % NET_TEXELS) * NET_TEXELS + (((x % NET_TEXELS) + NET_TEXELS) % NET_TEXELS)]!;
   // Nearly all of the dark is joined up, across every cell's edges and round the net's own.
   const seen = new Uint8Array(open.length);
@@ -59,10 +60,20 @@ test("the net repeats without a seam", () => {
   assert.ok(seam <= inside * 1.5, `${seam} across it, ${inside} within`);
 });
 
-test("the cracks open bit by bit: none on moist ground, a few fine ones first, and plain once it is dry", () => {
-  const shares = [0, 0.25, 0.5, 0.75, 1].map(share);
+test("the cracks open bit by bit: none on moist ground, a few first, and more once it is dry", () => {
+  const shares = [0, 0.25, 0.5, 0.75, 1].map((opened) => share(opened, 0.15));
   assert.equal(shares[0], 0);
   for (let k = 1; k < shares.length; k += 1) assert.ok(shares[k]! > shares[k - 1]!, shares.map((s) => s.toFixed(3)).join(", "));
   assert.ok(shares[1]! < 0.35 * shares[4]!, "few at first");
-  assert.ok(shares[4]! > 0.06 && shares[4]! < 0.2, `plain, but more plates than cracks (${shares[4]!.toFixed(3)})`);
+  assert.ok(shares[4]! > 0.03, `still seen (${shares[4]!.toFixed(3)})`);
+});
+
+test("ADR-0051 D8 the cracks are soft: faint creases a little darker than their earth, most of them fainter still, with no hard edge", () => {
+  assert.ok(CRACK_DARKENS > 0.15 && CRACK_DARKENS <= 0.4, "the darkest is a shade of the earth, not a dark line");
+  assert.ok(share(1, 0.5) < 0.06, `few are plain (${share(1, 0.5).toFixed(3)})`);
+  // From one texel to the next, 1/32 of a cell, the earth's lightness never jumps, even where the land's drift draws them plainest.
+  const open = drawn(1, 1);
+  let steepest = 0;
+  for (let at = 1; at < open.length; at += 1) if (at % NET_TEXELS !== 0) steepest = Math.max(steepest, CRACK_DARKENS * Math.abs(open[at]! - open[at - 1]!));
+  assert.ok(steepest < 0.22, `the steepest edge is ${steepest.toFixed(3)}`);
 });
