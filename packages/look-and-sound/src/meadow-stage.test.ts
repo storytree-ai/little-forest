@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { DirectionalLight, Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import { DIRT_HALF } from "@little-forest/meadow/dirt";
-import { createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
+import { BROWNING, createMeadow, glade, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 
 import {
   buildMeadowStage,
@@ -26,6 +26,7 @@ import {
   PUDDLE_COLOUR,
   RABBIT_CELLS,
   sandiness,
+  sandRipple,
   SUN_ELEVATION_DEGREES,
 } from "./meadow-stage.ts";
 import { ISLAND_HALF, islandEdge, LAND_REACH, LAND_VERTICES, RIM_CELLS } from "./island.ts";
@@ -367,6 +368,16 @@ test("3.5 a desert shows as warm sand, cell by cell, coming in over the ground i
 
   const dirt = GROUND_PALETTE.dirt;
   assert.ok(DESERT_COLOUR.r - DESERT_COLOUR.b > 2 * (dirt.r - dirt.b) && DESERT_COLOUR.r > dirt.r * 1.5, "far yellower and brighter than bare dirt");
+});
+
+test("ADR-0051 D8 the desert's sand is soft: its ripples are faint swells that fade in and out, and it comes in with no hard edge", () => {
+  const along = Array.from({ length: 4000 }, (_, k) => sandRipple(k * 0.01, k * 0.013));
+  assert.ok(Math.max(...along) - Math.min(...along) < 0.16, "no plain stripes");
+  assert.ok(Math.max(...along) - Math.min(...along) > 0.05, "but sand still, not flat paint");
+  for (let k = 1; k < along.length; k += 1) assert.ok(Math.abs(along[k]! - along[k - 1]!) < 0.01, "no hard line");
+  let steepest = 0;
+  for (let drift = 0; drift < BROWNING; drift += BROWNING / 100) steepest = Math.max(steepest, Math.abs(sandiness(0.5, drift + BROWNING / 100) - sandiness(0.5, drift)));
+  assert.ok(steepest < 0.08, `the sand's edge is soft (${steepest.toFixed(3)})`);
 });
 
 test("ADR-0032 the ground wears its life: green where the meadow's ground is green, brown dirt where it is brown, smoothly, the dirt patches browning first", () => {

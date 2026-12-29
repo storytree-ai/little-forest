@@ -85,7 +85,7 @@ async function shootChange(): Promise<void> {
   const moments = async (every: number): Promise<void> => {
     for (let shot = 0; shot < MOMENTS; shot += 1) {
       shots.push(`data:image/jpeg;base64,${(await shoot(page, { x: 160, y: 100, width: 640, height: 400 })).toString("base64")}`);
-      for (let tenth = 0; tenth < every * TICK_HZ; tenth += 1) await run(page, 1 / TICK_HZ);
+      for (let second = 0; second < every; second += 1) await run(page, 1);
     }
   };
   const sheet = async (file: string): Promise<void> => {

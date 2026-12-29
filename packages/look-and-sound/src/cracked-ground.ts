@@ -1,28 +1,28 @@
 // The cracks in dried ground (ADR-0045 D1): one net of them, drawn once in code and read by the ground's own shader, so they
 // run on from cell to cell between smooth plates of earth no two alike, and lie on the land under its own light and
-// shadow. Each crack opens in its own time, first as a hairline, then wide.
+// shadow. Each crack opens in its own time. They are soft (ADR-0051 D8): faint creases in the earth, never dark lines round plates of it.
 
 // The net repeats every this many cells, drawn at this many texels a side.
 export const NET_CELLS = 12;
 export const NET_TEXELS = 384;
-// Plates a side of the net, and the smaller ones whose edges make the fine cracks within them.
+// Plates a side of the net.
 const PLATES = 13;
-const SMALL_PLATES = 27;
 // How far from a crack the net holds, in cells.
 const NET_REACH = 0.25;
 // How round the plates' corners are, and how far their edges waver, in cells.
 const ROUND = 0.12;
 const WAVER = 0.07;
-// What share of the fine plates' edges are cracked at all.
-const FINE_SHARE = 0.4;
 // How far from a crack its lit or shaded lip reaches, in cells.
 const LIP = 0.11;
 
-// Half the widest crack's width once it is wide open, in cells: the later one opens the narrower it stays, the last a
-// hairline, and all are narrower or wider by the land's own slow drift. And how soft its edge is.
-const HALF_WIDTH = 0.045;
-const NARROWER = 0.62;
-const SOFT = 0.017;
+// Half the widest crack's width once it is wide open, in cells: the later one opens the narrower and the fainter it stays, the
+// last hardly there, and all are narrower or wider, fainter or plainer, by the land's own slow drift. And how soft its edge is.
+const HALF_WIDTH = 0.03;
+const NARROWER = 0.5;
+const FAINTER = 0.85;
+const SOFT = 0.04;
+// How much darker than its earth the plainest crack is drawn.
+export const CRACK_DARKENS = 0.25;
 // How much later than the first cracks the last begin to open, as a share of the whole.
 const LATER = 0.55;
 
@@ -30,12 +30,11 @@ const LATER = 0.55;
 type Toward = readonly [number, number];
 
 // The net, four bytes a texel: how far the nearest crack is (0 on it, 1 at NET_REACH or more), how light its plate is
-// drawn there (a half as the earth is; a crack's lip facing the sun lighter, the one turned from it darker), when that crack opens (0
-// first, 1 last), and how far the nearest fine crack is.
+// drawn there (a half as the earth is; a crack's lip facing the sun lighter, the one turned from it darker), and when that crack opens (0
+// first, 1 last). The last byte is spare.
 export function crackNet([sunX, sunZ]: Toward = [-0.92, 0.39]): Uint8Array {
   const net = new Uint8Array(NET_TEXELS * NET_TEXELS * 4);
   const plates = platesOf(PLATES, 0.42, 11);
-  const small = platesOf(SMALL_PLATES, 0.42, 29);
   const turn = (2 * Math.PI) / NET_CELLS;
   const byte = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
   for (let row = 0; row < NET_TEXELS; row += 1) {
@@ -50,8 +49,7 @@ export function crackNet([sunX, sunZ]: Toward = [-0.92, 0.39]): Uint8Array {
       net[at] = byte(near.away / NET_REACH);
       net[at + 1] = byte(0.5 + 0.14 * (near.own - 0.5) + 0.4 * lip * (near.outX * sunX + near.outZ * sunZ));
       net[at + 2] = byte(near.edge);
-      small(x, z);
-      net[at + 3] = near.edge < FINE_SHARE ? byte(near.away / NET_REACH) : 255;
+      net[at + 3] = 255;
     }
   }
   return net;
@@ -154,18 +152,15 @@ export function crackAt(opened: number, away: number, later: number, drift: numb
   const wide = Math.min(1, Math.max(0, opened * (1 + LATER) - later * LATER));
   const half = HALF_WIDTH * (1 - NARROWER * later) * (0.7 + 0.6 * drift) * wide;
   const t = Math.min(1, Math.max(0, (half + SOFT - away * NET_REACH) / (2 * SOFT)));
-  return t * t * (3 - 2 * t) * Math.min(1, wide * 5);
+  return t * t * (3 - 2 * t) * wide * (1 - FAINTER * later) * (0.3 + 0.7 * drift);
 }
 
-// The same, for the ground's shader: crackAt, and fineCrackAt, the hairlines within the plates, which come last.
+// The same, for the ground's shader.
 export const CRACKS_GLSL = /* glsl */ `
 float crackAt(float opened, float away, float later, float drift) {
   float wide = clamp(opened * ${(1 + LATER).toFixed(2)} - later * ${LATER.toFixed(2)}, 0.0, 1.0);
   float half_ = ${HALF_WIDTH.toFixed(4)} * (1.0 - ${NARROWER.toFixed(2)} * later) * (0.7 + 0.6 * drift) * wide;
   float t = clamp((half_ + ${SOFT.toFixed(4)} - away * ${NET_REACH.toFixed(2)}) / ${(2 * SOFT).toFixed(4)}, 0.0, 1.0);
-  return t * t * (3.0 - 2.0 * t) * min(1.0, wide * 5.0);
-}
-float fineCrackAt(float opened, float away) {
-  return (1.0 - smoothstep(0.0, ${(2 * SOFT).toFixed(4)}, away * ${NET_REACH.toFixed(2)})) * smoothstep(0.5, 1.0, opened);
+  return t * t * (3.0 - 2.0 * t) * wide * (1.0 - ${FAINTER.toFixed(2)} * later) * (0.3 + 0.7 * drift);
 }
 `;

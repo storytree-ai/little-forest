@@ -30,7 +30,7 @@ import { type Area, BROWNING, GRASS_FLOOR } from "@little-forest/meadow/meadow";
 import { type River, rockAt, upMountains } from "@little-forest/meadow/river";
 import { landAt } from "@little-forest/meadow/terrain";
 
-import { CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
+import { CRACK_DARKENS, CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
@@ -93,7 +93,7 @@ export const GROUND_PALETTE = {
   sand: new Color("#d3cbb0"),
   water: new Color("#5fa3d9"),
   baked: new Color("#efe3b8"),
-  desert: new Color("#e2b878"),
+  desert: new Color("#e6c692"),
 } as const;
 // The river's bed where it is dry: pale, wet-edged gravel; and the mountains' bare stone.
 const GRAVEL_COLOUR = GROUND_PALETTE.sand.clone().lerp(new Color("#8f8d86"), 0.45);
@@ -102,8 +102,9 @@ const ROCK_COLOUR = new Color("#9a9b9c");
 // kit-bark), so it reads as brown earth beside the grass.
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
-export const CRACKED_COLOUR = GROUND_PALETTE.baked;
 export const DESERT_COLOUR = GROUND_PALETTE.desert;
+// Dried ground is part way to the sand it turns to, so the one comes in over the other softly (ADR-0051 D8).
+export const CRACKED_COLOUR = GROUND_PALETTE.baked.clone().lerp(DESERT_COLOUR, 0.4);
 // The water deepens from the palette's water in the shallows to this where it stands deep, the blue of the water
 // control's picture: pale at its shallow edge, the palette's water by the first of these depths, deep by the second.
 const DEEP_WATER = new Color("#3f86c4");
@@ -682,10 +683,23 @@ export function groundBrown(ground: number, x: number, z: number): number {
 // How sandy a point is drawn, 0 to 1, where its ground has turned this far to desert (ADR-0040 D3): sand comes in over the
 // same drift the brown does, in ragged blobs, none on ground that is no desert and all of it once it is. The shader's own
 // sum, in JS.
-const SAND_EDGE = 0.12;
+const SAND_EDGE = 0.4;
 const SWAMP_EDGE = 0.2;
-// How close the wind's ripples lie on it, in radians a cell.
-const SAND_RIPPLES = 7;
+// How close the wind's ripples lie on it, in radians a cell, and how much lighter and darker than the sand they are at the most.
+const SAND_RIPPLES = 5;
+const RIPPLE_SHADE = 0.075;
+// How much lighter or darker a point of the sand is drawn for the wind's ripples (ADR-0051 D8): long, wavering, faint swells
+// that fade out and in again over the land. And the shader's own sum.
+export function sandRipple(x: number, z: number): number {
+  const blown = x * 0.55 + z + 0.45 * Math.sin(x * 0.9 - z * 0.35) + 0.2 * Math.sin(x * 2.3 + z * 0.8);
+  return RIPPLE_SHADE * Math.sin(blown * SAND_RIPPLES) * (0.5 + 0.5 * Math.sin(x * 0.37 + 1.4 * Math.sin(z * 0.29)));
+}
+const RIPPLE_GLSL = /* glsl */ `
+float sandRipple(vec2 p) {
+  float blown = p.x * 0.55 + p.y + 0.45 * sin(p.x * 0.9 - p.y * 0.35) + 0.2 * sin(p.x * 2.3 + p.y * 0.8);
+  return ${RIPPLE_SHADE.toFixed(3)} * sin(blown * ${SAND_RIPPLES.toFixed(1)}) * (0.5 + 0.5 * sin(p.x * 0.37 + 1.4 * sin(p.y * 0.29)));
+}
+`;
 export function sandiness(desert: number, drift: number): number {
   return smooth((desert * (1 + SAND_EDGE) - drift / BROWNING) / SAND_EDGE);
 }
@@ -827,7 +841,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundStraw: { value: tint(GROUND_PALETTE.straw) },
       groundDirt: { value: tint(BARE_COLOUR) },
       groundSand: { value: GROUND_PALETTE.sand },
-      groundBaked: { value: GROUND_PALETTE.baked },
+      groundBaked: { value: CRACKED_COLOUR },
       groundDesert: { value: desert },
       groundSwamp: { value: swamp },
       swampMud: { value: tint(BOG_COLOUR) },
@@ -871,6 +885,7 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 riverGravel;",
           "uniform vec3 mountainRock;",
           CRACKS_GLSL,
+          RIPPLE_GLSL,
         ].join("\n"),
       )
       .replace(
@@ -894,23 +909,20 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         // The rim's sand, its inner edge broken up by the strokes.
         float sand = smoothstep(0.0, 0.8, vRim + (paintLuma - ${PAINT_LUMA.toFixed(4)}) * 1.4);
         grass = mix(grass, groundSand * (0.85 + 0.5 * paintLuma), sand);
-        // Ground gone dry: it bakes pale as its cracks open, dark earth showing down them, each plate of it its own shade and
-        // the lips of the cracks catching the sun.
+        // Ground gone dry: it bakes pale and creases softly, each plate of it hardly its own shade.
         vec4 net = texture2D(groundCracks, vGround / ${NET_CELLS.toFixed(1)});
-        grass = mix(grass, groundBaked * (0.95 + 0.6 * paintLuma) * (1.0 + 0.7 * (net.g - 0.5)), smoothstep(0.0, 0.8, field.b));
-        float crack = max(crackAt(field.b, net.r, net.b, bareGround.b / ${BROWNING.toFixed(2)}), 0.4 * fineCrackAt(field.b, net.a));
-        grass = mix(grass, groundDirt * vec3(1.12, 0.95, 0.8) * paintLuma * 0.45, crack * 0.9);
+        float crack = crackAt(field.b, net.r, net.b, bareGround.b / ${BROWNING.toFixed(2)});
+        vec3 bakedGround = groundBaked * (0.95 + 0.5 * paintLuma) * (1.0 + 0.2 * (net.g - 0.5)) * (1.0 - ${CRACK_DARKENS.toFixed(2)} * crack);
+        grass = mix(grass, bakedGround, smoothstep(0.0, 1.0, field.b));
         // Swamp: wet mud coming in over the grass by its drift, in ragged blobs, moss creeping over it from the higher spots.
         float drift = bareGround.b / ${BROWNING.toFixed(2)};
         float boggy = smoothstep(0.0, ${SWAMP_EDGE.toFixed(2)}, texture2D(groundSwamp, meadowUv).r * ${(1 + SWAMP_EDGE).toFixed(2)} - drift * 0.8 - jitter * 0.4);
         float moss = smoothstep(0.32, 0.68, 0.5 + 0.3 * sin(vGround.x * 2.7 + 1.3 * sin(vGround.y * 1.9)) * sin(vGround.y * 2.3 + 0.8) + 0.2 * sin(vGround.x * 6.1 - vGround.y * 4.7) + jitter);
         grass = mix(grass, mix(swampMud, swampMoss, moss) * paintLuma * 0.82, 0.88 * boggy);
-        // Desert: warm sand over the baked earth, blown into long, wavering ripples, each a pale crest and a shaded side.
+        // Desert: warm sand coming in softly over the baked earth, blown into faint ripples.
         float sandy = texture2D(groundDesert, meadowUv).r * ${(1 + SAND_EDGE).toFixed(2)} - (bareGround.b + jitter * 0.3) / ${BROWNING.toFixed(2)};
         sandy = smoothstep(0.0, ${SAND_EDGE.toFixed(2)}, sandy);
-        float blown = vGround.x * 0.55 + vGround.y + 0.45 * sin(vGround.x * 0.9 - vGround.y * 0.35) + 0.2 * sin(vGround.x * 2.3 + vGround.y * 0.8);
-        float dune = sin(blown * ${SAND_RIPPLES.toFixed(1)});
-        vec3 desertGround = desertSand * (0.88 + 0.25 * paintLuma + 0.12 * smoothstep(0.55, 0.75, dune) - 0.13 * (1.0 - smoothstep(-0.8, -0.55, dune)));
+        vec3 desertGround = desertSand * (0.88 + 0.25 * paintLuma + sandRipple(vGround));
         grass = mix(grass, desertGround, sandy);
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
