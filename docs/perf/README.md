@@ -845,22 +845,32 @@ A tick of the whole forest in rain takes 0.62 ms, 0.49 before. The land wears on
 oftener. While a bare bank by her was wearing (forest 3 just after its opening, the rain on), a page before it and one with it read alike at
 1x, 4x and 6x, on a busy box: 59.7 and 60.0, 39.3 and 44.7, and 34.0 and 35.7 fps.
 
-## What she does left alone (ADR-0047 D2, 2026-12-28)
+## What she does left alone (ADR-0047 D2, on a quiet box 2026-12-29)
 
-The box was never quiet: other work held its load at 23 to 48 on 12 cores throughout, so these frame times are no clean reading, and main
-before the change missed the budget in every run too. `--counts 50:300 --throttle 4`, p95 frame in ms, in the order run:
+Measured for increment_7ab3881c5d91: her idles keep to the budget. Two builds turn about: just before her idles (`d532e4c`) and with them
+(`b4d9924`, PR #170, which adds nothing else). These numbers replace those of 2026-12-28, taken at a load of 23 to 48.
 
-| | main | with idles | main | with idles | main | with idles |
-|---|---|---|---|---|---|---|
-| standing (she idles from 2.5 s) | - | 33.4 | 100.0 | 99.9 | 50.1 | 66.6 |
-| walking in the sun | - | 33.4 | 133.3 | 233.3 | 83.3 | 116.6 |
-| walking in the rain | - | 50.0 | 116.7 | 250.1 | 50.1 | 50.1 |
-| walking in the sunshine | - | 150.0 | 100.0 | 133.3 | 100.0 | 50.0 |
+The box was never quiet for a whole `perf.ts`, so its readings were taken one at a time by a throwaway script: the same crowd of 50:300,
+seed, taps, warm-up and Chrome, 8 s each (5.6 s in the sunshine). Each began when other work was using under 3 of the 12 cores, and counts
+here only if that work averaged at most 3 through it: 32 of 76 did. The load average as they began was 4 to 18, for it lags; the cores in
+use are the better measure.
 
-And once more: standing 50.1 on main and 33.4 with idles; walking 116.7, 66.8 and 66.7 on main, 66.7, 66.6 and 83.3 with idles.
-What can be told apart from the noise is the main thread's own time: choosing her idle and posing her takes 82 to 94 microseconds
-of processor time a frame, unthrottled, against 75 to 86 as she only stands: some 7 more. Nothing more is drawn: the butterfly at
-her hand is one already in the forest. Walking, she does not idle. A reading on a quiet box is still to be taken.
+| p95 ms; work mean ms, of each reading | before her idles | with them |
+|---|---|---|
+| 4x, standing (she idles from 2.5 s) | 16.7, 16.8; 7.4, 7.9 | 16.8, 16.7; 8.3, 7.0 |
+| 4x, walking in the sun | 16.8, 16.8; 10.9, 11.4 | 16.8, 16.8; 8.6, 10.7 |
+| 4x, walking in the rain | 16.8, 16.8; 8.9, 9.1 | 16.8, 16.8; 9.5, 9.1 |
+| 4x, walking in the sunshine | 33.2, 16.8; 11.6, 10.3 | 16.8, 16.8; 10.2, 10.0 |
+| 1x, standing | 16.8, 16.8; 1.8, 2.4 | 16.8, 16.7; 2.0, 2.2 |
+| 1x, walking in the sun | 16.7, 16.7; 2.8, 2.7 | 16.7, 16.8; 2.9, 2.9 |
+| 1x, walking in the rain | 16.8, 16.7; 2.6, 2.6 | 16.8, 16.8; 2.9, 3.0 |
+| 1x, walking in the sunshine | 16.7, 16.8; 2.6, 3.0 | 16.7, 16.7; 2.6, 2.8 |
+
+Every reading held 33.4 ms at 4x and 60 fps at 1x, and the two builds cannot be told apart. Standing at 4x, no frame of either went over
+33.4 ms. The misses of 2026-12-28 were the busy box's. Choosing her idle and posing her takes some 7 microseconds of processor time a frame
+more than her only standing (82 to 94 against 75 to 86, unthrottled). Nothing more is drawn: the butterfly at her hand is one already in the
+forest. Walking, she does not idle. Not measured: the idles that come after the first 10 s she is left alone, 6x, 100:600, what has landed
+since PR #170, or her tablet itself.
 
 ## On a software GPU (SwiftShader), for a bound
 
