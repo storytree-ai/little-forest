@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createEvents } from "@little-forest/hands/events";
 import { createPlay } from "@little-forest/hands/play";
 import { createSpirit, type Spirit } from "@little-forest/hands/spirit";
+import { AZIMUTH_DEGREES } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BLOOM, FLOWER, GREEN_GROUND, RIVER_WOKEN, WOKEN_RADIUS } from "@little-forest/meadow/meadow";
 
@@ -12,7 +13,13 @@ import { createOpening } from "./opening.ts";
 
 interface Moment {
   readonly at: number;
+  // How far she is from the middle of the map, and how far across the screen from where the camera rests.
   readonly x: number;
+  readonly across: number;
+  readonly travelling: boolean;
+  // How far up or down the screen from where the camera looks, in cells along the ground.
+  readonly along: number;
+  readonly near: number;
   readonly doing: string | undefined;
   readonly weather: string;
   readonly river: number;
@@ -43,6 +50,10 @@ function opened(seed: number, fps = 30): { forest: Forest; spirit: Spirit; momen
   const events = createEvents();
   const opening = createOpening(meadow, spirit);
   events.begin(opening);
+  const turn = (AZIMUTH_DEGREES * Math.PI) / 180;
+  const near = (): number => meadow.ground[Math.floor(spirit.y) * meadow.size + Math.floor(spirit.x)]!;
+  const across = (): number => (spirit.x - opening.look().x) * Math.cos(turn) - (spirit.y - opening.look().y) * Math.sin(turn);
+  const along = (): number => (spirit.x - opening.look().x) * Math.sin(turn) + (spirit.y - opening.look().y) * Math.cos(turn);
   const moments: Moment[] = [];
   let owed = 0;
   for (let frame = 0; events.locked; frame += 1) {
@@ -51,7 +62,7 @@ function opened(seed: number, fps = 30): { forest: Forest; spirit: Spirit; momen
     events.step(1 / fps);
     spirit.step(1 / fps);
     for (owed += 1 / fps; owed >= TICK_SECONDS; owed -= TICK_SECONDS) forest.tick();
-    moments.push({ at: (frame + 1) / fps, x: Math.hypot(spirit.x - meadow.size / 2, spirit.y - meadow.size / 2), doing: opening.moment, weather: meadow.weather, river: meadow.riverLevel, green: woken(forest).green });
+    moments.push({ at: (frame + 1) / fps, x: Math.hypot(spirit.x - meadow.size / 2, spirit.y - meadow.size / 2), across: across(), along: along(), travelling: spirit.travelling, near: near(), doing: opening.moment, weather: meadow.weather, river: meadow.riverLevel, green: woken(forest).green });
   }
   return { forest, spirit, moments, play };
 }
@@ -75,7 +86,7 @@ test("ADR-0051 D6 the opening: she walks on, dances, and the green comes; the ri
     const over = moments.at(-1)!.at;
     assert.ok(moments[0]!.x > 6, `${said}: she comes from off to the side`);
     assert.ok(dances < greens && greens < fills && fills < over, `${said}: in turn (${[dances, greens, fills, over].map((at) => at.toFixed(1))})`);
-    assert.ok(over < 21, `${said}: short (${over.toFixed(1)} s)`);
+    assert.ok(over < 25, `${said}: short (${over.toFixed(1)} s)`);
     assert.ok(moments.every(({ weather }) => weather === "clear"), `${said}: no rain in the opening`);
     assert.equal(forest.meadow.weather, "clear", `${said}: the sun is out, and the switch is hers`);
     assert.deepEqual([spirit.x, spirit.y], [forest.meadow.size / 2, forest.meadow.size / 2]);
@@ -83,6 +94,34 @@ test("ADR-0051 D6 the opening: she walks on, dances, and the green comes; the ri
     const { green, sand } = woken(forest);
     assert.ok(green >= 30, `${said}: a patch of green (${green} cells)`);
     assert.ok(sand > 0.6, `${said}: and desert still beyond it (${sand.toFixed(2)})`);
+  }
+});
+
+// Half the screen across, in cells, as wide as it is shown at 1280x800.
+const SCREEN = 10.5;
+
+test("ADR-0051 D6 she walks in over the screen's edge, slows to a stop, plants her feet, and then skips along with the green round her", () => {
+  for (const [seed, fps] of [[1, 30], [2, 12], [3, 30], [7, 60]] as const) {
+    const { moments } = opened(seed, fps);
+    const said = `seed ${seed}`;
+    const dances = moments.findIndex(({ doing }) => doing === "wakes");
+    const enters = moments.findIndex(({ across }) => Math.abs(across) < SCREEN);
+    assert.ok(enters > 0 && moments[enters]!.at > 2, `${said}: off the screen till the camera has come down the river (${moments[enters]!.at.toFixed(1)} s)`);
+    assert.ok(Math.abs(moments[enters]!.across) > SCREEN - 0.5, `${said}: and over its edge, never put down inside it`);
+    const speeds = moments.slice(enters + 1, dances).map((now, k) => Math.abs(now.x - moments[enters + k]!.x) * fps);
+    assert.ok(Math.max(...speeds) < 2.2, `${said}: at an easy walk (${Math.max(...speeds).toFixed(2)} cells a second)`);
+    const stops = moments.findIndex(({ travelling }, k) => k > enters && !travelling);
+    assert.ok(speeds[stops - enters - 3]! < 0.9, `${said}: slowing as she comes to a stop`);
+    assert.ok(moments[dances]!.at - moments[stops]!.at > 0.6, `${said}: she stands before she dances`);
+    const danced = moments.filter(({ doing }) => doing === "wakes");
+    assert.ok(danced.at(-1)!.at - danced[0]!.at > 7, `${said}: a slow dance`);
+    assert.ok(Math.max(...danced.map(({ x }) => x)) > 1.2 && danced[0]!.x < 0.1 && danced.at(-1)!.x < 0.1, `${said}: that goes about, from where she stopped and back`);
+    assert.ok(danced.every((now) => Math.abs(now.along) < 3.4), `${said}: well inside the bars, wherever the river lies (${Math.max(...danced.map((now) => Math.abs(now.along))).toFixed(1)})`);
+    danced.forEach((now, k) => assert.ok(k === 0 || (now.x - danced[k - 1]!.x) * fps < 2.6, `${said}: without a jump`));
+    assert.ok(danced.filter(({ x }) => x > 0.6).every(({ near }) => near > 0.3), `${said}: green under her feet wherever she skips`);
+    const [third, whole] = [danced[Math.floor(danced.length * 0.4)]!.green, danced.at(-1)!.green];
+    assert.ok(third > 0 && third < whole * 0.7, `${said}: spreading as she goes (${third}, then ${whole} cells)`);
+    assert.equal(moments.at(-1)!.green, whole, `${said}: and all of it up by the end of her dance`);
   }
 });
 

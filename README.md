@@ -108,9 +108,9 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   replaces anything. An event (`events.ts`, ADR-0047 D3) takes her walking from her for a short while: it opens with the
   camera easing over and nearer and two soft bars closing in, her taps do nothing but the one it asks for, and it gives her walking
   back the same way. Every forest begins with one, its
-  opening (`packages/tablet/src/opening.ts`, ADR-0046 D6), some seventeen seconds long, which asks for no tap: the camera comes down the nearly dry riverbed
-  over the desert, she walks on, and does a dance of its own, down to the ground and up with her arms open, and green spreads
-  from her feet; then it rains and the river fills; then the sun comes out, and the switch and the walking are hers. The next is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
+  opening (`packages/tablet/src/opening.ts`, ADR-0051 D6), some twenty-three seconds long, which asks for no tap: the camera comes down the nearly dry riverbed
+  over the desert; she walks in over the edge of the screen, slows and plants her feet; she does a slow dance of its own, skipping along round
+  where she stopped, and green comes up wherever she skips; then the river fills, with no rain, and the switch and the walking are hers. The next is the first fox of a forest: it catches a rabbit, the spirit runs after it, it drops the rabbit
   before its den, and three hungry cubs come out; the forest waits for a tap, and with none the spirit gives the cubs the
   rabbit herself. The first rabbit to come right up to her is one too (`packages/tablet/src/trust-event.ts`), some
   seven seconds long, once in a forest: she holds out a hand, and it sniffs her and rubs its chin on her; none is marked as hers. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048): on a forest's first night the standing

@@ -243,28 +243,47 @@ function gives(through: number): Pose {
   return { ...STAND, view: "side", y: -0.055 * bend, lean: mix(0.1, 0.5, bend), head: 0.1, nod: -0.35 * bend, upperL: mix(0.9, 0.75, bend), foreL: mix(1.35, 0.85, bend), upperR: mix(0.95, 0.85, bend), foreR: mix(1.4, 0.95, bend), footLu: JOINTS.side.ankle[0] + 0.05, footRu: JOINTS.side.ankle[0] - 0.05 };
 }
 
-// Her opening dance (ADR-0046 D6), no power's: she sinks low with her hands to the dry ground, and pats it to one side and the
-// other, asking; then she draws the green up out of it, rising slowly with her arms sweeping out and up till she is on her toes,
-// reaching for the sky, and off them in a little leap; and settles, her arms floating down. Down, up and open, where her
-// greening spins and her rain sways. The green begins as she begins to rise, WAKES_FROM of the way through, and has spread by WAKES_BY.
-export const WAKES_FROM = 0.36;
-export const WAKES_BY = 0.86;
+// Her opening dance (ADR-0051 D6), no power's: she plants her feet, sinking a little into her knees; then she skips along, in no
+// hurry, from one foot to the other with her arms out, once round where she stopped and back to it (wakesAlong), and the green
+// comes up behind her; then she lifts her arms to the sky, up on her toes, and lets them float down. She never spins, as she does
+// to green. She skips, and the green spreads, from WAKES_FROM of the way through to WAKES_BY.
+export const WAKES_FROM = 0.1;
+export const WAKES_BY = 0.84;
+const WAKES_SKIPS = 8;
+// How far out she goes, in cells.
+export const WAKES_ROUND = 1.5;
+
+// Where she has skipped to, in cells from where she stopped: over to the screen's right, and nearer us along the ground.
+export function wakesAlong(through: number): { over: number; nearer: number } {
+  const t = Math.min(1, Math.max(0, (through - WAKES_FROM) / (WAKES_BY - WAKES_FROM)));
+  const out = WAKES_ROUND * smooth(t / 0.28) * smooth((1 - t) / 0.28);
+  return { over: out * Math.sin(t * TURN), nearer: out * Math.cos(t * TURN) };
+}
+
 function wakes(through: number): Pose {
   const t = Math.min(1, Math.max(0, through));
-  const down = smooth(t / 0.12) * (1 - smooth((t - WAKES_FROM) / 0.26));
-  const up = smooth((t - WAKES_FROM) / 0.36) * (1 - smooth((t - 0.86) / 0.14));
-  const pats = Math.sin(((t - 0.12) / (WAKES_FROM - 0.12)) * TURN) * (t > 0.12 && t < WAKES_FROM ? 1 : 0);
-  const leap = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.68) / 0.14)));
-  const sweep = mix(mix(ARM[0], 0.3, down), 2.2, up);
-  const arm = (way: number): [number, number] => [sweep + 0.32 * down * Math.max(0, way * pats), mix(mix(ARM[1], 0.02, down), 2.62, up) + 0.3 * down * Math.max(0, way * pats)];
+  const skipped = Math.min(1, Math.max(0, (t - WAKES_FROM) / (WAKES_BY - WAKES_FROM))) * WAKES_SKIPS;
+  const planted = smooth(t / 0.05) * (1 - smooth((t - 0.06) / 0.05));
+  const open = smooth((t - 0.06) / 0.08) * (1 - smooth((t - WAKES_BY + 0.02) / 0.06));
+  const up = smooth((t - WAKES_BY + 0.02) / 0.08) * (1 - smooth((t - 0.93) / 0.07));
+  const rise = Math.sin(Math.PI * (skipped % 1));
+  const left = Math.floor(skipped) % 2 === 0;
+  const [liftL, liftR] = left ? [rise * rise, 0] : [0, rise * rise];
+  // She leans a little the way she is going, and her arms and head swing from side to side once in two skips.
+  const going = (wakesAlong(t + 0.01).over - wakesAlong(t - 0.01).over) / 0.02;
+  const swing = Math.sin(skipped * Math.PI) * open;
+  const arm = (way: number): [number, number] => [
+    mix(mix(ARM[0], 1.2 + 0.28 * way * swing, open), 2.2, up) - 0.2 * planted,
+    mix(mix(ARM[1], 1.5 + 0.36 * way * swing, open), 2.62, up) - 0.2 * planted,
+  ];
   const [upperL, foreL] = arm(1);
   const [upperR, foreR] = arm(-1);
-  const wide = 0.026 * Math.max(down, up);
   return {
-    ...STAND, x: 0.022 * pats, y: -0.1 * down + 0.012 * up, lean: 0.17 * pats, head: 0.1 * pats,
-    upperL, foreL, upperR, foreR, reach: 1 + 0.25 * down + 0.4 * up,
-    footLu: FOOT[0] + wide, footRu: -FOOT[0] - wide, footLv: FOOT[1] + 0.02 * up, footRv: FOOT[1] + 0.02 * up, footL: -0.3 * up, footR: 0.3 * up,
-    lift: 0.07 * leap, glow: Math.max(0.35 * down, up), nod: -0.65 * down + 0.5 * up,
+    ...STAND, y: -0.03 * planted + 0.012 * up, lean: 0.006 * going * open + 0.03 * swing, head: 0.09 * swing, turn: 0.012 * going * open,
+    upperL, foreL, upperR, foreR, reach: 1 + 0.12 * open + 0.35 * up,
+    footLu: FOOT[0] + 0.012 * open, footLv: FOOT[1] + 0.075 * liftL * open + 0.02 * up, footL: -0.45 * liftL * open - 0.3 * up,
+    footRu: -FOOT[0] - 0.012 * open, footRv: FOOT[1] + 0.075 * liftR * open + 0.02 * up, footR: 0.45 * liftR * open + 0.3 * up,
+    lift: 0.055 * rise * rise * open, glow: Math.max(0.55 * open, up), nod: -0.35 * planted + 0.5 * up,
   };
 }
 
