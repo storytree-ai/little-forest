@@ -31,9 +31,10 @@ layers go to a scratch folder under the system's temp folder, which is removed a
 `flattened.json` records it all: each piece's picture size, where its ground point falls in its pictures, its depth
 range and its box in cells, and every file's hash. Do not edit it by hand.
 
-- `<piece>-colour.png`: its unlit colour (Cycles' diffuse colour pass), straight alpha.
-- `<piece>-normal.png`: which way its surface faces, in the game's y-up axes, stored as n * 0.5 + 0.5, same alpha.
-- `<piece>-depth.png`: 16-bit grey, how far behind the piece's ground point each pixel lies along the camera's view,
+- `<piece>-colour.webp`: its unlit colour (Cycles' diffuse colour pass), straight alpha. Lossy, its alpha exact.
+- `<piece>-normal.webp`: which way its surface faces, in the game's y-up axes, stored as n * 0.5 + 0.5, same alpha.
+  Lossy, its alpha exact.
+- `<piece>-depth.webp`: grey and lossless, 8 bits (all a browser reads), how far behind the piece's ground point each pixel lies along the camera's view,
   from the record's `near` (0) to its `far` (1), in cells, so a picture can sort against live things.
 - `proxies.glb`: one mesh per piece, named by its id, in cells, its ground point at the origin: a cone on a trunk for
   a pine, an ellipsoid for a boulder or stone heap, a cylinder for a log, a dome for a fern or bush. Each is made

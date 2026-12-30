@@ -8,7 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "../../src/meadow-stage.ts";
-import { checkFlattened, loadFlatten, readRgbaPng, type Flattened } from "./checks.ts";
+import { checkFlattened, loadFlatten, type Flattened } from "./checks.ts";
+import { openChrome } from "../render/chrome.ts";
 import { kitFiles } from "./kit-guard.ts";
 
 const art = fileURLToPath(new URL("..", import.meta.url));
@@ -31,7 +32,7 @@ test("the kit guard names a bought kit's raw files and passes the factory's own"
     "packages/look-and-sound/art/assets/bee/bee-blender.glb",
     "docs/art-factory/head-to-head/blender/rabbit.glb",
     "packages/look-and-sound/art/flattened/proxies.glb",
-    "packages/look-and-sound/art/flattened/pine-01-colour.png",
+    "packages/look-and-sound/art/flattened/pine-01-colour.webp",
     "packages/look-and-sound/art/flatten/flatten.py",
     "README.md",
   ];
@@ -72,21 +73,35 @@ test("the flattened pictures, proxy shapes and contact sheet match their record"
   assert.deepEqual(checkFlattened(art), []);
 });
 
-test("a colour picture's partly covered edge is no brighter than the piece within it: its colour is written once divided by cover", () => {
+test("a colour picture's partly covered edge is no brighter than the piece within it: its colour is written once divided by cover", async () => {
   const { folder, record } = loadFlatten(art);
   const flat = JSON.parse(readFileSync(record, "utf8")) as Flattened;
-  const washed = flat.pieces.flatMap((piece) => {
-    const { rgba } = readRgbaPng(new Uint8Array(readFileSync(path.join(folder, piece.files.colour.file))));
-    const inside: number[] = [];
-    const edge: number[] = [];
-    for (let k = 0; k < rgba.length; k += 4) {
-      if (rgba[k + 3] === 0) continue;
-      (rgba[k + 3] === 255 ? inside : edge).push((rgba[k]! + rgba[k + 1]! + rgba[k + 2]!) / 3);
+  const browser = await openChrome("/usr/bin/google-chrome");
+  try {
+    const page = await browser.newPage();
+    const washed: string[] = [];
+    for (const piece of flat.pieces) {
+      // Read in the browser, as the game does: straight alpha. Only what the game draws counts, half covered or more: a
+      // canvas holds the colour of an almost clear pixel too roughly to judge.
+      const { edge, brightest } = await page.evaluate(async (picture) => {
+        const blob = await (await fetch(`data:image/webp;base64,${picture}`)).blob();
+        const bitmap = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+        context.drawImage(bitmap, 0, 0);
+        const rgba = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        const inside: number[] = [];
+        const edges: number[] = [];
+        for (let k = 0; k < rgba.length; k += 4) {
+          if (rgba[k + 3]! < 128) continue;
+          (rgba[k + 3] === 255 ? inside : edges).push((rgba[k]! + rgba[k + 1]! + rgba[k + 2]!) / 3);
+        }
+        inside.sort((a, b) => a - b);
+        return { edge: edges.reduce((sum, value) => sum + value, 0) / edges.length, brightest: inside[Math.floor(inside.length * 0.99)]! };
+      }, readFileSync(path.join(folder, piece.files.colour.file)).toString("base64"));
+      if (!(edge <= brightest)) washed.push(`${piece.id}: its edge averages ${edge.toFixed(0)}, its piece's brightest is ${brightest.toFixed(0)}`);
     }
-    inside.sort((a, b) => a - b);
-    const brightest = inside[Math.floor(inside.length * 0.99)]!;
-    const mean = edge.reduce((sum, value) => sum + value, 0) / edge.length;
-    return mean > brightest ? [`${piece.id}: its edge averages ${mean.toFixed(0)}, its piece's brightest is ${brightest.toFixed(0)}`] : [];
-  });
-  assert.deepEqual(washed, []);
+    assert.deepEqual(washed, []);
+  } finally {
+    await browser.close();
+  }
 });

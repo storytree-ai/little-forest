@@ -60,7 +60,7 @@ export function flatten(art: string, only: string[]): void {
       pixelsPerCell: config.pixelsPerCell,
       pieces: pieces.map((piece) => ({
         ...piece,
-        files: { colour: picture(`${piece.id}-colour.png`), normal: picture(`${piece.id}-normal.png`), depth: picture(`${piece.id}-depth.png`) },
+        files: { colour: picture(`${piece.id}-colour.webp`), normal: picture(`${piece.id}-normal.webp`), depth: picture(`${piece.id}-depth.webp`) },
       })),
       proxies: { ...picture("proxies.glb"), meshes: config.pieces.map((piece) => piece.id) },
       ground: { cells: config.ground.cells, pixelsPerCell: config.ground.pixelsPerCell, pixels: [side, side], files: { colour: picture("ground-colour.webp"), normal: picture("ground-normal.webp") } },

@@ -1,0 +1,59 @@
+{
+  "bytesBeforeTheFirstView": {
+    "before": {
+      "all": 5580755,
+      "js": 291055,
+      "webp": 1007538,
+      "png": 3841323,
+      "glb": 440839
+    },
+    "after": {
+      "all": 2051337,
+      "js": 291088,
+      "webp": 1319410,
+      "glb": 440839
+    }
+  },
+  "pictures": {
+    "desktop-fresh": {
+      "sameGameTwice": 0,
+      "mean": 0.747,
+      "over8": 0.00081,
+      "most": 83,
+      "at": [
+        800,
+        0
+      ]
+    },
+    "desktop-a-minute-on": {
+      "sameGameTwice": 0,
+      "mean": 0.743,
+      "over8": 0.00081,
+      "most": 83,
+      "at": [
+        800,
+        0
+      ]
+    },
+    "tablet-fresh": {
+      "sameGameTwice": 0,
+      "mean": 0.702,
+      "over8": 0.00088,
+      "most": 74,
+      "at": [
+        1440,
+        900
+      ]
+    },
+    "tablet-a-minute-on": {
+      "sameGameTwice": 0,
+      "mean": 0.678,
+      "over8": 0.0003,
+      "most": 62,
+      "at": [
+        1440,
+        900
+      ]
+    }
+  }
+}

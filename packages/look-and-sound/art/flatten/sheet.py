@@ -110,9 +110,9 @@ def proxy_masks(config, pieces, out, scratch):
 def contact_sheet(pieces, out, masks):
     columns = []
     for piece in pieces:
-        colour = lf.read_picture(os.path.join(out, f"{piece['id']}-colour.png"))
-        normal = lf.read_picture(os.path.join(out, f"{piece['id']}-normal.png"))
-        depth = lf.read_picture(os.path.join(out, f"{piece['id']}-depth.png"))[:, :, 0]
+        colour = lf.read_picture(os.path.join(out, f"{piece['id']}-colour.webp"))
+        normal = lf.read_picture(os.path.join(out, f"{piece['id']}-normal.webp"))
+        depth = lf.read_picture(os.path.join(out, f"{piece['id']}-depth.webp"))[:, :, 0]
         alpha = colour[:, :, 3:4]
         shaded = np.dstack([lit(colour, normal), alpha])
         shaded[outline(masks[piece["id"]]), :] = np.append(OUTLINE, 1.0)
@@ -228,8 +228,8 @@ def scene_picture(config, pieces, out, scratch):
         raise ValueError(f"the scene halves the pictures: it needs {SCENE_PER_CELL * 2} pixels a cell, not {config['pixelsPerCell']}")
     for x, z, piece_id in sorted(stood, key=lambda s: Vector((s[0], -s[1], 0)).dot(view.toward)):
         piece = record[piece_id]
-        colour = lf.read_picture(os.path.join(out, f"{piece_id}-colour.png"))
-        normal = lf.read_picture(os.path.join(out, f"{piece_id}-normal.png"))
+        colour = lf.read_picture(os.path.join(out, f"{piece_id}-colour.webp"))
+        normal = lf.read_picture(os.path.join(out, f"{piece_id}-normal.webp"))
         picture = half(np.dstack([lit(colour, normal), colour[:, :, 3]]))
         spot = Vector((x, -z, 0))
         px = width / 2 + spot.dot(view.right) * SCENE_PER_CELL - piece["ground"][0] * scale

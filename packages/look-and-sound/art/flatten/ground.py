@@ -107,7 +107,7 @@ def main():
     colour = ramp(t, DRIFT)
     colour *= (1.0 + 0.03 * brushed + 0.015 * grain)[:, :, None]
     colour[:, :, 0] *= 1.0 + 0.02 * patches  # a touch warmer where the tufts are, never mint
-    lf.write_webp(os.path.join(out, "ground-colour.webp"), np.clip(colour, 0, 1))
+    lf.write_webp(os.path.join(out, "ground-colour.webp"), np.clip(colour, 0, 1), quality=80)
 
     # Its relief: the strokes raised a little, with the grain on top. Slopes in cells per cell, wrapped at the edges.
     height = (0.008 * brushed + 0.004 * grain + 0.02 * patches) / per_cell * 40
@@ -115,7 +115,7 @@ def main():
     dz = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) / 2 * per_cell
     normal = np.stack([-dx, np.ones_like(dx), -dz], axis=-1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
-    lf.write_webp(os.path.join(out, "ground-normal.webp"), normal * 0.5 + 0.5)
+    lf.write_webp(os.path.join(out, "ground-normal.webp"), normal * 0.5 + 0.5, quality=80)
     print(f"made the ground: {n} x {n} px, {cells} cells across, tiling; steepest {math.degrees(math.acos(normal[:, :, 1].min())):.1f} degrees")
 
 
