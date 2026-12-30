@@ -131,6 +131,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   rabbits or more, and one left to them thins again.
   When she switches rain on, every rabbit near her bolts for its burrow, or, with none, for the nearest bush or tree, and
   stays there while it rains, growing no hungrier or thirstier; in the sun they come out again, each in its own time.
+  Rain left on longer than any passing shower, those still out in it with no burrow dig one between them, or go down one with room.
   They are out by day: through the dusk each walks home in its own time and sleeps in its burrow through the short night (one
   with none sleeps in the open), growing no hungrier or thirstier, and they come up again at dawn and a little after.
   Foxes (`foxes.ts`, ADR-0046) come once seven rabbits have lived near by for a while: a mother and three cubs, in a den of

@@ -8,7 +8,9 @@ import { createMeadow, FOREST_SIZE, type Footprint, GRASS_FLOOR, type Meadow } f
 import {
   BOLT_SPEED,
   createRabbits,
+  DIG_SECONDS,
   DIGGING,
+  DIGS_IN_AFTER,
   FLEEING,
   GRAZING,
   HOP_SPEED,
@@ -105,6 +107,38 @@ test("3.5 with no shelter anywhere, a rabbit sits tight where it is", () => {
   meadow.switchTo("rain");
   run(meadow, rabbits, 10 * SECOND);
   assert.deepEqual([rabbits.state[0], rabbits.tucked[0], rabbits.x[0], rabbits.y[0]], [SHELTERING, 1, min + 4, min + 4]);
+});
+
+test("3.5 rain left on: past a passing shower, rabbits with no burrow dig one between them and go down it till the sun is out", () => {
+  const { meadow, rabbits, min } = gladeOf();
+  for (let k = 0; k < 3; k += 1) rabbits.home[rabbits.crowdIn(min + 6, min + 5 + k)] = 0;
+  for (const [x, y] of [[2, 2], [2, 6], [5, 2]] as const) rabbits.crowdIn(min + x, min + y);
+  meadow.switchTo("rain");
+  run(meadow, rabbits, (DIGS_IN_AFTER - 1) * SECOND, () => all(rabbits).forEach((k) => assert.equal(rabbits.state[k], SHELTERING, "a shower they sit out")));
+  assert.equal(meadow.burrows.length, 1);
+  let digging = 0;
+  run(meadow, rabbits, (1 + 20 + DIG_SECONDS) * SECOND, () => (digging = Math.max(digging, all(rabbits).filter((k) => rabbits.state[k] === DIGGING).length)));
+  assert.equal(digging, 1, "one digs for them all");
+  assert.equal(meadow.burrows.length, 2, "the first burrow is full, so one more");
+  run(meadow, rabbits, 5 * MINUTE, () => all(rabbits).forEach((k) => assert.deepEqual([rabbits.state[k], rabbits.under[k]], [SHELTERING, 1], "down out of the rain")));
+  meadow.switchTo("clear");
+  run(meadow, rabbits, ALL_OUT);
+  for (const k of all(rabbits)) assert.equal(rabbits.under[k], 0, "out again in the sun");
+});
+
+test("3.5 rain left on, with a burrow that has room, those with none go down it and dig no other; with nowhere to dig they sit tight", () => {
+  const { meadow, rabbits, min } = gladeOf();
+  for (let k = 0; k < 3; k += 1) rabbits.crowdIn(min + 2 + k, min + 3);
+  meadow.switchTo("rain");
+  run(meadow, rabbits, (DIGS_IN_AFTER + 10) * SECOND);
+  assert.equal(meadow.burrows.length, 1);
+  for (const k of all(rabbits)) assert.deepEqual([rabbits.home[k], rabbits.under[k]], [0, 1]);
+  const full = gladeOf();
+  full.meadow.higherGround = () => undefined;
+  for (let k = 0; k < 4; k += 1) full.rabbits.home[full.rabbits.crowdIn(full.min + 2 + k, full.min + 3)] = k === 3 ? -1 : 0;
+  full.meadow.switchTo("rain");
+  run(full.meadow, full.rabbits, 3 * MINUTE);
+  assert.deepEqual([full.rabbits.state[3], full.rabbits.tucked[3]], [SHELTERING, 1]);
 });
 
 test("3.5 ADR-0044 D5 hunger and thirst hold while it shelters, and one already wanting bolts too and is not lost", () => {
