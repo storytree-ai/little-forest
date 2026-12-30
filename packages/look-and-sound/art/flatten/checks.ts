@@ -3,7 +3,6 @@
 // the ground has its two; the proxy shapes are one mesh per piece with no UVs, textures or materials; and nothing
 // else is in the folder.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { inflateSync } from "node:zlib";
 import path from "node:path";
 
 import { sha256 } from "../check/checks.ts";
@@ -60,61 +59,31 @@ export function loadFlatten(art: string): { config: FlattenConfig; folder: strin
 interface Header {
   width: number;
   height: number;
-  /** PNG only: its colour type (0 grey, 2 RGB, 6 RGBA) and bits a channel. */
-  colourType?: number;
-  bits?: number;
+  /** WebP only: whether it holds an alpha channel, and whether it lost nothing. */
+  alpha?: boolean;
+  lossless?: boolean;
 }
 
-/** A PNG's or a WebP's size (and a PNG's colour type and depth), from its header alone. */
+/** A PNG's or a WebP's size (and what a WebP holds), from its header alone. */
 export function pictureHeader(bytes: Uint8Array): Header {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const text = (at: number, length: number) => String.fromCharCode(...bytes.subarray(at, at + length));
   if (bytes[0] === 0x89 && text(1, 3) === "PNG") {
-    return { width: view.getUint32(16), height: view.getUint32(20), bits: bytes[24], colourType: bytes[25] };
+    return { width: view.getUint32(16), height: view.getUint32(20) };
   }
   if (text(0, 4) === "RIFF" && text(8, 4) === "WEBP") {
     const chunk = text(12, 4);
-    if (chunk === "VP8 ") return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
+    if (chunk === "VP8 ") return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff, alpha: false, lossless: false };
     if (chunk === "VP8L") {
       const b = view.getUint32(21, true);
-      return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+      return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1, alpha: ((b >> 28) & 1) === 1, lossless: true };
     }
     if (chunk === "VP8X") {
       const u24 = (at: number) => bytes[at]! | (bytes[at + 1]! << 8) | (bytes[at + 2]! << 16);
-      return { width: u24(24) + 1, height: u24(27) + 1 };
+      return { width: u24(24) + 1, height: u24(27) + 1, alpha: (bytes[20]! & 0x10) !== 0 };
     }
   }
   throw new Error("neither a PNG nor a WebP");
-}
-
-/** An 8-bit RGBA PNG's pixels, top row first, four bytes a pixel, as stored (straight alpha). */
-export function readRgbaPng(bytes: Uint8Array): { width: number; height: number; rgba: Uint8Array } {
-  const { width, height, colourType, bits } = pictureHeader(bytes);
-  if (colourType !== 6 || bits !== 8 || bytes[28] !== 0) throw new Error("not an 8-bit RGBA PNG without interlacing");
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const chunks: Uint8Array[] = [];
-  for (let at = 8; at < bytes.length; ) {
-    const length = view.getUint32(at);
-    if (String.fromCharCode(...bytes.subarray(at + 4, at + 8)) === "IDAT") chunks.push(bytes.subarray(at + 8, at + 8 + length));
-    at += length + 12;
-  }
-  const raw = inflateSync(Buffer.concat(chunks));
-  const stride = width * 4;
-  const rgba = new Uint8Array(stride * height);
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (stride + 1)]!;
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x += 1) {
-      const left = x >= 4 ? rgba[y * stride + x - 4]! : 0;
-      const up = y > 0 ? rgba[(y - 1) * stride + x]! : 0;
-      const corner = x >= 4 && y > 0 ? rgba[(y - 1) * stride + x - 4]! : 0;
-      const guess = left + up - corner;
-      const nearest = Math.abs(guess - left) <= Math.abs(guess - up) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left : Math.abs(guess - up) <= Math.abs(guess - corner) ? up : corner;
-      const add = [0, left, up, (left + up) >> 1, nearest][filter]!;
-      rgba[y * stride + x] = (line[x]! + add) & 0xff;
-    }
-  }
-  return { width, height, rgba };
 }
 
 export function checkFlattened(art: string): string[] {
@@ -154,9 +123,10 @@ export function checkFlattened(art: string): string[] {
     }
     if (piece.kind !== want.kind || JSON.stringify(piece.objects) !== JSON.stringify(want.objects)) problems.push(`${want.id}: flattened from ${piece.objects.join(", ")} as ${piece.kind}, flatten.json says ${want.objects.join(", ")} as ${want.kind}`);
     const [width, height] = piece.pixels;
-    picture(want.id, piece.files.colour, { width, height, colourType: 6, bits: 8 });
-    picture(want.id, piece.files.normal, { width, height, colourType: 6, bits: 8 });
-    picture(want.id, piece.files.depth, { width, height, colourType: 0, bits: 16 });
+    picture(want.id, piece.files.colour, { width, height, alpha: true });
+    picture(want.id, piece.files.normal, { width, height, alpha: true });
+    // Depth is lossless: a pixel a little too near or far would pass a rabbit on the wrong side.
+    picture(want.id, piece.files.depth, { width, height, alpha: false, lossless: true });
     if (!(piece.depth.near <= piece.depth.far)) problems.push(`${want.id}: its depth runs from ${piece.depth.near} to ${piece.depth.far}`);
   }
   for (const id of made.keys()) if (!config.pieces.some((piece) => piece.id === id)) problems.push(`${id}: flattened but not in flatten.json`);

@@ -50,6 +50,7 @@ export default defineConfig({
   // The script is run from what the page fetched, so its files are found from the page, not from the script's own address.
   experimental: { renderBuiltUrl: (file, { hostType }) => (hostType === "js" ? { runtime: `new URL(${JSON.stringify(file)}, document.baseURI).href` } : { relative: true }) },
   // three.js is one chunk of about 190 KB gzipped (the research pass's figure); the game is built around it. It is all one
-  // script, which start.ts fetches whole.
-  build: { chunkSizeWarningLimit: 1200, rolldownOptions: { output: { codeSplitting: false } } },
+  // script, which start.ts fetches whole. No picture is written into it, however small: each is a file of its own, tried
+  // again by itself.
+  build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, rolldownOptions: { output: { codeSplitting: false } } },
 });

@@ -3,8 +3,8 @@
 #
 #   blender -b <kit>/Pine_Forest_Kit.blend --python flatten.py -- <flatten.json> <out folder> <scratch folder> [ids]
 #
-# For each piece it writes <id>-colour.png (its unlit colour, straight alpha), <id>-normal.png (its surface's facing in
-# the game's y-up axes, as n * 0.5 + 0.5, with the same alpha) and <id>-depth.png (16-bit grey: how far behind the
+# For each piece it writes <id>-colour.webp (its unlit colour, straight alpha), <id>-normal.webp (its surface's facing in
+# the game's y-up axes, as n * 0.5 + 0.5, with the same alpha) and <id>-depth.webp (grey, lossless: how far behind the
 # piece's ground point each pixel lies along the camera's view, from the record's near to its far, in cells), all at
 # the record's pixels per cell. Then proxies.glb, one mesh per piece named by its id: a cone and trunk, an
 # ellipsoid, a cylinder or a dome, sized from nine numbers of the piece (its box), in cells, its ground point at the
@@ -80,17 +80,17 @@ def render_piece(scene, camera, view, piece, objects, scale, pixels_per_cell, sc
     layers = lf.read_layers(exr)
 
     # Cycles' Diffuse Color pass is premultiplied by cover, as Combined is: divided by alpha once, it is the straight
-    # colour the PNG stores (lf.write_png writes it as straight, without dividing again).
+    # colour the picture stores (lf.write_webp writes it as straight, without dividing again).
     alpha = lf.channel(layers, "Combined", "A")[:, :, 0]
     covered = alpha > 1e-4
     safe = np.where(covered, alpha, 1.0)[:, :, None]
     colour = lf.srgb(lf.channel(layers, "Diffuse Color", "R", "G", "B") / safe)
-    lf.write_png(os.path.join(out, f"{piece['id']}-colour.png"), np.dstack([colour * covered[:, :, None], alpha]))
+    lf.write_webp(os.path.join(out, f"{piece['id']}-colour.webp"), np.dstack([colour * covered[:, :, None], alpha]))
 
     normal = lf.channel(layers, "Normal", "X", "Y", "Z")
     normal = normal / np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     game = np.stack([normal[:, :, 0], normal[:, :, 2], -normal[:, :, 1]], axis=-1)  # Blender's axes to the game's
-    lf.write_png(os.path.join(out, f"{piece['id']}-normal.png"), np.dstack([(game * 0.5 + 0.5) * covered[:, :, None], alpha]))
+    lf.write_webp(os.path.join(out, f"{piece['id']}-normal.webp"), np.dstack([(game * 0.5 + 0.5) * covered[:, :, None], alpha]))
 
     # Cycles' depth for an orthographic camera is the distance from the camera's plane; the ground point is at DISTANCE.
     # A pixel the piece only partly covers can hold the background's depth (Cycles takes depth where alpha passes
@@ -111,7 +111,8 @@ def render_piece(scene, camera, view, piece, objects, scale, pixels_per_cell, sc
     seen = depth[covered & known]
     near, far = float(seen.min()), float(seen.max())
     span = max(far - near, 1e-6)
-    lf.write_png(os.path.join(out, f"{piece['id']}-depth.png"), np.where(covered & known, (depth - near) / span, 1.0), bits=16)
+    # Lossless, and 8 bits: a browser reads no more than 8 from any picture.
+    lf.write_webp(os.path.join(out, f"{piece['id']}-depth.webp"), np.where(covered & known, (depth - near) / span, 1.0), quality=None)
 
     size = (hi - lo) * scale
     return {

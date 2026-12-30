@@ -128,7 +128,7 @@ export async function loadProxies(glb: ArrayBuffer): Promise<Map<string, BufferG
 // pictures are fetched, never the contact sheet or the scene.
 export async function gameFlatSources(load: LoadFile = loadOnce): Promise<FlatSources> {
   const records = import.meta.glob<Flattened>("../art/flattened/flattened.json", { eager: true, import: "default" });
-  const urls = import.meta.glob<string>("../art/flattened/*-{colour,normal,depth}.png", { eager: true, query: "?url", import: "default" });
+  const urls = import.meta.glob<string>("../art/flattened/*-{colour,normal,depth}.webp", { eager: true, query: "?url", import: "default" });
   const glbs = import.meta.glob<string>("../art/flattened/proxies.glb", { eager: true, query: "?url", import: "default" });
   const record = Object.values(records)[0]!;
   const url = (file: string): string => urls[`../art/flattened/${file}`]!;

@@ -107,13 +107,13 @@ def srgb(linear):
     return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055)
 
 
-def write_png(path, pixels, bits=8):
-    """Writes an (h, w, n) array of 0..1 values as a PNG: 8 or 16 bits a channel, n of 1 (grey), 3 or 4."""
+def write_png(path, pixels):
+    """Writes an (h, w, n) array of 0..1 values as an 8-bit PNG, n of 1 (grey), 3 or 4."""
     pixels = np.ascontiguousarray(np.clip(pixels, 0.0, 1.0), dtype=np.float32)
     if pixels.ndim == 2:
         pixels = pixels[:, :, None]
     h, w, n = pixels.shape
-    spec = oiio.ImageSpec(w, h, n, "uint8" if bits == 8 else "uint16")
+    spec = oiio.ImageSpec(w, h, n, "uint8")
     spec.attribute("png:compressionLevel", 9)
     spec.attribute("oiio:ColorSpace", "Raw")
     # The pixels are straight alpha. Without this, OpenImageIO takes them as premultiplied and divides the colour by
@@ -142,12 +142,19 @@ def read_picture(path):
 
 
 def write_webp(path, pixels, quality=90):
-    """Writes an (h, w, 3) array of 0..1 values as a lossy WebP: for the ground's large, noisy pictures, where a PNG
-    would be ten times the size and the loss cannot be seen."""
-    pixels = np.ascontiguousarray(np.clip(pixels, 0.0, 1.0), dtype=np.float32)
+    """Writes an (h, w, n) array of 0..1 values, n of 3 or 4 (straight alpha), or an (h, w) grey one, as an
+    8-bit WebP: lossy at this quality, its alpha kept exactly, or with nothing lost if it is None. The game waits for
+    these pictures before its first view, and a PNG would be several times the size."""
+    pixels = np.clip(pixels, 0.0, 1.0)
+    if pixels.ndim == 2:
+        pixels = np.repeat(pixels[:, :, None], 3, axis=2)
+    pixels = np.ascontiguousarray(pixels, dtype=np.float32)
     h, w, n = pixels.shape
     spec = oiio.ImageSpec(w, h, n, "uint8")
-    spec.attribute("compression", f"webp:{quality}")
+    spec.attribute("compression", "lossless" if quality is None else f"webp:{quality}")
+    spec.attribute("oiio:ColorSpace", "Raw")
+    # Straight alpha, as in write_png.
+    spec.attribute("oiio:UnassociatedAlpha", 1)
     out = oiio.ImageOutput.create(path)
     if out is None or not out.open(path, spec):
         raise RuntimeError(f"cannot write {path}: {oiio.geterror()}")

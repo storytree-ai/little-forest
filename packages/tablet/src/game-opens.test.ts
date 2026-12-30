@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 import type { Page } from "playwright";
@@ -64,6 +65,18 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     assert.equal(standing.arrived, standing.files);
     assert.equal(standing.again, 0);
     for (const file of new Set(server.asked)) if (!wrong.has(file) && file !== "favicon.ico") assert.equal(server.asked.filter((name) => name === file).length, 1, `1.4 ${file} is fetched once`);
+  });
+
+  test("1.4 what she waits for before the first view is at most half of what it was, 5.6 MB", async () => {
+    const server = await serveFaultily(dist);
+    await opens(server);
+    // As GitHub Pages sends them: the script and the models gzipped, the pictures as they are.
+    const sent = [...new Set(server.asked)].filter((file) => file !== "index.html" && file !== "favicon.ico" && !file.endsWith(".mp3")).map((file) => {
+      const body = readFileSync(path.join(dist, "assets", file));
+      return /\.(js|glb)$/.test(file) ? gzipSync(body).length : body.length;
+    });
+    const total = sent.reduce((sum, bytes) => sum + bytes, 0);
+    assert.ok(sent.length > 80 && total <= 2_800_000, `${sent.length} files, ${total} bytes`);
   });
 
   test("1.5 after the connection drops part-way and comes back, without a reload", async () => {
