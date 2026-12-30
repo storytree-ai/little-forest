@@ -164,9 +164,9 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
         assert.deepEqual(await counted(page), { drawings: before.drawings, sounds: 0 }, "the forest waits, and is silent");
         await tap(page, 640, 400);
         await until(page, undefined);
-        const after = await counted(page);
-        assert.ok(after.drawings > before.drawings + 5, "the forest runs");
-        assert.equal(after.sounds, 1, "the tap let the sound begin");
+        // However slowly this machine draws, it goes on being drawn; a forest that waits is never drawn again.
+        for (const from = Date.now(); (await counted(page)).drawings <= before.drawings + 5; await wait(30)) assert.ok(Date.now() - from < 60_000, "the forest runs");
+        assert.equal((await counted(page)).sounds, 1, "the tap let the sound begin");
       });
     });
   }
