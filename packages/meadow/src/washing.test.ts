@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { type Meadow, TREE } from "./meadow.ts";
-import { bareForest, living, MIDDLE, MINUTE, near, run, SEEDS, stream, worn } from "./river-walks.ts";
+import { bareForest, living, MIDDLE, MINUTE, near, run, runBare, SEEDS, stream, worn } from "./river-walks.ts";
 
 // Bare land in the water's path washes away and planted land holds (ADR-0046 D2; Mick, voice.note_1a98e1d4b8f7: "if she greens a
 // space enough, then the bare land around it washes away and turns into the river where there are no plants?").
@@ -17,7 +17,7 @@ test("ADR-0046 D2 her rain wears bare banks away and the river takes them, while
     const meadow = bareForest(seed);
     greenBank(meadow, 1, 12);
     meadow.switchTo("rain");
-    run(meadow, 6 * MINUTE);
+    runBare(meadow, 6 * MINUTE);
     const beside = living(meadow).filter((cell) => {
       const { away, half, at } = near(meadow, cell);
       return away > half && away < half + 1.2 && Math.abs(at - MIDDLE) < 9 && !meadow.river!.crossing((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5) && (stream(meadow, cell)?.away ?? 9) > 4;
@@ -43,7 +43,7 @@ test("ADR-0046 D2 a tree holds its bank for good, though a flood has cleared all
   meadow.plant(x, y, TREE);
   const [cell, before] = [Math.floor(meadow.flowerY[0]!) * size + Math.floor(meadow.flowerX[0]!), Float32Array.from(meadow.height)];
   meadow.switchTo("rain");
-  run(meadow, 15 * MINUTE);
+  runBare(meadow, 15 * MINUTE);
   assert.equal(meadow.flowerCount, 1);
   assert.equal(meadow.height[cell], before[cell], "the ground it stands in is there");
 });
@@ -51,7 +51,7 @@ test("ADR-0046 D2 a tree holds its bank for good, though a flood has cleared all
 test("ADR-0046 D2 a forest started over has its land whole again", () => {
   const meadow = bareForest(1);
   meadow.switchTo("rain");
-  run(meadow, 5 * MINUTE);
+  runBare(meadow, 5 * MINUTE);
   assert.notDeepEqual(meadow.height, meadow.natural);
   meadow.reset(1);
   assert.deepEqual(meadow.height, meadow.natural);

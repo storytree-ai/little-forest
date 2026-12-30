@@ -294,7 +294,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   function drawTufts(state: Meadow, since?: number): void {
     for (let tuft = 0; tuft < cells; tuft += 1) {
       const cell = tuftCell[tuft]!;
-      const grows = ashore[tuft] === 1 && covered[tuft] === 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
+      const grows = ashore[tuft] === 1 && covered[tuft] === 0 && state.grassHealth[cell]! > 0 && brownness(state.ground[cell]!, tuftDirt[tuft]!, tuftDrift[tuft]!) < 0.5 && sandiness(state.desert[cell]!, tuftDrift[tuft]!) < 0.5;
       const lush = state.grass[cell]!;
       const height = state.puddle[cell] === 1 ? SUNK : (ownSize[tuft]! * tuftHeight(lush)) / tuftTall;
       const breadth = ownSize[tuft]! * tuftBreadth(lush);

@@ -1,8 +1,9 @@
 // Land left without water, turning to desert and brought back, as seen (ADR-0040 D3, ADR-0041 D5): builds the game and
 // opens it on a fixed seed at 1280x800 on the desktop and at her tablet's size (1.5 device pixel ratio, touch). The
 // land where she starts is greened wide and grows its flowers and bushes; then it is left. It
-// shoots each stage: green, the warning (straw and browning), cracked with its plants wilting, and desert; and
-// she switches on the rain in the desert for a minute and stands there till it greens. And it shoots the whole land gone to desert, as a forest left alone goes.
+// shoots each stage: green, the warning (straw and browning), cracked with its plants wilting, and desert; then rain
+// darkens it to mud, the first green washes over it, and grass grows (ADR-0051 D10). She stands there till it greens too.
+// And it shoots the whole land gone to desert, as a forest left alone goes.
 //
 //   node packages/tablet/seen-desert.ts [out dir] [chrome path]
 //
@@ -21,8 +22,6 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { CRACKS_FROM, DESERT_SECONDS, DRY_AFTER } from "@little-forest/meadow/meadow";
 import { slopeAt } from "@little-forest/meadow/river";
-
-import { stood } from "./standing.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -89,6 +88,10 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   const share = (at: Point, reach: number, holds: string, fed = false): Promise<number> =>
     game<number>(`(() => { const m = g.meadow; let [n, all] = [0, 0]; for (let c = 0; c < m.desert.length; c += 1) { if ((!${fed} && m.fed[c] > 0) || m.open[c] === 1 || Math.hypot((c % m.size) + 0.5 - ${at.x}, Math.floor(c / m.size) + 0.5 - ${at.y}) > ${reach}) continue; all += 1; if (${holds}) n += 1; } return n / all; })()`);
 
+  // Hold the sun over the long drought: natural weather would otherwise rain part way through the fixture (ADR-0051 D9).
+  await choose("weather");
+  await choose("weather");
+  await settled();
   // Where she is: free ground by where she starts.
   const at = await game<Point>("g.meadow.room(g.meadow.size / 2 + 0.5, g.meadow.size / 2 + 0.5, 0.4)");
   await tapAt(at);
@@ -115,18 +118,36 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await picture("4-desert");
   check((await share(at, 12, "m.desert[c] > 0.9")) > 0.9, "all round her it is desert");
 
-  // She brings it back: walks out into it, switches on the rain for a minute, and stands and greens it.
+  // She brings it back: walks out into it and switches on the rain. The land is photographed in its own stages,
+  // whenever enough of the land round her has reached each, not at one guessed moment (ADR-0051 D10).
   const sand = await game<Point>("g.meadow.room(g.spirit.x + 5, g.spirit.y - 5, 0.8)");
   await tapAt(sand);
   await picture("5-in-the-desert");
+  // From held sun the first press lets natural weather resume; the second holds rain.
+  await choose("weather");
   await choose("weather");
   await settled();
-  await advance(60);
-  await picture("6-rained");
-  check((await share(at, 14, "m.desert[c] > 0")) === 0, "a minute of rain turns all the sand to earth");
+  const recovering = async (holds: string): Promise<number> => {
+    let shareAtStage = 0;
+    for (let waited = 0; waited < 6 * 60; waited += 5) {
+      await advance(5);
+      shareAtStage = await share(at, 14, holds);
+      if (shareAtStage > 0.35) break;
+    }
+    return shareAtStage;
+  };
+  const muddy = await recovering("m.desert[c] === 0 && m.wetEarth[c] > 0.8 && m.ground[c] === 0 && m.grass[c] < 0.081");
+  await picture("6-mud");
+  check(muddy > 0.35, `rain darkens the desert to mud before anything grows (${(muddy * 100).toFixed(0)}% of the land round her)`);
+  const firstGreen = await recovering("m.ground[c] >= 0.2 && m.ground[c] < 0.8 && m.grass[c] < 0.081");
+  await picture("7-first-green");
+  check(firstGreen > 0.35, `then a first green washes over the mud, still without grass (${(firstGreen * 100).toFixed(0)}%)`);
+  const grass = await recovering("m.ground[c] > 0.8 && m.grass[c] > 0.4");
+  await picture("8-grass");
+  check(grass > 0.35, `and only then does grass grow (${(grass * 100).toFixed(0)}%)`);
   await choose("weather");
   await tapAt({ x: sand.x + 1, y: sand.y });
-  await stood(page, 12);
+  await advance(18);
   // Measured round where she stands, for her green spreads out from there (ADR-0046 D4). At its best as it grows: the rabbits
   // come and graze it down again.
   const stands = await game<Point>("({ x: g.spirit.x, y: g.spirit.y })");
@@ -135,12 +156,12 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     await advance(5);
     lush = Math.max(lush, await share(stands, 2.5, "m.ground[c] > 0.8 && m.grass[c] > 0.4", true));
   }
-  await picture("7-brought-back");
+  await picture("9-brought-back");
   check(lush > 0.9, `and where she stands it grows green again (${(lush * 100).toFixed(0)}%)`);
 
   // Left to itself a long while: the look over the whole land.
   await advance(1.5 * DESERT_SECONDS);
-  await picture("8-left-alone");
+  await picture("10-left-alone");
   // A pond the rain left in a hollow keeps its own green till it dries.
   const left = await share(at, 14, "m.desert[c] === 1");
   check(left > 0.7, `left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (${(left * 100).toFixed(0)}%)`);

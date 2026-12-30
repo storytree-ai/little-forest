@@ -287,6 +287,15 @@ export const DESERT_SECONDS = 720;
 const RAIN_MENDS = 4;
 const FED_MENDS = 10;
 const FED_PALES = 1.6;
+// Rain returns a desert by stages (ADR-0051 D10): first its sand darkens to wet earth, then a first green washes over
+// the mud, and only then grass grows. A drained flood can join the same recovery. Ordinary wet dirt still stays dirt:
+// only a cell that was desert, or bared by standing water, is marked to recover this way.
+export const MUD_SECONDS = 25;
+export const FIRST_GREEN_SECONDS = 45;
+export const RECOVERY_LUSH_SECONDS = 30;
+const RECOVERING = -1;
+const FLOOD_RECOVERING = -2;
+const SAND_LEFT = 0.05;
 // And the desert's mirror (ADR-0040 D7; Mick, voice.note_499e6a718ea6: "you just need to make it really gradual ... have a decent
 // duration of time before it starts turning into a water biome"): each cell counts the seconds water has stood on it, or right by
 // it, and counts back down as slowly while it does not, so water that comes and goes adds up only where it stands more than not. Up
@@ -457,6 +466,8 @@ export interface Meadow {
   readonly dry: Float32Array;
   // How far each cell has turned to desert, 0 to 1.
   readonly desert: Float32Array;
+  // How far rain-darkened earth shows through on a cell recovering from desert or a drained flood, 0 to 1.
+  readonly wetEarth: Float32Array;
   // How far each cell has turned to swamp, 0 to 1; and the water lilies (lilies.ts).
   readonly swamp: Float32Array;
   readonly lilies: readonly Lily[];
@@ -610,6 +621,9 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const cracked = new Uint8Array(cells);
   const dry = new Float32Array(cells);
   const desert = new Float32Array(cells);
+  const wetEarth = new Float32Array(cells);
+  // Seconds of wet recovery after the sand has gone; RECOVERING marks ground still waiting for that.
+  const recovery = new Float32Array(cells);
   // How long each cell has gone without water, in seconds, up to DESERT_SECONDS.
   const without = new Float32Array(cells);
   // How long water has stood on each cell or right by it, in seconds, up to SWAMP_SECONDS; where it does now (2 on it, 1 by it); and
@@ -741,7 +755,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     grow = mulberry32(fresh ^ 0x9e3779b9);
     blossom = mulberry32(fresh ^ 0x85ebca6b);
     lilies.reset(mulberry32(fresh ^ 0x27d4eb2f));
-    for (const column of [stood, swamp, lasted, lingers, slow, puddle, cracked, dry, desert, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
+    for (const column of [stood, swamp, lasted, lingers, slow, puddle, cracked, dry, desert, wetEarth, recovery, livedAt, without, fleeting, stoodOver, wetFor, dryFor, open, fed, washed, lushFor, made, ground, grass, water, restWater, sun, height, natural]) column.fill(0);
     waves = Array.from({ length: 9 }, () => random() * Math.PI * 2);
     river = rivered ? createRiver(fresh, size) : undefined;
     riverLevel = sandy ? 0 : RIVER_OPENS;
@@ -790,6 +804,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (sandy) {
       [ground[cell], grass[cell], water[cell]] = [0, GRASS_FLOOR, 0];
       [without[cell], dryFor[cell], cracked[cell]] = [DESERT_SECONDS, CRACK_AFTER, 1];
+      recovery[cell] = RECOVERING;
       drynessOf(cell);
     }
     if (river === undefined) return;
@@ -1017,6 +1032,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       ground[cell] = Math.max(ground[cell]!, Math.min(1, (radius - away) / (radius - full)));
       water[cell] = Math.max(water[cell]!, restWater[cell]!);
       without[cell] = dry[cell] = desert[cell] = cracked[cell] = dryFor[cell] = fleeting[cell] = 0;
+      recovery[cell] = wetEarth[cell] = 0;
       grassHealth[cell] = 1;
       grass[cell] = Math.max(grass[cell]!, capacity(cell));
     });
@@ -1031,6 +1047,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     let fresh = 0;
     disc(x, y, radius, (cell, amount) => {
       if (open[cell] === 1 || valley[cell] === 2) return;
+      recovery[cell] = wetEarth[cell] = 0;
       // All of it to a cell from the edge, then less and less.
       const inside = (amount - 0.5) * 2 * radius;
       const share = Math.min(1, inside);
@@ -1065,7 +1082,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     water[cell] = restWater[cell]! * (1 - without[cell]! / was);
     lushFor[cell] = wetFor[cell] = dryFor[cell] = 0;
     drynessOf(cell);
-    if (without[cell] === was && ground[cell] === 0) fleeting[cell] = 0;
+    if (without[cell] === was && ground[cell] === 0) {
+      fleeting[cell] = 0;
+      recovery[cell] = RECOVERING;
+      wetEarth[cell] = 0;
+    }
   }
 
   // How pale and how sandy a cell is, from how long it has gone without water.
@@ -1171,11 +1192,13 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (under || puddle[cell] === 1) washed[cell] = Math.min(1, washed[cell]! + HEALTH_LOSS * seconds);
     else if (washed[cell]! > 0 && washed[cell]! < 1) washed[cell] = Math.max(0, washed[cell]! - HEALTH_GAIN * seconds);
     if (under) {
+      if (desert[cell]! > 0) recovery[cell] = RECOVERING;
+      else if (ground[cell]! > 0 && ground[cell]! - HEALTH_LOSS * seconds <= 0) recovery[cell] = FLOOD_RECOVERING;
       water[cell] = FED_WATER;
       ground[cell] = Math.max(0, ground[cell]! - HEALTH_LOSS * seconds);
       grass[cell] = Math.max(GRASS_FLOOR, grass[cell]! - (GRASS_MOST - GRASS_FLOOR) * HEALTH_LOSS * seconds);
       puddle[cell] = cracked[cell] = 0;
-      wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = fleeting[cell] = 0;
+      wetFor[cell] = dryFor[cell] = lushFor[cell] = without[cell] = dry[cell] = desert[cell] = fleeting[cell] = wetEarth[cell] = 0;
       return;
     }
     // Rain on her green, or water standing by it, and it lasts; on desert without either it fades.
@@ -1206,10 +1229,34 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (wet < rests || drier) water[cell] = wet + (rests - wet) * toward(rests < rest && wet > rests ? DRIES_AT : WATER_SETTLE);
     wetFor[cell] = wet > PUDDLE_ABOVE ? wetFor[cell]! + seconds : 0;
     dryFor[cell] = wet < CRACK_BELOW ? dryFor[cell]! + seconds : 0;
-    if (wet < GROUND_DRY) {
+    // Sand going back to earth darkens first. Once the sand has nearly gone, wet earth lies bare for a while; the first
+    // green then washes over it, and lush ground follows. Ordinary dirt has recovery 0 and keeps the old rule below.
+    // A flood's edge beside lasting open water greens from that water as it always did; a drained flood in the rain,
+    // and every desert, goes through mud first.
+    if (recovery[cell] === FLOOD_RECOVERING && feeding > 0 && rained === 0) recovery[cell] = 0;
+    if (desert[cell]! > 0 && ground[cell]! < GREEN_GROUND) recovery[cell] = RECOVERING;
+    if (recovery[cell] !== 0 && drier && wet < GROUND_DRY && ground[cell]! < GREEN_GROUND) {
+      recovery[cell] = RECOVERING;
+      wetEarth[cell] = 0;
+    }
+    if (recovery[cell] !== 0 && desert[cell]! >= SAND_LEFT && (rained > 0 || feeding > 0)) wetEarth[cell] = Math.max(wetEarth[cell]!, 1 - desert[cell]!);
+    if (recovery[cell] !== 0 && (rained > 0 || feeding > 0 || wet > GROUND_WET) && desert[cell]! < SAND_LEFT) {
+      recovery[cell] = Math.max(0, recovery[cell]!) + seconds;
+      const recovered = recovery[cell]!;
+      if (recovered <= MUD_SECONDS) {
+        wetEarth[cell] = 1;
+      } else if (recovered <= MUD_SECONDS + FIRST_GREEN_SECONDS) {
+        ground[cell] = Math.min(FIRST_GREEN, ground[cell]! + (FIRST_GREEN / FIRST_GREEN_SECONDS) * seconds);
+        wetEarth[cell] = Math.max(0, 1 - ground[cell]! / GREEN_GROUND);
+      } else {
+        ground[cell] = Math.min(1, ground[cell]! + ((1 - FIRST_GREEN) / RECOVERY_LUSH_SECONDS) * seconds);
+        wetEarth[cell] = 0;
+        if (ground[cell] === 1) recovery[cell] = 0;
+      }
+    } else if (wet < GROUND_DRY) {
       // Where she has stood, or woken it, her green holds till the drought's warning.
       if (drier && (stoodOver[cell] === 0 || without[cell]! > DRY_AFTER)) ground[cell] = Math.max(0, ground[cell]! - GROUND_FADE * (GROUND_DRY - wet) * seconds);
-    } else if (wet > GROUND_WET && ground[cell]! < 1) {
+    } else if (wet > GROUND_WET && recovery[cell] === 0 && ground[cell]! < 1) {
       const near = (greenFrom(from, cell, -1, 0) + greenFrom(from, cell, 1, 0) + greenFrom(from, cell, 0, -1) + greenFrom(from, cell, 0, 1)) / 4;
       const wetness = Math.min(1, (wet - GROUND_WET) / SPREAD_WETTER);
       ground[cell] = Math.min(1, ground[cell]! + (1 - ground[cell]!) * toward(GROUND_SPREAD * wetness * near));
@@ -1230,7 +1277,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     const held = capacity(cell);
     const next = now < held ? (seconds > 1 ? held / (1 + (held / now - 1) * Math.exp(-GRASS_GROWTH * seconds)) : now + GRASS_GROWTH * seconds * now * (1 - now / held)) : now - (now - held) * toward(GRASS_DIEBACK);
     grass[cell] = Math.max(GRASS_FLOOR, next);
-    lushFor[cell] = ground[cell]! >= LUSH_GROUND && grassHealth[cell]! >= LUSH_HEALTH ? lushFor[cell]! + seconds : 0;
+    if (recovery[cell] !== 0 && ground[cell]! < FIRST_GREEN) {
+      grassHealth[cell] = 0;
+      grass[cell] = GRASS_FLOOR;
+      lushFor[cell] = 0;
+    } else lushFor[cell] = ground[cell]! >= LUSH_GROUND && grassHealth[cell]! >= LUSH_HEALTH ? lushFor[cell]! + seconds : 0;
   }
 
   // A plant's growth and health for this many seconds, by the cell it stands on, and whether the sun was drying the land and
@@ -1596,6 +1647,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     cracked,
     dry,
     desert,
+    wetEarth,
     swamp,
     lasted,
     get lilies() {

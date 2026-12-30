@@ -103,6 +103,8 @@ const ROCK_COLOUR = new Color("#9a9b9c");
 const BARE_COLOUR = GROUND_PALETTE.dirt.clone().lerp(new Color("#7b4a37"), 0.3);
 export const PUDDLE_COLOUR = GROUND_PALETTE.water;
 export const DESERT_COLOUR = GROUND_PALETTE.desert;
+// Rain on desert: soft, dark wet earth, with the ground picture's own gentle variation and no added texture (ADR-0051 D10).
+export const MUD_COLOUR = new Color("#79634d");
 // Dried ground is part way to the sand it turns to, so the one comes in over the other softly (ADR-0051 D8).
 export const CRACKED_COLOUR = GROUND_PALETTE.baked.clone().lerp(DESERT_COLOUR, 0.4);
 // The water deepens from the palette's water in the shallows to this where it stands deep, the blue of the water
@@ -153,6 +155,8 @@ export interface MeadowStage {
   readonly field: DataTexture;
   // And how far each cell has turned to desert, a texel a cell.
   readonly desert: DataTexture;
+  // And how far rain-darkened earth shows on a cell recovering from desert or a drained flood.
+  readonly wetEarth: DataTexture;
   // And to swamp.
   readonly swamp: DataTexture;
   // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround).
@@ -171,7 +175,7 @@ export interface MeadowStage {
   // has browned (all green, given no ground), and as sand as far as it has turned to desert; its grass paled toward straw as
   // far as it has dried. Told how many seconds the meadow has lived, its cracks open and close over some of them; else, and
   // on land not drawn before, they are drawn as they stand.
-  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number): void;
+  paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, desert?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number, wetEarth?: ArrayLike<number>): void;
   // Shapes the ground to the land's heights: its hollows and hills, their steep sides earthy.
   shapeLand(land: Land): void;
   // Lays the standing water over the land, from how deep it stands on each cell; murky, and the ground by it boggy, as far as it
@@ -237,6 +241,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   desert.magFilter = desert.minFilter = LinearFilter;
   desert.wrapS = desert.wrapT = RepeatWrapping;
   desert.needsUpdate = true;
+  const wetEarth = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS), GROUND_CELLS, GROUND_CELLS, RedFormat);
+  wetEarth.magFilter = wetEarth.minFilter = LinearFilter;
+  wetEarth.wrapS = wetEarth.wrapT = RepeatWrapping;
+  wetEarth.needsUpdate = true;
   const swamp = new DataTexture(new Uint8Array(GROUND_CELLS * GROUND_CELLS), GROUND_CELLS, GROUND_CELLS, RedFormat);
   swamp.magFilter = swamp.minFilter = LinearFilter;
   swamp.wrapS = swamp.wrapT = RepeatWrapping;
@@ -259,7 +267,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   let unfilled = false;
   let river: River | undefined;
   fillPaths();
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, swamp, crackPicture()));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, wetEarth, swamp, crackPicture()));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
@@ -391,10 +399,11 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   const opened = new Float32Array(GROUND_CELLS * GROUND_CELLS);
   const paintedCell = new Int32Array(GROUND_CELLS * GROUND_CELLS).fill(-1);
   let paintedAt = NaN;
-  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number): void {
+  function paintGrass(grass: ArrayLike<number>, puddle?: ArrayLike<number>, cracked?: ArrayLike<number>, ground?: ArrayLike<number>, sands?: ArrayLike<number>, dry?: ArrayLike<number>, seconds?: number, earth?: ArrayLike<number>): void {
     if (grass.length !== size * size) throw new RangeError(`the meadow has ${grass.length} cells, the ground is over one of ${size ** 2}`);
     const data = field.image.data as Uint8Array;
     const sand = desert.image.data as Uint8Array;
+    const mud = wetEarth.image.data as Uint8Array;
     const since = seconds === undefined ? -1 : seconds - paintedAt;
     paintedAt = seconds ?? NaN;
     for (let y = area.minY; y < area.maxY; y += 1) {
@@ -409,9 +418,10 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
         data[texel + 2] = Math.round(opened[own]! * 255);
         data[texel + 3] = ground === undefined ? 255 : Math.round(Math.min(1, Math.max(0, ground[cell]!)) * 255);
         sand[texel / 4] = Math.round((sands?.[cell] ?? 0) * 255);
+        mud[texel / 4] = Math.round((earth?.[cell] ?? 0) * 255);
       }
     }
-    field.needsUpdate = desert.needsUpdate = true;
+    field.needsUpdate = desert.needsUpdate = wetEarth.needsUpdate = true;
   }
 
   // The land's heights as drawn, over the cells drawn.
@@ -604,6 +614,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     water,
     field,
     desert,
+    wetEarth,
     swamp,
     paths,
     ramp: bands(),
@@ -829,7 +840,7 @@ function waterMaterial(running: { value: number }): MeshLambertMaterial {
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
 // by the meadow's field (smoothly, as the field is sampled between cells), bare dirt wherever its ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
-function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, swamp: DataTexture, cracks: DataTexture): MeshLambertMaterial {
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, wetEarth: DataTexture, swamp: DataTexture, cracks: DataTexture): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
   material.onBeforeCompile = (shader) => {
@@ -843,7 +854,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundSand: { value: GROUND_PALETTE.sand },
       groundBaked: { value: CRACKED_COLOUR },
       groundDesert: { value: desert },
+      groundWetEarth: { value: wetEarth },
       groundSwamp: { value: swamp },
+      wetMud: { value: tint(MUD_COLOUR) },
       swampMud: { value: tint(BOG_COLOUR) },
       swampMoss: { value: tint(MOSS_COLOUR) },
       groundCracks: { value: cracks },
@@ -877,7 +890,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform vec3 groundSand;",
           "uniform vec3 groundBaked;",
           "uniform sampler2D groundDesert;",
+          "uniform sampler2D groundWetEarth;",
           "uniform sampler2D groundSwamp;",
+          "uniform vec3 wetMud;",
           "uniform vec3 swampMud;",
           "uniform vec3 swampMoss;",
           "uniform vec3 desertSand;",
@@ -924,6 +939,9 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         sandy = smoothstep(0.0, ${SAND_EDGE.toFixed(2)}, sandy);
         vec3 desertGround = desertSand * (0.88 + 0.25 * paintLuma + sandRipple(vGround));
         grass = mix(grass, desertGround, sandy);
+        // Rain darkens the recovering sand to wet earth; the mud fades as the first green washes over it.
+        float muddy = texture2D(groundWetEarth, meadowUv).r;
+        grass = mix(grass, wetMud * (0.92 + 0.16 * paintLuma), 0.88 * muddy);
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
         // The mountains' stone, breaking through the grass in ragged slabs, more of it the higher.

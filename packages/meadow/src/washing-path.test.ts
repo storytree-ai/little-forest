@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { bareForest, living, MINUTE, near, run, SEEDS, stream } from "./river-walks.ts";
+import { bareForest, living, MINUTE, near, run, runBare, SEEDS, stream } from "./river-walks.ts";
 
 // Bare land in the water's path washes away and planted land holds (ADR-0046 D2; Mick, voice.note_1a98e1d4b8f7: "if she greens a
 // space enough, then the bare land around it washes away and turns into the river where there are no plants?").
@@ -13,7 +13,7 @@ test("ADR-0046 D2 only bare ground in the water's path goes: out of it, bare gro
     run(meadow, 3 * MINUTE);
     assert.deepEqual(meadow.height, meadow.natural, `seed ${seed}: dry, nothing wears`);
     meadow.switchTo("rain");
-    run(meadow, 8 * MINUTE);
+    runBare(meadow, 8 * MINUTE);
     const cells = living(meadow);
     let gone = 0;
     for (const cell of cells) {
