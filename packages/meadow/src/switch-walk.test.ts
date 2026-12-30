@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
 import { createMeadow, DESERT_SECONDS, FOREST_SIZE, type Meadow } from "./meadow.ts";
+import { createYardstick, processorMs } from "./yardstick.ts";
 
 // Only the land near her lives (ADR-0040 D5), but the weather is the whole map's (ADR-0043 D3), so what she walks to is brought on
 // to what the weather has made of it meanwhile, before she sees it.
@@ -89,14 +90,14 @@ test("ADR-0043 D3 bringing the land on as she walks fits in a frame", () => {
   meadow.switchTo("clear");
   run(meadow, 17 * MINUTE);
   walk(meadow, MIDDLE + 20, MIDDLE);
+  const yardstick = createYardstick();
   const took: number[] = [];
   for (let step = 1; step <= 160; step += 1) {
-    const start = process.cpuUsage();
-    meadow.follow(MIDDLE + 20 + step / 4, MIDDLE + step / 4);
-    const { user, system } = process.cpuUsage(start);
-    took.push((user + system) / 1000);
+    if (step % 40 === 1) yardstick.measure();
+    took.push(processorMs(() => meadow.follow(MIDDLE + 20 + step / 4, MIDDLE + step / 4)));
   }
+  const slowness = yardstick.slowness();
   took.sort((a, b) => a - b);
-  // A quarter of a 33 ms frame at a tablet four times slower.
-  assert.ok(took[Math.floor(took.length * 0.97)]! < 8, `the slowest few steps took ${took.slice(-5).map((ms) => ms.toFixed(1)).join(", ")} ms`);
+  // A quarter of a 33 ms frame at a tablet four times slower, and more on a machine that is slow itself (yardstick.ts).
+  assert.ok(took[Math.floor(took.length * 0.97)]! < 8 * slowness, `the slowest few steps took ${took.slice(-5).map((ms) => ms.toFixed(1)).join(", ")} ms, on a machine ${slowness.toFixed(1)} times slower`);
 });

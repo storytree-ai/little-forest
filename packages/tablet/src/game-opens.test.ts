@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { Page } from "playwright";
 import { build } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
@@ -86,5 +87,100 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     });
     await opens(server);
     assert.ok(server.asked.includes("index-longgone.js"));
+  });
+
+  const SIZES = { desktop: { deviceScaleFactor: 1 }, tablet: { deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } };
+  for (const [size, options] of Object.entries(SIZES)) {
+    // The page as she gets it, counting what the forest draws: each drawing of it clears its canvas first.
+    async function title(server: FaultyServer, run: (page: Page) => Promise<void>): Promise<void> {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          const { clear } = WebGL2RenderingContext.prototype;
+          const count = { drawings: 0, sounds: 0 };
+          const states: string[] = [];
+          Object.assign(window, { count, states });
+          // Every state the title goes through, however short.
+          new MutationObserver(() => {
+            const state = document.getElementById("title")?.dataset.state;
+            if (state !== undefined && states.at(-1) !== state) states.push(state);
+          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+          WebGL2RenderingContext.prototype.clear = function (mask) {
+            count.drawings += 1;
+            clear.call(this, mask);
+          };
+          window.AudioContext = class extends AudioContext {
+            constructor() {
+              super();
+              count.sounds += 1;
+            }
+          };
+        });
+        await page.goto(`${server.url}?seed=7`, { waitUntil: "commit" });
+        await run(page);
+      } finally {
+        await context.close();
+        await server.close();
+      }
+    }
+    const state = (page: Page): Promise<string | undefined> => page.evaluate(() => document.getElementById("title")?.dataset.state);
+    const counted = (page: Page): Promise<{ drawings: number; sounds: number }> => page.evaluate(() => ({ ...(window as unknown as { count: { drawings: number; sounds: number } }).count }));
+    const until = async (page: Page, wanted: string | undefined): Promise<void> => {
+      for (const from = Date.now(); (await state(page)) !== wanted; await wait(30)) assert.ok(Date.now() - from < 60_000, `the title is ${wanted ?? "gone"}, not ${await state(page)}`);
+    };
+    const tap = (page: Page, x: number, y: number): Promise<void> => (size === "tablet" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+
+    test(`1.8 the title is on the screen before the script has arrived, and its wreath grows as files do (${size})`, async () => {
+      // 1 Mbps and 300 ms.
+      const server = await serveFaultily(dist, undefined, { bytesPerSecond: 125_000, delay: 300 });
+      await title(server, async (page) => {
+        await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0 && document.getElementById("title")?.dataset.state === "loading");
+        assert.equal(await page.evaluate(() => window.littleForestLoading!.standing.arrived), 0, "the script is still on its way");
+        const grown = (): Promise<number> => page.evaluate(() => Number(document.getElementById("title")!.dataset.share));
+        const first = await grown();
+        await wait(1500);
+        const later = await grown();
+        assert.ok(later > first && later < 1, `${first}, then ${later}`);
+      });
+    });
+
+    test(`1.9, 1.10 a failing file shows till it arrives; the button plays once the game is ready, and no other tap does anything (${size})`, async () => {
+      let held = true;
+      const server = await serveFaultily(dist, (file) => (held && file === named("heron") ? "error" : undefined));
+      await title(server, async (page) => {
+        await until(page, "again");
+        await until(page, "failing");
+        await tap(page, 640, 400);
+        held = false;
+        await until(page, "ready");
+        assert.deepEqual(await page.evaluate(() => (window as unknown as { states: string[] }).states), ["loading", "again", "failing", "loading", "ready"], "1.9");
+        const { standing, total } = await page.evaluate(() => ({ standing: window.littleForestLoading!.standing, total: Number(document.querySelector<HTMLElement>("script[data-bytes]")!.dataset.bytes) }));
+        assert.ok(Math.abs(standing.bytes / total - 1) < 0.01, `the page knows how much there is to come: ${total}, and ${standing.bytes} came`);
+        const before = await counted(page);
+        for (const [x, y] of [[50, 50], [640, 90], [200, 400], [1000, 650], [640, 640]] as const) await tap(page, x, y);
+        await wait(700);
+        assert.equal(await state(page), "ready");
+        assert.deepEqual(await counted(page), { drawings: before.drawings, sounds: 0 }, "the forest waits, and is silent");
+        await tap(page, 640, 400);
+        await until(page, undefined);
+        // However slowly this machine draws, it goes on being drawn; a forest that waits is never drawn again.
+        for (const from = Date.now(); (await counted(page)).drawings <= before.drawings + 5; await wait(30)) assert.ok(Date.now() - from < 60_000, "the forest runs");
+        assert.equal((await counted(page)).sounds, 1, "the tap let the sound begin");
+      });
+    });
+  }
+
+  test("1.11 a held meadow opens straight into the forest", async () => {
+    const server = await serveFaultily(dist);
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${server.url}?seed=7&ticks=0`);
+      await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+      assert.equal(await page.evaluate(() => document.getElementById("title")), null);
+    } finally {
+      await page.close();
+      await server.close();
+    }
   });
 });

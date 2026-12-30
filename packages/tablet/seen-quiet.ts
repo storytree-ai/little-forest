@@ -125,9 +125,9 @@ await page.addInitScript((names: Record<string, string>) => {
 }, files);
 
 await page.goto(`${url}?seed=7${from === "grown" ? "&ticks=0" : ""}`);
-await page.waitForFunction(() => document.querySelector("canvas") !== null, null, { timeout: 600_000 });
+await page.waitForFunction(() => document.querySelector("canvas") !== null && ["ready", undefined].includes(document.getElementById("title")?.dataset.state), null, { timeout: 600_000 });
 await page.waitForTimeout(3000);
-// Her first tap lets the sound begin.
+// Her first tap, on the title's button in a fresh forest, lets the sound begin.
 await page.touchscreen.tap(WIDTH / 2, HEIGHT / 2);
 await page.waitForFunction(() => (window as unknown as { listening: Listening }).listening.levels["mix"] !== undefined, null, { timeout: 60_000 });
 await page.waitForTimeout(3000);

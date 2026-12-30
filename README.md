@@ -92,7 +92,11 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   made from it by `sounds/make.ts`), and its art factory
   (`art/`: one folder per asset, made in headless Blender; `art/guide.md` says how, `pnpm art` runs it).
 - `packages/tablet`: running on her tablet (the toddler-safe page, the game loop that pauses while the page is hidden,
-  and its entry, published to GitHub Pages).
+  and its entry, published to GitHub Pages). The game opens on a title (`src/title.ts`, ADR-0051 D5), drawn by the page itself before
+  the script or any art has arrived: one picture button in a wreath that grows leaf by leaf as the files come in. Once the game is ready
+  the button opens into a flower, and the release of a tap on it starts the forest and its sound; nothing else there does anything. While a
+  file is being tried again the leaves dry and a cloud looks for a signal, and when one keeps failing its signal is struck out.
+  A held meadow (`?ticks`) or a crowd (`?crowd`) opens straight into the forest.
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that runs to the tap; a tap on a
@@ -181,6 +185,7 @@ meadow, a strip of pictures each: the ground greens as she dances, and it rains 
 `node packages/tablet/seen-sun.ts docs/seen/sun-remade/after` shoots the sun and its light as the rain stops, at both sizes, at dusk, close up and moment by moment.
 `node packages/tablet/seen-night-sky.ts docs/seen/moon-remade/after` shoots the moon and stars at both sizes, close up, and as night comes on and goes.
 `node packages/tablet/seen-loading.ts docs/seen/loading after` opens the game from a server that goes wrong on purpose, a case for each way a file, the script or the connection can fail, and says how long each took to open.
+`node packages/tablet/seen-title.ts docs/seen/title` opens the title over a 1 Mbps connection, and over one that fails a file, at both sizes, and shoots each of its looks.
 `node packages/tablet/seen-rain.ts docs/seen/rain-remade/after` shoots the rain clouds and the rain at both sizes, by night, close up, and
 gathering and clearing moment by moment.
 
