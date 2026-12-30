@@ -12,7 +12,7 @@ export type Fault = "refused" | "error" | "cut" | "stall" | "silent" | "portal" 
 
 export interface FaultyServer {
   readonly url: string;
-  /** Every file asked for, in order, by its name in the build (index.html for the page). */
+  /** Every file asked for, in order, by its name in the build, whatever folder it was asked from (index.html for the page). */
   readonly asked: string[];
   /** Drops every connection and answers no new one, till it is up again on the same address. */
   down(): Promise<void>;
@@ -41,7 +41,8 @@ export async function serveFaultily(folder: string | ((file: string) => Buffer |
     }
   }
   const server = createServer(async (request, response) => {
-    const file = path.basename(new URL(request.url!, "http://game").pathname) || "index.html";
+    const { pathname } = new URL(request.url!, "http://game");
+    const file = pathname.endsWith("/") ? "index.html" : path.basename(pathname);
     asked.push(file);
     const wrong = fault(file, asked.filter((name) => name === file).length);
     const body = read(file) ?? read(path.join("assets", file));

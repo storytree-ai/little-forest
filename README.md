@@ -97,6 +97,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   the button opens into a flower, and the release of a tap on it starts the forest and its sound; nothing else there does anything. While a
   file is being tried again the leaves dry and a cloud looks for a signal, and when one keeps failing its signal is struck out.
   A held meadow (`?ticks`) or a crowd (`?crowd`) opens straight into the forest.
+  Once the published game has loaded, the tablet keeps a copy of its files, sounds included, and opens from it afterwards, with or without
+  a connection (`src/keep.ts` and the service worker `src/keeper.ts`, which the build writes beside the page as `keeper.js`). A newer
+  version is fetched behind the game and opens the next time, once all of it has arrived; then the old copy goes. A game on this
+  computer (localhost), or any address with a query, never makes a copy or runs from one. Only the game's files are kept, never her forest.
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
   firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
   what she planted, and the forest spirit that runs to the tap; a tap on a
