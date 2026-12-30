@@ -21,7 +21,7 @@ function lasting(seconds: number, asks = false): GameEvent & { taps: number[][] 
   };
 }
 
-test("ADR-0047 D3 an event opens with a change she can see, has her walking, and gives it back by the same move in reverse", () => {
+test("2.6 ADR-0047 D3 an event opens with a change she can see, has her walking, and gives it back by the same move in reverse", () => {
   const said: string[] = [];
   const events = createEvents(() => said.push("begun"), () => said.push("ended"));
   assert.deepEqual([events.locked, events.shown, events.cue, events.look], [false, false, 0, undefined]);

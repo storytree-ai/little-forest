@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_28e15a7a25ce (docs/screen-language.md, ADR-0058).
 import { FRAME_BUDGET_MS, type FrameReading } from "./frame-stats.ts";
 
 // The parent's performance overlay: a small panel of numbers in a corner, only on a page opened with ?perf, so Mick

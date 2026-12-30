@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_a8cbe313e925 (docs/screen-language.md, ADR-0058).
 import { TAP_SLOP_PX } from "./taps.ts";
 
 // Her one control besides her taps on the forest: the weather, a picture button flush into the top-left corner, cycling

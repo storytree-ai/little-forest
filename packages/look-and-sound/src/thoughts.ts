@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_a92343ccd5e0 (docs/screen-language.md, ADR-0058).
 // A want, told as a thought (art/assets/thought, ADR-0045): a white cloud with an empty bowl in it, over the hungry fox cubs
 // in the first fox scene, which asks for a tap (foxes.ts). No other animal has one: what it wants is seen in what it does (ADR-0052
 // D7). It faces the fixed camera whichever way its thinker does, pops up from its thinker when the want comes and settles, and

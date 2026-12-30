@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_26aec3808d5c, contract_5619bb9ece07, contract_4dfb921814d9 and contract_cbba8f051f15 (docs/screen-language.md, ADR-0058).
 // The title screen (ADR-0051 D5): one picture button, drawn by the page itself (index.html) before the game's script or any of
 // its art has arrived, so it is there at once. A wreath of leaves round the button grows as the files come in, and once the
 // game is ready its last leaf comes and the button opens into a flower. While a file is being tried again the leaves

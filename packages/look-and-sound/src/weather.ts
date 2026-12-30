@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_57f81f517e4f (docs/screen-language.md, ADR-0058).
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -42,8 +43,8 @@ export const GATHER_SECONDS = 0.8;
 export const SUN_OUT_SECONDS = 8;
 // How high the clouds float and the rain falls from, in cells.
 const CLOUD_HEIGHT = 6;
-// Where the sun hangs, in cells to the screen's right of its middle and up it: beside the switch, clear of the emblem tree's
-// picture in the other corner, and on a tall screen too. It drifts down into place from this far up, over the top of the screen.
+// Where the sun hangs, in cells to the screen's right of its middle and up it: beside the switch,
+// and on a tall screen too. It drifts down into place from this far up, over the top of the screen.
 const SUN_AT = [-5.7, 5.55] as const;
 const SUN_DRIFTS = 1.6;
 const SUN_TURNS = 0.12;

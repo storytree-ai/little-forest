@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_a8cbe313e925 (docs/screen-language.md, ADR-0058).
 import type { Weather, WeatherSetting } from "@little-forest/meadow/meadow";
 
 import { trayPicture } from "./tray-pictures.ts";

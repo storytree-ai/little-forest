@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_ecb19d137ec8 (docs/screen-language.md, ADR-0058).
 // The cue of an event on the page (events.ts): two soft bars, the dusk's violet, that close in from the top and bottom as it
 // opens and draw back as it ends. They never take a touch themselves (the canvas's tap reader reads every touch).
 export interface EventsView {

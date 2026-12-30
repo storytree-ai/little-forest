@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_1f5b2249d222 (docs/screen-language.md, ADR-0058).
 import { startOverPicture, type StartOverButton } from "./start-over.ts";
 
 // The start-over picture on the page: laid where startOverButton puts it, fading in once dusk has fallen and breathing
