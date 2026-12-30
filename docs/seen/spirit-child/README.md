@@ -1,10 +1,10 @@
-# Her character, younger, with long loose hair, on Claude Opus 5.6, 2026-12-28
+# Her natural, featureless head and her body's mood, on k3.1-pro, 2026-12-30
 
-increment_e226081e20d5. Mick, by voice: "The girl spirit could be more cute maybe younger and not pigtails like just plain
-long hair, atm she looks a little scary". The same forest on seed 7, built and played in headless Chrome on the box;
-`before/` is main at fc08c3d. From `node packages/tablet/seen-spirit.ts <out> /usr/bin/google-chrome <before>` and
-`node packages/tablet/seen-dances.ts <out>`. She is an original drawing; the picture Mick described was used for mood and
-proportions only, and is not here.
+increment_a594de6ac5a7. Mick, by voice: her face was too much like a semicircle, she did not need a face or its
+unnecessary features, and her movements should be the key way she expresses herself. The same forest on seed 7, built and
+played in headless Chrome on the box; `before/` is main at 76f0ce8. From `node packages/tablet/seen-spirit.ts <out>
+/usr/bin/google-chrome <before>`, with the dance, opening, idle, fox and home capture tools. She is an original drawing,
+made through the art factory in both Blender and Sculta.
 
 - [Close up, before and now](spirit-before-after.png), six times life size.
 - The whole screen at 1280x800: standing [before](before/spirit-standing.png) and [now](spirit-standing.png); running
@@ -12,15 +12,26 @@ proportions only, and is not here.
   [before](before/spirit-standing-tablet.png) and [now](spirit-standing-tablet.png); running
   [before](before/spirit-running-tablet.png) and [now](spirit-running-tablet.png).
 - [Walking to a near tap, running to a far one and back](spirit-steps.png), and [before](before/spirit-steps.png).
-- The first half of each dance, [before](before/dances-frames.png) and [now](dances-frames.png).
-- [Every pose, larger](every-pose.png), row by row: standing (she blinks, and goes up on her toes to look up) and walking;
-  walking and running; her greening spin; her rain dance; her opening dance; and the foxes' scene.
+- The first half of each power dance, [before](before/dances-frames.png) and [now](dances-frames.png).
+- [Every pose, larger](every-pose.png): standing, walking and running; looking around; playing; smelling; trailing her
+  fingers; offering a hand; sitting and a butterfly's visit; lying down; both power dances; the opening dance; the fox
+  scene; and touching, entering, sleeping in, leaving and stretching outside her home.
 
-What made her scary, judged from the pictures at game size: blank white eyes in a dark, faceless head, a thin neck, and long
-thin limbs. Now her head is more than a third of her, her neck is short, her arms and legs short and soft; she has a face, a step
-lighter than her hair, with big dark eyes, a small light in each, and a small smile; long loose hair falls to her waist in wavy
-locks; she wears puffed sleeves and a dress to her knees with a scalloped hem that flares behind her.
+Her head is no longer a semicircle with a pale face laid over it. Facing us it has a rounded crown, full cheeks and a jaw
+that narrows to a soft chin; in profile a forehead flows into a button nose, quiet lips and a tucked chin. There is no
+separate facial layer, no eyes, no shines or lights, and no mouth. A blank pale layer was tried first and read as a
+heart-shaped mask at game size, so the minimum that works is no facial layer at all. She keeps her long loose hair,
+young-child proportions, flat violet paper layers and halo.
 
-The drawing rule that gave way (ADR-0050): ADR-0037 D1's one flat shade, further than ADR-0042 D2 let it. She is still unlit and one violet,
-but in five flat steps, like layers of thin paper (eyes, hair, dress, limbs, face). In one shade, long hair and arms melted into
-a cloak and there was no face but two holes. Her eyes are now dark with a light in them, not lit whole.
+Her mood is in her whole figure: she sinks into a low cower with both hands covering her bowed face when the fox catches a rabbit;
+bends her body and tips her head down with each breath at a flower; sinks and pats the ground before rising with open
+arms and her head back in the opening; turns and nods her whole head to look around or up; and lies with her head and
+body down, nearly still but for her breathing. No blink, gaze, eye-openness or smile controls remain.
+
+## Anonymous mood check
+
+A fresh reviewer saw only these unlabelled frame sequences, with no code, intent or captions: [A, foxes](review/sequence-a.png),
+[B, flower](review/sequence-b.png), [C, rain dance](review/sequence-c.png), [D, rest](review/sequence-d.png). They named A a
+low hunched crouch, subdued, sad or weary; B gentle and curious; C playful and celebratory dancing; and D peaceful sleep
+or rest. They also noted that D's abrupt transition could be read as collapsing, though its settled pose most strongly
+suggested rest. Earlier ambiguous readings led to the final no-jump, face-covering fox cower and the still, clear-weather rest.

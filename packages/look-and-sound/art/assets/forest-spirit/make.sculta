@@ -1,7 +1,8 @@
 # The forest spirit in Sculta: the living shadow of a small, curious girl (ADR-0040 D10), a shadow puppet of flat drawn outlines
 # thin as paper, point for point make.py's, which says how she is drawn and why. Two views: "stand", facing the camera,
 # and "side", in profile; each is its body and the named moving parts the game turns at her joints (asset.json's parts),
-# the side view's ending in "side". Nothing rises from her round crown (ADR-0038 D1).
+# the side view's ending in "side". Her natural head outline has no facial layer, eyes, lights or mouth: her whole body's
+# movement carries her attention and mood (ADR-0054). Nothing rises from her round crown (ADR-0038 D1).
 #   pnpm art make forest-spirit sculta
 # Drawn at her size in cells, 0.7 from sole to crown.
 
@@ -33,10 +34,10 @@ def _other(p) = [(0 - x, y) for (x, y) in p]
 #| sway hairl,hairr,hairlside,hairrside z 0.53 0.27
 #| sway skirt,skirtside z 0.37 0.145
 
-# Facing the camera: a small child's head, round with her hair; her hair, loose behind her shoulders, three soft wavy locks
-# to a side; her face under a fringe swept to one side; her bodice; and her dress with its hem of soft scallops.
-_half_head = [(1, 0.06, 0.691), (2, 0.108, 0.66), (3, 0.134, 0.61), (4, 0.137, 0.555), (5, 0.122, 0.503), (6, 0.088, 0.468), (7, 0.042, 0.45)]
-head = _front(_smooth([(0, 0, 0.700), (8, 0, 0.446)] + _half_head + _mirror(_half_head, 16), 16, 2)) | flat() | paint("spirit-shadow") | group("stand")
+# Facing the camera: a small child's rounded crown, full cheeks and jaw narrowing to a soft chin; her hair, loose behind
+# her shoulders, three soft wavy locks to a side; her bodice; and her dress with its hem of soft scallops.
+_half_head = [(1, 0.058, 0.692), (2, 0.103, 0.665), (3, 0.128, 0.623), (4, 0.135, 0.574), (5, 0.128, 0.532), (6, 0.082, 0.493), (7, 0.070, 0.465), (8, 0.032, 0.451)]
+head = _front(_smooth([(0, 0, 0.700), (9, 0, 0.446)] + _half_head + _mirror(_half_head, 18), 18, 1)) | flat() | paint("spirit-shadow") | group("stand")
 # Sculta counts every point it works out, so what is drawn twice is worked out once.
 _outer = _lock(0.104, 0.565, 0.127, 0.488, 0.112, 0.415, 0.136, 0.35, 0.16, 0.312, 0.03)
 _middle = _lock(0.074, 0.555, 0.094, 0.475, 0.08, 0.395, 0.106, 0.325, 0.09, 0.268, 0.032)
@@ -47,13 +48,6 @@ _half_body = [(0, 0.024, 0.475), (1, 0.028, 0.44), (2, 0.05, 0.424), (3, 0.054, 
 body = _front(_smooth(_half_body + _mirror(_half_body, 11), 12, 2)) | flat() | paint("spirit-shadow") | group("stand")
 _half_skirt = [(0, 0.042, 0.39), (1, 0.06, 0.335), (2, 0.1, 0.25), (3, 0.146, 0.172), (4, 0.128, 0.152), (5, 0.102, 0.16), (6, 0.078, 0.143), (7, 0.052, 0.153), (8, 0.026, 0.139)]
 skirt = _front(_smooth(_half_skirt + [(9, 0, 0.150)] + _mirror(_half_skirt, 18), 19, 2)) | flat() | paint("spirit-shadow") | group("stand")
-# What lies on her face: big dark eyes low and wide apart, a light in each, and a small smile.
-def _lies(p, x) = extrude2d(p, z0=x, z1=x + 0.001) | rot(90, 0, 90)
-face = _lies(_smooth([(0, -0.103, 0.54), (1, -0.093, 0.496), (2, -0.06, 0.465), (3, 0, 0.454), (4, 0.06, 0.465), (5, 0.093, 0.496), (6, 0.103, 0.54), (7, 0.086, 0.577), (8, 0.04, 0.575), (9, -0.018, 0.598), (10, -0.058, 0.578), (11, -0.088, 0.574)], 12, 2), 0.006) | flat() | paint("petal-violet") | group("stand")
-eyes = [_lies(_oval(0.052, 0.522, 0.0190, 0.0265, 8), 0.007), _lies(_oval(-0.052, 0.522, 0.0190, 0.0265, 8), 0.007)] | flat() | paint("eye-dark") | group("stand")
-shines = [_lies(_oval(0.059, 0.536, 0.0048, 0.0058, 5), 0.008), _lies(_oval(-0.045, 0.536, 0.0048, 0.0058, 5), 0.008)] | flat() | paint("shine") | group("stand")
-mouth = _lies(_smooth([(0, -0.027, 0.496), (1, 0, 0.484), (2, 0.027, 0.496), (3, 0.017, 0.478), (4, 0, 0.471), (5, -0.017, 0.478)], 6, 1), 0.007) | flat() | paint("eye-dark") | group("stand")
-
 # Her limbs through their joints, short and soft, a puffed sleeve round the top of each arm.
 _foot = _smooth([(0, 0.024, 0.03), (1, 0.04, 0.04), (2, 0.056, 0.03), (3, 0.063, 0.013), (4, 0.052, 0.0015), (5, 0.027, 0.0015), (6, 0.018, 0.013)], 7, 1)
 upperarml = [_front(_limb(0.05, 0.4, 0.022, 0.09, 0.328, 0.0145)), _front(_oval(0.063, 0.390, 0.034, 0.031, 7))] | flat() | paint("spirit-shadow") | group("stand")
@@ -67,14 +61,9 @@ thighr = _front(_limb(-0.034, 0.23, 0.027, -0.038, 0.12, 0.0205)) | flat() | pai
 shinr = _front(_limb(-0.038, 0.12, 0.0205, -0.04, 0.028, 0.015)) | flat() | paint("spirit-shadow") | group("stand")
 footr = _front(_other(_foot)) | flat() | paint("spirit-shadow") | group("stand")
 
-# In profile: a round forehead, a button nose, a small chin, her hair round behind and loose down her back, and her dress
-# flaring out behind her.
-def _through(p, out) = extrude2d(p, z0=-out, z1=out) | rot(90, 0, 0) | move(0.0095, 0, 0)
-headside = _side(_smooth([(0, 0.004, 0.7), (1, 0.062, 0.689), (2, 0.104, 0.655), (3, 0.121, 0.604), (4, 0.121, 0.566), (5, 0.131, 0.547), (6, 0.121, 0.529), (7, 0.117, 0.5), (8, 0.096, 0.468), (9, 0.052, 0.452), (10, 0.004, 0.456), (11, -0.06, 0.468), (12, -0.11, 0.51), (13, -0.132, 0.572), (14, -0.118, 0.638), (15, -0.066, 0.685)], 16, 2)) | flat() | paint("spirit-shadow") | group("side")
-faceside = _through(_smooth([(0, 0.121, 0.604), (1, 0.121, 0.566), (2, 0.131, 0.547), (3, 0.121, 0.529), (4, 0.117, 0.5), (5, 0.096, 0.468), (6, 0.054, 0.456), (7, 0.022, 0.484), (8, 0.014, 0.53), (9, 0.04, 0.566), (10, 0.078, 0.59)], 11, 2), 0.007) | flat() | paint("petal-violet") | group("side")
-eyesside = _through(_oval(0.078, 0.526, 0.0160, 0.0265, 8), 0.008) | flat() | paint("eye-dark") | group("side")
-shinesside = _through(_oval(0.085, 0.539, 0.0048, 0.0058, 5), 0.009) | flat() | paint("shine") | group("side")
-mouthside = _through(_smooth([(0, 0.074, 0.492), (1, 0.094, 0.484), (2, 0.112, 0.495), (3, 0.105, 0.475), (4, 0.089, 0.472)], 5, 2), 0.008) | flat() | paint("eye-dark") | group("side")
+# In profile: a rounded forehead flowing into a button nose, quiet lips and a small chin, her hair round behind and loose
+# down her back, and her dress flaring out behind her.
+headside = _side(_smooth([(0, 0.004, 0.700), (1, 0.062, 0.689), (2, 0.100, 0.658), (3, 0.116, 0.623), (4, 0.124, 0.593), (5, 0.119, 0.568), (6, 0.132, 0.550), (7, 0.126, 0.541), (8, 0.117, 0.537), (9, 0.122, 0.522), (10, 0.110, 0.501), (11, 0.090, 0.478), (12, 0.058, 0.460), (13, 0.044, 0.451), (14, 0.004, 0.456), (15, -0.060, 0.468), (16, -0.110, 0.510), (17, -0.132, 0.572), (18, -0.118, 0.638), (19, -0.066, 0.685)], 20, 1)) | flat() | paint("spirit-shadow") | group("side")
 hairlside = [_side(_lock(-0.03, 0.555, -0.056, 0.478, -0.05, 0.402, -0.066, 0.342, -0.054, 0.288, 0.034)), _side(_lock(-0.096, 0.565, -0.118, 0.488, -0.108, 0.412, -0.126, 0.345, -0.15, 0.306, 0.027))] | flat() | paint("spirit-shadow") | group("side")
 hairrside = _side(_lock(-0.062, 0.56, -0.088, 0.482, -0.08, 0.402, -0.098, 0.33, -0.088, 0.268, 0.036)) | flat() | paint("spirit-shadow") | group("side")
 bodyside = _side(_smooth([(0, 0.032, 0.5), (1, 0.032, 0.445), (2, 0.044, 0.41), (3, 0.046, 0.35), (4, 0.048, 0.3), (5, -0.046, 0.3), (6, -0.038, 0.35), (7, -0.044, 0.41), (8, -0.034, 0.445), (9, -0.03, 0.5)], 10, 2)) | flat() | paint("spirit-shadow") | group("side")

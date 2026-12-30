@@ -60,7 +60,7 @@ test("ADR-0048 D4 her poses: her back to us as she touches the tree, small as th
   assert.ok(Math.abs(MOMENTS.enters(1).size - DOOR_SIZE) < 1e-6 && MOMENTS.enters(1).shown === 0);
   assert.equal(MOMENTS.sleeps(0.5).shown, 0);
   assert.ok(MOMENTS.leaves(1).size === 1 && MOMENTS.leaves(1).shown === 1 && Math.cos(MOMENTS.leaves(0.5).spin) === 1);
-  assert.ok(MOMENTS.stretches(0.5).upperL > 2 && MOMENTS.stretches(0.5).eyes < 0.2);
+  assert.ok(MOMENTS.stretches(0.5).upperL > 2 && MOMENTS.stretches(0.5).nod > 0.5, "she reaches high and tips her whole head back");
 });
 
 test("1.5 the moon and stars keep their size and their place in sight as an event brings the camera nearer", () => {
