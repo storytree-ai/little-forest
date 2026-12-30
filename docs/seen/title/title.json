@@ -1,0 +1,32 @@
+{
+  "desktop": {
+    "the title is there, and growing": 1.4,
+    "before the script has arrived": 1.6,
+    "a third has come": 23.3,
+    "three quarters have come": 48.4,
+    "ready": 63,
+    "no text": 64.7,
+    "one tap plays": 65.4
+  },
+  "tablet": {
+    "the title is there, and growing": 1.5,
+    "before the script has arrived": 1.7,
+    "a third has come": 23.3,
+    "three quarters have come": 48.4,
+    "ready": 63.6,
+    "no text": 65.7,
+    "one tap plays": 67.6
+  },
+  "desktop, a file failing": {
+    "a file is tried again": 16.1,
+    "it keeps failing": 19.2,
+    "it arrives, and the game is ready": 26.7,
+    "the title went: loading, again, failing, loading, ready": 26.7
+  },
+  "tablet, a file failing": {
+    "a file is tried again": 16.2,
+    "it keeps failing": 19.4,
+    "it arrives, and the game is ready": 26.7,
+    "the title went: loading, again, failing, loading, ready": 26.7
+  }
+}

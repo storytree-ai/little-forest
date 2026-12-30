@@ -25,9 +25,190 @@
         display: block;
         touch-action: none;
       }
+      /* The title (src/title.ts): drawn from here alone, so it is on the screen before anything else has arrived. */
+      #title {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        overflow: hidden;
+        background: #bfe3ea;
+        touch-action: none;
+        transition: opacity 0.7s;
+      }
+      #title.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #title svg {
+        position: absolute;
+        display: block;
+        pointer-events: none;
+      }
+      #title .land {
+        width: 100%;
+        height: 100%;
+      }
+      #title .wreath {
+        left: 50%;
+        top: 50%;
+        width: 60vmin;
+        height: 60vmin;
+        margin: -30vmin;
+        overflow: visible;
+      }
+      #title .leaf {
+        fill: #4f9a3a;
+        transition: fill 0.8s;
+      }
+      #title .light {
+        fill: #86c04e;
+      }
+      #title .petals,
+      #title .button {
+        transform-origin: 100px 100px;
+        transition: transform 0.9s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.6s;
+      }
+      #title .petals {
+        transform: scale(0.4);
+        opacity: 0;
+      }
+      #title .button {
+        transform: scale(0.72);
+      }
+      #title .disc {
+        fill: #a9bd9c;
+        stroke: #92a986;
+        transition: fill 0.6s, stroke 0.6s;
+      }
+      #title .plays {
+        fill: #c6d4bc;
+        stroke: #c6d4bc;
+        transition: fill 0.6s, stroke 0.6s;
+      }
+      #title[data-state="ready"] .petals {
+        transform: none;
+        opacity: 1;
+      }
+      #title[data-state="ready"] .button {
+        transform: none;
+      }
+      #title[data-state="ready"] .disc {
+        fill: #ffc928;
+        stroke: #f0a81c;
+      }
+      #title[data-state="ready"] .plays {
+        fill: #fff;
+        stroke: #fff;
+      }
+      #title[data-state="ready"] .flower {
+        transform-origin: 100px 100px;
+        animation: title-breathe 2.6s ease-in-out 1s infinite;
+      }
+      @keyframes title-breathe {
+        50% {
+          transform: scale(1.06);
+        }
+      }
+      /* A file is being tried again: the leaves dry, and the cloud looks for a signal. One keeps failing: it has none. */
+      #title:is([data-state="again"], [data-state="failing"]) .leaf {
+        fill: #b98d45;
+      }
+      #title:is([data-state="again"], [data-state="failing"]) .light {
+        fill: #d9b566;
+      }
+      #title .cloud {
+        left: 50%;
+        top: 2vmin;
+        width: 27vmin;
+        height: 18vmin;
+        margin-left: -13.5vmin;
+        opacity: 0;
+        transform: translateX(-12vmin);
+        transition: opacity 0.6s, transform 0.9s ease-out;
+      }
+      #title:is([data-state="again"], [data-state="failing"]) .cloud {
+        opacity: 1;
+        transform: none;
+      }
+      #title .signal {
+        fill: none;
+        stroke: #fff;
+        stroke-width: 6;
+        stroke-linecap: round;
+      }
+      #title[data-state="again"] .signal {
+        animation: title-looks 1.8s linear infinite;
+      }
+      #title[data-state="again"] .signal.b {
+        animation-delay: 0.3s;
+      }
+      #title[data-state="again"] .signal.c {
+        animation-delay: 0.6s;
+      }
+      @keyframes title-looks {
+        0%,
+        60%,
+        100% {
+          opacity: 0.25;
+        }
+        20%,
+        45% {
+          opacity: 1;
+        }
+      }
+      #title .none {
+        opacity: 0;
+        stroke: #f0803c;
+        stroke-width: 8;
+        stroke-linecap: round;
+      }
+      #title[data-state="failing"] .none {
+        opacity: 1;
+      }
+      #title[data-state="failing"] .signal {
+        opacity: 0.45;
+      }
     </style>
   </head>
   <body>
+    <div id="title" data-state="loading">
+      <svg class="land" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d9e8"/><stop offset="0.7" stop-color="#f6f2d2"/></linearGradient>
+        </defs>
+        <path d="M0 0 H1280 V800 H0 Z" fill="url(#sky)"/>
+        <circle cx="1075" cy="135" r="78" fill="#ffe9a0" opacity="0.5"/>
+        <circle cx="1075" cy="135" r="52" fill="#ffd85a"/>
+        <path d="M0 500 Q200 400 430 490 T860 470 T1280 450 V800 H0 Z" fill="#a9d1a0"/>
+        <g transform="translate(330 520) scale(0.8)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g><g transform="translate(395 508) scale(0.95)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g><g transform="translate(455 512) scale(0.75)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g><g transform="translate(850 508) scale(0.8)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g><g transform="translate(910 500) scale(1)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g><g transform="translate(975 506) scale(0.8)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#6fa777"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#7db384"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#6fa777"/></g>
+        <path d="M0 590 Q330 480 680 550 T1280 550 V800 H0 Z" fill="#8cc56b"/>
+        <g transform="translate(70 660) scale(2)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#3f7f4a"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#4b8f55"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#3f7f4a"/></g><g transform="translate(190 640) scale(1.5)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#3f7f4a"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#4b8f55"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#3f7f4a"/></g><g transform="translate(1215 665) scale(2.1)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#3f7f4a"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#4b8f55"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#3f7f4a"/></g><g transform="translate(1105 640) scale(1.5)"><path d="M-5 0 H5 V-16 H-5 Z" fill="#7a5636"/><path d="M-34 -12 L0 -62 L34 -12 Q0 -2 -34 -12 Z" fill="#3f7f4a"/><path d="M-27 -42 L0 -88 L27 -42 Q0 -33 -27 -42 Z" fill="#4b8f55"/><path d="M-19 -70 L0 -112 L19 -70 Q0 -62 -19 -70 Z" fill="#3f7f4a"/></g>
+        <g transform="translate(285 665) scale(1.15)"><path d="M-9 0 Q-4 -30 -7 -58 H7 Q4 -30 9 0 Z" fill="#80583a"/><circle cx="-32" cy="-66" r="30" fill="#5da43f"/><circle cx="32" cy="-66" r="30" fill="#569a3b"/><circle cx="0" cy="-94" r="37" fill="#74ba4c"/><circle cx="0" cy="-60" r="28" fill="#69af46"/></g>
+        <g transform="translate(1000 668) scale(1.05)"><path d="M-9 0 Q-4 -30 -7 -58 H7 Q4 -30 9 0 Z" fill="#80583a"/><circle cx="-32" cy="-66" r="30" fill="#5da43f"/><circle cx="32" cy="-66" r="30" fill="#569a3b"/><circle cx="0" cy="-94" r="37" fill="#74ba4c"/><circle cx="0" cy="-60" r="28" fill="#69af46"/></g>
+        <path d="M0 690 Q340 620 700 680 T1280 670 V800 H0 Z" fill="#74b34a"/>
+        <g transform="translate(250 742)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g><g transform="translate(292 760)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g><g transform="translate(214 768)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g><g transform="translate(1010 752)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g><g transform="translate(1056 768)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#fff" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g><g transform="translate(968 770)"><path d="M0 0 V-20" stroke="#4f9a3a" stroke-width="4"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(0 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(72 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(144 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(216 0 -21)"/><circle cx="0" cy="-29" r="6.5" fill="#f7a8c4" transform="rotate(288 0 -21)"/><circle cy="-21" r="5" fill="#ffd23f"/></g>
+      </svg>
+      <svg class="cloud" viewBox="0 0 150 100">
+        <path d="M34 88 C4 88 4 50 32 48 C34 14 82 4 94 34 C124 24 144 52 128 72 C126 84 118 88 108 88 Z" fill="#7f93a8"/>
+        <path class="signal c" d="M50 46 A36 36 0 0 1 100 46"/>
+        <path class="signal b" d="M58 56 A24 24 0 0 1 92 56"/>
+        <path class="signal a" d="M66 66 A12 12 0 0 1 84 66"/>
+        <circle cx="75" cy="75" r="5" fill="#fff"/>
+        <path class="none" d="M50 78 L100 34"/>
+      </svg>
+      <svg class="wreath" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="86" fill="#fffbe6" opacity="0.55"/>
+        <circle cx="100" cy="100" r="86" fill="none" stroke="#a58a5c" stroke-width="3"/>
+        <g class="leaves"></g>
+        <g class="flower">
+          <g class="petals"><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fdeef3" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(0 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fff" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(36 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fdeef3" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(72 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fff" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(108 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fdeef3" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(144 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fff" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(180 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fdeef3" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(216 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fff" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(252 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fdeef3" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(288 100 100)"/><ellipse cx="100" cy="58" rx="16" ry="21" fill="#fff" stroke="#f3cfdb" stroke-width="1.5" transform="rotate(324 100 100)"/></g>
+          <g class="button">
+            <circle class="disc" cx="100" cy="100" r="39" stroke-width="4"/>
+            <path class="plays" d="M90 82 L118 100 L90 118 Z" stroke-width="8" stroke-linejoin="round"/>
+          </g>
+        </g>
+      </svg>
+    </div>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

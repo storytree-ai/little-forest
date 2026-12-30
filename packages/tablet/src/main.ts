@@ -48,6 +48,7 @@ import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createLoading } from "./loading.ts";
 import { createOpening, type Opening } from "./opening.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
+import { openTitle } from "./title.ts";
 import { guardPage } from "./toddler-page.ts";
 import { createFirstTrust, type TrustEvent } from "./trust-event.ts";
 
@@ -55,7 +56,10 @@ guardPage(window);
 
 // Every file the first view waits for, all asked for at once and before anything else, so they are on their way while the
 // forest is made; each is tried again until it arrives (loading.ts).
-const { load } = window.littleForestLoading ?? createLoading();
+const loading = window.littleForestLoading ?? createLoading();
+const { load } = loading;
+// The title she plays from (title.ts), or none in a held meadow or a crowd.
+const title = window.littleForestTitle ?? openTitle(loading);
 const arriving = Promise.all([groundPictures(load), gameFlatSources(load), gameArtKinds(load)]);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
@@ -248,10 +252,9 @@ shadowed(plants.tufts, false);
 for (const mark of [flying.shadows, hopping.shadows, figure.shadow, prowling.shadows, prowling.bowls, prowling.ring]) mark.castShadow = mark.receiveShadow = false;
 document.body.append(renderer.domElement);
 
-// The sound: one AudioContext, made on the release of her first tap (a touch's press does not count), suspended with
+// The sound: one AudioContext, made on the release of her first tap, the title's (a touch's press does not count), suspended with
 // the meadow while the page is hidden. Each animal is heard from its side of the screen while it is in view.
 const sound = createSoundscape(() => new AudioContext(), fetchGameSound);
-listenForUnlock(window, sound);
 const viewed = new Vector3();
 const view = (x: number, y: number): { x: number; y: number } => {
   viewed.set(x - half, 0.3 + ground(x, y), y - half).project(stage.camera);
@@ -622,30 +625,44 @@ function draw(alpha = 1): void {
   renderer.render(stage.scene, stage.camera);
 }
 
+// Whether the forest runs: not until she has played it from the title.
+let running = false;
 function fit(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
   stage.resize(window.innerWidth, window.innerHeight);
   reader.resize(window.innerHeight);
   trayView.place(tray.layout(window.innerWidth, window.innerHeight));
   startOver.place(startOverButton(window.innerWidth, window.innerHeight));
+  // Behind the title it is drawn, so it is there at once when she plays, but no time passes in it.
+  if (!running) last = undefined;
   draw();
 }
 
 window.addEventListener("resize", fit);
 if (still !== undefined) for (let step = 0; step < still; step += 1) tick();
-startGameLoop(
-  {
-    get visibilityState() {
-      return document.visibilityState;
+function run(): void {
+  running = true;
+  listenForUnlock(window, sound);
+  startGameLoop(
+    {
+      get visibilityState() {
+        return document.visibilityState;
+      },
+      addEventListener: (type, listener) => document.addEventListener(type, listener),
+      requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
+      cancelAnimationFrame: (handle) => window.cancelAnimationFrame(handle),
     },
-    addEventListener: (type, listener) => document.addEventListener(type, listener),
-    requestAnimationFrame: (callback) => window.requestAnimationFrame(callback),
-    cancelAnimationFrame: (handle) => window.cancelAnimationFrame(handle),
-  },
-  createClock(still === undefined ? tick : () => {}),
-  measured,
-  (hidden) => sound.hidden(hidden),
-  { fps: cap },
-);
+    createClock(still === undefined ? tick : () => {}),
+    measured,
+    (hidden) => sound.hidden(hidden),
+    { fps: cap },
+  );
+  reader.sceneChanged(performance.now());
+}
 fit();
-reader.sceneChanged(performance.now());
+if (title === undefined) run();
+else
+  title.ready(() => {
+    sound.unlock();
+    run();
+  });
