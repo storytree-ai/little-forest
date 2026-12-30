@@ -17,7 +17,7 @@ import { BROOK_DEEP, type BrookNear, type Near, type River, upMountains } from "
 
 // How often the land wears, in ticks (a step of it is too small to see); and how fast, in cells of height a second, on average.
 export const WASH_LOOK = 20;
-export const WASH_RATE = 0.0048;
+export const WASH_RATE = 0.0065;
 // A stream wears its bed sooner than the river its banks, and silts it up again more slowly.
 const BROOK_RATE = 0.015;
 const SILT_RATE = 0.01;

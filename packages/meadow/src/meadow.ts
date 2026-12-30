@@ -22,6 +22,7 @@ import {
   POOL_KEEPS,
   RAIN_POUR,
   RAIN_RATE,
+  RAIN_SINKS,
   type WaterBody,
 } from "./water.ts";
 import { createWashing, HOLDS_ROUND, WASH_LOOK } from "./washing.ts";
@@ -383,6 +384,7 @@ export const DIG_CLEAR = 0.45;
 const WATER_LOOK = 5;
 const FLOW_STEPS = Math.round(TICK_SECONDS / FLOW_STEP);
 const FLOOD_SINKING = { over: POOL_KEEPS, sinks: FLOOD_SINKS };
+const RAIN_SINKING = { over: POOL_KEEPS, sinks: RAIN_SINKS };
 
 // The cells living now, round her: from minX and minY up to maxX and maxY. A new one each time it moves on.
 export interface Area {
@@ -1383,7 +1385,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (raining && flooded < CREEPS_MOST) soaking = Math.min(CREEPS_AFTER + CREEPS_OVER, soaking + TICK_SECONDS);
     else if (raining || dries) soaking = Math.max(0, soaking - CREEPS_BACK * TICK_SECONDS);
     const falls = landWater && raining ? RAIN_RATE * (1 + CREEPS_SHEDS * creep(soaking)) : 0;
-    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, falls, dries ? POOL_DRYING : 0, raining || dries ? FLOOD_SINKING : undefined);
+    for (let step = 0; step < FLOW_STEPS; step += 1) flow.step(height, falls, dries ? POOL_DRYING : 0, raining ? RAIN_SINKING : dries ? FLOOD_SINKING : undefined);
     if (ticks % WATER_LOOK === 0) lookAtWater();
     for (let y = live.minY; y < live.maxY; y += 1) for (let x = live.minX; x < live.maxX; x += 1) age(y * size + x, TICK_SECONDS, raining ? 1 : 0, sunny, fed[y * size + x]!, before);
     greenPatch(TICK_SECONDS);

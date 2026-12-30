@@ -63,6 +63,9 @@ test("ADR-0040 D7 frogs come by themselves, last of all, once lilies stand on lo
   assert.ok(first > SWAMP_AFTER + 2 * MINUTE && liliesThen >= ARRIVE_LILIES, `the first after ${first.toFixed(0)} s, to ${liliesThen} lilies`);
   assert.ok(longest <= HOP_REACH / 4 && midair > 20, "hop by hop, never a jump across the screen");
   assert.ok(frogs.frogs.length >= 2, `${frogs.frogs.length} frogs`);
+  // One on its way to another pad sits up to half a second on the water between two hops: wait that out, a few seconds at the most.
+  const between = (): boolean => frogs.frogs.some(({ state, hop, pad }) => state === HOME && hop === 0 && pad === undefined);
+  for (let tick = 0; tick < 5 * TICK_HZ && between(); tick += 1) run(1 / TICK_HZ);
   const home = frogs.frogs.filter(({ state }) => state === HOME);
   assert.ok(home.length > 0);
   for (const frog of home) if (frog.hop === 0) assert.ok(frog.pad !== undefined && Math.hypot(frog.pad.x - frog.x, frog.pad.y - frog.y) < 0.01, "at home on a pad");
