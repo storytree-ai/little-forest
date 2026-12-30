@@ -91,7 +91,7 @@ test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never
     const stood = { x: spirit.x, y: spirit.y };
     for (let k = 0; k < 90 / FRAME && idles.now?.doing !== wanted; k += 1) {
       frame();
-      if (spirit.dance !== undefined) assert.equal(idles.now, undefined, "only after her greening dance");
+      if (spirit.dance !== undefined) assert.equal(idles.now, undefined, "never as she dances");
       assert.deepEqual({ x: spirit.x, y: spirit.y }, stood);
     }
     assert.equal(idles.now?.doing, wanted);
@@ -114,7 +114,7 @@ test("ADR-0047 D2 the ground goes on greening while she idles", () => {
     spirit.step(FRAME);
     play.step(FRAME);
     idles.step(FRAME, !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
-    if (began < 0 && idles.now !== undefined) [began, at] = [play.greening!, green()];
+    if (began < 0 && idles.now !== undefined && play.greening !== undefined) [began, at] = [play.greening, green()];
   }
   assert.ok(play.greening! > began + 10, "she is greening still");
   assert.ok(green() >= at && at > 0);

@@ -31,6 +31,7 @@ import { landAt } from "@little-forest/meadow/terrain";
 
 import { CRACK_DARKENS, CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
 import { type LoadFile, loadOnce, readTexture } from "./files.ts";
+import { createFootGreen, type FootGreen } from "./foot-green.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
@@ -159,6 +160,8 @@ export interface MeadowStage {
   readonly wetEarth: DataTexture;
   // And to swamp.
   readonly swamp: DataTexture;
+  // And the passing green at her feet as she walks, which is no part of the meadow's state.
+  readonly footGreen: FootGreen;
   // The bare ground as the shader reads it, an eighth of a cell a texel (bareGround).
   readonly paths: DataTexture;
   // The light ramp the game's toon-shaded live things wear.
@@ -248,6 +251,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   swamp.magFilter = swamp.minFilter = LinearFilter;
   swamp.wrapS = swamp.wrapT = RepeatWrapping;
   swamp.needsUpdate = true;
+  const footGreen = createFootGreen(GROUND_CELLS);
   const colour = pictures?.colour ?? plain(118, 156, 102);
   const normal = pictures?.normal ?? plain(128, 255, 128);
   for (const texture of [colour, normal]) {
@@ -266,7 +270,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
   let unfilled = false;
   let river: River | undefined;
   fillPaths();
-  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, wetEarth, swamp, crackPicture()));
+  const ground = new Mesh(islandTopGeometry(), groundMaterial(colour, normal, field, paths, desert, wetEarth, swamp, crackPicture(), footGreen));
   // The land's own shape casts shadows too: a hole's near lip shades its floor, a hill shades the ground behind it.
   ground.receiveShadow = ground.castShadow = true;
   scene.add(ground);
@@ -615,6 +619,7 @@ export function buildMeadowStage(pictures?: GroundPictures): MeadowStage {
     desert,
     wetEarth,
     swamp,
+    footGreen,
     paths,
     ramp: bands(),
     resize,
@@ -839,7 +844,7 @@ function waterMaterial(running: { value: number }): MeshLambertMaterial {
 // The ground: the painted grass lit by its own normal map and the game's light, receiving shadows, tinted cell by cell
 // by the meadow's field (smoothly, as the field is sampled between cells), bare dirt wherever its ground has browned,
 // their edges broken up by the strokes, paling to sand across the land's far rim.
-function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, wetEarth: DataTexture, swamp: DataTexture, cracks: DataTexture): MeshLambertMaterial {
+function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, paths: DataTexture, desert: DataTexture, wetEarth: DataTexture, swamp: DataTexture, cracks: DataTexture, footGreen: FootGreen): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
   const tint = (c: Color) => c.clone().multiplyScalar(1 / PAINT_LUMA);
   material.onBeforeCompile = (shader) => {
@@ -855,6 +860,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
       groundDesert: { value: desert },
       groundWetEarth: { value: wetEarth },
       groundSwamp: { value: swamp },
+      groundFootGreen: { value: footGreen.texture },
+      footGreenShown: footGreen.shown,
       wetMud: { value: tint(MUD_COLOUR) },
       swampMud: { value: tint(BOG_COLOUR) },
       swampMoss: { value: tint(MOSS_COLOUR) },
@@ -891,6 +898,8 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
           "uniform sampler2D groundDesert;",
           "uniform sampler2D groundWetEarth;",
           "uniform sampler2D groundSwamp;",
+          "uniform sampler2D groundFootGreen;",
+          "uniform bool footGreenShown;",
           "uniform vec3 wetMud;",
           "uniform vec3 swampMud;",
           "uniform vec3 swampMoss;",
@@ -941,6 +950,11 @@ function groundMaterial(colour: Texture, normal: Texture, field: DataTexture, pa
         // Rain darkens the recovering sand to wet earth; the mud fades as the first green washes over it.
         float muddy = texture2D(groundWetEarth, meadowUv).r;
         grass = mix(grass, wetMud * (0.92 + 0.16 * paintLuma), 0.88 * muddy);
+        // The green at her feet as she walks, and fading behind her, its edge broken up by the strokes.
+        if (footGreenShown) {
+          float footGreen = texture2D(groundFootGreen, meadowUv).r;
+          grass = mix(grass, paint, 0.9 * smoothstep(0.0, 0.9, footGreen + jitter * 0.8 * step(0.004, footGreen)));
+        }
         // Soaked ground (a puddle the meadow holds) darkens; the water itself stands in its own sheet.
         grass *= 1.0 - 0.18 * field.g;
         // The mountains' stone, breaking through the grass in ragged slabs, more of it the higher.

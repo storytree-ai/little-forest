@@ -16,6 +16,20 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## The green at her feet, main against its branch, in software only (2026-12-31)
+
+For increment_458b0497f6a4. The box's NVIDIA driver and its library no longer matched, so Chrome could draw on no card, and the budget itself
+was **not measured**. Instead the same 40 frames of walking were run frame for frame in held pages of main (`b889eff`) and the branch, turn
+about, unthrottled, drawn in software (llvmpipe), 50 animals and 300 plants, each frame's lowest time of four:
+
+| ms a frame | main, mean | branch, mean | main, p95 | branch, p95 |
+|---|---|---|---|---|
+| the main thread's work | 4.28 | 4.32 | 10.4 | 10.3 |
+| work and drawing, in software | 149.0 | 160.4 | 159.0 | 177.1 |
+
+So it costs the main thread next to nothing. The drawing's 8% is one more texture read a ground pixel, only while there is any such green;
+what that is on a card is still to be measured.
+
 ## The walk with foxes and a full swamp, on a quiet box (2026-12-29)
 
 Measured for increment_b44528c07310, main at `7bda73e`: with everything in, the walk keeps to the budget at 4x, so nothing was cut. The
