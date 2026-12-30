@@ -158,11 +158,15 @@ export const LEAVE_SPEED = 0.9;
 export const HOP_SECONDS = 0.4;
 // The rain (ADR-0044 D1): the moment it starts a rabbit bolts at BOLT_SPEED for its burrow, or, with none it can get to,
 // for the nearest bush or tree, where rabbits sit SIT_APART from each other. It comes out again once the sun has held for
-// OUT_AFTER seconds and up to OUT_SPREAD more, each rabbit its own time, or, by night, sleeps on till morning.
+// OUT_AFTER seconds and up to OUT_SPREAD more, each rabbit its own time, or, by night, sleeps on till morning. Rain left on for
+// DIGS_IN_AFTER seconds, longer than any passing shower, one still out in it with no burrow goes down one with room, or
+// digs one, one at a time so that the others go in with it: her company holds a rabbit's needs, so
+// one much by her may have made no home before the rain.
 export const BOLT_SPEED = 3;
 export const SIT_APART = 0.6;
 export const OUT_AFTER = 1;
 export const OUT_SPREAD = 4;
+export const DIGS_IN_AFTER = 100;
 
 // A fox (foxes.ts): as it comes near, every rabbit out within its reach stops and stares at it, the warning; as it runs
 // at them, each bolts for cover no further off than COVER_REACH: its burrow, or a bush, a tree or a clump of long grass that
@@ -483,8 +487,9 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   const lastDepth = Float32Array.from(meadow.depth);
   let floodLook = 0;
   let waterSeen = -1;
-  // Seconds since the last night ended.
+  // Seconds since the last night ended; and how long this rain has lasted, 0 in the sun.
   let sinceNight = 0;
+  let rainedFor = 0;
   // The green grows nothing solid by itself round a rabbit, where it sits or along the hop it is on, by CLEARANCE.
   meadow.walkedBy((px, py, radius) => {
     if (dens(px, py, radius)) return true;
@@ -1135,8 +1140,17 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   function bolts(rabbit: number): boolean {
     const as = state[rabbit];
     if (as === SHELTERING || as === FLEEING || as === CAUGHT || (as === LEAVING && flooded[rabbit] === 1)) return false;
+    // Digging this late in the rain, it is digging in out of it.
+    if (as === DIGGING && rainedFor >= DIGS_IN_AFTER) return false;
     if ((as !== RESTING && as !== SLEEPING) || restingAt[rabbit] !== IN_BURROW) return true;
     return as === RESTING && REST_SECONDS - timer[rabbit]! > DOWN_SECONDS;
+  }
+
+  // One out in a long rain with no burrow makes its home now, unless another is digging one there; with nowhere to, it sits on.
+  function digIn(rabbit: number): void {
+    for (let other = 0; other < count; other += 1) if (state[other] === DIGGING && living[other] === living[rabbit]) return;
+    graze(rabbit);
+    if (!makeHome(rabbit)) sitTight(rabbit);
   }
 
   function goHungry(rabbit: number): void {
@@ -1222,6 +1236,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     edge.centreOn(meadow.focus.x, meadow.focus.y);
     const { place } = meadow;
     const raining = meadow.weather === "rain";
+    rainedFor = raining ? rainedFor + TICK_SECONDS : 0;
     sinceNight = (meadow.time.seconds + DAWN_SECONDS) % CYCLE_SECONDS;
     lookAtHer(raining);
     lush = lushness(meadow);
@@ -1510,6 +1525,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
           if (restingAt[rabbit] === IN_BURROW && under[rabbit]! < 1) under[rabbit] = Math.min(1, under[rabbit]! + TICK_SECONDS / DOWN_SECONDS);
           else if (sunny && restingAt[rabbit] === IN_BURROW) comingUp[rabbit] = 1;
           else if (sunny) graze(rabbit);
+          else if (looking && rainedFor >= DIGS_IN_AFTER && restingAt[rabbit] === IN_THE_OPEN && home[rabbit]! < 0) digIn(rabbit);
           break;
         }
         case WARY:
