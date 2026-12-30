@@ -192,11 +192,17 @@ async function session(profile: Profile): Promise<void> {
   await tap(await onLand(hole), 800);
 
   // 4. A minute and a half of rain, over the whole map, till she switches it back to sun: it runs downhill into the hole and
-  // the low ground, and pools.
+  // the low ground, and pools. Her switch goes round three ways (ADR-0051 D9): the weather's own, rain kept on, sun kept on.
+  // So from sun kept on it takes two taps to bring rain, and one more to bring the sun back.
+  const kept = () => game<string>("return g.meadow.weatherHeld ? g.meadow.weather : 'its own'");
   const rainFor = async (seconds: number): Promise<void> => {
+    if ((await kept()) === "clear") await tap(middleOf("weather"), 600);
     await tap(middleOf("weather"), 600);
+    const before = await kept();
     await game("g.advance(a)", seconds * TICK_HZ);
     await tap(middleOf("weather"), 1500);
+    const after = await kept();
+    check(before === "rain" && after === "clear", `her switch keeps the rain on for ${seconds} seconds, then the sun (${before}, then ${after})`);
   };
   // The cells of open water, and which they are; how many of them lie in the lower half of the land; and how many are
   // flooded outside the hole.
