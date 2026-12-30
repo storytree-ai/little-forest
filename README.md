@@ -180,6 +180,7 @@ meadow, a strip of pictures each: the ground greens as she dances, and it rains 
 `node packages/tablet/seen-plant-moves.ts docs/seen/plant-moves/after` lays each kind of plant's moments side by side at both sizes and close up: growing, tapped, drying, drowning and getting well.
 `node packages/tablet/seen-sun.ts docs/seen/sun-remade/after` shoots the sun and its light as the rain stops, at both sizes, at dusk, close up and moment by moment.
 `node packages/tablet/seen-night-sky.ts docs/seen/moon-remade/after` shoots the moon and stars at both sizes, close up, and as night comes on and goes.
+`node packages/tablet/seen-loading.ts docs/seen/loading after` opens the game from a server that goes wrong on purpose, a case for each way a file, the script or the connection can fail, and says how long each took to open.
 `node packages/tablet/seen-rain.ts docs/seen/rain-remade/after` shoots the rain clouds and the rain at both sizes, by night, close up, and
 gathering and clearing moment by moment.
 

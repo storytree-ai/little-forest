@@ -45,12 +45,18 @@ import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
 import { createHomeTree, type HomeEvent, livingTrees, type Tree } from "./home-event.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
+import { createLoading } from "./loading.ts";
 import { createOpening, type Opening } from "./opening.ts";
 import { mountPerfOverlay, perfLines, wantsPerf } from "./perf-overlay.ts";
 import { guardPage } from "./toddler-page.ts";
 import { createFirstTrust, type TrustEvent } from "./trust-event.ts";
 
 guardPage(window);
+
+// Every file the first view waits for, all asked for at once and before anything else, so they are on their way while the
+// forest is made; each is tried again until it arrives (loading.ts).
+const { load } = window.littleForestLoading ?? createLoading();
+const arriving = Promise.all([groundPictures(load), gameFlatSources(load), gameArtKinds(load)]);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
@@ -91,7 +97,7 @@ const tick = (): void => {
   tickMs += performance.now() - start;
   ticked += 1;
 };
-const [pictures, flatSources] = await Promise.all([groundPictures(), gameFlatSources()]);
+const [pictures, flatSources, art] = await arriving;
 const stage = buildMeadowStage(pictures);
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
 const half = meadow.size / 2;
@@ -105,8 +111,8 @@ const onStones = (x: number, y: number): number => {
 };
 // ?crowd&joints=8 gives the crowd's rabbits that many moving parts, each posed every frame, to measure what they cost.
 const joints = readJoints(query);
-const jointed = joints > 0 ? jointedCrowd(await gameArtKinds(), joints) : undefined;
-const kinds = jointed?.kinds ?? (await gameArtKinds());
+const jointed = joints > 0 ? jointedCrowd(art, joints) : undefined;
+const kinds = jointed?.kinds ?? art;
 const ramp = stage.ramp;
 // What she plants, a flower, a shrub or a sapling at random, drawn from the art factory's assets as it grows.
 const plants = buildMeadowPlants(meadow, kinds, ramp);

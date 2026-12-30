@@ -18,6 +18,7 @@
     "./herons": "./src/herons.ts",
     "./lilies": "./src/lilies.ts",
     "./scenery": "./src/scenery.ts",
+    "./files": "./src/files.ts",
     "./flattened": "./src/flattened.ts",
     "./island": "./src/island.ts",
     "./forest-mood": "./src/forest-mood.ts",

@@ -1,0 +1,272 @@
+[
+  {
+    "case": "nothing wrong",
+    "opened": true,
+    "seconds": 1,
+    "asked": 93,
+    "errors": []
+  },
+  {
+    "case": "a picture: refused",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "TypeError: Failed to fetch"
+    ]
+  },
+  {
+    "case": "a picture: error",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "InvalidStateError: The source image could not be decoded."
+    ]
+  },
+  {
+    "case": "a picture: cut",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "TypeError: Failed to fetch"
+    ]
+  },
+  {
+    "case": "a picture: stall",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": []
+  },
+  {
+    "case": "a picture: silent",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": []
+  },
+  {
+    "case": "a picture: portal",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "InvalidStateError: The source image could not be decoded."
+    ]
+  },
+  {
+    "case": "a depth picture: refused",
+    "opened": false,
+    "seconds": null,
+    "asked": 70,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "a depth picture: error",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "a depth picture: cut",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "a depth picture: stall",
+    "opened": false,
+    "seconds": null,
+    "asked": 68,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: silent",
+    "opened": false,
+    "seconds": null,
+    "asked": 68,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: portal",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "the ground: refused",
+    "opened": true,
+    "seconds": 1.3,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "the ground: error",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "the ground: cut",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "the ground: stall",
+    "opened": false,
+    "seconds": null,
+    "asked": 68,
+    "errors": []
+  },
+  {
+    "case": "the ground: silent",
+    "opened": false,
+    "seconds": null,
+    "asked": 68,
+    "errors": []
+  },
+  {
+    "case": "the ground: portal",
+    "opened": false,
+    "seconds": null,
+    "asked": 69,
+    "errors": [
+      "Event"
+    ]
+  },
+  {
+    "case": "a model: refused",
+    "opened": true,
+    "seconds": 0.8,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "a model: error",
+    "opened": false,
+    "seconds": null,
+    "asked": 89,
+    "errors": [
+      "RangeError: Invalid typed array length: 4"
+    ]
+  },
+  {
+    "case": "a model: cut",
+    "opened": false,
+    "seconds": null,
+    "asked": 89,
+    "errors": [
+      "TypeError: Failed to fetch"
+    ]
+  },
+  {
+    "case": "a model: stall",
+    "opened": false,
+    "seconds": null,
+    "asked": 89,
+    "errors": []
+  },
+  {
+    "case": "a model: silent",
+    "opened": false,
+    "seconds": null,
+    "asked": 89,
+    "errors": []
+  },
+  {
+    "case": "a model: portal",
+    "opened": false,
+    "seconds": null,
+    "asked": 89,
+    "errors": [
+      "SyntaxError: Unexpected token '<', \"<!doctype \"... is not valid JSON"
+    ]
+  },
+  {
+    "case": "the script: refused",
+    "opened": false,
+    "seconds": null,
+    "asked": 4,
+    "errors": []
+  },
+  {
+    "case": "the script: error",
+    "opened": false,
+    "seconds": null,
+    "asked": 3,
+    "errors": []
+  },
+  {
+    "case": "the script: cut",
+    "opened": false,
+    "seconds": null,
+    "asked": 3,
+    "errors": []
+  },
+  {
+    "case": "the script: stall",
+    "opened": false,
+    "seconds": null,
+    "asked": 2,
+    "errors": []
+  },
+  {
+    "case": "the script: silent",
+    "opened": false,
+    "seconds": null,
+    "asked": 2,
+    "errors": []
+  },
+  {
+    "case": "the script: portal",
+    "opened": false,
+    "seconds": null,
+    "asked": 3,
+    "errors": []
+  },
+  {
+    "case": "the connection drops for 20 s and returns",
+    "opened": false,
+    "seconds": null,
+    "asked": 10,
+    "errors": [
+      "TypeError: Failed to fetch"
+    ]
+  },
+  {
+    "case": "slow (2 Mbps, 300 ms), nothing lost",
+    "opened": true,
+    "seconds": 31.2,
+    "asked": 93,
+    "errors": []
+  },
+  {
+    "case": "slow, and one file in twelve goes wrong the first time",
+    "opened": false,
+    "seconds": null,
+    "asked": 70,
+    "errors": [
+      "TypeError: Failed to fetch"
+    ]
+  }
+]
