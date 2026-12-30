@@ -5,14 +5,14 @@ import { BOTTOM_STRIP, TAP_SLOP_PX } from "./taps.ts";
 import { BUTTON_PX, createTray } from "./tray.ts";
 import { startOverButton, startOverFirst, startOverPicture } from "./start-over.ts";
 
-test("4.2 starting over is a picture, a seed in a hand, never words", () => {
+test("3.3 starting over is a picture, a seed in a hand, never words", () => {
   const picture = startOverPicture();
   assert.match(picture, /^<svg [^>]*viewBox="0 0 100 100"/);
   assert.doesNotMatch(picture, /<text|<title|aria-label/, "nothing to read");
   assert.ok(picture.length > 200);
 });
 
-test("4.2 the picture sits big in the middle of the screen, clear of the controls and the strip her wrists rest on", () => {
+test("3.3 the picture sits big in the middle of the screen, clear of the controls and the strip her wrists rest on", () => {
   for (const [width, height] of [
     [1280, 800],
     [1340, 800],
@@ -30,7 +30,7 @@ test("4.2 the picture sits big in the middle of the screen, clear of the control
   }
 });
 
-test("4.2 while the meadow rests, a tap on the picture starts over and any other tap does nothing; otherwise taps play as ever", () => {
+test("3.3 while the meadow rests, a tap on the picture starts over and any other tap does nothing; otherwise taps play as ever", () => {
   let resting = false;
   const starts: number[] = [];
   const played: [number, number][] = [];

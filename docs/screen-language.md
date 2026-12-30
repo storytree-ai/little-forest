@@ -1,0 +1,25 @@
+# What is drawn over the forest, and why
+
+Everything drawn over or beside the forest, its purpose and its record in the storytree library (project `little-forest`). The rules for
+where things sit, how they look and what a tap does are the screen language, ADR-0058 (`storytree adr pull 58`). Read a
+record with `storytree library read <contract>`. A new element comes with its row here, its contract, and the contract's name in
+its file; `packages/tablet/src/screen-language.test.ts` holds the page's elements to that. It cannot spot a new sign drawn in the 3D scene, so
+that row is yours to remember.
+
+| Element | Files | What it is for | What a tap on it does | Record |
+| --- | --- | --- | --- | --- |
+| Title screen, with its wreath of leaves | `packages/tablet/index.html`, `packages/tablet/src/title.ts` | Something to see at once, and how much of the game has arrived: the wreath grows leaf by leaf. A held meadow or a crowd, for checks, opens without it | Nothing | contract_26aec3808d5c (1.8), contract_cbba8f051f15 (1.11) |
+| Title's play button, a flower that opens when the game is ready | `packages/tablet/index.html`, `packages/tablet/src/title.ts` | Starts the forest and its sound | Starts the game once the flower is open; nothing before | contract_4dfb921814d9 (1.10) |
+| Title's cloud, looking for a signal | `packages/tablet/index.html`, `packages/tablet/src/title.ts` | Tells a grown-up a file is being tried again, or keeps failing | Nothing | contract_5619bb9ece07 (1.9) |
+| Weather picture (the weather's switch, or tray), top left | `packages/hands/src/tray.ts`, `packages/hands/src/tray-view.ts`, `packages/hands/src/tray-pictures.ts` | Her one control: holds rain, holds sun, or lets the weather be its own, and shows which | Turns to the next of the three | contract_a8cbe313e925 (3.2) |
+| Start-over picture, a seed in an open hand, in the middle | `packages/hands/src/start-over.ts`, `packages/hands/src/start-over-view.ts` | The way on once a forest has ended | Starts a new forest; a tap elsewhere does nothing | contract_1f5b2249d222 (3.3) |
+| Event bars, top and bottom, and the veil that dims the screen | `packages/hands/src/events.ts`, `packages/hands/src/events-view.ts` | The cue that this is a moment to watch, and that her walking is hers again; the veil hides the cut on a long way home | Nothing, unless the event asks for one | contract_ecb19d137ec8 (2.6) |
+| Thought bubble with an empty bowl, over the fox cubs | `packages/look-and-sound/src/thoughts.ts`, `packages/look-and-sound/src/foxes.ts` | Says the cubs are hungry, in the first fox scene | Gives the cubs the rabbit, while the ring is there | contract_a92343ccd5e0 (2.5) |
+| Tap ring, breathing round the rabbit | `packages/look-and-sound/src/foxes.ts` | Says where to tap, in the one event that asks for a tap | Gives the cubs the rabbit | contract_a92343ccd5e0 (2.5) |
+| Rain clouds along the top, the rain and its rings | `packages/look-and-sound/src/weather.ts` | Shows it is raining | Goes to the forest beneath | contract_57f81f517e4f (1.6) |
+| Sun and its shafts of light, for a few seconds as rain stops | `packages/look-and-sound/src/weather.ts` | Shows the rain is over | Goes to the forest beneath | contract_57f81f517e4f (1.6) |
+| Moon and stars | `packages/look-and-sound/src/night-sky.ts` | Shows it is night; the stars, that the forest is well | Goes to the forest beneath | contract_57d65aa4c8f6 (1.5) |
+| Performance panel (`?perf`), a parent's readout, top right | `packages/tablet/src/perf-overlay.ts` | Lets a grown-up read the frame rate on the tablet; she never sees it | Goes to the forest beneath | contract_28e15a7a25ce (4.1) |
+
+Not here, because they stand in the forest and are part of it: the emblem tree, her home's door and lit window, and the soft
+shadows under the animals and under her. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).

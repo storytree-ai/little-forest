@@ -25,7 +25,7 @@ function drops(weather: Weather): Vector3[] {
 }
 
 // ADR-0043 D3: it rains over the whole map, so all over her screen, wherever she is.
-test("ADR-0043 D3 rain falls all over what she sees, whatever her screen's shape and wherever she walks, clouds along its top, then clears", () => {
+test("1.6 ADR-0043 D3 rain falls all over what she sees, whatever her screen's shape and wherever she walks, clouds along its top, then clears", () => {
   for (const looking of [{ x: 0, z: 0 }, { x: -61.3, z: 34.7 }]) {
     const weather = buildWeather();
     weather.update(0, false, looking);
@@ -58,7 +58,7 @@ test("ADR-0043 D3 rain falls all over what she sees, whatever her screen's shape
   }
 });
 
-test("ADR-0043 D3 the sky turns as she switches it, within a frame, and whole in under a second", () => {
+test("1.6 ADR-0043 D3 the sky turns as she switches it, within a frame, and whole in under a second", () => {
   const weather = buildWeather();
   weather.update(0, false);
   weather.update(1 / 30, true);
@@ -82,7 +82,7 @@ test("as she walks in the rain each drop stays over the ground it falls on", () 
 });
 
 // The sun is the weather a forest starts in: it is seen to come back out as the rain stops, and then keeps out of the way.
-test("when the rain stops the sun comes out for a while, then the sky is quiet; rain hides it", () => {
+test("1.6 when the rain stops the sun comes out for a while, then the sky is quiet; rain hides it", () => {
   const weather = buildWeather();
   play(weather, false, 0, 1);
   assert.equal(weather.sun.visible, false, "a forest that has had no rain has a quiet sky");
@@ -170,7 +170,7 @@ test("the clouds and the rain gather and clear smoothly: nothing comes or goes a
   assert.ok(most.rain < 0.12, `the rain ${most.rain.toFixed(2)} thicker`);
 });
 
-test("the whole of every cloud keeps to the top fifth of her screen", () => {
+test("1.6 the whole of every cloud keeps to the top fifth of her screen", () => {
   const weather = buildWeather();
   play(weather, true, 0, 2);
   weather.group.updateMatrixWorld(true);
@@ -191,7 +191,7 @@ const plainest = (weather: Weather): number => {
   return brightest;
 };
 
-test("the sun that comes out is small, whole, beside the switch along the top of her screen, on the side the light falls from", () => {
+test("1.6 the sun that comes out is small, whole, beside the switch along the top of her screen, on the side the light falls from", () => {
   for (const [width, height] of [[1280, 800], [800, 1280]] as const) {
     const weather = buildWeather();
     play(weather, true, 0, 1);

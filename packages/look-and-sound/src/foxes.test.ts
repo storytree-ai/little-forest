@@ -57,7 +57,7 @@ test("a family is drawn from its assets: a mother, her small cubs, and their den
   assert.ok(Math.abs(Math.atan2(mouth.z, mouth.x) - DEN_FACES) < 1e-6);
 });
 
-test("ADR-0046 D7 while the forest waits for her tap the cubs show their hunger and a ring breathes round the rabbit, and only then", async () => {
+test("2.5 ADR-0046 D7 while the forest waits for her tap the cubs show their hunger and a ring breathes round the rabbit, and only then", async () => {
   const meadow = createMeadow({ seed: 1 });
   const foxes = createFoxes(meadow, createRabbits(meadow));
   foxes.crowdIn(24, 24);

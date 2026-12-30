@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_a8cbe313e925 (docs/screen-language.md, ADR-0058).
 import type { Weather, WeatherSetting } from "@little-forest/meadow/meadow";
 
 // The weather switch's pictures, in the meadow's flat banded colours: held sun, held rain, or sun and a rain cloud with

@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_ecb19d137ec8 (docs/screen-language.md, ADR-0058).
 // The way of taking a short moment from her so she has something to watch (ADR-0047 D3; Mick, voice.note_e0e63403c430:
 // "Events are short but I'm happy for them to lock her out, just change the camera or do something to show the change, taps
 // shouldn't do anything in an event unless there's a reason to need them"). Every event opens with the same cue, the camera

@@ -7,6 +7,10 @@ tablet is the later target. It is built by agents for Mick. Its plan lives in th
 
 - **The player cannot read yet.** Nothing she needs is carried by text: taps, pictures, motion and sound only.
 - **Keep the child's name out of anything public-facing** (repository, page titles, commit messages, art).
+- **Anything new on the screen comes with its record.** In the same pull request, a new element drawn over or beside the
+  forest gets a contract saying what it is for, a row in `docs/screen-language.md`, and the contract's name in its file. Its
+  place, look and taps follow the screen language, ADR-0058 (`storytree adr pull 58`). If nobody can say what it is for,
+  do not draw it.
 - **Work through without stopping for approval.** The checks, CI and Mick's review of the pull request are the gates.
   Stop only for a real decision only Mick can make; anything that costs money (a paid asset tool or model) is one.
 - **Land work by a non-draft pull request** on storytree-ai/little-forest. Close the storytree increment when it merges.

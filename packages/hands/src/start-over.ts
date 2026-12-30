@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_1f5b2249d222 (docs/screen-language.md, ADR-0058).
 import { TAP_SLOP_PX } from "./taps.ts";
 import { BUTTON_PX } from "./tray.ts";
 

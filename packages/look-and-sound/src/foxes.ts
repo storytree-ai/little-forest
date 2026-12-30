@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_a92343ccd5e0 (docs/screen-language.md, ADR-0058).
 import { BoxGeometry, CircleGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

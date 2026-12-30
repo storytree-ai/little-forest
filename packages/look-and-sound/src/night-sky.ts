@@ -1,3 +1,4 @@
+// What it is for on the screen: contract_57d65aa4c8f6 (docs/screen-language.md, ADR-0058).
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
 import type { TimeOfDay } from "@little-forest/meadow/day";
