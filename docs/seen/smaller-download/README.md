@@ -24,3 +24,14 @@ in a thousand more than 8 off. Each picture is a crop where the two differ most,
 |---|---|---|
 | 1280x800 | [desktop](desktop-fresh.png) | [desktop](desktop-a-minute-on.png) |
 | the tablet's 1.5 device pixels | [tablet](tablet-fresh.png) | [tablet](tablet-a-minute-on.png) |
+
+## The frame budget
+
+Not read on a graphics card: on 2026-12-31 the box's driver and its library were of different versions, so Chrome drew in software,
+where every build misses the budget. Nothing the card draws has changed, though: each picture reaches it at the same size and in the
+same format, and no shader changed. In software, the crowd of 50:300, unthrottled, three readings of 6 s each by turns:
+
+| | before | after |
+|---|---|---|
+| fps | 7.5, 6.5, 6.9 | 7.6, 7.5, 5.6 |
+| work mean ms | 12.7, 15.1, 13.8 | 11.9, 12.3, 14.5 |
