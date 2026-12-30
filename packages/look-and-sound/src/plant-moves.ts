@@ -25,6 +25,23 @@ export function sinking(lost: number): number {
   return 1 - (1 - SINKS_TO) * smooth((lost - SINKS_FROM) / (1 - SINKS_FROM));
 }
 
+// A plant that a flood clears is seen washed away (Mick, voice.note_c07908278bfa: "I didn't notice it wash anything away"): it
+// comes loose, tips over and floats off along the water, its own colours back so that it shows on the blue, rocking as it
+// goes, and sinks small at the end. In radians and cells.
+export const WASHED_OFF_SECONDS = 8;
+const LOOSE_IN = 1.2;
+const LIES = 0.75;
+const ROCKS = 0.14;
+const SINKS_AFTER = 0.8;
+
+/** How a plant washed away looks this many seconds after it came loose: how far over it lies, how far along its way it is and
+ * how soaked it still looks (each 0 to 1 but the first, in radians), and its share of its own size. */
+export function washedOff(since: number): { over: number; along: number; soaked: number; size: number } {
+  const through = Math.min(1, Math.max(0, since / WASHED_OFF_SECONDS));
+  const loose = smooth(since / LOOSE_IN);
+  return { over: loose * (LIES + ROCKS * Math.sin(since * 2.4)), along: loose * through, soaked: 1 - loose, size: 1 - smooth((through - SINKS_AFTER) / (1 - SINKS_AFTER)) };
+}
+
 // A tapped plant's spring, by its kind: how far its tip goes at first (of its height), how fast it swings (radians a second) and
 // how quickly that dies away. A flower nods, a shrub rustles, a tree is slow, long grass swishes.
 export const SPRING_SECONDS = 1.6;

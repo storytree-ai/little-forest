@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { type InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { createMeadow, DROWNING, FLOWER, HEALTHY, LONG_GRASS, type Meadow, type PlantKind, SHRUB, TREE, WILTING } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildMeadowPlants, type MeadowPlants } from "./meadow-plants.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { illness, springAt, SPRING_SECONDS, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
+import { illness, springAt, SPRING_SECONDS, unfolding, UNFOLD_SECONDS, WASHED_OFF_SECONDS } from "./plant-moves.ts";
 
 const KINDS = [["flower", FLOWER], ["shrub", SHRUB], ["tree", TREE], ["long grass", LONG_GRASS]] as const;
 
@@ -50,6 +50,13 @@ function stands(mesh: InstancedMesh, index: number): { broad: number; tall: numb
     }
   }
   return { broad, tall };
+}
+
+// Where a mesh's instance is drawn, and at what size of its asset's.
+function placed(mesh: InstancedMesh, index: number): { position: Vector3; size: number } {
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(index, matrix);
+  return { position: new Vector3().setFromMatrixPosition(matrix), size: new Vector3().setFromMatrixScale(matrix).y };
 }
 
 // The outline of all that is drawn: the broadest and the tallest of it.
@@ -228,4 +235,48 @@ test("the plants' own measures of a move start and end at rest", () => {
   assert.deepEqual(unfolding(UNFOLD_SECONDS), { broad: 1, tall: 1 });
   assert.equal(unfolding(Infinity).last, undefined);
   assert.deepEqual(unfolding(0).last, { broad: 1, tall: 1 });
+});
+
+test("3.2 a drowned plant floats off on the water in its own colours, so that it is seen washed away, and then is gone", async () => {
+  for (const kind of [FLOWER, LONG_GRASS, SHRUB] as const) {
+    const meadow = glade();
+    const plant = meadow.plant(12.5, 12.5, kind);
+    meadow.flowerGrowth[plant] = 1;
+    const row = 12 * 24;
+    // A pool, to one side of it.
+    const flood = (): void => {
+      for (let x = 12; x < 18; x += 1) [meadow.open[row + x], meadow.depth[row + x]] = [1, 0.2];
+    };
+    flood();
+    meadow.tick();
+    flood();
+    const plants = await drawn(meadow);
+    meadow.flowerHealth[plant] = 0.01;
+    plants.update(meadow, 10);
+    const { mesh, index } = plants.drawnAt(plant);
+    const { size, position: { x: from } } = placed(mesh, index);
+    meadow.flowerHealth[plant] = 0;
+    meadow.tick();
+    flood();
+    assert.equal(meadow.flowerCount, 0);
+    plants.update(meadow, 10.05);
+    assert.equal(mesh.count, 1, "still seen");
+    assert.equal(plants.count(), 0, "though it stands no more");
+    let last = from;
+    for (const clock of [12, 13, 14, 15]) {
+      assert.ok(plants.wiggling(clock - 1), "drawn between ticks as it goes");
+      plants.update(meadow, clock);
+      const { position, size: now } = placed(mesh, 0);
+      assert.ok(position.x > last, `on along the water (${last.toFixed(2)} then ${position.x.toFixed(2)})`);
+      assert.ok(position.x < 18 - 12, "and never out of it");
+      assert.ok(position.y > meadow.heightAt(position.x + 12, 12.5) + 0.05, "upon the water");
+      assert.ok(now > 0.8 * size, "at its full size");
+      assert.ok((mesh.geometry.getAttribute("plantIll") as InstancedBufferAttribute).getY(0) < 0.3, "its colours its own");
+      last = position.x;
+    }
+    assert.ok(last > from + 1.5, `well away from where it stood (${(last - from).toFixed(2)} cells)`);
+    plants.update(meadow, 10.05 + WASHED_OFF_SECONDS + 0.1);
+    assert.equal(mesh.count, 0, "then gone");
+    assert.ok(!plants.wiggling(10.05 + WASHED_OFF_SECONDS + 0.2));
+  }
 });
