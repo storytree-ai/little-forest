@@ -1,9 +1,23 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { acceptedSources, type ArtRecord } from "@little-forest/look-and-sound/art-kinds";
-import { build, defineConfig, type Plugin } from "vite";
+import { build, defineConfig, type Plugin, type Rolldown } from "vite";
+
+import type { Kept } from "./src/keeper.ts";
+
+// A script of the page's own, outside the game's one script, built into a piece of code.
+async function builtAlone(file: string, format: "es" | "iife"): Promise<string> {
+  const entry = fileURLToPath(new URL(file, import.meta.url));
+  const built = await build({ configFile: false, logLevel: "silent", build: { write: false, target: "es2022", lib: { entry, formats: [format], name: "built", fileName: "built" }, minify: true } });
+  return (Array.isArray(built) ? built : [built]).flatMap((made) => ("output" in made ? made.output : [])).find((made) => made.type === "chunk")!.code.trim();
+}
+
+// Whether the game asks for this file of the build: all but the models it does not draw.
+const askedFor = (made: Rolldown.OutputAsset | Rolldown.OutputChunk, drawn: Set<string>): boolean =>
+  made.type === "chunk" || !made.originalFileNames.some((file) => /-(blender|sculta)\.glb$/.test(file) && !drawn.has(path.basename(file)));
 
 // The built page starts the game itself (src/start.ts, written into it), in place of a script tag, which gives up for good
 // when the script fails to arrive, and shows the title meanwhile. While developing, the page keeps its script tag.
@@ -14,9 +28,7 @@ function startsItself(): Plugin {
     transformIndexHtml: {
       order: "post",
       async handler(page, { bundle }) {
-        const entry = fileURLToPath(new URL("src/start.ts", import.meta.url));
-        const built = await build({ configFile: false, logLevel: "silent", build: { write: false, target: "es2022", lib: { entry, formats: ["es"], fileName: "start" }, minify: true } });
-        const code = (Array.isArray(built) ? built : [built]).flatMap((made) => ("output" in made ? made.output : [])).find((made) => made.type === "chunk")!.code;
+        const code = await builtAlone("src/start.ts", "es");
         if (/<\/script/i.test(code)) throw new Error("the starter would end its own tag");
         const tag = /<script type="module"[^>]* src="([^"]+)"><\/script>/;
         if (!tag.test(page)) throw new Error("the page has no script to start");
@@ -26,10 +38,29 @@ function startsItself(): Plugin {
         let bytes = 0;
         for (const made of Object.values(bundle!)) {
           if (made.type === "chunk") bytes += Buffer.byteLength(made.code);
-          else if (!made.fileName.endsWith(".mp3") && !made.originalFileNames.some((file) => /-(blender|sculta)\.glb$/.test(file) && !waitedFor.has(path.basename(file)))) bytes += Buffer.byteLength(made.source);
+          else if (!made.fileName.endsWith(".mp3") && askedFor(made, waitedFor)) bytes += Buffer.byteLength(made.source);
         }
-        return page.replace(tag, (_, src: string) => `<script type="module" data-src="${src}" data-bytes="${bytes}">${code.trim()}</script>`);
+        return page.replace(tag, (_, src: string) => `<script type="module" data-src="${src}" data-bytes="${bytes}">${code}</script>`);
       },
+    },
+  };
+}
+
+// Writes the keeper (src/keeper.ts) beside the page, with the page and the hash of every file the game asks for inside: what
+// the tablet keeps of this version.
+function writesItsKeeper(): Plugin {
+  return {
+    name: "little-forest-writes-its-keeper",
+    apply: "build",
+    async writeBundle({ dir }, bundle) {
+      const drawn = firstViewModels();
+      const read = (file: string): Buffer => readFileSync(path.join(dir!, file));
+      const hash = (of: string | Buffer): string => createHash("sha256").update(of).digest("hex");
+      const names = Object.values(bundle).filter((made) => made.fileName !== "index.html" && askedFor(made, drawn)).map((made) => made.fileName).sort();
+      const page = read("index.html").toString();
+      const files = Object.fromEntries(names.map((file) => [file, hash(read(file))]));
+      const kept: Kept = { page, files, version: hash(JSON.stringify([page, files])).slice(0, 16) };
+      writeFileSync(path.join(dir!, "keeper.js"), `const KEPT = ${JSON.stringify(kept)};\n${await builtAlone("src/keeper.ts", "iife")}\n`);
     },
   };
 }
@@ -46,7 +77,7 @@ function firstViewModels(): Set<string> {
 // A relative base, so the same build runs from GitHub Pages' /little-forest/ sub-path and from anywhere else.
 export default defineConfig({
   base: "./",
-  plugins: [startsItself()],
+  plugins: [startsItself(), writesItsKeeper()],
   // The script is run from what the page fetched, so its files are found from the page, not from the script's own address.
   experimental: { renderBuiltUrl: (file, { hostType }) => (hostType === "js" ? { runtime: `new URL(${JSON.stringify(file)}, document.baseURI).href` } : { relative: true }) },
   // three.js is one chunk of about 190 KB gzipped (the research pass's figure); the game is built around it. It is all one
