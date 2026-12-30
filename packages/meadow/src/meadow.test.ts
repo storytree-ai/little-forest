@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
 import { BLOOM, BUD, createMeadow, FLOWER, GRASS_FLOOR, SEEDLING, type Meadow } from "./meadow.ts";
+import { createYardstick, processorMs } from "./yardstick.ts";
 
 const MINUTE = 60 * TICK_HZ;
 
@@ -168,9 +169,9 @@ test("the same seed gives the same forest after N ticks", () => {
 
 // A minute of forest stays cheap, counted in this thread's own processor time: the wall clock also counts the waiting
 // while a busy machine runs something else, and that alone took it past the bound. The first minute pays for compiling
-// the tick, so it is run once untimed, and the fastest of three warm minutes is what is held to the bound. Alone a warm
-// minute takes about 180 ms. With every core contended it has taken about 480 ms, as the cores and memory are shared,
-// so the bound has room for that and still fails a tick made about four times dearer.
+// the tick, so it is run once untimed, and the fastest of three warm minutes is what is held to the bound. The bound
+// grows with how slow the machine is (yardstick.ts): on a slow CI runner the same minute has taken 827 ms. Alone a warm
+// minute takes about 290 ms, so a tick made about two and a half times dearer fails.
 test("a minute of forest stays cheap", () => {
   function minute(): void {
     const meadow = createMeadow({ seed: 7 });
@@ -180,14 +181,14 @@ test("a minute of forest stays cheap", () => {
     run(meadow, MINUTE);
   }
   minute();
+  const yardstick = createYardstick();
   let fastest = Infinity;
   for (let i = 0; i < 3; i += 1) {
-    const before = process.threadCpuUsage();
-    minute();
-    const spent = process.threadCpuUsage(before);
-    fastest = Math.min(fastest, (spent.user + spent.system) / 1000);
+    yardstick.measure();
+    fastest = Math.min(fastest, processorMs(minute));
   }
-  assert.ok(fastest < 700, `the fastest warm minute of forest took ${fastest.toFixed(0)} ms of processor time`);
+  const slowness = yardstick.slowness();
+  assert.ok(fastest < 700 * slowness, `the fastest warm minute of forest took ${fastest.toFixed(0)} ms of processor time, on a machine ${slowness.toFixed(1)} times slower`);
 });
 
 test("4.2 a meadow starts over fresh: the same as a new meadow from the seed it is given, with nothing she planted left", () => {
