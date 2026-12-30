@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createEvents } from "@little-forest/hands/events";
-import { createPlay } from "@little-forest/hands/play";
+import { createPlay, SETTLE_SECONDS } from "@little-forest/hands/play";
 import { createSpirit, type Spirit } from "@little-forest/hands/spirit";
 import { AZIMUTH_DEGREES } from "@little-forest/look-and-sound/meadow-stage";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
@@ -140,7 +140,7 @@ test("ADR-0046 D6 the next forest opens as desert too", () => {
   assert.ok(woken(forest).sand === 1 && forest.meadow.riverLevel === 0);
 });
 
-// She walks about the glade, standing a few seconds at each stop, and lets it rain 40 seconds now and then: from a green start
+// She walks about the glade, standing at each stop through the pause before she dances (ADR-0055) and a few seconds more, and lets it rain 40 seconds now and then: from a green start
 // such a game had its first flower at about 15 s, its first bee within about a minute and a half, and its second rabbit at 81 s.
 for (const seed of [1, 2, 5, 7]) {
   test(`ADR-0040 D4 from the desert, flowers, the first two rabbits and the bees still come in good time (seed ${seed})`, () => {
@@ -150,7 +150,7 @@ for (const seed of [1, 2, 5, 7]) {
     const came = new Map<number, number>();
     for (let tick = 0; tick < 2400; tick += 1) {
       const seconds = tick * TICK_SECONDS;
-      if (seconds >= 3 + taps * 9) {
+      if (seconds >= 3 + taps * (SETTLE_SECONDS + 8)) {
         const [turn, away] = [taps * 2.4, 4.3 * Math.sqrt(((taps % 9) + 0.5) / 9)];
         play.tap({ x: meadow.size / 2 + away * Math.cos(turn), y: meadow.size / 2 + away * Math.sin(turn), flower: -1 });
         taps += 1;

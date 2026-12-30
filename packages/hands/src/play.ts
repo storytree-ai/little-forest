@@ -6,9 +6,11 @@ import type { Spirit } from "./spirit.ts";
 // What her hands do: a tap on the forest walks the spirit there, and that is all a tap does (ADR-0046 D4; Mick,
 // voice.note_38122e9c096f: "take away greening, instead where ever she walks and stays still gets seeded and greens to the
 // first stage"). On the water it stops on the nearest free bank rather than stand in it.
-// Where she stops and stays, a moment later she dances her greening dance and the ground greens to a first stage, spreading
-// outward from her, wider the longer she stays, up to a limit (meadow.ts, which also says whether it lasts once she
-// leaves). Walking through, or stopping for less than that moment, greens nothing.
+// Where she stops she simply stands (ADR-0055; Mick, voice.note_f9318af447db: "the fact that she spins as soon as you move
+// her is annoying, she should be idle and the after a pause if she's still idle she dances"). Still there after a pause, she
+// dances her greening dance and the ground greens to a first stage, spreading outward from her, wider the longer she stays,
+// up to a limit (meadow.ts, which also says whether it lasts once she leaves). Walking through, or stopping for less than
+// that pause, greens nothing: the green at her feet as she walks is only drawn (look-and-sound's foot-green.ts).
 // A plant is never in the way (ADR-0043 D5): on one, her tap does just what it does on bare ground, where she tapped,
 // and the plant reacts as well (a wiggle).
 // The weather is one switch, over the whole map (ADR-0051 D9): its three pictures cycle through held rain, held sun and
@@ -21,8 +23,9 @@ import type { Spirit } from "./spirit.ts";
 
 // How wide the spirit's feet are, for where it stands on a bank: clear of the water and of whatever stands there.
 export const BANK_RADIUS = 0.3;
-// How long she stands still before she dances, in seconds: longer than between one tap and the next of a walk.
-export const SETTLE_SECONDS = 0.6;
+// How long she stands still before she dances, in seconds: long enough that a run of taps never sets her dancing. A number
+// to tune by watching (ADR-0055 D2).
+export const SETTLE_SECONDS = 4;
 // The beat of the dance the ground begins to green on: early enough to be seen to come of it.
 const GREEN_BEAT = 1;
 
@@ -99,7 +102,11 @@ export function createPlay(
         meadow.stay(x, y, greening);
         return greened();
       }
-      if (spirit.dance !== undefined) return;
+      // The pause is counted afresh after a dance for the rain.
+      if (spirit.dance !== undefined) {
+        stood = 0;
+        return;
+      }
       stood += seconds;
       if (stood < SETTLE_SECONDS) return;
       spirit.goTo(x, y, () => ashore(x, y), {

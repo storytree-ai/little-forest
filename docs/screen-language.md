@@ -21,5 +21,6 @@ that row is yours to remember.
 | Moon and stars | `packages/look-and-sound/src/night-sky.ts` | Shows it is night; the stars, that the forest is well | Goes to the forest beneath | contract_57d65aa4c8f6 (1.5) |
 | Performance panel (`?perf`), a parent's readout, top right | `packages/tablet/src/perf-overlay.ts` | Lets a grown-up read the frame rate on the tablet; she never sees it | Goes to the forest beneath | contract_28e15a7a25ce (4.1) |
 
-Not here, because they stand in the forest and are part of it: the emblem tree, her home's door and lit window, and the soft
-shadows under the animals and under her. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).
+Not here, because they stand in the forest and are part of it: the emblem tree, her home's door and lit window, the soft
+shadows under the animals and under her, and the passing green at her feet as she walks (`packages/look-and-sound/src/foot-green.ts`,
+contract_701cfea50f6b, 2.22). The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).

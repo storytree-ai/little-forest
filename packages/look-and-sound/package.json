@@ -6,6 +6,7 @@
   "exports": {
     "./meadow-stage": "./src/meadow-stage.ts",
     "./follow": "./src/follow.ts",
+    "./foot-green": "./src/foot-green.ts",
     "./meadow-plants": "./src/meadow-plants.ts",
     "./art-kinds": "./src/art-kinds.ts",
     "./forest-spirit": "./src/forest-spirit.ts",

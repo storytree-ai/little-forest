@@ -272,7 +272,7 @@ let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather's picture in the top-left corner holds rain, then sun, then lets
 // natural weather come and go over the whole map (ADR-0051 D9); anywhere else it walks the spirit there, and where she
-// greens (ADR-0046 D4). A tap on a plant does the same, and the plant wiggles as well.
+// then stays a while she dances and greens (ADR-0046 D4, ADR-0055). A tap on a plant does the same, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined = still !== undefined && opens ? 0 : undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
@@ -547,6 +547,7 @@ function draw(alpha = 1): void {
   const slope = meadow.slopeAt(follow.y);
   stage.look(follow.x - half, follow.y - half, nearer(), slope);
   stage.run(now);
+  stage.footGreen.step(passed, spirit.travelling ? { x: spirit.x - half, z: spirit.y - half } : undefined);
   makeRoom();
   setOut();
   figure.before(homeDoor.covers(spirit.x, spirit.y));

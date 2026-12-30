@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createMeadow } from "@little-forest/meadow/meadow";
 
 import { CLOSES, createEvents, EVENT_MOST, type GameEvent, OPENS } from "./events.ts";
-import { createPlay } from "./play.ts";
+import { createPlay, SETTLE_SECONDS } from "./play.ts";
 import { createSpirit } from "./spirit.ts";
 
 const FRAME = 1 / 60;
@@ -119,10 +119,10 @@ test("an event stops her greening, and once it is over she greens where it left 
     }
   };
   play.tap({ x: middle + 1, y: middle, flower: -1 });
-  run(5);
+  run(SETTLE_SECONDS + 5);
   assert.ok(play.greening !== undefined);
   play.pause();
   assert.equal(play.greening, undefined);
-  run(4);
+  run(SETTLE_SECONDS + 4);
   assert.ok(play.greening !== undefined, "with no tap to ask for it");
 });
