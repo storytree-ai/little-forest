@@ -21,6 +21,7 @@ import {
   SHORT_GREEN,
   GROUND_CELLS,
   GROUND_PALETTE,
+  MUD_COLOUR,
   groundBrown,
   groundDrift,
   PUDDLE_COLOUR,
@@ -368,6 +369,26 @@ test("3.5 a desert shows as warm sand, cell by cell, coming in over the ground i
 
   const dirt = GROUND_PALETTE.dirt;
   assert.ok(DESERT_COLOUR.r - DESERT_COLOUR.b > 2 * (dirt.r - dirt.b) && DESERT_COLOUR.r > dirt.r * 1.5, "far yellower and brighter than bare dirt");
+});
+
+test("3.5 ADR-0051 D10 rain-darkened desert is drawn as soft brown mud, cell by cell, before the green", () => {
+  const luma = ({ r, g, b }: { r: number; g: number; b: number }): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  assert.ok(luma(MUD_COLOUR) < luma(GROUND_PALETTE.dirt) * 0.8, "wet earth is plainly darker than dry dirt");
+  assert.ok(luma(MUD_COLOUR) < luma(GROUND_PALETTE.desert) * 0.65, "and darker still than sand");
+  assert.ok(MUD_COLOUR.r > MUD_COLOUR.g && MUD_COLOUR.g > MUD_COLOUR.b, "a soft warm brown, not black or swamp green");
+
+  const meadow = createMeadow({ seed: 5 });
+  const cell = 30 * GROUND_CELLS + 4;
+  meadow.wetEarth[cell] = 1;
+  meadow.wetEarth[cell + 1] = 0.4;
+  const stage = buildMeadowStage();
+  const version = stage.wetEarth.version;
+  stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, undefined, meadow.wetEarth);
+  const mud = stage.wetEarth.image.data as Uint8Array;
+  assert.ok(stage.wetEarth.version > version, "sent to the GPU");
+  assert.deepEqual([cell, cell + 1, cell + 2].map((at) => mud[at]), [255, 102, 0]);
+  stage.paintGrass(meadow.grass);
+  assert.ok(mud.every((value) => value === 0), "with no recovering ground there is no mud");
 });
 
 test("ADR-0051 D8 the desert's sand is soft: its ripples are faint swells that fade in and out, and it comes in with no hard edge", () => {

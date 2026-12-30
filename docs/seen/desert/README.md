@@ -11,12 +11,14 @@ the picture, then left. It has not rained. Times are from her last greening, and
 | `desert-3-cracked` | the ground cracks and its plants wilt |
 | `desert-4-desert` | sand all round |
 | `desert-5-in-the-desert` | she walks out into it |
-| `desert-6-rained` | a minute of rain, over the whole map, turns the sand back to bare earth |
-| `desert-7-brought-back` | greened by her taps, it is lush again |
-| `desert-8-left-alone` | left another eighteen minutes: desert, but round a pond that has only now dried |
+| `desert-6-mud` | rain returns: the sand darkens to soft wet earth, with no grass yet (ADR-0051 D10) |
+| `desert-7-first-green` | then the first green washes over the mud, still before grass grows |
+| `desert-8-grass` | grass follows the first green |
+| `desert-9-brought-back` | greened by her taps too, it is lush again |
+| `desert-10-left-alone` | left another eighteen minutes: desert, but round a pond that has only now dried |
 
 The pines, bushes and ferns dry to straw as the ground under each goes to desert, and are green again as it comes back
-(`desert-4-desert`, `desert-7-brought-back`). Trunks, logs and stones stay as they are.
+(`desert-4-desert`, `desert-9-brought-back`). Trunks, logs and stones stay as they are.
 
 The short grass pales to straw as far as the ground's own grass under it has, and wholly where that cracks
 (`desert-2-warning`, `desert-3-cracked`).

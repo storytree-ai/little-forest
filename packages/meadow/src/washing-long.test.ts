@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { bareForest, living, MINUTE, near, run, SEEDS, stream } from "./river-walks.ts";
+import { bareForest, living, MINUTE, near, run, runBare, SEEDS, stream } from "./river-walks.ts";
 
 // Bare land in the water's path washes away and planted land holds (ADR-0046 D2; Mick, voice.note_1a98e1d4b8f7: "if she greens a
 // space enough, then the bare land around it washes away and turns into the river where there are no plants?").
@@ -12,7 +12,7 @@ test("ADR-0046 D2, 3.1 a long game of rain on a bare forest leaves most of the l
     const { live, size, river } = meadow;
     for (let spell = 0; spell < 3; spell += 1) {
       meadow.switchTo("rain");
-      run(meadow, 7 * MINUTE);
+      runBare(meadow, 7 * MINUTE);
       meadow.switchTo("clear");
       run(meadow, 3 * MINUTE);
     }

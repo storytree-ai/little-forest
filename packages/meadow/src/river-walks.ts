@@ -1,5 +1,5 @@
 import { TICK_HZ } from "./clock.ts";
-import { createMeadow, FOREST_SIZE, type Meadow } from "./meadow.ts";
+import { createMeadow, FOREST_SIZE, GRASS_FLOOR, GREEN_GROUND, type Meadow } from "./meadow.ts";
 import type { BrookNear, Near } from "./river.ts";
 
 // What the river's tests share (river.test.ts, river-weather.test.ts, river-flood.test.ts), and the washing's (washing.test.ts, washing-path.test.ts, washing-long.test.ts, streams.test.ts).
@@ -67,6 +67,16 @@ export function bareForest(seed: number): Meadow {
   const meadow = createMeadow({ seed, size: FOREST_SIZE, growing: false, flowering: false, desert: true });
   walk(meadow, meadow.river!.courseAt(MIDDLE), MIDDLE);
   return meadow;
+}
+
+// These checks are about water wearing bare ground, not about desert recovery. Hold the cells that started bare to that
+// state while any cells the test planted stay planted; rain would otherwise green the desert banks and stop the wearing.
+export function runBare(meadow: Meadow, seconds: number): void {
+  const bare = living(meadow).filter((cell) => meadow.ground[cell]! < GREEN_GROUND);
+  for (let elapsed = 0; elapsed < seconds; elapsed += 15) {
+    for (const cell of bare) [meadow.ground[cell], meadow.grass[cell], meadow.grassHealth[cell]] = [0, GRASS_FLOOR, 0];
+    run(meadow, Math.min(15, seconds - elapsed));
+  }
 }
 // Where the river, and the stream nearest it if any is near, lie from this cell.
 export const near = (meadow: Meadow, cell: number): Near => meadow.river!.near((cell % meadow.size) + 0.5, Math.floor(cell / meadow.size) + 0.5);

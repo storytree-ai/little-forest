@@ -600,7 +600,7 @@ function draw(alpha = 1): void {
   const wiggling = plants.wiggling(now);
   const again = wiggling || wiggled;
   if (behind < 2 && drawn !== meadow.ticks) {
-    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, meadow.ticks * TICK_SECONDS);
+    if (everywhere === undefined) stage.paintGrass(meadow.grass, meadow.puddle, meadow.cracked, meadow.ground, meadow.desert, meadow.dry, meadow.ticks * TICK_SECONDS, meadow.wetEarth);
     else stage.paintGrass(everywhere);
     dryScenery();
     floodScenery();

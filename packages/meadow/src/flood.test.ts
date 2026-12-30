@@ -89,7 +89,10 @@ test("2.3 and 3.2 grass under water thins to its floor and its ground goes bare,
   assert.ok(meadow.ground[cell]! < 0.1, "and leaves bare ground, not green");
   meadow.switchTo("rain");
   run(meadow, 3 * MINUTE);
-  assert.ok(meadow.ground[cell]! >= GREEN_GROUND && meadow.grass[cell]! > 0.5, `which greens again, rained on, from the green round it (${meadow.ground[cell]!.toFixed(2)})`);
+  assert.ok(meadow.ground[cell]! >= GREEN_GROUND, `which greens again through its muddy recovery (${meadow.ground[cell]!.toFixed(2)})`);
+  assert.ok(meadow.grass[cell]! < 0.5, "the ground's first green comes before its grass");
+  run(meadow, 3 * MINUTE);
+  assert.ok(meadow.grass[cell]! > 0.5, "then the grass grows back");
 });
 
 test("3.2 a short flood clears nothing: what drooped in it recovers once the water goes", () => {

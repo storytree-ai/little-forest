@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { TICK_HZ } from "./clock.ts";
-import { createMeadow, DESERT_AFTER, DESERT_SECONDS, DRY_AFTER, DRY_FROM, FEED_REACH, GRASS_FLOOR, HEALTHY, WILTING, type Meadow } from "./meadow.ts";
+import { createMeadow, DESERT_AFTER, DESERT_SECONDS, DRY_AFTER, DRY_FROM, FEED_REACH, GRASS_FLOOR, GREEN_GROUND, HEALTHY, WILTING, type Meadow } from "./meadow.ts";
 
 // Land left long without water turns step by step to desert (ADR-0040 D3, ADR-0041 D5): straw first, then cracked and
 // wilting, then sand. Water or her greening brings it back, and land she greens, or by standing water, never goes.
@@ -79,7 +79,7 @@ test("3.5 rain at the warning stage saves the land, plants and all: a minute men
   assert.equal(left.desert[here], 1, "where no rain fell it is");
 });
 
-test("3.5 a desert is brought back: her greening greens it at once, to stay; rain slowly turns the sand to earth", () => {
+test("3.5 a desert is brought back: her greening greens it at once, to stay; rain turns the sand to mud before its first green", () => {
   const meadow = lush(48);
   run(meadow, 1.2 * DESERT_SECONDS);
   assert.ok(meadow.desert.every((d) => d === 1), "all desert");
@@ -94,10 +94,14 @@ test("3.5 a desert is brought back: her greening greens it at once, to stay; rai
   meadow.switchTo("rain");
   run(meadow, 10);
   assert.ok(meadow.desert[sandy]! > 0.3, "the rain takes its time");
-  run(meadow, 50);
-  assert.equal(meadow.desert[sandy], 0, "within a minute it is earth again");
+  run(meadow, 20);
+  assert.equal(meadow.desert[sandy], 0, "half a minute takes the sand away");
   assert.equal(meadow.cracked[sandy], 0, "mended");
-  assert.ok(meadow.ground[sandy]! < 0.1, "but bare, for the green to come back to");
+  assert.equal(meadow.ground[sandy], 0, "but still bare earth");
+  assert.equal(meadow.wetEarth[sandy], 1, "now dark with rain: mud");
+  run(meadow, 30);
+  assert.ok(meadow.ground[sandy]! > 0 && meadow.ground[sandy]! < GREEN_GROUND, "a minute in, only its first green shows");
+  assert.equal(meadow.grass[sandy], GRASS_FLOOR, "before any grass grows");
   meadow.switchTo("clear");
   run(meadow, 3.5 * 60);
   assert.ok(meadow.grass[greened]! > 0.8 && meadow.cracked[greened] === 0, "and what she greened stays lush for minutes with no more done");

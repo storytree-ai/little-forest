@@ -13,7 +13,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   opening dance wakes a patch of it, lush and lasting (below). The tests and picture checks of other things open it green.
   The ground lives (ADR-0032): each cell's ground stands between brown dirt and lush green. Where she stands still the ground greens to a first stage,
   spreading outward from her for some 18 seconds, to 4.5 cells (ADR-0046 D4); on desert that stands only while she does, and
-  fades over 25 seconds once she leaves, unless it is rained on, and anywhere else it lasts. Rain greens it a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
+  fades over 25 seconds once she leaves, unless it is rained on, and anywhere else it lasts. Rain on desert darkens the sand
+  to soft mud, then a first green washes over it, and only then does grass grow; plants follow once that green is lush and
+  established. A drained flood can pass through the same muddy recovery, while ordinary wet dirt with no green beside it stays
+  dirt. Rain greens other ground a little more and wet ground greens by itself; dry ground fades toward brown very, very slowly
   (a corner left dry browns over minutes), and grass on browning ground dies back, so the rabbits find less there.
   Rain runs down the land's heights and pools in its hollows (`water.ts`, `flow.ts`): the pools keep the ground round them
   wet and green out to five cells, green browned ground back and feed the plants there, and grow no grass themselves; the
