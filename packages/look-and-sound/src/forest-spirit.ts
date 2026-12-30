@@ -56,13 +56,14 @@ export { DANCES, MOMENTS, type SpiritDance, type SpiritIdle, type SpiritMoment, 
 // outline alone, and that picture stands in the forest square to the camera: so she is one soft-edged shadow, never a
 // shaded figure, in the palette's spirit-shadow, thinning to dusk at her feet, with a thin halo of
 // moonlight round her that finds her against the greens, the dirt and the trees' shade alike. Within it her hair, her dress,
-// her arms and her face are flat steps of her one violet, like layers of thin paper, with dark eyes and a small light in each.
+// her arms and the natural outline of her featureless head are flat steps of her one violet, like layers of thin paper
+// (ADR-0054). No blank mask, eyes, lights or mouth interrupts the silhouette her body makes.
 export const SPIRIT_KIND = "spirit";
 export const SPIRIT_VIEWS = ["stand", "side"] as const satisfies readonly View[];
 
-// Her colours, the art factory's palette's own, kept equal by a test: her shadow, the halo round her, her eyes' light.
+// Her colours, the art factory's palette's own, kept equal by a test: her shadow, the halo round her, and its light.
 export const SPIRIT_COLOURS = { shadow: "#4b4378", halo: "#b79be0", light: "#fdf6e3" } as const;
-const SHADES = { eyes: 0, hair: 0.05, dress: 0.12, limbs: 0.22, face: 0.46 } as const;
+const SHADES = { hair: 0.05, head: 0.14, dress: 0.12, limbs: 0.22 } as const;
 // Drawn larger than her figure, so she is found at a glance: about a cell tall.
 export const SPIRIT_SCALE = 1.5;
 // The piece of her plane her picture holds, in cells of her figure: this far either way of her middle, and from below
@@ -265,12 +266,11 @@ function poseOutline(outline: Outline, pose: Pose, trailing: Parameters<typeof p
   outline.mesh.geometry.getAttribute("position").needsUpdate = true;
 }
 
-// Her one hue in a few flat steps, like layers of thin paper: from 0, the depth of her eyes, toward the halo's violet.
+// Her one hue in a few flat steps, like layers of thin paper: from her dark hair toward the halo's violet.
 function shadeOf(piece: Piece, view: View): number {
   switch (piece) {
-    case "eyes": case "mouth": return SHADES.eyes;
-    case "face": return SHADES.face;
-    case "hairl": case "hairr": case "head": return SHADES.hair;
+    case "head": return SHADES.head;
+    case "hairl": case "hairr": return SHADES.hair;
     case "body": case "skirt": return SHADES.dress;
     default: return view === "side" && piece.endsWith("r") ? SHADES.dress : SHADES.limbs;
   }
@@ -291,7 +291,7 @@ function readOutline(view: View, kinds: ArtKinds, ramp: Texture): Outline {
   }
   const posed = new Float32Array(total * 2);
   const light = new Float32Array(total * 2);
-  for (const piece of PIECES) for (let k = from[piece]; k < from[piece] + corners[piece].length / 3; k += 1) light.set([piece === "shines" ? 1 : 0, Math.sqrt(shadeOf(piece, view))], k * 2);
+  for (const piece of PIECES) for (let k = from[piece]; k < from[piece] + corners[piece].length / 3; k += 1) light.set([0, Math.sqrt(shadeOf(piece, view))], k * 2);
   const order = (layers: readonly Piece[]): BufferAttribute =>
     new BufferAttribute(new Uint16Array(layers.flatMap((piece) => Array.from({ length: corners[piece].length / 3 }, (_, k) => from[piece] + k))), 1);
   const [facing, behind] = [order(LAYERS[view]), order(LAYERS[view === "stand" ? "back" : view])];
@@ -333,9 +333,6 @@ function standIn(piece: Piece, view: View): Float32Array {
   const outlineOf = (): Point[] => {
     switch (piece) {
       case "head": return oval(joints.neck[0], 0.573, 0.13, 0.126);
-      case "face": return oval(joints.neck[0] + (view === "side" ? 0.05 : 0), 0.52, 0.07, 0.06);
-      case "eyes": case "shines": return oval(joints.neck[0] + (view === "side" ? 0.06 : 0), 0.525, piece === "eyes" ? 0.014 : 0.006, 0.014);
-      case "mouth": return oval(joints.neck[0] + (view === "side" ? 0.07 : 0), 0.482, 0.012, 0.004);
       case "body": return stroke(joints.neck, joints.pelvis, 0.04);
       case "skirt": return [[joints.pelvis[0] - 0.04, 0.38], [joints.pelvis[0] - 0.14, 0.15], [joints.pelvis[0] + 0.14, 0.15], [joints.pelvis[0] + 0.04, 0.38]];
       case "hairl": case "hairr": return stroke([joints.hair[0] + 0.05 * (piece === "hairl" ? 1 : -1), 0.55], [joints.hair[0] + 0.06 * (piece === "hairl" ? 1 : -1), 0.32], 0.05);
@@ -352,7 +349,7 @@ function standIn(piece: Piece, view: View): Float32Array {
   return new Float32Array(out);
 }
 
-// Her outline's picture: red where she is, green where her eyes are lit, blue her step of shade.
+// Her outline's picture: red where she is, green unused now that nothing on her face lights, blue her step of shade.
 function outlineMaterial(): ShaderMaterial {
   const middle = PICTURE.low + PICTURE.half;
   return new ShaderMaterial({
@@ -433,7 +430,7 @@ float ring( float away, float blur ) {
   return sum / 8.0;
 }
 void main() {
-  // A little sharper than her size asks, or her eyes and her smile, a few pixels each, would blur away.
+  // A little sharper than her size asks, so the taper of her jaw and the tilt of her head stay clear at game size.
   vec4 her = texture2D( picture, at, -0.7 );
   float near = ring( 0.022, 2.0 );
   float wide = ring( 0.055, 3.2 );

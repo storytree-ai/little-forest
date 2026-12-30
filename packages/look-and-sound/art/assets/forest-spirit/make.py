@@ -5,8 +5,9 @@
 # Two views: "stand", facing the camera (thin along X), and "side", in profile (thin along Y, facing +X). Each view is
 # its body (her bodice) and named moving parts: her head, her long loose hair in two halves (in profile, its nearer and
 # further locks), her dress, and upper arms in puffed sleeves, forearms, thighs, shins and bare feet; the side view's
-# parts carry the same names ending in "side". Her face, eyes, the lights in them and her mouth are parts of their own, so
-# the game can turn them, close her eyes and turn her smile. Nothing rises from her round crown (ADR-0038 D1).
+# parts carry the same names ending in "side". Her natural head outline has no facial layer, eyes, lights or mouth:
+# the way her whole body moves carries her attention and mood (ADR-0054). Nothing rises from her round crown
+# (ADR-0038 D1).
 # Every outline is a few named points with a smooth curve through them, or a stroke of the brush: a limb from joint to
 # joint, or a lock of hair. The joints the game turns them about are in src/spirit-puppet.ts, held to these outlines
 # by a test. What trails behind her (hair, hem) carries sway, 0 where it is tied to 1 at its tip.
@@ -150,9 +151,9 @@ lf.start()
 
 # Facing the camera ---------------------------------------------------------------------------------------------------
 front = View("stand", side_on=False)
-# A small child's head, more than a third of her, round with her hair, which falls loose from it behind her shoulders.
-half_head = [(0.060, 0.691), (0.108, 0.660), (0.134, 0.610), (0.137, 0.555), (0.122, 0.503), (0.088, 0.468), (0.042, 0.450)]
-front.piece("head", [smooth([(0, 0.700), *half_head, (0, 0.446), *reversed(mirror(half_head))], steps=2)])
+# A small child's head, more than a third of her: a rounded crown, full cheeks and a jaw that narrows to a soft chin.
+half_head = [(0.058, 0.692), (0.103, 0.665), (0.128, 0.623), (0.135, 0.574), (0.128, 0.532), (0.082, 0.493), (0.070, 0.465), (0.032, 0.451)]
+front.piece("head", [smooth([(0, 0.700), *half_head, (0, 0.446), *reversed(mirror(half_head))], steps=1)])
 # Her hair, three soft wavy locks to a side, from under the crown to her waist.
 locks = [
     lock([(0.104, 0.565), (0.127, 0.488), (0.112, 0.415), (0.136, 0.350), (0.160, 0.312)], 0.030),
@@ -161,16 +162,6 @@ locks = [
 ]
 front.piece("hairl", locks, sway=(0.53, 0.27))
 front.piece("hairr", [mirror(points) for points in locks], sway=(0.53, 0.27))
-# Her face, under a fringe swept to one side.
-front.piece("face", [smooth([
-    (-0.103, 0.540), (-0.093, 0.496), (-0.060, 0.465), (0, 0.454), (0.060, 0.465), (0.093, 0.496), (0.103, 0.540),
-    (0.086, 0.577), (0.040, 0.575), (-0.018, 0.598), (-0.058, 0.578), (-0.088, 0.574),
-], steps=2)], paint="petal-violet", half=0.0005, at=THIN + 0.0005)
-# Big dark eyes, low on her face and wide apart, a light in each, and a small smile.
-for k in (1, -1):
-    front.piece("eyes", [oval(k * 0.052, 0.522, 0.0190, 0.0265)], paint="eye-dark", half=0.0005, at=THIN + 0.0015)
-    front.piece("shines", [oval(k * 0.052 + 0.007, 0.536, 0.0048, 0.0058, 5)], paint="shine", half=0.0005, at=THIN + 0.0025)
-front.piece("mouth", [smooth([(-0.027, 0.496), (0, 0.484), (0.027, 0.496), (0.017, 0.478), (0, 0.471), (-0.017, 0.478)], steps=1)], paint="eye-dark", half=0.0005, at=THIN + 0.0015)
 # Her bodice: small round shoulders and no waist yet, hardly any neck.
 half_body = [(0.024, 0.475), (0.028, 0.440), (0.050, 0.424), (0.054, 0.390), (0.050, 0.345), (0.052, 0.300)]
 front.piece("body", [smooth([*half_body, *reversed(mirror(half_body))], steps=2)])
@@ -184,16 +175,12 @@ arms_and_legs(front, {"l": left, "r": flipped(left)})
 # In profile ----------------------------------------------------------------------------------------------------------
 # Drawn about her hips, and set over by 0.0095 so her origin is under the middle of her outline.
 side = View("side", side_on=True, across=0.0095)
-# A round forehead, a button nose, a small chin, and her hair round behind.
-brow_to_chin = [(0.121, 0.604), (0.121, 0.566), (0.131, 0.547), (0.121, 0.529), (0.117, 0.500), (0.096, 0.468)]
+# A rounded forehead that flows into a button nose, quiet lips and a small chin, with her hair round behind.
+brow_to_chin = [(0.116, 0.623), (0.124, 0.593), (0.119, 0.568), (0.132, 0.550), (0.126, 0.541), (0.117, 0.537), (0.122, 0.522), (0.110, 0.501), (0.090, 0.478), (0.058, 0.460)]
 side.piece("headside", [smooth([
-    (0.004, 0.700), (0.062, 0.689), (0.104, 0.655), *brow_to_chin, (0.052, 0.452), (0.004, 0.456),
+    (0.004, 0.700), (0.062, 0.689), (0.100, 0.658), *brow_to_chin, (0.044, 0.451), (0.004, 0.456),
     (-0.060, 0.468), (-0.110, 0.510), (-0.132, 0.572), (-0.118, 0.638), (-0.066, 0.685),
-], steps=2)])
-side.piece("faceside", [smooth([*brow_to_chin, (0.054, 0.456), (0.022, 0.484), (0.014, 0.530), (0.040, 0.566), (0.078, 0.590)], steps=2)], paint="petal-violet", half=THIN + 0.001)
-side.piece("eyesside", [oval(0.078, 0.526, 0.0160, 0.0265)], paint="eye-dark", half=THIN + 0.002)
-side.piece("shinesside", [oval(0.085, 0.539, 0.0048, 0.0058, 5)], paint="shine", half=THIN + 0.003)
-side.piece("mouthside", [smooth([(0.074, 0.492), (0.094, 0.484), (0.112, 0.495), (0.105, 0.475), (0.089, 0.472)], steps=2)], paint="eye-dark", half=THIN + 0.002)
+], steps=1)])
 # Her hair down her back, the locks on her further side a little behind.
 side.piece("hairlside", [
     lock([(-0.030, 0.555), (-0.056, 0.478), (-0.050, 0.402), (-0.066, 0.342), (-0.054, 0.288)], 0.034),

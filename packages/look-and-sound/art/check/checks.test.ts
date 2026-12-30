@@ -346,6 +346,10 @@ function worn(id: string, tool: Tool): string[] {
   return [...names].sort();
 }
 
+test("ADR-0054 D2 only the spirit may be friendly without eyes: her face has no features at all", () => {
+  for (const tool of TOOLS) assert.deepEqual(worn("forest-spirit", tool), ["spirit-shadow"], tool);
+});
+
 test("the bee wears petal-yellow, cream and kit-shadow, and no colour is kept in its name", () => {
   for (const tool of TOOLS) assert.deepEqual(worn("bee", tool), ["cream", "eye-dark", "kit-shadow", "petal-yellow", "shine", "wing"], tool);
   assert.deepEqual(Object.keys(factory.palette.colours).filter((name) => name.startsWith("bee-")), []);

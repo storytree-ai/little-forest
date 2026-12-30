@@ -8,7 +8,7 @@ import { Color, ShaderMaterial, Vector3 } from "three";
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
 import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
-import { between, createTrail, DANCES, FACE, goingPose, idlePose, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
+import { between, createTrail, DANCES, FACE, goingPose, handAt, idlePose, IDLES, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
 const folder = new URL("../art/assets/forest-spirit/", import.meta.url);
 const record = JSON.parse(readFileSync(new URL("asset.json", folder), "utf8")) as ArtRecord;
@@ -177,28 +177,38 @@ test("her hair is long and loose, no bunches: it falls from her head to her wais
   }
 });
 
-test("she has a friendly face: big dark eyes with a small light in each, never blank white ones, and a smile that turns down when she is upset", async () => {
+test("ADR-0054 D1-D2 her natural head has no facial layer, eyes, lights or mouth, in either tool or view", async () => {
+  for (const feature of ["face", "eyes", "shines", "mouth", "faceside", "eyesside", "shinesside", "mouthside"]) {
+    assert.ok(!record.parts!.includes(feature), `${feature} is not a part of her`);
+    assert.ok(!(PIECES as readonly string[]).includes(feature.replace(/side$/, "")), `${feature} is not posed`);
+  }
   for (const tool of TOOLS) {
     const { outline } = await drawn(tool);
     for (const view of SPIRIT_VIEWS) {
-      const area = (piece: Piece): number => {
-        const c = outline[view].corners[piece];
-        let sum = 0;
-        for (let i = 0; i < c.length; i += 9) sum += Math.abs((c[i + 3]! - c[i]!) * (c[i + 7]! - c[i + 1]!) - (c[i + 6]! - c[i]!) * (c[i + 4]! - c[i + 1]!)) / 2;
-        return sum;
-      };
-      assert.ok(area("shines") < area("eyes") / 4, `${tool} ${view}: her eyes are mostly dark`);
       const { from, corners: pieces, mesh } = outline[view];
       const light = mesh.geometry.getAttribute("light");
-      const depth = (piece: Piece): number => light.getY(from[piece]);
-      assert.ok(depth("eyes") < depth("head") && depth("head") < depth("face"), "dark eyes on a face lighter than her hair");
-      for (const piece of PIECES) for (let k = 0; k < pieces[piece].length / 3; k += 1) assert.equal(light.getX(from[piece] + k), piece === "shines" ? 1 : 0, `only the lights in her eyes are lit (${piece})`);
+      assert.ok(light.getY(from.hairl) < light.getY(from.head), `${tool} ${view}: her head is one quiet paper layer, with no pale mask or holes`);
+      for (const piece of PIECES) for (let k = 0; k < pieces[piece].length / 3; k += 1) assert.equal(light.getX(from[piece] + k), 0, `${tool} ${view}: nothing on her head is lit (${piece})`);
+      const drawnHead = outline[view].corners.head;
+      const head = Array.from({ length: drawnHead.length / 3 }, (_, k): Point => [drawnHead[k * 3]!, drawnHead[k * 3 + 1]!]);
+      const [left, right] = span(head, 0);
+      const [chin, crown] = span(head, 1);
+      assert.ok(right - left > 0.12 && crown - chin > 0.10, `${tool} ${view}: a whole face, not a small semicircle`);
+      if (view === "stand") {
+        const jaw = head.filter(([, v]) => v < chin + (crown - chin) * 0.22);
+        const [jawLeft, jawRight] = span(jaw, 0);
+        assert.ok(jawRight - jawLeft < (right - left) * 0.65, `${tool} ${view}: her jaw narrows to a chin`);
+      } else {
+        const nose = Math.max(...head.map(([u]) => u));
+        const chinFront = Math.max(...head.filter(([, v]) => v < chin + (crown - chin) * 0.22).map(([u]) => u));
+        assert.ok(nose > 0.125 && chinFront < nose - 0.02, `${tool} ${view}: a button nose and a chin tucked behind it, not a cut half-round`);
+      }
     }
   }
-  assert.ok(STAND.smile > 0 && MOMENTS.dismay(0.5).smile < 0);
+  assert.ok(!("eyes" in STAND) && !("smile" in STAND), "no facial-expression controls remain");
 });
 
-test("any pose can turn her face, look up and shut her eyes, for the dances and idles still to come", async () => {
+test("ADR-0054 D3 her whole head turns and nods; her body, not a facial feature, carries dismay", async () => {
   const { outline } = await drawn();
   const still = createTrail().now;
   const posed = (piece: Piece, change: Partial<typeof STAND>): Point[] => {
@@ -208,12 +218,18 @@ test("any pose can turn her face, look up and shut her eyes, for the dances and 
     posePiece(piece, drawnAs, pose, placePieces(pose)[piece], still, out, 0);
     return Array.from({ length: out.length / 2 }, (_, k): Point => [out[k * 2]!, out[k * 2 + 1]!]);
   };
-  const tall = (points: Point[]): number => span(points, 1)[1] - span(points, 1)[0];
-  assert.ok(middle(posed("eyes", { gaze: 0.3 }), 0) > 0.02 && middle(posed("eyes", { gaze: -0.3 }), 0) < -0.02, "to either side");
-  assert.ok(middle(posed("eyes", { up: 1 }), 1) > middle(posed("eyes", {}), 1) + 0.008, "up");
-  assert.ok(tall(posed("eyes", { eyes: 0 })) < tall(posed("eyes", {})) / 4 && tall(posed("shines", { eyes: 0 })) < 1e-6, "shut, with no light left in them");
-  const away = posed("face", { spin: Math.PI });
-  assert.ok(span(away, 0)[1] - span(away, 0)[0] < 1e-6, "her back to us, her face is out of sight");
+  for (const piece of ["head"] as const) {
+    assert.ok(middle(posed(piece, { turn: 0.3 }), 0) > middle(posed(piece, {}), 0) + 0.015, `${piece}: turns right`);
+    assert.ok(middle(posed(piece, { turn: -0.3 }), 0) < middle(posed(piece, {}), 0) - 0.015, `${piece}: turns left`);
+    assert.ok(middle(posed(piece, { nod: 1 }), 1) > middle(posed(piece, {}), 1) + 0.008, `${piece}: looks up`);
+  }
+  const dismay = MOMENTS.dismay(0.5);
+  assert.ok(dismay.y < -0.12 && dismay.nod < -0.5 && Math.abs(dismay.x) < 0.03, "she sinks low on the spot, rather than bowing or stepping toward the fox");
+  const hand = handAt(dismay);
+  const neck = placePieces(dismay).head.at;
+  assert.ok(hand[1] > neck[1] + 0.01 && hand[1] < neck[1] + 0.06 && Math.abs(hand[0] - neck[0]) < 0.04, "her drawn hands cover her bowed face, rather than hanging or flinging out like a dance");
+  assert.ok(dismay.upperL > 2 && dismay.upperL < 2.6 && dismay.upperR > 2 && dismay.upperR < 2.6, "her elbows rise only enough to bring both hands to her face");
+  assert.ok(dismay.lift < 0.01, "she cowers; she does not jump for joy");
 });
 
 test("every piece of her is drawn once whichever way she is seen, her hair behind her as she faces us and over her back as she spins", async () => {
@@ -265,7 +281,7 @@ test("going to a tap she is in profile, facing the way she goes, her legs passin
       apart.push(middle(corners(spirit, ["footl"]), 0) - middle(corners(spirit, ["footr"]), 0));
     });
     assert.equal(spirit.facingLeft, speed < 0);
-    const face = middle(corners(spirit, ["eyes"]), 0) - middle(corners(spirit, ["head"]), 0);
+    const face = middle(corners(spirit, ["head"]), 0) - JOINTS.side.neck[0];
     assert.equal(Math.sign(face), Math.sign(speed), "her face leads");
     const trail = middle(corners(spirit, ["hairl"]), 0) - middle(corners(spirit, ["head"]), 0);
     assert.equal(Math.sign(trail), -Math.sign(speed), "and her hair follows");
@@ -470,24 +486,30 @@ test("ADR-0047 D2 each idle is told by her shape: bending to a flower, a hand ou
     let crown = 0;
     let out = 0;
     let low = 1;
-    let eyes = 1;
+    let nod = 1;
+    let leaning = 0;
     idles(spirit, doing, (seconds) => {
       if (seconds < 1.6 || seconds > 4.4) return;
       const at = corners(spirit, ["forearml"]);
       crown = Math.max(crown, span(corners(spirit, ["head"]), 1)[1]);
       out = Math.max(out, ...at.map(([u]) => u * side));
       low = Math.min(low, span(at, 1)[0]);
-      eyes = Math.min(eyes, spirit.pose.eyes);
+      nod = Math.min(nod, spirit.pose.nod);
+      leaning = Math.max(leaning, spirit.pose.lean);
       hands.push(middle(at, 0));
     }, { side });
-    return { crown, out, low, eyes, sweep: Math.max(...hands) - Math.min(...hands), left: spirit.facingLeft };
+    return { crown, out, low, nod, leaning, sweep: Math.max(...hands) - Math.min(...hands), left: spirit.facingLeft };
   };
   const stands = JOINTS.stand.neck[1] + 0.23;
   const [offers, smells, trails, sits, lies] = [await seen("offers"), await seen("smells"), await seen("trails"), await seen("sits"), await seen("lies")];
-  assert.ok(smells.crown < stands - 0.03 && smells.eyes < 0.3, "she bends to the flower and shuts her eyes");
+  assert.ok(smells.crown < stands - 0.03 && smells.nod < -0.2 && smells.leaning > 0.8, "she bends her whole body and tips her head down to breathe the flower in");
   assert.ok(offers.out > 0.22 && offers.crown < stands - 0.06, `a hand out, low (${offers.out.toFixed(2)})`);
   assert.ok(trails.low < 0.06 && trails.sweep > 0.03, `her fingers down in the water, to and fro (${trails.low.toFixed(2)}, ${trails.sweep.toFixed(2)})`);
   assert.ok(sits.crown < 0.56 && lies.crown < sits.crown - 0.08, `sitting (${sits.crown.toFixed(2)}), and lying lower still (${lies.crown.toFixed(2)})`);
+  const rest = IDLES.lies(3, 3, 0);
+  const later = IDLES.lies(3.7, 3.7, 0);
+  assert.ok(rest.lean > 1.3 && Math.abs(rest.head) < 0.2 && Math.abs(rest.nod) < 0.08, "her head lies with her body, nearly still: rest, not a crouch or a sad rock");
+  assert.ok(Math.abs(rest.footLv - later.footLv) < 0.01 && Math.abs(rest.footRv - later.footRv) < 0.01, "her feet rest behind her, not kicking in distress");
   assert.equal((await seen("offers", -1)).left, true, "to the side it is on");
 });
 

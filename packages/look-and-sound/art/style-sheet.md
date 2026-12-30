@@ -22,7 +22,8 @@ Her character, the forest spirit, sets the style. What everything else takes fro
   a tail, a hanging head. Never one stiff shape tilted or shrunk whole.
 - **A few quiet colours, in the painted scenery's soft light.** The painted ground, pines, rocks and bushes set the light
   and colour everything else sits in. Never neon, never under hard bands.
-- **A simple face:** two small lit eyes, and little else.
+- **A simple face:** animals other than the spirit have two small lit eyes, and little else. Her own face has no eyes,
+  lights or mouth; the shape of her head and her whole body's movement carry her attention and mood (ADR-0054).
 
 **Hers alone:** her flat, unlit violet (`spirit-shadow`) and the halo round her. They are how she is found at a glance
 (ADR-0028, ADR-0042), so nothing else wears either.
@@ -62,8 +63,8 @@ outline still reads smooth. A ceiling is the most a state may have, not a target
 
 ## Friendly
 
-- Animals (and the spirit) have **big heads and a simple face: two small eyes, each lit by a white shine** (`eye-dark`
-  and `shine`; the checks look for both on every animal).
+- Animals other than the spirit have **big heads and a simple face: two small eyes, each lit by a white shine** (`eye-dark`
+  and `shine`; the checks look for both on every other animal). Her head and face keep their natural, featureless shape.
 - **No teeth, no claws, no sharp spikes.** Nothing that could frighten a three-year-old.
 - **Silhouettes that read at game scale.** The rabbit is about 44 CSS px long on a 1280x800 screen; look at the
   silhouette render and the game-scale render, not only the close-up.

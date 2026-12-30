@@ -302,9 +302,10 @@ function checkVersion(label: string, record: AssetRecord, version: Version, glb:
       if (Math.abs(measured - record.size.cells) > record.size.cells * style.tolerance.size) problem("size", `state ${state.name} is ${measured.toFixed(3)} cells along its ${record.size.along}, not ${record.size.cells}`);
     }
 
-    // Facing +X: an animal's eyes (each with its shine) sit at its front, either side of its middle.
+    // Facing +X: an animal's eyes (each with its shine) sit at its front, either side of its middle. The spirit alone
+    // has no eyes, lights or mouth: her whole body's movement expresses her, never a facial feature (ADR-0054 D2-D3).
     const eyes = used.get("eye-dark");
-    if (record.category === "animal" && (eyes === undefined || !used.has("shine"))) problem("friendly", `state ${state.name} has no eyes with a shine (eye-dark and shine)`);
+    if (record.category === "animal" && record.kind !== "spirit" && (eyes === undefined || !used.has("shine"))) problem("friendly", `state ${state.name} has no eyes with a shine (eye-dark and shine)`);
     if (eyes !== undefined) {
       let x = 0;
       let z = 0;

@@ -20,21 +20,17 @@
       "make": "make.py",
       "glb": {
         "file": "forest-spirit-blender.glb",
-        "sha256": "5c80ff4dcc3e85f9452b3924dd3b42e601c61701652737c08b0dc56a2b456b3a"
+        "sha256": "4b21ef3f4790be61751f1cef40a934b88e68a91e089491ccd2c48255a047161b"
       },
       "triangles": {
         "side": 76,
-        "side-eyesside": 28,
-        "side-faceside": 84,
         "side-footlside": 24,
         "side-footrside": 24,
         "side-forearmlside": 28,
         "side-forearmrside": 28,
         "side-hairlside": 152,
         "side-hairrside": 76,
-        "side-headside": 124,
-        "side-mouthside": 36,
-        "side-shinesside": 16,
+        "side-headside": 76,
         "side-shinlside": 28,
         "side-shinrside": 28,
         "side-skirtside": 132,
@@ -43,17 +39,13 @@
         "side-upperarmlside": 52,
         "side-upperarmrside": 52,
         "stand": 92,
-        "stand-eyes": 56,
-        "stand-face": 92,
         "stand-footl": 24,
         "stand-footr": 24,
         "stand-forearml": 28,
         "stand-forearmr": 28,
         "stand-hairl": 228,
         "stand-hairr": 228,
-        "stand-head": 124,
-        "stand-mouth": 20,
-        "stand-shines": 32,
+        "stand-head": 68,
         "stand-shinl": 28,
         "stand-shinr": 28,
         "stand-skirt": 148,
@@ -63,20 +55,20 @@
         "stand-upperarmr": 52
       },
       "note": {
-        "well": "The whole of her is still named points, limbs from joint to joint and now locks of hair, five points and a width each, and takes under a second to make, so her face and hair could be redrawn and looked at at game size many times. Thin layers of one outline over another (face, eyes, the light in them) cost almost nothing.",
-        "badly": "Nothing in the shared library draws flat shapes, so the script still carries its own curve, stroke and paper. At game size her eyes and smile are a few pixels each: what looked right close up washed out pale, and had to be drawn for the small size instead.",
-        "animates": "Her loose hair is separate wavy locks, each a narrow strip, so it bends along its length as it swings, streams behind her as she runs and spreads into strands as she spins, which the two stiff bunches could not. Her face turns round her head, looks up, blinks and changes its smile by itself, so an idle or a dance is one more function of poses with no new art."
+        "well": "The whole of her is still named points, limbs from joint to joint and locks of hair, five points and a width each, and takes under a second to make, so her outline could be redrawn and looked at at game size. Her front has a round crown, full cheeks and a narrowing jaw; her profile a forehead, button nose and tucked chin. One violet head layer, with no facial layer or features, keeps her a quiet paper shadow.",
+        "badly": "Nothing in the shared library draws flat shapes, so the script still carries its own curve, stroke and paper. A straight-on, motionless head cannot show where she is looking: attention has to be read from her turn, tilt and body, and the small nose and chin mostly disappear at game size.",
+        "animates": "Her loose hair is separate wavy locks, each a narrow strip, so it bends along its length as it swings, streams behind her as she runs and spreads into strands as she spins. Her whole head turns and nods, its hair following at the root and staying loose at the tips; dismay, smelling, waking, looking and rest are poses of her head, body, arms and pace, with no facial controls or new art."
       }
     },
     "sculta": {
       "make": "make.sculta",
       "glb": {
         "file": "forest-spirit-sculta.glb",
-        "sha256": "c668d25ee6e7c85b04b11c530c0d6962c82b06acbea173ae4bbd2668d0ba952e"
+        "sha256": "88e247e1fd4eb538a742b336bd346dbf0c9adee2cb81be3a74a6982a1fcab704"
       },
       "triangles": {
         "stand": 92,
-        "stand-head": 124,
+        "stand-head": 68,
         "stand-hairl": 272,
         "stand-hairr": 276,
         "stand-skirt": 148,
@@ -90,12 +82,8 @@
         "stand-thighr": 28,
         "stand-shinr": 28,
         "stand-footr": 24,
-        "stand-face": 92,
-        "stand-eyes": 56,
-        "stand-shines": 32,
-        "stand-mouth": 20,
         "side": 76,
-        "side-headside": 124,
+        "side-headside": 76,
         "side-hairlside": 162,
         "side-hairrside": 76,
         "side-skirtside": 132,
@@ -108,11 +96,7 @@
         "side-footlside": 24,
         "side-thighrside": 28,
         "side-shinrside": 28,
-        "side-footrside": 24,
-        "side-faceside": 84,
-        "side-eyesside": 28,
-        "side-shinesside": 16,
-        "side-mouthside": 36
+        "side-footrside": 24
       },
       "note": {
         "well": "extrude2d cuts each paper shape straight from its outline, and the outlines are the same point for point, so the two versions are hard to tell apart in the game.",
@@ -122,7 +106,7 @@
     }
   },
   "licence": "Own work, made for little-forest in Blender from make.py and in Sculta from make.sculta",
-  "maker": "increment_e226081e20d5",
+  "maker": "increment_a594de6ac5a7",
   "status": "accepted",
   "parts": [
     "head",
@@ -139,10 +123,6 @@
     "thighr",
     "shinr",
     "footr",
-    "face",
-    "eyes",
-    "shines",
-    "mouth",
     "headside",
     "hairlside",
     "hairrside",
@@ -156,10 +136,6 @@
     "footlside",
     "thighrside",
     "shinrside",
-    "footrside",
-    "faceside",
-    "eyesside",
-    "shinesside",
-    "mouthside"
+    "footrside"
   ]
 }
