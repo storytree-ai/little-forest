@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Color, ShaderMaterial, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle } from "./forest-spirit.ts";
+import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle, WAKES_BY, WAKES_FROM } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 import { between, createTrail, DANCES, FACE, goingPose, handAt, idlePose, IDLES, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
@@ -427,29 +427,34 @@ test("her hair and skirt follow by themselves, so a dance is only a pose at each
   assert.ok(Math.abs(hair() - still) < 0.03, "and they come to rest");
 });
 
-test("ADR-0046 D6 her opening dance is its own, no power's: down to the ground, then up with her arms open, neither spinning nor swaying", async () => {
+test("ADR-0051 D6 her opening dance skips along: feet planted, then from foot to foot with her arms out, and up to settle, never spinning", async () => {
   const spirit = await drawn();
-  const moments: { crown: number; hands: number; spin: number; lean: number; lift: number }[] = [];
+  const FRAMES = 480;
+  const moments: { hands: number; feet: readonly [number, number]; spin: number; lean: number; lift: number }[] = [];
   let before: Point[] | undefined;
-  for (let k = 0; k <= 138; k += 1) {
-    spirit.place(20, 20, 1 + k * FRAME, false, "wakes", k / 138);
+  for (let k = 0; k <= FRAMES; k += 1) {
+    spirit.place(20, 20, 1 + k * FRAME, false, "wakes", k / FRAMES);
     const at = corners(spirit, PIECES.filter((piece) => !FACE.includes(piece)));
     const [low, high] = span(at, 1);
     const [left, far] = span(at, 0);
     assert.ok(low + spirit.pose.lift > -0.02, `never into the ground (${(low + spirit.pose.lift).toFixed(3)} at ${k})`);
     assert.ok(high < PICTURE.low + 2 * PICTURE.half - 0.03 && left > -PICTURE.half + 0.03 && far < PICTURE.half - 0.03, `inside her picture (${high.toFixed(2)}, ${left.toFixed(2)} to ${far.toFixed(2)} at ${k})`);
-    if (before !== undefined) assert.ok(Math.max(...at.map(([u, v], i) => Math.hypot(u - before![i]![0], v - before![i]![1]))) < 0.1, `smoothly (${k})`);
+    if (before !== undefined) assert.ok(Math.max(...at.map(([u, v], i) => Math.hypot(u - before![i]![0], v - before![i]![1]))) < 0.05, `smoothly and slowly (${k})`);
     before = at;
-    moments.push({ crown: span(corners(spirit, ["head"]), 1)[1], hands: middle(corners(spirit, ["forearml", "forearmr"]), 1), spin: spirit.pose.spin, lean: spirit.pose.lean, lift: spirit.pose.lift });
+    const { pose } = spirit;
+    moments.push({ hands: middle(corners(spirit, ["forearml", "forearmr"]), 1), feet: [pose.footLv, pose.footRv], spin: pose.spin, lean: pose.lean, lift: pose.lift });
   }
-  const low = moments.slice(0, 60).reduce((a, b) => (b.crown < a.crown ? b : a));
-  assert.ok(low.crown < moments[0]!.crown - 0.07, `she sinks low (${low.crown.toFixed(2)})`);
-  assert.ok(low.hands < 0.25, `her hands to the ground (${low.hands.toFixed(2)})`);
-  const after = moments.slice(60);
-  assert.ok(Math.max(...after.map(({ hands }) => hands)) > JOINTS.stand.shoulder[1] + 0.12, "and then reaches for the sky");
-  assert.ok(Math.max(...after.map(({ lift }) => lift)) > 0.05, "and leaps");
+  const planted = moments.slice(0, Math.floor(WAKES_FROM * FRAMES));
+  assert.ok(planted.every(({ lift, feet }) => lift === 0 && Math.max(...feet) < JOINTS.stand.ankle[1] + 0.005), "her feet planted first");
+  const skips = moments.slice(Math.ceil(WAKES_FROM * FRAMES), Math.floor(WAKES_BY * FRAMES));
+  const steps = skips.filter(({ feet }) => Math.abs(feet[0] - feet[1]) > 0.03).map(({ feet }) => feet[0] > feet[1]);
+  assert.ok(steps.filter((left, k) => k > 0 && left !== steps[k - 1]).length >= 5, "then from one foot to the other");
+  const hops = skips.filter(({ lift }, k) => k > 0 && k < skips.length - 1 && lift > 0.03 && lift > skips[k - 1]!.lift && lift >= skips[k + 1]!.lift).length;
+  assert.ok(hops >= 6 && hops <= 10, `in little hops, none hurried (${hops})`);
+  assert.ok(Math.max(...moments.slice(skips.length).map(({ hands }) => hands)) > JOINTS.stand.shoulder[1] + 0.12, "and lifts her arms to the sky");
   assert.ok(moments.every(({ spin }) => spin === 0), "she never spins, as she does to green");
-  assert.ok(after.every(({ lean }) => Math.abs(lean) < 0.05), "nor sways with her arms up, as for rain");
+  assert.ok(moments.every(({ lean }) => Math.abs(lean) < 0.15), "nor sways far over, as for rain");
+  assert.ok(Math.abs(moments.at(-1)!.lift) < 1e-6, "and ends on her feet");
 });
 
 // Left alone (ADR-0047 D2): each idle played through as hands' idles.ts runs it, this many seconds long.
