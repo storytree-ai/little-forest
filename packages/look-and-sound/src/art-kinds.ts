@@ -27,6 +27,8 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { type LoadFile, loadOnce, readModel } from "./files.ts";
+
 /** The tools every asset is made in (art/check/checks.ts holds both versions to the same checks). */
 export type ArtTool = "blender" | "sculta";
 
@@ -73,8 +75,8 @@ export interface ArtKinds {
 }
 
 /** The game's accepted assets, each its drawn version, found by Vite's glob over the asset folders and fetched as GLBs. */
-export async function gameArtKinds(): Promise<ArtKinds> {
-  return loadArtKinds(await fetchSources(acceptedSources(globRecords(), globGlbs())));
+export async function gameArtKinds(load: LoadFile = loadOnce): Promise<ArtKinds> {
+  return loadArtKinds(await fetchSources(acceptedSources(globRecords(), globGlbs()), load));
 }
 
 /** Every asset, accepted or draft, in one tool's version (each its drawn one if none is named): for the art factory's
@@ -92,8 +94,8 @@ function globGlbs(): Record<string, string> {
   return import.meta.glob<string>("../art/assets/*/*.glb", { eager: true, query: "?url", import: "default" });
 }
 
-async function fetchSources(sources: { record: ArtRecord; url: string }[]): Promise<{ record: ArtRecord; glb: ArrayBuffer }[]> {
-  return Promise.all(sources.map(async ({ record, url }) => ({ record, glb: await (await fetch(url)).arrayBuffer() })));
+async function fetchSources(sources: { record: ArtRecord; url: string }[], load = loadOnce): Promise<{ record: ArtRecord; glb: ArrayBuffer }[]> {
+  return Promise.all(sources.map(async ({ record, url }) => ({ record, glb: await load(url, readModel) })));
 }
 
 /** Pairs each accepted asset.json with its own drawn version's GLB URL, by its folder. */

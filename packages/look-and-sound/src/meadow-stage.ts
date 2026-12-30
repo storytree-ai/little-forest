@@ -20,7 +20,6 @@ import {
   Scene,
   SRGBColorSpace,
   type Texture,
-  TextureLoader,
   Vector3,
 } from "three";
 
@@ -31,6 +30,7 @@ import { type River, rockAt, upMountains } from "@little-forest/meadow/river";
 import { landAt } from "@little-forest/meadow/terrain";
 
 import { CRACK_DARKENS, CRACKS_GLSL, crackNet, NET_CELLS, NET_TEXELS } from "./cracked-ground.ts";
+import { type LoadFile, loadOnce, readTexture } from "./files.ts";
 import { islandTopGeometry, LAND_REACH, LAND_VERTICES } from "./island.ts";
 
 // storytree 0.2's forest camera: orthographic, looking down at a fixed 50 degrees from a fixed side. She never turns,
@@ -214,10 +214,9 @@ export function grassColour(biomass: number, dry = 0): Color {
 }
 
 // The pictures the ground is painted with, fetched by Vite from the art factory's flattened ground.
-export async function groundPictures(): Promise<GroundPictures> {
+export async function groundPictures(load: LoadFile = loadOnce): Promise<GroundPictures> {
   const urls = import.meta.glob<string>("../art/flattened/ground-*.webp", { eager: true, query: "?url", import: "default" });
-  const loader = new TextureLoader();
-  const [colour, normal] = await Promise.all(["colour", "normal"].map((name) => loader.loadAsync(urls[`../art/flattened/ground-${name}.webp`]!)));
+  const [colour, normal] = await Promise.all(["colour", "normal"].map((name) => load(urls[`../art/flattened/ground-${name}.webp`]!, readTexture)));
   return { colour: colour!, normal: normal! };
 }
 

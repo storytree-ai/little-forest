@@ -25,12 +25,12 @@ import {
   ShaderChunk,
   SRGBColorSpace,
   type Texture,
-  TextureLoader,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { FlatPiece, Flattened } from "../art/flatten/checks.ts";
+import { type LoadFile, loadOnce, readModel, readTexture } from "./files.ts";
 import { towardCamera, towardSun } from "./meadow-stage.ts";
 
 export type { FlatPiece, Flattened };
@@ -126,21 +126,20 @@ export async function loadProxies(glb: ArrayBuffer): Promise<Map<string, BufferG
 
 // The pictures, the record and the shapes, fetched by Vite from the art factory's flattened folder. Only the pieces'
 // pictures are fetched, never the contact sheet or the scene.
-export async function gameFlatSources(): Promise<FlatSources> {
+export async function gameFlatSources(load: LoadFile = loadOnce): Promise<FlatSources> {
   const records = import.meta.glob<Flattened>("../art/flattened/flattened.json", { eager: true, import: "default" });
   const urls = import.meta.glob<string>("../art/flattened/*-{colour,normal,depth}.png", { eager: true, query: "?url", import: "default" });
   const glbs = import.meta.glob<string>("../art/flattened/proxies.glb", { eager: true, query: "?url", import: "default" });
   const record = Object.values(records)[0]!;
-  const loader = new TextureLoader();
-  const load = (file: string) => loader.loadAsync(urls[`../art/flattened/${file}`]!);
+  const url = (file: string): string => urls[`../art/flattened/${file}`]!;
   const [pictures, proxies] = await Promise.all([
     Promise.all(
       record.pieces.map(async (piece) => {
-        const [colour, normal, depth] = await Promise.all([loadBled(urls[`../art/flattened/${piece.files.colour.file}`]!), loadBled(urls[`../art/flattened/${piece.files.normal.file}`]!), load(piece.files.depth.file)]);
-        return [piece.id, { colour: colour!, normal: normal!, depth: depth! }] as const;
+        const [colour, normal, depth] = await Promise.all([load(url(piece.files.colour.file), readBled), load(url(piece.files.normal.file), readBled), load(url(piece.files.depth.file), readTexture)]);
+        return [piece.id, { colour, normal, depth }] as const;
       }),
     ),
-    fetch(Object.values(glbs)[0]!).then(async (response) => loadProxies(await response.arrayBuffer())),
+    load(Object.values(glbs)[0]!, readModel).then(loadProxies),
   ]);
   return { record, pictures: new Map(pictures), proxies };
 }
@@ -149,8 +148,8 @@ export async function gameFlatSources(): Promise<FlatSources> {
 const BLEED_PIXELS = 8;
 
 // A colour or facing picture, its colours bled out into the clear pixels round the piece (bleed), as a texture.
-async function loadBled(url: string): Promise<Texture> {
-  const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+async function readBled(file: ArrayBuffer): Promise<Texture> {
+  const bitmap = await createImageBitmap(new Blob([file]), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const context = canvas.getContext("2d")!;
   context.drawImage(bitmap, 0, 0);
