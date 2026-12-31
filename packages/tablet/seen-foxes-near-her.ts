@@ -20,8 +20,8 @@ import { GATHERED, WARY } from "@little-forest/animals/rabbits";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 const [WIDTH, HEIGHT] = [1280, 800];
-// What each picture shows of the screen, about her in its middle, and how large, and how many stand in a row.
-const [WIDE, HIGH, SHOWN, ACROSS, FRAMES] = [840, 600, 0.5, 4, 8];
+// Each picture is the whole screen, this large, and so many stand in a row.
+const [SHOWN, ACROSS, FRAMES] = [0.35, 4, 8];
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { size: { type: "string" } } });
 const out = positionals[0] ?? ".";
 mkdirSync(out, { recursive: true });
@@ -70,17 +70,16 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
   await till("g.foxes.scene !== undefined", "the first fox's scene comes");
   await till("g.foxes.taken === 1 && g.foxes.scene === undefined", "and goes by");
   const drawn = (): Promise<unknown> => page.evaluate(() => new Promise((done) => { const { next } = window as unknown as { next: typeof requestAnimationFrame }; next(() => next(done as () => void)); }));
-  const clip = { x: ((WIDTH - WIDE) / 2) * nearer, y: ((HEIGHT - HIGH) / 2 - 30) * nearer, width: WIDE * nearer, height: HIGH * nearer };
   interface Seen { state?: number; off?: number; doing: string; gathered: number; wary: number; rabbits: number }
   const strip = async (what: string, apart: number): Promise<Seen[]> => {
     const [shots, told]: [string[], Seen[]] = [[], []];
     for (let frame = 0; frame < FRAMES; frame += 1) {
       await drawn();
-      shots.push((await page.screenshot({ clip, type: "jpeg", quality: 88 })).toString("base64"));
+      shots.push((await page.screenshot({ type: "jpeg", quality: 88 })).toString("base64"));
       told.push(await game<Seen>(`const said = g.tell(); g.on(${apart}); return said;`));
     }
     const size = SHOWN * scale * (nearer > 1 ? 1.5 : 1);
-    const [width, height] = [WIDE * size, HIGH * size];
+    const [width, height] = [Math.round(WIDTH * size), Math.round(HEIGHT * size)];
     const sheet = await browser.newPage({ viewport: { width: ACROSS * width, height: Math.ceil(FRAMES / ACROSS) * height } });
     await sheet.setContent(`<body style="margin:0;display:flex;flex-wrap:wrap;font:bold 14px sans-serif;color:#fff">${shots.map((shot, k) => `<div style="position:relative;width:${width}px;height:${height}px"><img style="width:100%" src="data:image/jpeg;base64,${shot}"><span style="position:absolute;right:6px;bottom:4px;text-shadow:0 0 3px #000">${(k * apart).toFixed(1)} s</span></div>`).join("")}</body>`);
     await sheet.screenshot({ path: path.join(out, `foxes-near-her-${what}${name}.jpg`), type: "jpeg", quality: 82 });
