@@ -28,7 +28,7 @@ interface Told {
   readonly cuts: Place[];
   clock(seconds: number): void;
   // The event that is due, from its beginning till she has her walking again: how long, what she did, and when the sky was which.
-  watch(tapping?: boolean): { seconds: number; moments: string[]; asleep: Set<string>; walked: number };
+  watch(tapping?: boolean, each?: () => void): { seconds: number; moments: string[]; asleep: Set<string>; walked: number; leaf: number[] };
   // Her own walking, for this long.
   walk(seconds: number): void;
 }
@@ -59,12 +59,13 @@ function told(at: Place = { x: 24, y: 24 }, stopped = false): Told {
         play.step(1 / FPS);
       }
     },
-    watch(tapping = false) {
+    watch(tapping = false, each = () => {}) {
       const event = home.due() as HomeEvent;
       assert.ok(event !== undefined, "it is time");
       assert.ok(events.begin(event));
       const moments: string[] = [];
       const asleep = new Set<string>();
+      const leaf: number[] = [];
       let [frames, walked, owed, sized] = [0, 0, 0, 1];
       while (events.locked) {
         frames += 1;
@@ -77,7 +78,9 @@ function told(at: Place = { x: 24, y: 24 }, stopped = false): Told {
         }
         const from = { x: spirit.x, y: spirit.y };
         const cut = cuts.length;
+        each();
         events.step(1 / FPS);
+        leaf.push(home.leaf);
         spirit.step(1 / FPS);
         if (cuts.length === cut) walked = Math.max(walked, near(spirit, from));
         if (!stopped) for (owed += TICK_HZ / FPS; owed >= 1; owed -= 1) ticks += 1;
@@ -88,7 +91,7 @@ function told(at: Place = { x: 24, y: 24 }, stopped = false): Told {
         if (event.moment !== undefined && moments.at(-1) !== event.moment) moments.push(event.moment);
         if (event.moment === "abed" || event.moment === "sleeps") asleep.add(meadow.time.phase);
       }
-      return { seconds: frames / FPS, moments, asleep, walked };
+      return { seconds: frames / FPS, moments, asleep, walked, leaf };
     },
   };
 }
@@ -220,6 +223,82 @@ test("ADR-0047 D3 her walking always comes back: begun late in the night, or wit
   stopped.clock(FALLS - HEADS_HOME);
   assert.deepEqual(stopped.watch().moments, ["raises", ...IN_BED, "stretches"]);
   assert.equal(stopped.home.due(), undefined, "and not at once again");
+});
+
+const bends = (leaf: number[]): boolean => Math.max(...leaf) === 1;
+const none = (leaf: number[]): boolean => leaf.every((share) => share === 0);
+
+test("2.8 on a rainy night before she has a roof, a leaf bends slowly over her as she lies in bed, and is gone by the time she walks again", () => {
+  const { home, meadow, clock, watch } = grownTo(BED);
+  meadow.switchTo("rain");
+  clock(FALLS - HEADS_HOME);
+  const { leaf, moments, asleep, seconds } = watch();
+  assert.ok(bends(leaf), "all the way over her");
+  assert.deepEqual(moments, [...IN_BED, "stretches"], "she sleeps as on any night");
+  assert.ok(asleep.has("night") && seconds < 34, `${seconds} s`);
+  assert.ok(leaf.every((share, k) => Math.abs(share - (leaf[k - 1] ?? 0)) < 0.02), "slowly, never all at once");
+  assert.ok(leaf.filter((share) => share === 1).length > 3 * FPS, "and stays a while");
+  assert.equal(home.leaf, 0);
+});
+
+test("2.8 it comes only in rain, and never makes it rain", () => {
+  const { meadow, clock, watch } = grownTo(BED);
+  clock(FALLS - HEADS_HOME);
+  assert.ok(none(watch().leaf));
+  assert.equal(meadow.weather, "clear");
+});
+
+test("2.8 it comes only without a roof, and only at night", () => {
+  for (const stage of [ROOF, HOUSE]) {
+    const { meadow, clock, watch } = grownTo(stage);
+    meadow.switchTo("rain");
+    clock((stage - 1) * CYCLE_SECONDS + FALLS - HEADS_HOME);
+    assert.ok(none(watch().leaf), `not over ${stage}`);
+  }
+  // Nor with the roof grown only that dusk.
+  const dusk = grownTo(BED);
+  dusk.meadow.switchTo("rain");
+  dusk.clock(CYCLE_SECONDS + FALLS - HEADS_HOME - 9);
+  assert.ok(none(dusk.watch().leaf));
+  assert.equal(dusk.home.grown, ROOF);
+  const day = grownTo(BED);
+  day.meadow.switchTo("rain");
+  day.clock(GROWS_AT + 60);
+  day.play.tap(day.home.tapped());
+  day.walk(5);
+  assert.ok(none(day.watch().leaf), "not as she lies down for a moment by day");
+});
+
+test("2.8 it comes once in a forest, and once again in the next", () => {
+  // Her bed grown a day late, and then the clock put back a day: the one way to a second night without a roof.
+  const { home, meadow, spirit, clock, watch } = told();
+  meadow.switchTo("rain");
+  clock(CYCLE_SECONDS + GROWS_AT);
+  watch();
+  clock(CYCLE_SECONDS + FALLS - HEADS_HOME);
+  assert.ok(bends(watch().leaf));
+  clock(FALLS - HEADS_HOME);
+  assert.ok(none(watch().leaf));
+  assert.equal(home.grown, BED);
+  home.startOver();
+  spirit.stand(24, 24);
+  clock(FALLS - HEADS_HOME - 9);
+  assert.ok(bends(watch().leaf));
+});
+
+test("2.8 rain that comes only late in the night still has it seen whole, her sleep held a little for it; and rain that stops leaves it over her", () => {
+  const late = grownTo(BED);
+  late.clock(FALLS - HEADS_HOME);
+  const { leaf, seconds } = late.watch(false, () => {
+    if (late.meadow.time.seconds >= FALLS + NIGHT_SECONDS - 1) late.meadow.switchTo("rain");
+  });
+  assert.ok(bends(leaf) && seconds < 45, `${seconds} s`);
+  const stops = grownTo(BED);
+  stops.meadow.switchTo("rain");
+  stops.clock(FALLS - HEADS_HOME);
+  assert.ok(bends(stops.watch(false, () => {
+    if (stops.home.leaf > 0.2) stops.meadow.switchTo("clear");
+  }).leaf));
 });
 
 test("2.4 a forest started over has no home till she grows one there", () => {

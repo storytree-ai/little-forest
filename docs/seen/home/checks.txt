@@ -26,6 +26,16 @@ ok   roof: her walking is hers again in the morning
 ok   house: she is in before night falls
 ok   from far off at the second dusk she comes home, grows its roof and sleeps under it
 ok   house: her walking is hers again in the morning
+ok   leaf: she has grown it (1), and her walking is hers again
+ok   leaf: she lies down in the rain with nothing over her
+ok   leaf: it is over her in the night, and a tap does nothing to it
+ok   leaf: it has gone by the time her walking is hers again
+ok   leaf: the next rainy night she has a roof, and it does not come
+ok   leaf: she has grown it (1), and her walking is hers again-tablet
+ok   leaf: she lies down in the rain with nothing over her-tablet
+ok   leaf: it is over her in the night, and a tap does nothing to it-tablet
+ok   leaf: it has gone by the time her walking is hers again-tablet
+ok   leaf: the next rainy night she has a roof, and it does not come-tablet
 
 every check passed
 ok   roof: she has grown it (1), and her walking is hers again-tablet

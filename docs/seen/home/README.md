@@ -18,3 +18,19 @@ she grows the roof first, then sleeps under it.
 Changed on looking: her shadow in the window was washed out by its glow, which is now behind it; she lay beside her pillow, not on it; the
 blanket's patches were so small they looked like a broken picture. The whole house is 14 draw calls and about 7800 triangles, counted from its
 geometry; its frame time on a graphics card was not measured here.
+
+## The leaf over her bed, 2026-12-31
+
+For increment_a28e2cc9ce78 (ADR-0051 D13, contract_e8ce1410f3a1), by `node packages/tablet/seen-home.ts docs/seen/home --play leaf`, the rain switched on
+by the check. Once in a forest, on a rainy night before her roof; the next rainy night, under her roof, it does not come. Each has its `-tablet` twin.
+
+1. [she lies down in the rain](home-leaf-1-lies-in-the-rain.jpg)
+2. [it comes up by her pillow](home-leaf-2-comes-up.jpg)
+3. [it stands over her](home-leaf-3-stands.jpg)
+4. [it bends](home-leaf-4-bends.jpg)
+5. [it is over the whole of her](home-leaf-5-over-her.jpg), drops falling from its tip
+6. [asleep under it](home-leaf-6-asleep-under-it.jpg)
+7. [it lifts as she gets up](home-leaf-7-lifts.jpg)
+8. [morning, and it has gone](home-leaf-8-morning.jpg)
+
+Changed on looking: it was too dark to stand out at night, and made bigger it hid her face, so it now stands further back.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { DAY_SECONDS, DUSK_SECONDS, timeOfDay } from "@little-forest/meadow/day";
 
-import { buildHome, touchesHome } from "./home.ts";
+import { BED_AT, buildHome, touchesHome } from "./home.ts";
 import { buildNightSky } from "./night-sky.ts";
 import { DOOR_SIZE, MOMENTS } from "./spirit-puppet.ts";
 
@@ -41,6 +41,26 @@ test("2.4 by day its door is shut and its window unlit; by night it glows, her s
   assert.ok(home.door.scale.x < 0.3, "it opens");
   home.update({ ...at, grown: 1, lit: 1, covered: 1 }, 4);
   assert.ok(home.motes.visible, "from her bed too");
+});
+
+test("2.8 the leaf stands up out of the ground by her pillow, then bows till it is over the whole of her, and is not there otherwise", () => {
+  const home = buildHome(48);
+  const seen = (leaf: number) => {
+    home.update({ ...at, grown: 1, lit: 1, covered: 1, leaf }, 3);
+    home.leaf.geometry.computeBoundingBox();
+    return home.leaf.geometry.boundingBox!;
+  };
+  seen(0);
+  assert.equal(home.leaf.visible, false);
+  const up = seen(0.4).clone();
+  assert.ok(home.leaf.visible && up.max.y > 1.3, `it stands tall (${up.max.y})`);
+  assert.ok(up.max.x < 0.4, "and not yet over her");
+  const over = seen(1).clone();
+  assert.ok(over.min.x < -0.6 && over.max.x > 0.6, `from her head to her feet (${over.min.x} to ${over.max.x})`);
+  assert.ok(over.min.z < BED_AT - 0.3 && over.max.z > BED_AT + 0.3, "and from side to side");
+  assert.ok(over.max.y < up.max.y, "it has come down to her");
+  home.update({ ...at, grown: 1 }, 4);
+  assert.equal(home.leaf.visible, false);
 });
 
 test("2.4 she is drawn before her home when she stands before it or lies in it, and as ever elsewhere", () => {

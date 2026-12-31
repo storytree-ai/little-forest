@@ -2,12 +2,13 @@
 // desktop and at her tablet's size (1.5 device pixel ratio, touch), its time held, once for each stage of it, side by side:
 //   bed: the opening, and the first day: she grows her bed; a tap on it; her night in it; and the second dusk from far off;
 //   roof: the same on the second day, with the rain on, and the sun left on till then;
-//   house: the same on the third day.
+//   house: the same on the third day;
+//   leaf: the first night, in the rain, before there is a roof: the leaf that bends over her, once (contract_e8ce1410f3a1, 2.8).
 // It checks against the game's state that each comes in its day and stays where it was, that a tap on it, on its picture and not only
 // its foot, brings her over to go in and come out, that no tap does anything in an event, that her walking is hers again, and that a
 // hidden page holds it.
 //
-//   node packages/tablet/seen-home.ts [out dir] [chrome path] [--only desktop|tablet] [--play bed|roof|house]
+//   node packages/tablet/seen-home.ts [out dir] [chrome path] [--only desktop|tablet] [--play bed|roof|house|leaf]
 //
 // Writes home-*.jpg (with -tablet for the tablet's) and exits non-zero if a check fails. About a minute for each size.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -52,6 +53,7 @@ interface Seen {
   grown: number;
   inside: number;
   dim: number;
+  leaf: number;
   spirit: { x: number; y: number };
   weather: string;
   flowers: number;
@@ -69,7 +71,7 @@ async function open(name: string, query: string) {
   const game = <T>(body: string): Promise<T> => page.evaluate(`(() => { const g = window.littleForest; ${body} })()`) as Promise<T>;
   await game("g.freeze(true); g.lightAt();");
   const now = (): Promise<Seen> =>
-    game<Seen>(`return { locked: g.events.locked, moment: g.moment(), at: g.home.at, grown: g.home.grown, inside: g.home.inside, dim: g.home.dim, spirit: { x: g.spirit.x, y: g.spirit.y },
+    game<Seen>(`return { locked: g.events.locked, moment: g.moment(), at: g.home.at, grown: g.home.grown, inside: g.home.inside, dim: g.home.dim, leaf: g.home.leaf, spirit: { x: g.spirit.x, y: g.spirit.y },
       weather: g.meadow.weather, flowers: g.meadow.flowerCount, hour: g.meadow.time.seconds, phase: g.meadow.time.phase, day: Math.floor(g.meadow.ticks / 6000) };`);
   const runTill = async (until: (seen: Seen) => boolean, seconds: number, step = 0.2): Promise<Seen> => {
     let at = await now();
@@ -204,10 +206,51 @@ async function play(name: string, called: string, stage: number): Promise<void> 
   await page.close();
 }
 
+// The first night in the rain: the leaf, moment by moment; then the next night, in the rain too, under her roof.
+async function leaf(name: string): Promise<void> {
+  const at = await open(name, "seed=7&opening");
+  const { game, now, runTill, toHour, shoot, page, tap } = at;
+  await game("g.run(1);");
+  await runTill((seen) => !seen.locked, 40, 1);
+  await toHour(GROWS_AT - 1);
+  await game("if (Math.hypot(g.spirit.x - g.home.at.x, g.spirit.y - g.home.at.y) > 9) g.spirit.stand(g.home.at.x + 3, g.home.at.y);");
+  await grows(at, "leaf", BED, false);
+  await toHour(FALLS - HEADS_HOME - 20);
+  await game("g.meadow.switchTo('rain');");
+  await toHour(FALLS - HEADS_HOME - 0.3);
+  await runTill((seen) => seen.locked, 3, 0.1);
+  const abed = await runTill((seen) => seen.moment === "abed", 14, 0.1);
+  check(abed.leaf === 0 && abed.phase === "dusk", `leaf: she lies down in the rain with nothing over her${name}`);
+  await game("g.run(1.3);");
+  await shoot("leaf-1-lies-in-the-rain", true);
+  for (const [k, share, called] of [[2, 0.25, "comes-up"], [3, 0.5, "stands"], [4, 0.72, "bends"], [5, 1, "over-her"]] as const) {
+    await runTill((seen) => seen.leaf >= share, 9, 0.1);
+    await shoot(`leaf-${k}-${called}`);
+  }
+  await tap(900, 300);
+  const over = await runTill((seen) => seen.hour > FALLS + 8, 9, 0.1);
+  await shoot("leaf-6-asleep-under-it");
+  check(over.leaf === 1 && over.phase === "night" && over.locked, `leaf: it is over her in the night, and a tap does nothing to it${name}`);
+  await runTill((seen) => seen.moment === "rises", 24, 0.1);
+  await runTill((seen) => seen.leaf < 0.6, 4, 0.1);
+  await shoot("leaf-7-lifts");
+  const morning = await runTill((seen) => !seen.locked, 9);
+  await game("g.run(1);");
+  await shoot("leaf-8-morning", true);
+  check(morning.leaf === 0 && !morning.locked && morning.phase !== "night", `leaf: it has gone by the time her walking is hers again${name}`);
+  await toHour(5);
+  await toHour(FALLS - HEADS_HOME - 10);
+  let most = 0;
+  const next = await runTill((seen) => ((most = Math.max(most, seen.leaf)), seen.phase === "dawn"), 40, 0.2);
+  check(next.day === 1 && next.weather === "rain" && next.grown === ROOF && most === 0, `leaf: the next rainy night she has a roof, and it does not come${name}`);
+  await page.close();
+}
+
 const plays = { bed: BED, roof: ROOF, house: HOUSE };
 // A size at a time, so the box is never given more than it can draw.
 for (const name of ["", "-tablet"].filter((size) => only === undefined || (only === "tablet") === (size !== ""))) {
   await Promise.all(Object.entries(plays).filter(([which]) => asked === undefined || asked === which).map(([which, stage]) => play(name, which, stage)));
+  if (asked === undefined || asked === "leaf") await leaf(name);
 }
 await browser.close();
 await server.close();
