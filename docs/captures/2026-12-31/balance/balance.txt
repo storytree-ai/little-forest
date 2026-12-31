@@ -1,0 +1,11 @@
+| run | seed | what came of it | |
+|---|---|---|---|
+| ordinary weather | 1 | green 44% to 80%, sand at most 9%, water at most 18%, plants 148 to 200, rabbits 2 to 4; green moves 17%, 26%, 27%, 32%, 15% in each ten minutes | as it should |
+| ordinary weather | 2 | green 38% to 79%, sand at most 14%, water at most 16%, plants 144 to 187, rabbits 2 to 9; green moves 10%, 8%, 9%, 37%, 22% in each ten minutes | as it should |
+| ordinary weather | 7 | green 42% to 81%, sand at most 15%, water at most 15%, plants 144 to 191, rabbits 2 to 11; green moves 17%, 27%, 37%, 24%, 22% in each ten minutes | as it should |
+| rain kept on | 1 | water 10% before, 35% after 20 minutes of it (at most 41%); then in ordinary weather water 15%, green 75% | as it should |
+| rain kept on | 2 | water 8% before, 32% after 20 minutes of it (at most 38%); then in ordinary weather water 14%, green 84% | as it should |
+| rain kept on | 7 | water 5% before, 35% after 20 minutes of it (at most 40%); then in ordinary weather water 15%, green 83% | as it should |
+| sun kept on | 1 | after 30 minutes of it sand 85%, green 4% (11% in her view; 76% before), plants 1; ordinary rain came 9.1 minutes on: 90% of the sand went to mud, 90% of what greened went through it; 10 minutes on green 66%, plants 118 | as it should |
+| sun kept on | 2 | after 30 minutes of it sand 77%, green 7% (13% in her view; 72% before), plants 14; ordinary rain came 5.7 minutes on: 98% of the sand went to mud, 98% of what greened went through it; 10 minutes on green 57%, plants 99 | as it should |
+| sun kept on | 7 | after 30 minutes of it sand 69%, green 17% (21% in her view; 74% before), plants 64; ordinary rain came 7.6 minutes on: 83% of the sand went to mud, 87% of what greened went through it; 10 minutes on green 53%, plants 88 | as it should |

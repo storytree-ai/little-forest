@@ -1,0 +1,8 @@
+What turns green ground to dirt, in three forests left alone for 33 minutes (leaveAlone, packages/tablet/src/left-alone.ts), each
+cell of the living land looked at every second. "Eaten" is grazed within the last three minutes.
+
+| forest | bites | drying | of those eaten | not drying | of those eaten | under or washed by water |
+|---|---|---|---|---|---|---|
+| 7 | 15636 | 2205 | 5 | 18 | 0 | 483 |
+| 2 | 35304 | 1236 | 0 | 0 | 0 | 750 |
+| 3 | 31598 | 1797 | 11 | 0 | 0 | 679 |

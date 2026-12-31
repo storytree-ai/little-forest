@@ -1,0 +1,24 @@
+ok   desktop: standing → walking: before and four eased frames
+ok   desktop: walking before the green dance
+ok   desktop: walking → growing dance: before and four eased frames
+ok   desktop: the growing dance begins from the walk
+ok   desktop: growing dance → walking: before and four eased frames
+ok   desktop: growing dance → standing: before and four eased frames
+ok   desktop: the growing dance eases back to standing
+ok   desktop: standing → rain dance: before and four eased frames
+ok   desktop: rain dance → standing: before and four eased frames
+ok   desktop: the rain dance eases back to standing ({"travelling":false,"through":-1})
+ok   desktop: eight frames reach the fourth skip at 4.2 seconds
+ok   tablet: standing → walking: before and four eased frames
+ok   tablet: walking before the green dance
+ok   tablet: walking → growing dance: before and four eased frames
+ok   tablet: the growing dance begins from the walk
+ok   tablet: growing dance → walking: before and four eased frames
+ok   tablet: growing dance → standing: before and four eased frames
+ok   tablet: the growing dance eases back to standing
+ok   tablet: standing → rain dance: before and four eased frames
+ok   tablet: rain dance → standing: before and four eased frames
+ok   tablet: the rain dance eases back to standing ({"travelling":false,"through":-1})
+ok   tablet: eight frames reach the fourth skip at 4.2 seconds
+
+every check passed

@@ -1,0 +1,4 @@
+▶ the tablet's copy of the game
+  ✔ 3.3 after one full load it opens and plays with no connection, sounds included 
+  ✔ 3.4 a newer version is fetched behind the game and opened next, whole, and the old copy goes; 3.6 nothing outside the game's folder is touched 
+✔ the tablet's copy of the game 

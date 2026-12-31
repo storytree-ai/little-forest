@@ -1,0 +1,25 @@
+desktop: {"began":{"green":32,"plants":0},"ends":{"green":739,"plants":174},"did":{"stays":14,"about (s)":48.70000000000042,"plays (s)":57.00000000000054,"strolls":10,"watches (s)":149.09999999999582,"chases":3,"sits (s)":50.400000000000446,"lies (s)":12.599999999999971,"offers (s)":46.20000000000039,"smells (s)":5.899999999999995}}
+ok   desktop: ten hands-off minutes: green 32 to 739 cells, plants 0 to 174
+ok   desktop: she strolls 10 times and chases 3
+tablet: {"began":{"green":32,"plants":0},"ends":{"green":738,"plants":168},"did":{"stays":17,"about (s)":43.50000000000035,"plays (s)":13.599999999999968,"strolls":10,"chases":6,"watches (s)":139.79999999999634,"offers (s)":49.30000000000043,"smells (s)":11.099999999999977,"sits (s)":60.100000000000584,"lies (s)":20.000000000000014}}
+ok   tablet: ten hands-off minutes: green 32 to 738 cells, plants 0 to 168
+ok   tablet: she strolls 10 times and chases 6
+ok   desktop: standing, she has noticed a tenth of a second on, where she is
+ok   tablet: standing, she has noticed a tenth of a second on, where she is
+ok   desktop: standing, and is on her way
+ok   tablet: standing, and is on her way
+ok   desktop: dancing, she has noticed a tenth of a second on, where she is
+ok   tablet: dancing, she has noticed a tenth of a second on, where she is
+ok   desktop: dancing, and is on her way
+ok   tablet: dancing, and is on her way
+ok   tablet: a rabbit to her left, she watches it
+ok   desktop: a rabbit to her left, she watches it
+ok   desktop: and has turned round to it as it went by
+ok   tablet: and has turned round to it as it went by
+ok   desktop: she runs after a rabbit
+ok   tablet: she runs after a rabbit
+ok   tablet: it gets away, none is lost, and she stops
+ok   desktop: it gets away, none is lost, and she stops
+
+every check passed
+exit 0

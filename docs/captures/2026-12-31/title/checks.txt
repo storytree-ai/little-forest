@@ -1,0 +1,23 @@
+ok   1.7 s, desktop: the title is there, and growing
+ok   1.7 s, tablet: the title is there, and growing
+ok   1.9 s, desktop: before the script has arrived
+ok   1.9 s, tablet: before the script has arrived
+ok   7.7 s, desktop, a file failing: a file is tried again
+ok   7.8 s, tablet, a file failing: a file is tried again
+ok   10.8 s, desktop, a file failing: it keeps failing
+ok   10.9 s, tablet, a file failing: it keeps failing
+ok   12.3 s, desktop: a third has come
+ok   12.4 s, tablet: a third has come
+ok   16.9 s, desktop, a file failing: it arrives, and the game is ready
+ok   17 s, tablet, a file failing: it arrives, and the game is ready
+ok   17 s, desktop, a file failing: the title went: loading, again, failing, loading, ready
+ok   17 s, tablet, a file failing: the title went: loading, again, failing, loading, ready
+ok   25.9 s, desktop: three quarters have come
+ok   26 s, tablet: three quarters have come
+ok   33.4 s, desktop: ready
+ok   33.6 s, tablet: ready
+ok   35 s, desktop: no text
+ok   35.2 s, tablet: no text
+ok   35.7 s, desktop: one tap plays
+ok   36 s, tablet: one tap plays
+exit 0

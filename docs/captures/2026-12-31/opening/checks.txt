@@ -1,0 +1,54 @@
+ok   seed 2-tablet: all desert, the river nearly dry
+ok   seed 7-tablet: all desert, the river nearly dry
+ok   seed 7: all desert, the river nearly dry
+ok   seed 2: all desert, the river nearly dry
+ok   seed 7-tablet: just off the screen before (at -10 px)
+ok   seed 7-tablet: she walks in over its edge (at 10 px, 3.4 s)
+ok   seed 2: just off the screen before (at -18 px)
+ok   seed 2: she walks in over its edge (at 3 px, 3.4 s)
+ok   seed 7: just off the screen before (at -10 px)
+ok   seed 7: she walks in over its edge (at 10 px, 3.4 s)
+ok   seed 2-tablet: just off the screen before (at -18 px)
+ok   seed 2-tablet: she walks in over its edge (at 3 px, 3.4 s)
+ok   seed 7: green spreads from her feet in a clear sky (32 cells)
+ok   seed 2: green spreads from her feet in a clear sky (32 cells)
+ok   seed 2-tablet: green spreads from her feet in a clear sky (32 cells)
+ok   seed 7-tablet: green spreads from her feet in a clear sky (32 cells)
+ok   seed 7: still no rain
+ok   seed 7-tablet: still no rain
+ok   seed 2-tablet: still no rain
+ok   seed 2: still no rain
+ok   seed 7: the river fills without rain
+ok   seed 7-tablet: the river fills without rain
+ok   seed 7-tablet: it is over in 23.1 s
+ok   seed 7-tablet: under a clear sky, by a full river, green in the desert (32 cells, 84% of the sand left)
+ok   seed 7-tablet: and none of her taps moved her
+ok   seed 2: the river fills without rain
+ok   seed 7: it is over in 23.1 s
+ok   seed 7: under a clear sky, by a full river, green in the desert (32 cells, 84% of the sand left)
+ok   seed 7: and none of her taps moved her
+ok   seed 2-tablet: the river fills without rain
+ok   seed 2: it is over in 24.2 s
+ok   seed 2: under a clear sky, by a full river, green in the desert (32 cells, 87% of the sand left)
+ok   seed 2: and none of her taps moved her
+ok   seed 7-tablet: no text
+ok   seed 2-tablet: it is over in 24.2 s
+ok   seed 2-tablet: under a clear sky, by a full river, green in the desert (32 cells, 87% of the sand left)
+ok   seed 2-tablet: and none of her taps moved her
+ok   seed 7: no text
+ok   seed 2: no text
+ok   seed 2-tablet: no text
+ok   seed 7-tablet: a tap then walks her
+ok   seed 7-tablet: and it does not play again
+ok   seed 7: a tap then walks her
+ok   seed 7: and it does not play again
+ok   seed 2: a tap then walks her
+ok   seed 2: and it does not play again
+ok   seed 7-tablet: but does for the next forest
+ok   seed 7: but does for the next forest
+ok   seed 2-tablet: a tap then walks her
+ok   seed 2-tablet: and it does not play again
+ok   seed 2: but does for the next forest
+ok   seed 2-tablet: but does for the next forest
+
+every check passed

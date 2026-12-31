@@ -1,0 +1,4 @@
+-tablet: before {"grass":0.9197104370594025,"short":2,"dirt":[],"rabbits":2}, grazed {"grass":0.7190720713883638,"short":20,"dirt":[28195],"rabbits":9}, not grazed {"grass":0.8590296721458435,"short":0,"dirt":[28195],"rabbits":10}
+-desktop: before {"grass":0.9197104370594025,"short":2,"dirt":[],"rabbits":2}, grazed {"grass":0.7190720713883638,"short":20,"dirt":[28195],"rabbits":9}, not grazed {"grass":0.8590296721458435,"short":0,"dirt":[28195],"rabbits":10}
+shot
+exit 0
