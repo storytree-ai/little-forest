@@ -1,0 +1,147 @@
+== node packages/tablet/seen-bees-fond.ts
+ok   close: a butterfly comes and circles her
+ok   close: a tap has her walking, and it leaves her
+ok   close: at first they all keep off her
+ok   close: last, one comes to her hand as she sits
+ok   close: none comes to her hand yet, sit as she may
+ok   close: then a bee comes and circles her
+ok   close: then one settles on her
+ok   close: then they are at the flowers close by her
+ok   desktop: a butterfly comes and circles her
+ok   desktop: a tap has her walking, and it leaves her
+ok   desktop: at first they all keep off her
+ok   desktop: last, one comes to her hand as she sits
+ok   desktop: none comes to her hand yet, sit as she may
+ok   desktop: then a bee comes and circles her
+ok   desktop: then one settles on her
+ok   desktop: then they are at the flowers close by her
+ok   tablet: a butterfly comes and circles her
+ok   tablet: a tap has her walking, and it leaves her
+ok   tablet: at first they all keep off her
+ok   tablet: last, one comes to her hand as she sits
+ok   tablet: none comes to her hand yet, sit as she may
+ok   tablet: then a bee comes and circles her
+ok   tablet: then one settles on her
+ok   tablet: then they are at the flowers close by her
+== node packages/tablet/seen-water-fond.ts
+ok   close: a heron comes (step 0)
+ok   close: a heron comes (step 1)
+ok   close: a heron comes (step 2)
+ok   close: and fish dart off (2.4 cells a second)
+ok   close: and sits beside her
+ok   close: at her step frogs dive (3 under at once)
+ok   close: fond of her, a frog sets out for her
+ok   close: fond of her, it comes down to fish near her (3.0 cells)
+ok   close: new to her, it takes off as she comes (5.0 off, 0.0 up; 5.0 off, 0.0 up; 4.6 off, 0.0 up; 2.7 off, 0.2 up; 2.3 off, 0.5 up; 4.0 off, 0.9 up; 5.7 off, 1.6 up; 7.8 off, 0.9 up)
+ok   close: the fish gather in the water by her (45% of them)
+ok   close: used to her, it stands its ground as she comes right up
+ok   close: used to her, the frogs stay on their lilies and the fish swim on
+ok   desktop: a heron comes (step 0)
+ok   desktop: a heron comes (step 1)
+ok   desktop: a heron comes (step 2)
+ok   desktop: and fish dart off (2.4 cells a second)
+ok   desktop: and sits beside her
+ok   desktop: at her step frogs dive (3 under at once)
+ok   desktop: fond of her, a frog sets out for her
+ok   desktop: fond of her, it comes down to fish near her (3.0 cells)
+ok   desktop: new to her, it takes off as she comes (5.0 off, 0.0 up; 5.0 off, 0.0 up; 4.6 off, 0.0 up; 2.7 off, 0.2 up; 2.3 off, 0.5 up; 4.0 off, 0.9 up; 5.7 off, 1.6 up; 7.8 off, 0.9 up)
+ok   desktop: the fish gather in the water by her (45% of them)
+ok   desktop: used to her, it stands its ground as she comes right up
+ok   desktop: used to her, the frogs stay on their lilies and the fish swim on
+ok   tablet: a heron comes (step 0)
+ok   tablet: a heron comes (step 1)
+ok   tablet: a heron comes (step 2)
+ok   tablet: and fish dart off (2.4 cells a second)
+ok   tablet: and sits beside her
+ok   tablet: at her step frogs dive (3 under at once)
+ok   tablet: fond of her, a frog sets out for her
+ok   tablet: fond of her, it comes down to fish near her (3.0 cells)
+ok   tablet: new to her, it takes off as she comes (5.0 off, 0.0 up; 5.0 off, 0.0 up; 4.6 off, 0.0 up; 2.7 off, 0.2 up; 2.3 off, 0.5 up; 4.0 off, 0.9 up; 5.7 off, 1.6 up; 7.8 off, 0.9 up)
+ok   tablet: the fish gather in the water by her (45% of them)
+ok   tablet: used to her, it stands its ground as she comes right up
+ok   tablet: used to her, the frogs stay on their lilies and the fish swim on
+== node packages/tablet/seen-foxes-near-her.ts
+ok   close: a fox tries for a rabbit near her
+ok   close: and goes by
+ok   close: and hunts nothing
+ok   close: and hunts nothing
+ok   close: and hunts nothing
+ok   close: and it is off home
+ok   close: and sits 2.0 cells from her
+ok   close: and sits 4.5 cells from her
+ok   close: and sits 7.4 cells from her
+ok   close: it stops as she sees it (7.2, 6.2, 5.4, 4.2, 3.2, 4.0, 6.2, 7.7 cells off)
+ok   close: none is frightened, or lost
+ok   close: none is with her
+ok   close: none is with her
+ok   close: none is with her
+ok   close: she runs at it
+ok   close: step 0: a fox comes to see her
+ok   close: step 1: a fox comes to see her
+ok   close: step 2: a fox comes to see her
+ok   close: the first fox's scene comes
+ok   close: the rabbits gather round her (9)
+ok   desktop: a fox tries for a rabbit near her
+ok   desktop: and goes by
+ok   desktop: and hunts nothing
+ok   desktop: and hunts nothing
+ok   desktop: and hunts nothing
+ok   desktop: and it is off home
+ok   desktop: and sits 2.0 cells from her
+ok   desktop: and sits 4.5 cells from her
+ok   desktop: and sits 7.4 cells from her
+ok   desktop: it stops as she sees it (7.2, 6.2, 5.4, 4.2, 3.2, 4.0, 6.2, 7.7 cells off)
+ok   desktop: none is frightened, or lost
+ok   desktop: none is with her
+ok   desktop: none is with her
+ok   desktop: none is with her
+ok   desktop: she runs at it
+ok   desktop: step 0: a fox comes to see her
+ok   desktop: step 1: a fox comes to see her
+ok   desktop: step 2: a fox comes to see her
+ok   desktop: the first fox's scene comes
+ok   desktop: the rabbits gather round her (9)
+ok   tablet: a fox tries for a rabbit near her
+ok   tablet: and goes by
+ok   tablet: and hunts nothing
+ok   tablet: and hunts nothing
+ok   tablet: and hunts nothing
+ok   tablet: and it is off home
+ok   tablet: and sits 2.0 cells from her
+ok   tablet: and sits 4.5 cells from her
+ok   tablet: and sits 7.4 cells from her
+ok   tablet: it stops as she sees it (7.2, 6.2, 5.4, 4.2, 3.2, 4.0, 6.2, 7.7 cells off)
+ok   tablet: none is frightened, or lost
+ok   tablet: none is with her
+ok   tablet: none is with her
+ok   tablet: none is with her
+ok   tablet: she runs at it
+ok   tablet: step 0: a fox comes to see her
+ok   tablet: step 1: a fox comes to see her
+ok   tablet: step 2: a fox comes to see her
+ok   tablet: the first fox's scene comes
+ok   tablet: the rabbits gather round her (9)
+== node packages/tablet/seen-foxes.ts
+FAIL a later hunt ends in a catch, with no scene-tablet
+FAIL they warn before a later hunt too (0)-tablet
+ok   a later hunt ends in a catch, with no scene
+ok   and a tap walks her
+ok   and a tap walks her-tablet
+ok   a tap elsewhere does nothing
+ok   foxes den there, at 9.9 minutes, with 8 rabbits
+ok   foxes den there, at 9.9 minutes, with 8 rabbits-tablet
+ok   her tap on the rabbit gives it to them
+ok   her walking is hers again
+ok   her walking is hers again-tablet
+ok   it has her walking
+ok   it has her walking-tablet
+ok   taps in it do nothing
+ok   taps in it do nothing-tablet
+ok   the camera is back with her
+ok   the camera is back with her-tablet
+ok   the scene opens with the warning: 4 rabbits stare
+ok   the scene opens with the warning: 4 rabbits stare-tablet
+ok   they warn before a later hunt too (1)
+ok   which has no scene
+ok   which has no scene-tablet
+ok   with no tap she gives it after a while-tablet

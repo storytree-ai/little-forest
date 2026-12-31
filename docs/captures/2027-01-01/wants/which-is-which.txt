@@ -1,0 +1,3 @@
+wants-strips.jpg: A no-water, B to-water, C content, D bare, E to-water, F no-water, G bare, H content
+wants-strips-tablet.jpg: A no-water, B to-water, C content, D bare, E to-water, F no-water, G bare, H content
+exit 0
