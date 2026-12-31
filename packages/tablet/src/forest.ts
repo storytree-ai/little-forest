@@ -38,7 +38,7 @@ export interface ForestSizes {
   // one's scene now.
   foxes?: boolean;
   audience?: () => boolean;
-  // Where she is, for the rabbits, bees and butterflies to keep from or come to, asked each tick; undefined while an event has her.
+  // Where she is, for the animals to keep from or come to, asked each tick; undefined while an event has her.
   her?: RabbitsOptions["her"];
   // Whether it opens as desert (ADR-0046 D6), for her opening dance to wake (opening.ts): always in the game and at every start
   // over, but a check of something else, a one-screen meadow or the performance harness opens green.
@@ -54,9 +54,9 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   const bees = createBees(meadow, { seed, most: sizes.bees, her: sizes.her });
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits, her: sizes.her });
   const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience });
-  const frogs = createFrogs(meadow, { seed });
-  const fish = createFish(meadow, { seed });
-  const herons = createHerons(meadow, frogs, fish, { seed });
+  const frogs = createFrogs(meadow, { seed, her: sizes.her });
+  const fish = createFish(meadow, { seed, her: sizes.her });
+  const herons = createHerons(meadow, frogs, fish, { seed, her: sizes.her });
   const health = createForestHealth();
   // Its health is of what lives round her; the rabbits far off are only known to live on.
   const read = (): void => {

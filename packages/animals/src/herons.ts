@@ -3,7 +3,8 @@ import type { Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
 import { type Fishes, SWIMMING } from "./fish.ts";
-import { type Frogs, HOME } from "./frogs.ts";
+import { createRegard, type Her } from "./fondness.ts";
+import { BESIDE, type Frogs, HOME } from "./frogs.ts";
 
 // The heron (ADR-0040 D7; Mick, voice.note_ecb5b1e58824: "Oh, cool. Yeah, we can bring those in"): the frogs' and fishes' predator, as
 // the fox is the rabbits', but with no den. Once there is enough to eat one flies in by day, stands still in the shallows, spears a
@@ -40,6 +41,32 @@ export const STRIKES_AT = 0.6;
 const MISSED = 4;
 export const SWALLOW_SECONDS = 3;
 const RESTS = 6;
+
+// How they are with her as they grow fond of her (contract 5.1; ADR-0052 D1 to D3, D5; Mick, voice.note_9806dcd2cfdc: "I think we do
+// this mechanic with all the animals"): one fondness for every heron that comes, the seconds she has idled with one within
+// FOND_WITHIN cells of her (fondness.ts); they are seldom here, so it is fewer than the others'. Told only by where one comes
+// down and whether it stays: it flies off as she comes, then stands its ground, then comes down to fish near her. What it eats,
+// and how often, is the same at every step. All there is to tune:
+//   from   the fondness it begins at, in seconds
+//   keeps  how far off her one comes down, in cells, if it can, flying off if she comes nearer (0: it minds her no more)
+//   near   it comes down as near her as there is something to catch, if she is within this many cells of the place (0: anywhere)
+export interface HeronFondStep {
+  readonly from: number;
+  readonly keeps: number;
+  readonly near: number;
+}
+export const HERON_FOND_STEPS: readonly HeronFondStep[] = [
+  { from: 0, keeps: 4.5, near: 0 },
+  { from: 30, keeps: 0, near: 0 },
+  { from: 75, keeps: 0, near: 9 },
+];
+const FOND_WITHIN = 9;
+// It never comes down nearer her than this; and takes a place with something to catch this near right for fishing near her.
+const CLEAR_OF_HER = 1.2;
+const NEAR_ENOUGH = 0.8;
+// One that flies from her comes down this much further off than it keeps, in cells, and this far from where it stood, or not at all.
+const FLIES_ON = 3;
+const FLIES_FAR = 5;
 
 export const COMING = 0;
 export const STANDING = 1;
@@ -78,13 +105,18 @@ interface Prey {
 
 export interface Herons {
   readonly heron: Heron | undefined;
+  // How fond of her they have grown, in seconds (HERON_FOND_STEPS).
+  readonly fondness: number;
   tick(): void;
   reset(seed: number): void;
   // For the performance harness only, never her play: one standing at (x, y).
   crowdIn(x: number, y: number): void;
+  // For tests and picture checks only, never her play: they are this fond of her, as if she had idled near them so long.
+  growFond(seconds: number): void;
 }
 
-export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { seed = 1 }: { seed?: number } = {}): Herons {
+// her: where she is now, in meadow cells, asked each tick; undefined while an event has her. Given none, they take no notice of her.
+export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { seed = 1, her = () => undefined }: { seed?: number; her?: () => Her | undefined } = {}): Herons {
   const { size } = meadow;
   const edge = forestEdge(size);
   let random = mulberry32(seed ^ 0x68e31da4);
@@ -92,18 +124,21 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
   let nextId = 1;
   let fed = 0;
   let since = AWAY;
+  const regard = createRegard(HERON_FOND_STEPS, her);
+  // Whether it goes for her, having eaten nothing: another is as due as it was.
+  let shied = false;
 
   // The frogs sitting and the grown fish swimming in her sight; and those of them it may take, for enough of their kind are left.
   function prey(): Prey[] {
     const found: Prey[] = [];
-    for (const { id, x, y, state, hop } of frogs.frogs) if (state === HOME && hop === 0 && !edge.beyond(x, y)) found.push({ kind: "frog", id, x, y });
+    for (const { id, x, y, state, hop, under } of frogs.frogs) if (state === HOME && hop === 0 && under === 0 && !edge.beyond(x, y)) found.push({ kind: "frog", id, x, y });
     for (const { id, x, y, state, growth, leap } of fishes.fish) if (state === SWIMMING && growth >= 0.8 && leap === 0 && !edge.beyond(x, y)) found.push({ kind: "fish", id, x, y });
     return found;
   }
   const mayTake = (all: Prey[]): Prey[] => all.filter(({ kind }) => all.filter((other) => other.kind === kind).length > KEEPS);
   const food = (): number => {
     let many = 0;
-    for (const { x, y, state } of frogs.frogs) if (state === HOME && !edge.beyond(x, y)) many += 1;
+    for (const { x, y, state } of frogs.frogs) if ((state === HOME || state === BESIDE) && !edge.beyond(x, y)) many += 1;
     for (const { x, y, state, growth } of fishes.fish) if (state === SWIMMING && growth >= 0.8 && !edge.beyond(x, y)) many += 1;
     return many;
   };
@@ -116,21 +151,31 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
     return meadow.still.every((thing) => Math.hypot(thing.x - x, thing.y - y) >= thing.radius + ITS_ROOM);
   }
 
-  // The shallows nearest to something it may take, any of the best few.
-  function landing(may: Prey[]): { x: number; y: number } | undefined {
+  // The shallows nearest to something it may take, any of the best few; for one new to her, of those clear of her if there are any,
+  // for one flying `from` her, well away; and for one fond of her, the nearest to her of those with something near enough to catch.
+  function landing(may: Prey[], from?: Living): { x: number; y: number } | undefined {
     const found: { x: number; y: number; away: number }[] = [];
     const cells = new Set<number>();
     for (const { x, y } of may) {
       for (let j = Math.floor(y) - 3; j <= Math.floor(y) + 3; j += 1) {
         for (let i = Math.floor(x) - 3; i <= Math.floor(x) + 3; i += 1) {
-          if (cells.has(j * size + i) || !shallows(i + 0.5, j + 0.5)) continue;
+          if (cells.has(j * size + i) || !shallows(i + 0.5, j + 0.5) || regard.off(i + 0.5, j + 0.5) < CLEAR_OF_HER) continue;
           cells.add(j * size + i);
           found.push({ x: i + 0.5, y: j + 0.5, away: Math.min(...may.map((one) => Math.abs(Math.hypot(one.x - i - 0.5, one.y - j - 0.5) - 1))) });
         }
       }
     }
     found.sort((a, b) => a.away - b.away);
-    return found[Math.floor(random() * Math.min(4, found.length))];
+    const { keeps, near } = regard.step;
+    if (from !== undefined) {
+      const far = found.filter((at) => regard.off(at.x, at.y) > keeps + FLIES_ON && Math.hypot(at.x - from.x, at.y - from.y) > FLIES_FAR);
+      return far[Math.floor(random() * Math.min(4, far.length))];
+    }
+    const off = ({ x, y }: { x: number; y: number }): number => regard.off(x, y);
+    const by = near === 0 ? [] : found.filter((at) => at.away < NEAR_ENOUGH && off(at) < near).sort((a, b) => off(a) - off(b));
+    const clear = keeps === 0 ? [] : found.filter((at) => off(at) > keeps);
+    const best = by.length > 0 ? by : clear.length > 0 ? clear : found;
+    return best[Math.floor(random() * Math.min(4, best.length))];
   }
 
   // Out past the edge from the point of it a share t of the way round.
@@ -154,6 +199,16 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
     Object.assign(bird, { state: GOING, to: away, heading: Math.atan2(away.y - bird.y, away.x - bird.x), through: 0, mark: undefined });
   }
 
+  // She has come too near: it takes off, and comes down further off, or is gone if there is nowhere.
+  function shy(bird: Living): void {
+    const to = bird.ate ? undefined : landing(mayTake(prey()), bird);
+    if (to === undefined) {
+      shied = !bird.ate;
+      return leave(bird);
+    }
+    Object.assign(bird, { state: COMING, to: { x: to.x, y: to.y }, heading: Math.atan2(to.y - bird.y, to.x - bird.x), stood: 0, waited: 0, mark: undefined });
+  }
+
   // On the wing: over the last of the way in it slows and comes down; rising away, the same the other way about.
   function fly(bird: Living): void {
     const left = Math.hypot(bird.to.x - bird.x, bird.to.y - bird.y);
@@ -165,7 +220,8 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
     if (bird.state === GOING) bird.high = Math.min(FLIES_HIGH, bird.high + (0.5 + bird.high) * TICK_SECONDS);
     else {
       const t = Math.min(1, (left - left * share) / DESCENDS);
-      bird.high = FLIES_HIGH * t * t * (3 - 2 * t);
+      // One that has only just taken off is no higher than it has had time to rise.
+      bird.high = Math.min(FLIES_HIGH * t * t * (3 - 2 * t), bird.high + (0.5 + bird.high) * TICK_SECONDS);
       if (share === 1) [bird.state, bird.high] = [STANDING, 0];
     }
   }
@@ -229,6 +285,7 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
 
   function tick(): void {
     edge.centreOn(meadow.focus.x, meadow.focus.y);
+    regard.tick(() => heron !== undefined && heron.state !== COMING && heron.state !== GOING && regard.off(heron.x, heron.y) <= FOND_WITHIN);
     if (heron === undefined) {
       since += TICK_SECONDS;
       fed = since >= AWAY && meadow.time.phase === "day" && meadow.weather === "clear" && food() >= HERON_COMES ? fed + 1 : 0;
@@ -246,16 +303,20 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
       bird.through = Math.min(1, bird.through + TICK_SECONDS / SWALLOW_SECONDS);
       if (bird.through >= 1) Object.assign(bird, { state: STANDING, prey: undefined, ate: true, waited: 0, through: 0, lastThrough: 0 });
     } else if (meadow.time.phase === "night" || meadow.open[Math.floor(bird.y) * size + Math.floor(bird.x)] !== 1) leave(bird);
+    else if (regard.stirs && regard.off(bird.x, bird.y) < regard.step.keeps) shy(bird);
     else hunt(bird);
     // Gone past the edge, or left behind as she walks on.
     const { live } = meadow;
     const left = bird.x < live.minX + 1 || bird.y < live.minY + 1 || bird.x > live.maxX - 1 || bird.y > live.maxY - 1;
-    if (left || (bird.state === GOING && Math.hypot(bird.to.x - bird.x, bird.to.y - bird.y) < 0.5)) [heron, since, fed] = [undefined, 0, 0];
+    if (left || (bird.state === GOING && Math.hypot(bird.to.x - bird.x, bird.to.y - bird.y) < 0.5)) [heron, since, fed, shied] = [undefined, shied ? AWAY : 0, 0, false];
   }
 
   return {
     get heron() {
       return heron;
+    },
+    get fondness() {
+      return regard.seconds;
     },
     tick,
     reset(fresh) {
@@ -264,7 +325,10 @@ export function createHerons(meadow: Meadow, frogs: Frogs, fishes: Fishes, { see
       nextId = 1;
       fed = 0;
       since = AWAY;
+      shied = false;
+      regard.startOver();
     },
+    growFond: (seconds) => regard.startOver(seconds),
     crowdIn(x, y) {
       heron = { id: nextId, state: STANDING, x, y, lastX: x, lastY: y, high: 0, lastHigh: 0, heading: 0, through: 0, lastThrough: 0, reach: REACHES, prey: undefined, to: { x, y }, stood: 0, waited: 0, ate: false, mark: undefined };
       nextId += 1;

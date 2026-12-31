@@ -1,6 +1,7 @@
 import { COMING, GRAZING, STARTLED, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { SETTLED, type Bees } from "@little-forest/animals/bees";
 import type { Foxes } from "@little-forest/animals/foxes";
+import { BESIDE, type Frogs } from "@little-forest/animals/frogs";
 import type { Surroundings } from "@little-forest/hands/work";
 import { GREEN_GROUND, type Meadow } from "@little-forest/meadow/meadow";
 
@@ -22,7 +23,7 @@ const PLAYS = [1.8, 9] as const;
 const RUNS_CLEAR = 0.2;
 
 // guest: whether a butterfly is on her hand or coming to it.
-export function surroundHer({ meadow, bees, rabbits, foxes }: { readonly meadow: Meadow; readonly bees: Bees; readonly rabbits: Rabbits; readonly foxes: Foxes }, guest: () => boolean = () => false, random: () => number = Math.random): Surroundings {
+export function surroundHer({ meadow, bees, rabbits, foxes, frogs }: { readonly meadow: Meadow; readonly bees: Bees; readonly rabbits: Rabbits; readonly foxes: Foxes; readonly frogs: Frogs }, guest: () => boolean = () => false, random: () => number = Math.random): Surroundings {
   const { size } = meadow;
   const { min, max } = meadow.reach;
   const inReach = (x: number, y: number): boolean => x >= min + 1 && y >= min + 1 && x <= max - 1 && y <= max - 1;
@@ -94,6 +95,7 @@ export function surroundHer({ meadow, bees, rabbits, foxes }: { readonly meadow:
     company() {
       if (guest()) return true;
       for (let k = 0; k < bees.count; k += 1) if (bees.state[k] === SETTLED) return true;
+      if (frogs.frogs.some(({ state }) => state === BESIDE)) return true;
       for (let k = 0; k < rabbits.count; k += 1) if (rabbits.state[k] === COMING || rabbits.state[k] === WITH_HER) return true;
       return false;
     },

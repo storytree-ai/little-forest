@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { BUTTERFLY, FOND_STEPS } from "@little-forest/animals/bees";
+import { BESIDE, FROG_FOND_STEPS } from "@little-forest/animals/frogs";
 import { GRAZING, SLEEPING } from "@little-forest/animals/rabbits";
 import { FLOWER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { aroundHer } from "./around-her.ts";
 import { createForest } from "./forest.ts";
+import { surroundHer } from "./her-work.ts";
 
 // The screen's right, over the ground.
 const RIGHT = [Math.SQRT1_2, -Math.SQRT1_2] as const;
@@ -75,4 +77,16 @@ test("ADR-0052 D4 any kind of animal near is one she can watch: which side it is
     const id = aroundHer(own).animal(24, 24)?.id;
     assert.ok(id?.startsWith(kind), `${kind}: ${id}`);
   }
+});
+
+test("5.1 a frog on its way out to her, or beside her, is company she does not stroll off from (ADR-0052 D5)", () => {
+  const her = { x: 24, y: 24 };
+  const own = createForest(7, { size: MEADOW_SIZE, foxes: false, landWater: false, her: () => her });
+  const around = surroundHer(own);
+  own.frogs.crowdIn(...at(3));
+  assert.equal(around.company(), false);
+  own.frogs.growFond(FROG_FOND_STEPS.at(-1)!.from);
+  for (let tick = 0; tick < 100 && own.frogs.frogs[0]!.state !== BESIDE; tick += 1) own.frogs.tick();
+  assert.equal(own.frogs.frogs[0]!.state, BESIDE);
+  assert.equal(around.company(), true);
 });
