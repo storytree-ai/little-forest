@@ -1,0 +1,171 @@
+     0 taps on the forest; what she did, in seconds: watches 1133, sits 564, dances 438, stands 428, offers 288, strolls 274, event 218, lies 193, plays 159, about 132, chases 56, smells 9, shoos 6
+     drawn on the page in all the play: canvas, div, svg
+ok   no text
+ok   nothing over the forest but the switch and an event's bars
+ok   no fondness fell
+ok   no fox hunted within 5 cells of her but in its first scene (7 chases elsewhere, 4 rabbits taken with the first)
+
+What happened, when first:
+  0:56  she watches an animal
+  0:58  she chases a rabbit in play
+  1:03  a rabbit bolts from her
+  2:05  a rabbit drinks
+  2:55  (rain)
+  3:55  (the rain stops)
+  4:44  STEP rabbits 1 (120 s fond)
+  4:44  a rabbit freezes and watches her
+  7:44  STEP rabbits 2 (300 s fond)
+ 10:06  a rabbit grazes near, taking no notice
+ 10:13  STEP bees 1 (180 s fond)
+ 10:37  a bee is at the flowers close by her
+ 11:57  (rain)
+ 12:57  (the rain stops)
+ 12:57  STEP butterflies 1 (270 s fond)
+ 13:29  a butterfly is at the flowers close by her
+ 15:14  STEP rabbits 3 (540 s fond)
+ 15:14  a rabbit hops closer to her
+ 15:14  a rabbit stands up by her
+ 16:42  STEP bees 2 (540 s fond)
+ 16:42  a bee circles her
+ 18:25  (rain)
+ 19:16  (the rain stops)
+ 20:41  STEP butterflies 2 (680 s fond)
+ 20:45  a butterfly circles her
+ 20:47  STEP rabbits 4 (800 s fond)
+ 21:07  a rabbit sniffs her
+ 21:54  a frog dives from her
+ 23:09  STEP frogs 1 (180 s fond)
+ 23:57  a heron is in sight
+ 24:21  (rain)
+ 25:37  (the rain stops)
+ 25:48  STEP bees 3 (1000 s fond)
+ 27:08  a bee settles on her
+ 27:11  STEP rabbits 5 (1080 s fond)
+ 27:22  a rabbit curls up beside her
+ 28:09  STEP frogs 2 (480 s fond)
+ 29:24  the first fox scene
+ 29:59  a frog stays on its lily with her near
+ 30:15  a frog sits beside her
+ 30:49  a fox comes to look at her from far off
+ 31:27  (rain)
+ 32:40  (the rain stops)
+ 33:19  STEP butterflies 3 (1300 s fond)
+ 33:36  a butterfly comes to her hand
+ 34:14  rabbits gather round her
+ 35:11  a fox tries near her and she shoos it off
+ 38:55  a hungry rabbit searches the ground
+ 38:56  (rain)
+ 39:57  (the rain stops)
+ 43:36  STEP foxes 1 (100 s fond)
+ 43:43  a fox sits nearer her
+ 48:36  (rain)
+ 49:46  (the rain stops)
+ 50:43  STEP herons 1 (30 s fond)
+ 51:56  STEP foxes 2 (240 s fond)
+ 52:23  a fox sits close by her
+ 59:39  a heron stands its ground with her near
+ 59:40  (rain)
+ 60:57  (the rain stops)
+
+How often each was seen to begin, in each ten minutes, and for how long in all:
+a rabbit bolts from her                           4   7   5   0   2   1   1      25 s
+a rabbit freezes and watches her                 13   0   0   0   0   0   0      89 s
+a rabbit grazes near, taking no notice            0  11   7   5  10   9   4    1355 s
+a rabbit hops closer to her                       0  17  29   8  18  21   8     403 s
+a rabbit stands up by her                         0  17   4   0   0   0   0      71 s
+a rabbit sniffs her                               0   0  22   0   0   0   0     136 s
+a rabbit curls up beside her                      0   0   3   6  11  14   5     828 s
+she chases a rabbit in play                       7   8   2   0   3   3   1      58 s
+she watches an animal                            10  34  29  29  28  24  12    1133 s
+a bee is at the flowers close by her              0  26  20  18  13  11   9     394 s
+a bee circles her                                 0   4  12   9   9  10   5     391 s
+a bee settles on her                              0   0   2   7   7   7   6     256 s
+a butterfly is at the flowers close by her        0  11  25  17  15  10   8     422 s
+a butterfly circles her                           0   0  11  10  10   9   4     522 s
+a butterfly comes to her hand                     0   0   0   3   6   7   3     199 s
+a frog dives from her                             0   0   1   0   0   0   0       4 s
+a frog stays on its lily with her near            0   0   1   8   2   2   3     111 s
+a frog sits beside her                            0   0   0   6   2   2   2     166 s
+a fish darts from her                             0   0   0   0   0   0   0       0 s
+a fish swims on with her near                     0   0   0   0   0   0   0       0 s
+fish gather in the water by her                   0   0   0   0   0   0   0       0 s
+a heron is in sight                               0   0   1   0   1   2   0      85 s
+a heron stands its ground with her near           0   0   0   0   0   1   0       3 s
+a heron fishes near her                           0   0   0   0   0   0   0       0 s
+the first fox scene                               0   0   1   0   0   0   0      46 s
+a fox tries near her and she shoos it off         0   0   0   1   1   1   0       4 s
+rabbits gather round her                          0   0   0   2   4   2   0      73 s
+a fox comes to look at her from far off           0   0   0   3   1   0   0      61 s
+a fox sits nearer her                             0   0   0   0   2   3   0      76 s
+a fox sits close by her                           0   0   0   0   0   5   2     146 s
+a thirsty rabbit goes for water                   0   0   0   0   0   0   0       0 s
+a rabbit drinks                                   5   9  16   0  15  20   8     664 s
+a hungry rabbit searches the ground               0   0   0   1   0   2   0      12 s
+
+Each minute:
+  0 min  day    clear  fond, s: rabbits 0, bees 0, butterflies 0, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 0, bees 0, butterflies 0, frogs 0, fish 0, foxes 0  taken 0
+  1 min  day    clear  fond, s: rabbits 11, bees 0, butterflies 0, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 1, bees 0, butterflies 0, frogs 0, fish 0, foxes 0  taken 0
+  2 min  day    clear  fond, s: rabbits 39, bees 0, butterflies 0, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 1, bees 0, butterflies 0, frogs 0, fish 0, foxes 0  taken 0
+  3 min  day    rain   fond, s: rabbits 89, bees 0, butterflies 0, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 1, bees 0, butterflies 0, frogs 0, fish 0, foxes 0  taken 0
+  4 min  day    clear  fond, s: rabbits 89, bees 0, butterflies 0, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 1, bees 0, butterflies 0, frogs 0, fish 0, foxes 0  taken 0
+  5 min  day    clear  fond, s: rabbits 136, bees 4, butterflies 12, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 2, butterflies 1, frogs 0, fish 0, foxes 0  taken 0
+  6 min  day    clear  fond, s: rabbits 196, bees 23, butterflies 36, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 2, butterflies 2, frogs 0, fish 0, foxes 0  taken 0
+  7 min  dusk   clear  fond, s: rabbits 256, bees 81, butterflies 69, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 3, butterflies 2, frogs 0, fish 0, foxes 0  taken 0
+  8 min  dusk   clear  fond, s: rabbits 304, bees 121, butterflies 107, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 3, butterflies 2, frogs 0, fish 0, foxes 0  taken 0
+  9 min  dusk   clear  fond, s: rabbits 304, bees 143, butterflies 116, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 4, butterflies 3, frogs 0, fish 0, foxes 0  taken 0
+ 10 min  day    clear  fond, s: rabbits 320, bees 168, butterflies 139, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 2, bees 4, butterflies 4, frogs 0, fish 0, foxes 0  taken 0
+ 11 min  day    clear  fond, s: rabbits 380, bees 228, butterflies 185, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 0, foxes 0  taken 0
+ 12 min  day    rain   fond, s: rabbits 411, bees 268, butterflies 226, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 0, foxes 0  taken 0
+ 13 min  day    clear  fond, s: rabbits 411, bees 318, butterflies 273, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 0, foxes 0  taken 0
+ 14 min  day    clear  fond, s: rabbits 465, bees 377, butterflies 318, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 1, foxes 0  taken 0
+ 15 min  day    clear  fond, s: rabbits 525, bees 437, butterflies 378, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 1, foxes 0  taken 0
+ 16 min  dusk   clear  fond, s: rabbits 585, bees 497, butterflies 437, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 0, fish 1, foxes 0  taken 0
+ 17 min  dusk   clear  fond, s: rabbits 645, bees 557, butterflies 489, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 3, bees 4, butterflies 4, frogs 1, fish 1, foxes 0  taken 0
+ 18 min  dusk   clear  fond, s: rabbits 705, bees 617, butterflies 549, frogs 0, fish 0, herons 0, foxes 0  here: rabbits 4, bees 4, butterflies 4, frogs 2, fish 0, foxes 0  taken 0
+ 19 min  dusk   rain   fond, s: rabbits 716, bees 674, butterflies 602, frogs 26, fish 0, herons 0, foxes 0  here: rabbits 4, bees 4, butterflies 4, frogs 2, fish 0, foxes 0  taken 0
+ 20 min  day    clear  fond, s: rabbits 752, bees 689, butterflies 640, frogs 64, fish 0, herons 0, foxes 0  here: rabbits 4, bees 4, butterflies 4, frogs 3, fish 1, foxes 0  taken 0
+ 21 min  day    clear  fond, s: rabbits 813, bees 734, butterflies 700, frogs 80, fish 0, herons 0, foxes 0  here: rabbits 4, bees 4, butterflies 4, frogs 4, fish 1, foxes 0  taken 0
+ 22 min  day    clear  fond, s: rabbits 853, bees 774, butterflies 740, frogs 112, fish 25, herons 0, foxes 0  here: rabbits 4, bees 4, butterflies 4, frogs 5, fish 1, foxes 0  taken 0
+ 23 min  day    clear  fond, s: rabbits 913, bees 834, butterflies 800, frogs 172, fish 25, herons 0, foxes 0  here: rabbits 6, bees 4, butterflies 4, frogs 5, fish 1, foxes 0  taken 0
+ 24 min  day    clear  fond, s: rabbits 973, bees 894, butterflies 859, frogs 232, fish 25, herons 0, foxes 0  here: rabbits 8, bees 4, butterflies 4, frogs 6, fish 1, foxes 0  taken 0
+ 25 min  day    rain   fond, s: rabbits 994, bees 952, butterflies 919, frogs 292, fish 25, herons 0, foxes 0  here: rabbits 8, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 0
+ 26 min  dusk   clear  fond, s: rabbits 1009, bees 1000, butterflies 979, frogs 352, fish 25, herons 0, foxes 0  here: rabbits 10, bees 4, butterflies 4, frogs 7, fish 0, foxes 1  taken 0
+ 27 min  dusk   clear  fond, s: rabbits 1069, bees 1000, butterflies 1023, frogs 412, fish 25, herons 0, foxes 0  here: rabbits 10, bees 4, butterflies 4, frogs 7, fish 1, foxes 1  taken 0
+ 28 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1083, frogs 472, fish 25, herons 0, foxes 0  here: rabbits 10, bees 4, butterflies 4, frogs 7, fish 1, foxes 1  taken 0
+ 29 min  dawn   clear  fond, s: rabbits 1080, bees 1000, butterflies 1118, frogs 480, fish 25, herons 0, foxes 0  here: rabbits 10, bees 4, butterflies 4, frogs 7, fish 1, foxes 1  taken 0
+ 30 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1137, frogs 480, fish 25, herons 0, foxes 1  here: rabbits 12, bees 4, butterflies 4, frogs 5, fish 1, foxes 1  taken 0
+ 31 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1172, frogs 480, fish 25, herons 0, foxes 23  here: rabbits 11, bees 4, butterflies 4, frogs 5, fish 0, foxes 1  taken 1
+ 32 min  day    rain   fond, s: rabbits 1080, bees 1000, butterflies 1222, frogs 480, fish 25, herons 0, foxes 33  here: rabbits 10, bees 2, butterflies 4, frogs 3, fish 0, foxes 1  taken 1
+ 33 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1281, frogs 480, fish 25, herons 0, foxes 50  here: rabbits 11, bees 2, butterflies 4, frogs 3, fish 0, foxes 1  taken 1
+ 34 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 50  here: rabbits 13, bees 3, butterflies 5, frogs 4, fish 0, foxes 1  taken 1
+ 35 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 67  here: rabbits 13, bees 3, butterflies 5, frogs 5, fish 0, foxes 1  taken 1
+ 36 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 13, bees 3, butterflies 5, frogs 5, fish 0, foxes 1  taken 1
+ 37 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 10, bees 3, butterflies 5, frogs 5, fish 0, foxes 1  taken 1
+ 38 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 10, bees 3, butterflies 5, frogs 5, fish 0, foxes 1  taken 1
+ 39 min  day    rain   fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 10, bees 4, butterflies 4, frogs 1, fish 0, foxes 1  taken 1
+ 40 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 10, bees 4, butterflies 3, frogs 2, fish 0, foxes 1  taken 1
+ 41 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 12, bees 4, butterflies 4, frogs 3, fish 1, foxes 1  taken 1
+ 42 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 75  here: rabbits 13, bees 4, butterflies 4, frogs 4, fish 1, foxes 1  taken 1
+ 43 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 84  here: rabbits 13, bees 4, butterflies 4, frogs 4, fish 1, foxes 2  taken 1
+ 44 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 125  here: rabbits 15, bees 4, butterflies 4, frogs 5, fish 1, foxes 2  taken 1
+ 45 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 176  here: rabbits 17, bees 4, butterflies 4, frogs 5, fish 0, foxes 2  taken 1
+ 46 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 182  here: rabbits 16, bees 4, butterflies 4, frogs 5, fish 0, foxes 2  taken 1
+ 47 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 182  here: rabbits 15, bees 4, butterflies 4, frogs 6, fish 0, foxes 2  taken 1
+ 48 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 182  here: rabbits 15, bees 4, butterflies 4, frogs 7, fish 0, foxes 2  taken 1
+ 49 min  day    rain   fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 182  here: rabbits 15, bees 4, butterflies 4, frogs 7, fish 0, foxes 2  taken 1
+ 50 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 0, foxes 182  here: rabbits 15, bees 4, butterflies 4, frogs 8, fish 1, foxes 2  taken 1
+ 51 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 25, herons 47, foxes 193  here: rabbits 17, bees 4, butterflies 4, frogs 8, fish 1, foxes 2  taken 1
+ 52 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 83, herons 49, foxes 240  here: rabbits 17, bees 4, butterflies 4, frogs 8, fish 1, foxes 2  taken 2
+ 53 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 8, fish 1, foxes 2  taken 3
+ 54 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 9, fish 1, foxes 2  taken 3
+ 55 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 17, bees 4, butterflies 4, frogs 10, fish 0, foxes 1  taken 3
+ 56 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 7, fish 0, foxes 1  taken 3
+ 57 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 3
+ 58 min  night  clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 3
+ 59 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 49, foxes 240  here: rabbits 19, bees 4, butterflies 4, frogs 7, fish 0, foxes 1  taken 3
+ 60 min  day    rain   fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 17, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 3
+ 61 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 17, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 3
+ 62 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 19, bees 4, butterflies 4, frogs 6, fish 0, foxes 1  taken 3
+ 63 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 18, bees 4, butterflies 4, frogs 7, fish 0, foxes 1  taken 4
+ 64 min  day    clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 20, bees 4, butterflies 4, frogs 8, fish 0, foxes 1  taken 4
+ 65 min  dusk   clear  fond, s: rabbits 1080, bees 1000, butterflies 1300, frogs 480, fish 102, herons 67, foxes 240  here: rabbits 20, bees 4, butterflies 4, frogs 8, fish 0, foxes 1  taken 4
