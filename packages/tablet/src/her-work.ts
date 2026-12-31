@@ -68,7 +68,7 @@ export function surroundHer({ meadow, rabbits, foxes }: { readonly meadow: Meado
       }
       return found;
     },
-    rabbit(x, y) {
+    rabbit(x, y, left) {
       // Not at dusk, when they make for home; nor with a fox about, or rain, which come before her.
       if (foxes.scene !== undefined || meadow.time.phase !== "day" || meadow.weather === "rain") return undefined;
       let [found, best]: [number | undefined, number] = [undefined, Infinity];
@@ -76,7 +76,7 @@ export function surroundHer({ meadow, rabbits, foxes }: { readonly meadow: Meado
         if (rabbits.state[k] === WARY) return undefined;
         if (rabbits.state[k] !== GRAZING && rabbits.state[k] !== WATCHING) continue;
         const away = Math.hypot(rabbits.x[k]! - x, rabbits.y[k]! - y);
-        if (away < PLAYS[0] || away > PLAYS[1] || away >= best || !dryWay(x, y, rabbits.x[k]!, rabbits.y[k]!)) continue;
+        if (away < PLAYS[0] || away > PLAYS[1] || away >= best || Math.hypot(rabbits.x[k]! - left.x, rabbits.y[k]! - left.y) > ROAMS || !dryWay(x, y, rabbits.x[k]!, rabbits.y[k]!)) continue;
         [found, best] = [rabbits.id[k]!, away];
       }
       return found;

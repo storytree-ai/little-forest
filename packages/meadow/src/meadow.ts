@@ -273,7 +273,8 @@ export const THIRST = 1 / 75;
 // longer than that makes up FED_MENDS seconds each second.
 // Rain makes up RAIN_MENDS each second, so a minute or so of it saves land at the warning and a few minutes bring back
 // a desert, to bare earth first. And however dry the land already was, nothing dries further for DRY_HOLDS seconds after the rain
-// stops. The ground she stands still on starts its time again, and only that: the rest of the land in her sight dries
+// stops. One short rain on a desert must make up enough that its mud greens before the sun has it sand again.
+// The ground she stands still on starts its time again, and only that: the rest of the land in her sight dries
 // unless it rains. But once the sun has been out for DRY_AFTER, only water starts it again (ADR-0051 D10; Mick,
 // voice.note_1bbda09b7d57: "it'll dry out and the whole thing just becomes desert"): her dance still greens the ground,
 // which pales again after she leaves, and its drought goes on counting under her. Else, left alone, she would keep all the
@@ -288,7 +289,7 @@ const DRIES_OVER = 60;
 const DRIES_AT = 1 / 30;
 export const DESERT_AFTER = 600;
 export const DESERT_SECONDS = 720;
-const RAIN_MENDS = 4;
+const RAIN_MENDS = 5;
 const FED_MENDS = 10;
 const FED_PALES = 1.6;
 // Rain returns a desert by stages (ADR-0051 D10): first its sand darkens to wet earth, then a first green washes over

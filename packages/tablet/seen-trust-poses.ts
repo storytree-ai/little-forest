@@ -2,7 +2,7 @@
 // the meadow held, at 1280x800, at her tablet's size (1.5 device pixel ratio, touch) and three times nearer, all at once.
 // Three rabbits, one of them young, are set out in a green glade by her, their grass and water kept by hand; she stands
 // still, and at each step of their trust the game is run on frame by frame as they show it: one stands up on its back legs;
-// one sniffs her and rubs its chin on her; one leaps for joy, and one flops on its side.
+// one sniffs her and rubs its chin on her; one leaps for joy, one flops on its side, and one curls up beside her.
 //
 //   node packages/tablet/seen-trust-poses.ts [out dir] [chrome path]
 //
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { build, preview } from "vite";
 
-import { BONDED, FLOPS, LEAPS, RUBS, SNIFFS, STANDS_UP, TRUST_STEPS, TRUSTING } from "@little-forest/animals/rabbits";
+import { BONDED, CURIOUS, CURLS, FLOPS, LEAPS, RUBS, SNIFFS, STANDS_UP, TRUST_STEPS, TRUSTING } from "@little-forest/animals/rabbits";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 const [WIDTH, HEIGHT] = [1280, 800];
@@ -56,7 +56,7 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
   const showing = (): Promise<number[]> => game<number[]>("return Array.from(g.rabbits.showing.slice(0, g.rabbits.count));");
   // Runs on, unseen, till they trust her this much; then till one begins to show this.
   const till = async (step: number, what: number): Promise<void> => {
-    await game(`for (let k = 0; k < 4000 && g.rabbits.trust < ${TRUST_STEPS[step]!.from}; k += 1) { g.keep(); g.advance(1); }`);
+    await game(`if (g.rabbits.trust < ${TRUST_STEPS[step]!.from}) g.rabbits.growFond(${TRUST_STEPS[step]!.from});`);
     const found = await game<boolean>(`for (let k = 0; k < 1200; k += 1) {
       g.keep(); g.run(0.05, 40);
       for (let r = 0; r < g.rabbits.count; r += 1) if (g.rabbits.showing[r] === ${what} && g.rabbits.shown[r] < 0.05) return true;
@@ -87,7 +87,7 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
   };
 
   await game("window.held = true; g.run(1.2, 20);");
-  await till(0, STANDS_UP);
+  await till(CURIOUS, STANDS_UP);
   check(await strip("1-stands-up", 18, 0.25), [STANDS_UP], "curious, one stops and stands up on its back legs");
   // From here on, one of them young.
   await game("g.rabbits.grown[2] = 0.1;");
@@ -97,6 +97,8 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
   check(await strip("3-leaps", 24, 0.05), [LEAPS], "bonded, one leaps for joy");
   await till(BONDED, FLOPS);
   check(await strip("4-flops", 18, 0.1), [FLOPS], "bonded, one flops on its side by her");
+  await till(BONDED, CURLS);
+  check(await strip("5-curls-up", 12, 0.3), [CURLS], "bonded, one curls up beside her");
   if (nearer === 1) await page.screenshot({ path: path.join(out, `pose-screen${name}.jpg`), type: "jpeg", quality: 85 });
   await page.close();
 }

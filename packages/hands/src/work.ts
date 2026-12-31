@@ -10,11 +10,11 @@ import type { Spirit } from "./spirit.ts";
 export type Doing = "stays" | "strolls" | "chases";
 
 // What the forest round her offers: somewhere to go and dance, from (x, y) and no great way from where she was last left; a rabbit
-// near enough to run after, by its id, and where that one is while it still plays; whether she can run at (x, y); and whether an
+// near enough to run after, and to where she was last left, by its id, and where that one is while it still plays; whether she can run at (x, y); and whether an
 // animal is coming to her or with her.
 export interface Surroundings {
   spot(x: number, y: number, left: { readonly x: number; readonly y: number }): { x: number; y: number } | undefined;
-  rabbit(x: number, y: number): number | undefined;
+  rabbit(x: number, y: number, left: { readonly x: number; readonly y: number }): number | undefined;
   find(id: number): { readonly x: number; readonly y: number } | undefined;
   dry(x: number, y: number): boolean;
   company(): boolean;
@@ -51,6 +51,8 @@ const CHASE_SPEED = 2.5;
 const CHASE_EASE = 0.7;
 const NEVER_NEARER = 1.1;
 const LOOKS_AHEAD = 1.1;
+// Nor does a chase take her further than this from where she was last left: a stroll can still bring her back.
+export const CHASES_WITHIN = 15;
 
 export function createWork(spirit: Spirit, around: Surroundings, random: () => number = Math.random): Work {
   let doing: Doing = "stays";
@@ -76,6 +78,7 @@ export function createWork(spirit: Spirit, around: Surroundings, random: () => n
     const away = rabbit === undefined ? 0 : Math.hypot(rabbit.x - spirit.x, rabbit.y - spirit.y);
     if (rabbit !== undefined && away > NEVER_NEARER) toward = { x: (rabbit.x - spirit.x) / away, y: (rabbit.y - spirit.y) / away };
     else playmate = undefined;
+    if (Math.hypot(spirit.x - left.x, spirit.y - left.y) > CHASES_WITHIN) playmate = undefined;
     if (!around.dry(spirit.x + toward.x * LOOKS_AHEAD, spirit.y + toward.y * LOOKS_AHEAD)) playmate = undefined;
     speed = Math.min(CHASE_SPEED, Math.max(0, speed + ((playmate === undefined ? -1 : 1) * CHASE_SPEED * seconds) / CHASE_EASE));
     if (speed > 0) return spirit.chase(spirit.x + toward.x, spirit.y + toward.y, speed);
@@ -107,7 +110,7 @@ export function createWork(spirit: Spirit, around: Surroundings, random: () => n
       if (spirit.dance !== undefined) return;
       const alone = !around.company();
       if (alone && stayed >= CHASE_AFTER && sinceChase >= CHASE_EVERY) {
-        playmate = around.rabbit(spirit.x, spirit.y);
+        playmate = around.rabbit(spirit.x, spirit.y, left);
         if (playmate !== undefined) {
           [doing, chased, speed] = ["chases", 0, 0];
           return;
