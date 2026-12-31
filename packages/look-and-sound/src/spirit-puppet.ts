@@ -77,7 +77,7 @@ export interface Pose {
   readonly skirtLong: number;
   readonly skirtWide: number;
   readonly hair: number;
-  // How big all of her is, and how much of her is seen: less of both only as she goes in at her own small door (ADR-0048 D4).
+  // How big all of her is, and how much of her is seen: less of both only as she goes in at her own door.
   readonly size: number;
   readonly shown: number;
 }
@@ -310,10 +310,56 @@ function wakes(through: number): Pose {
   };
 }
 
-// Going home (ADR-0048 D4). She turns to her tree and lays both hands on it, and glows; steps in at the little door, as small as it
-// is by then; is not seen while she sleeps; comes out of it, facing us; and stretches, up on her toes with her arms high and her
-// head tipped back, to one side and the other, and lets them down.
-export const DOOR_SIZE = 0.42;
+// Growing her home (contract_48a67b77a921, 2.4): beside it, three times she sinks down with her hands to the ground and draws them up over her
+// head, higher each time, as if she drew it up out of the ground.
+const RAISES_LIFTS = 3;
+function raises(through: number): Pose {
+  const at = Math.min(RAISES_LIFTS - 1e-6, Math.max(0, through * RAISES_LIFTS));
+  const [lift, t] = [Math.floor(at), at - Math.floor(at)];
+  const on = smooth(through * 9) * smooth((1 - through) * 9);
+  const down = smooth(t / 0.3) * (1 - smooth((t - 0.34) / 0.4));
+  const up = smooth((t - 0.36) / 0.38) * (1 - smooth((t - 0.86) / 0.14)) * (0.8 + 0.1 * lift);
+  const arm = (more: number): [number, number] => [mix(mix(ARM[0], 0.3, down), 2.35 + more, up), mix(mix(ARM[1], 0.1, down), 2.7 + more, up)];
+  const [[upperL, foreL], [upperR, foreR]] = [arm(0), arm(0.12)];
+  const eases = (rest: number, to: number): number => mix(rest, to, on);
+  return {
+    ...STAND, y: (-0.075 * down + 0.014 * up) * on, lean: (0.2 * down - 0.05 * up) * on, head: (0.16 * down - 0.06 * up) * on, turn: 0.4 * on, nod: (-0.5 * down + 0.7 * up) * on,
+    upperL: eases(ARM[0], upperL), foreL: eases(ARM[1], foreL), upperR: eases(ARM[0], upperR), foreR: eases(ARM[1], foreR), reach: 1 + 0.25 * up * on,
+    footLv: FOOT[1] + 0.016 * up * on, footRv: FOOT[1] + 0.016 * up * on, footL: -0.3 * up * on, footR: 0.3 * up * on, glow: 0.9 * up * on,
+  };
+}
+
+// Going to bed in it: a hop up onto it, and she tips over to lie along it on her back, her head on the pillow at its left; so she
+// sleeps, breathing, and once in a while rolls her head over and flings an arm out; and gets up as she lay down.
+export const SLEEP_SECONDS = 20;
+const ABED: Pose = {
+  ...STAND, x: 0.01, y: -0.145, lean: -1.46, head: 0.1, upperL: 0.3, foreL: 0.2, upperR: 0.42, foreR: 0.9,
+  footLu: 0.245, footLv: 0.11, footL: 1.2, footRu: 0.245, footRv: 0.155, footR: 1.2, skirtWide: 0.8, hair: 1.36,
+};
+// Asleep from 0, for this many of SLEEP_SECONDS.
+function abed(through: number): Pose {
+  const seconds = Math.max(0, through) * SLEEP_SECONDS;
+  const breath = Math.sin((seconds * TURN) / 3.6) * smooth(seconds);
+  const over = smooth((seconds - 6.5) / 1.2) * (1 - smooth((seconds - 13) / 1.4));
+  return {
+    ...ABED, y: ABED.y + 0.004 * breath, turn: 0.55 * over, head: ABED.head - 0.14 * over + 0.012 * breath, hair: ABED.hair + 0.14 * over,
+    upperR: ABED.upperR + 1.3 * over, foreR: ABED.foreR + 1.5 * over,
+  };
+}
+function climbs(through: number): Pose {
+  const steps = Math.sin(through * 6 * Math.PI) * smooth(through / 0.08) * (1 - smooth((through - 0.28) / 0.1));
+  const lies = smooth((through - 0.5) / 0.45);
+  const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, (through - 0.34) / 0.42)));
+  const walks = { ...STAND, lean: 0.03 * steps, footLv: FOOT[1] + 0.04 * Math.max(0, steps), footRv: FOOT[1] + 0.04 * Math.max(0, -steps) };
+  const pose = between(walks, abed(0), lies);
+  return { ...pose, lift: 0.17 * hop, upperL: pose.upperL + 0.7 * hop, upperR: pose.upperR + 0.7 * hop, foreL: pose.foreL + 0.9 * hop, foreR: pose.foreR + 0.9 * hop };
+}
+const rises = (through: number): Pose => climbs(1 - through);
+
+// Going into her house: she lays both hands on its door, and glows; steps in, as small as it is by then; is not seen but in the window
+// while she sleeps; comes out, facing us; and stretches, up on her toes with her arms high and her head tipped back, to one side and
+// the other, and lets them down.
+export const DOOR_SIZE = 0.62;
 function touches(through: number): Pose {
   const up = smooth(through * 4);
   return {
@@ -347,8 +393,8 @@ function stretches(through: number): Pose {
   };
 }
 
-export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes" | "touches" | "enters" | "sleeps" | "leaves" | "stretches";
-export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes, touches, enters, sleeps, leaves, stretches };
+export type SpiritMoment = "dismay" | "looks" | "gives" | "wakes" | "raises" | "climbs" | "abed" | "rises" | "touches" | "enters" | "sleeps" | "leaves" | "stretches";
+export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> = { dismay, looks, gives, wakes, raises, climbs, abed, rises, touches, enters, sleeps, leaves, stretches };
 
 // Left alone (ADR-0047 D2; hands' idles.ts, which says which of these and when): each a pose at so many seconds into it, with so many
 // left, her hand held out for a butterfly from 0 to 1. All but looking about and playing are in profile, toward the thing.

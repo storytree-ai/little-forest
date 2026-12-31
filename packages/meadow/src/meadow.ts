@@ -556,12 +556,8 @@ export interface Meadow {
   // and makes to keep clear of; kept through a start-over.
   standStill(things: readonly Footprint[]): void;
   readonly still: readonly Footprint[];
-  // Her home tree (ADR-0048 D3, D5): the tree at (x, y) is her home from now on, one the forest was set out with or a living one, which
-  // is grown at once if it was young, and which no flood or drought harms again; till a start-over. And where it stands, once it is.
-  settle(x: number, y: number): void;
-  readonly home: { readonly x: number; readonly y: number } | undefined;
   // Overnight a few flowers come up on free ground round her door at (x, y), in bloom by the morning, the ground under each greened
-  // to last if it was dry (ADR-0048 D4); how many: three where flowers are few there, else one, and none where water stands all round.
+  // to last if it was dry (ADR-0051 D12); how many: three where flowers are few there, else one, and none where water stands all round.
   openBy(x: number, y: number): number;
   // The burrows the rabbits dug, oldest first: each stays until a start-over.
   readonly burrows: readonly Footprint[];
@@ -670,7 +666,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   let landChanges = 0;
   let still: readonly Footprint[] = [];
   const burrows: Footprint[] = [];
-  let home: { x: number; y: number } | undefined;
   let changes = 0;
   const walkers: ((x: number, y: number, radius: number) => boolean)[] = [];
   const walkedOn = (x: number, y: number, radius: number): boolean => walkers.some((occupied) => occupied(x, y, radius));
@@ -781,7 +776,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     moveTo(liveRound(focus.x, focus.y));
     landChanges += 1;
     burrows.length = 0;
-    home = undefined;
     greened = 0;
     flowers.rebuild(0, flowerX, flowerY);
     changes += 1;
@@ -1294,7 +1288,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (!drowns && within(water[cell]!, FLOWER_WATER_BAND) && within(sun[cell]!, FLOWER_SUN_BAND)) {
       flowerGrowth[flower] = Math.min(1, flowerGrowth[flower]! + seconds / GROWTH_SECONDS[flowerKind[flower] as PlantKind]);
     }
-    if (isHome(flower)) return;
     const harmed = cracked[cell] === 1 ? WILTING : drowns ? DROWNING : HEALTHY;
     const thirsty = flowerKind[flower] === FLOWER && dries && without[cell]! > DRY_AFTER;
     if (flowerKind[flower] === FLOWER && desert[cell]! > 0) flowerHealth[flower] = 0;
@@ -1309,17 +1302,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       if (flowerHealth[flower] === 1) flowerHarm[flower] = HEALTHY;
     }
     flowerPollen[flower] = flowerPollen[flower]! * Math.max(0, 1 - POLLEN_FADE * seconds);
-  }
-
-  function isHome(flower: number): boolean {
-    return home !== undefined && flowerKind[flower] === TREE && flowerX[flower] === home.x && flowerY[flower] === home.y;
-  }
-
-  function settle(x: number, y: number): void {
-    home = { x, y };
-    for (let flower = 0; flower < flowerCount; flower += 1) {
-      if (isHome(flower)) [flowerGrowth[flower], flowerHealth[flower], flowerHarm[flower]] = [1, 1, HEALTHY];
-    }
   }
 
   function openBy(x: number, y: number): number {
@@ -1712,10 +1694,6 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     },
     get still() {
       return still;
-    },
-    settle,
-    get home() {
-      return home;
     },
     openBy,
     burrows,

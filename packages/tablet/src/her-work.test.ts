@@ -14,7 +14,7 @@ import { aroundHer } from "./around-her.ts";
 import { createForest } from "./forest.ts";
 import { createFoxEvent } from "./fox-event.ts";
 import { surroundHer } from "./her-work.ts";
-import { createHomeTree, livingTrees } from "./home-event.ts";
+import { createHome } from "./home-event.ts";
 import { createOpening } from "./opening.ts";
 import { createFirstTrust } from "./trust-event.ts";
 
@@ -71,7 +71,7 @@ function left(seed: number): Left {
       spirit.stand(spirit.x, spirit.y);
     },
   );
-  const home = createHomeTree(meadow, spirit, () => [...livingTrees(meadow), { x: middle + 4, y: middle - 6 }]);
+  const home = createHome(meadow, spirit, () => play.called);
   const trust = createFirstTrust(meadow, rabbits, spirit, () => idles.now);
   events.begin(createOpening(meadow, spirit));
   play.startOver();
