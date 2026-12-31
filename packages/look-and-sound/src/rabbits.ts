@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, CAUGHT, COMING, DIGGING, FLOPS, GRAZING, HOP_SECONDS, HUNGRY, LEAP_SECONDS, LEAPS, LEAVING, RABBITS_MOST, RESTING, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, TRUST_STEPS, TRUSTING, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, CAUGHT, COMING, CURLS, DIGGING, FLOPS, GRAZING, HOP_SECONDS, HUNGRY, LEAP_SECONDS, LEAPS, LEAVING, RABBITS_MOST, RESTING, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, TRUST_STEPS, TRUSTING, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
@@ -323,7 +323,7 @@ function leapAt(rabbits: Rabbits, rabbit: number, alpha: number): number {
 }
 
 // What its body shows of its trust in her: a leap goes on top of sitting by her.
-const SHOWS: Readonly<Record<number, Does>> = { [STANDS_UP]: "stand", [SNIFFS]: "sniff", [RUBS]: "rub", [FLOPS]: "flop" };
+const SHOWS: Readonly<Record<number, Does>> = { [STANDS_UP]: "stand", [SNIFFS]: "sniff", [RUBS]: "rub", [FLOPS]: "flop", [CURLS]: "nap" };
 
 // What a rabbit is doing, of the things it has a pose for (rabbit-moves.ts); on its way somewhere, none of them.
 function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean, hop: number): Does | undefined {

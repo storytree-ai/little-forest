@@ -130,7 +130,7 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
       g.showBees(true);
       for (const [x, y] of [[-1, 2.6], [2.8, -1], [2.6, 2.6]]) { const at = meadow.room(m.x + x, m.y + y, 0.5); rabbits.crowdIn(at.x, at.y); }
       for (let k = 0; k < 14; k += 1) { const f = meadow.crowdIn(m.x + 3.4 * Math.cos(k * 0.45), m.y + 3.4 * Math.sin(k * 0.45), 0); if (f >= 0) meadow.flowerGrowth[f] = meadow.flowerHealth[f] = 1; }`);
-    const trusted = (step: number): Promise<void> => game(`for (let k = 0; k < 6000 && g.rabbits.trust < ${TRUST_STEPS[step]!.from}; k += 1) { g.keep(); g.advance(1); }`);
+    const trusted = (step: number): Promise<void> => game(`g.rabbits.growFond(${TRUST_STEPS[step]!.from});`);
     await trusted(TRUSTING);
     await till("offers");
     await strip("5-holds-out-a-hand", 12, 0.5);

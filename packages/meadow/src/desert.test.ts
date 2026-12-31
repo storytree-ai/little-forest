@@ -107,6 +107,17 @@ test("3.5 a desert is brought back: her greening greens it at once, to stay; rai
   assert.ok(meadow.grass[greened]! > 0.8 && meadow.cracked[greened] === 0, "and what she greened stays lush for minutes with no more done");
 });
 
+test("3.5 the shortest natural rain on a desert keeps the sand off for minutes, so the forest can come back", () => {
+  const meadow = lush();
+  run(meadow, 1.2 * DESERT_SECONDS);
+  assert.equal(meadow.desert[middle], 1);
+  meadow.switchTo("rain");
+  run(meadow, 45);
+  meadow.switchTo("clear");
+  run(meadow, 150);
+  assert.equal(meadow.desert[middle], 0);
+});
+
 test("3.5 land by a pool stays green as long as the pool stands, and nothing collapses into sand beside it, while with no river or stream all the rest goes", () => {
   const meadow = createMeadow({ seed: 7 });
   meadow.switchTo("clear");
