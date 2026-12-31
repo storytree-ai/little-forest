@@ -8,7 +8,7 @@ import { coloured } from "./shapes.ts";
 
 // The frogs as drawn (animals' frogs.ts), through the art seam. A frog sits on its lily's leaf, breathing, and now and then puffs
 // its throat out and in; it hops in one long leap, its hind legs stretching out behind it and folding again as it comes down;
-// between pads it floats low, its eyes and back out of the water. One whose water has gone sits flat, its head down and its green
+// between pads it floats low, its eyes and back out of the water, and one that dives from her goes right under. One whose water has gone sits flat, its head down and its green
 // dulled, till it goes.
 export const FROG_KIND = "frog";
 const FROGS_DRAWN = 24;
@@ -20,6 +20,8 @@ export const FROG_JOINTS: Readonly<Record<(typeof FROG_PARTS)[number], Joint>> =
 };
 export const LEAP_HIGH = 0.42;
 const FLOATS = 0.12;
+// And under, this much lower: none of it shows, for the water is drawn solid.
+const DIVES = 0.45;
 const DULLED = new Color("#a9adbd");
 const TURNS = 12;
 // How many times it puffs in a croak, a second, and how much bigger its throat then is.
@@ -75,6 +77,7 @@ export function buildFrogs(kinds: ArtKinds, ramp: Texture, meadowSize: number, s
       const round = Math.PI * 2;
       const away = was.faces + frog.heading;
       was.faces = -frog.heading + (away - round * Math.round(away / round)) * Math.exp(-passed * TURNS);
+      const under = frog.lastUnder + (frog.under - frog.lastUnder) * alpha;
       const sad = frog.state === SAD || frog.state === LEAVING ? 1 : 0;
       was.sad = sad + (was.sad - sad) * Math.exp(-passed * 2);
       let up: number;
@@ -82,7 +85,7 @@ export function buildFrogs(kinds: ArtKinds, ramp: Texture, meadowSize: number, s
       else up = was.sat = sits(x, y, frog.pad !== undefined);
       const own = seconds + frog.id * 1.7;
       const pitch = hop > 0 ? 0.5 * Math.cos(Math.PI * hop) : 0.03 * Math.sin(own * 2.2) - 0.2 * was.sad;
-      drawn.setMatrixAt(k, matrix.compose(at.set(x - half, up - (hop > 0 ? 0 : 0.02 * was.sad), y - half), turn.setFromEuler(euler.set(0, was.faces, pitch)), size));
+      drawn.setMatrixAt(k, matrix.compose(at.set(x - half, up - (hop > 0 ? 0 : 0.02 * was.sad) - DIVES * under, y - half), turn.setFromEuler(euler.set(0, was.faces, pitch)), size));
       const puff = frog.croak > 0 ? Math.sin((frog.croak + 0.1 * alpha) * Math.PI * PUFFS) ** 2 : 0;
       posePart(drawn, "throat", k, part.identity(), 1 + PUFFED * puff);
       // Pushing off, its legs go back and down and stretch out behind; coming down they fold under it again.

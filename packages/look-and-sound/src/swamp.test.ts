@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { Color, type InstancedMesh, Matrix4, Vector3 } from "three";
+import { Box3, Color, type InstancedMesh, Matrix4, Vector3 } from "three";
 
 import { type Frog, HOME, SAD } from "@little-forest/animals/frogs";
 import type { Lily } from "@little-forest/meadow/lilies";
@@ -30,7 +30,7 @@ const at = (mesh: InstancedMesh, k: number) => {
 };
 const live = { minX: 0, minY: 0, maxX: 48, maxY: 48 };
 const lily = (more: Partial<Lily>): Lily => ({ id: 4, x: 20.5, y: 22.5, growth: 1, flower: 1, health: 1, ...more });
-const frog = (more: Partial<Frog>): Frog => ({ id: 1, state: HOME, x: 20, y: 20, lastX: 20, lastY: 20, heading: 0, hop: 0, lastHop: 0, to: { x: 20, y: 20 }, pad: undefined, croak: 0, ...more });
+const frog = (more: Partial<Frog>): Frog => ({ id: 1, state: HOME, x: 20, y: 20, lastX: 20, lastY: 20, heading: 0, hop: 0, lastHop: 0, to: { x: 20, y: 20 }, pad: undefined, croak: 0, under: 0, lastUnder: 0, ...more });
 const partOf = (mesh: InstancedMesh, name: string): InstancedMesh => (mesh.userData.parts as Record<string, InstancedMesh>)[name]!;
 
 test("ADR-0040 D7 ground turning to swamp is told to the ground's shader cell by cell, and its water goes from blue to a murky green", () => {
@@ -107,6 +107,8 @@ test("ADR-0040 D7 a frog sits on its leaf, floats low in the water, leaps in an 
   const midway = high(frog({ id: 3, x: 20.5, lastX: 20.3, hop: 0.5, lastHop: 0.3, to: { x: 21, y: 20 }, pad: lily({}) }));
   assert.ok(Math.abs(midway - 0.5 - LEAF_HIGH - LEAP_HIGH) < 0.01, `${midway}`);
   assert.ok(foot() < folded - 0.1, "stretched out behind");
+  high(frog({ id: 5, under: 1, lastUnder: 1 }));
+  assert.ok(new Box3().setFromBufferAttribute(drawn.frogs.geometry.getAttribute("position").clone().applyMatrix4(at(drawn.frogs, 0).matrix) as never).max.y < 0.5, "and one that has dived does not show");
   high(frog({ id: 4, croak: 0.257 }), 1);
   assert.ok(at(partOf(drawn.frogs, "throat"), 0).size > 1.6);
 });

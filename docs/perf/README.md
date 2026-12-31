@@ -16,6 +16,21 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Frogs, fish and herons fond of her, main against its branch (2026-12-31)
+
+For increment_a70ffffcb89e. `perf.ts --counts 50:300 --throttle 1,4 --measure 4 --swamp 1` on the box's GPU, main (`2e5e232`) and the branch turn about,
+with a full swamp's frogs and fish and a heron in the crowd. Both hold the budget:
+
+| fps / p95 ms / mean work ms | 1x | 4x |
+|---|---|---|
+| main, first | 60.0 / 16.7 / 2.68 | 60.0 / 16.7 / 10.0 |
+| the branch, first | 60.0 / 16.8 / 2.82 | 60.0 / 16.7 / 9.58 |
+| main, second | 60.0 / 16.7 / 2.15 | 60.0 / 16.7 / 6.51 |
+| the branch, second | 60.0 / 16.7 / 2.50 | 60.0 / 16.7 / 5.82 |
+
+The box's other work fell off as they ran, which the work times follow. Set apart in node, the three kinds' own ticks at their fondest took a median of 0.003 to
+0.007 ms (main 0.003 to 0.004) and a p95 of 0.03 to 0.04 ms (main 0.01), ten times a second.
+
 ## Bees and butterflies fond of her, main against its branch (2026-12-31)
 
 For increment_46834d356ca7. The box was busy with other work (a load of 16 to 24 on 12 cores), so the budget's own readings swung with it, main's as

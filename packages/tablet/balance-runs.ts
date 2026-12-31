@@ -1,4 +1,7 @@
 import { BEE, BUTTERFLY, CIRCLING, FOND_STEPS, SETTLED } from "@little-forest/animals/bees";
+import { FISH_FOND_STEPS } from "@little-forest/animals/fish";
+import { BESIDE, FROG_FOND_STEPS } from "@little-forest/animals/frogs";
+import { HERON_FOND_STEPS } from "@little-forest/animals/herons";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { GREEN_GROUND, type Weather } from "@little-forest/meadow/meadow";
 
@@ -94,11 +97,31 @@ const SUN_KEPT = 30;
 // Natural rain comes within ten minutes of letting the weather go (weather-cycle.ts), and this long after it began the land is back.
 const RAIN_COMES = 11;
 const COMES_BACK = 10;
+// A child at the river: how often she is tapped back to it, and how often, and for how long, the rain is held on, in minutes.
+const BACK_EVERY = 5;
+const RAIN_EVERY = 5;
+const RAIN_FOR = 1.5;
 
 function grown(seed: number): { alone: LeftAlone; before: Look[] } {
   const alone = leaveAlone(seed);
   live(alone, GROWS_UP - 6);
   return { alone, before: live(alone, 6) };
+}
+// Dry ground on the river's bank, where most of its fish and its lilies are, not far from where she is: where a tap might take her to look at them.
+function onTheBank({ forest: { meadow, fish }, spirit }: LeftAlone): { x: number; y: number } {
+  const { live, size } = meadow;
+  const river = meadow.river!;
+  let [found, best]: [{ x: number; y: number }, number] = [{ x: spirit.x, y: spirit.y }, -Infinity];
+  for (let y = live.minY + 6.5; y < live.maxY - 6; y += 1) {
+    for (let x = live.minX + 6.5; x < live.maxX - 6; x += 1) {
+      if (meadow.open[Math.floor(y) * size + Math.floor(x)] === 1 || river.within(x, y)) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => river.within(x + 1.5 * i!, y + 1.5 * j!))) continue;
+      const by = (all: readonly { x: number; y: number }[]): number => all.filter((one) => Math.hypot(one.x - x, one.y - y) < 6).length;
+      const score = 5 * Math.min(4, by(fish.fish)) + 2 * Math.min(8, by(meadow.lilies)) - 0.3 * Math.hypot(x - spirit.x, y - spirit.y);
+      if (score > best) [found, best] = [{ x, y }, score];
+    }
+  }
+  return found;
 }
 function keep({ forest: { meadow } }: LeftAlone, weather: Weather): void {
   meadow.switchTo(weather);
@@ -227,6 +250,58 @@ export const RUNS: readonly Run[] = [
         "never falling": !fell,
         "only now and then about her": about / Math.max(1, fond) < 0.5,
         "the flowers live on, and they among them": least(looks, "plants") > 60 && bees.count > 0 && meadow.flowerCount > 0,
+      });
+    },
+  },
+  {
+    // ADR-0052 D5: a child who likes the river, tapping her back to its bank every BACK_EVERY minutes and holding the rain on now and
+    // then, for its pools and its fish; between, she is left to herself. They all come to her in the end, and the frogs, the fish and the
+    // herons live on together.
+    name: "frogs, fish and herons grow fond of her",
+    seeds: [1, 2, 7],
+    run(seed) {
+      const { alone } = grown(seed);
+      const { frogs, fish, herons } = alone.forest;
+      const kinds = [["frogs", frogs, FROG_FOND_STEPS], ["fish", fish, FISH_FOND_STEPS], ["herons", herons, HERON_FOND_STEPS]] as const;
+      // The minute after she came that each step began, by kind; those here, the most seconds on end with none; and what the herons did.
+      const began: number[][] = kinds.map(() => [0]);
+      const none = { frogs: 0, fish: 0 };
+      const gone = { frogs: 0, fish: 0 };
+      let [fell, beside, visits, caught, here, holds] = [false, 0, 0, 0, false, false];
+      const looks: Look[] = [];
+      for (let second = 1; second <= HOUR * 60; second += 1) {
+        if (second % (BACK_EVERY * 60) === 1) alone.play.tap({ ...onTheBank(alone), flower: -1 });
+        if (second % (RAIN_EVERY * 60) === 1) keep(alone, "rain");
+        if (second % (RAIN_EVERY * 60) === RAIN_FOR * 60) alone.forest.meadow.releaseWeather();
+        const was = kinds.map(([, kind]) => kind.fondness);
+        for (let tick = 0; tick < TICK_HZ; tick += 1) {
+          alone.tick();
+          const { heron } = herons;
+          if (heron !== undefined && !here) visits += 1;
+          if (heron?.prey !== undefined && !holds) caught += 1;
+          [here, holds] = [heron !== undefined, heron?.prey !== undefined];
+        }
+        kinds.forEach(([, kind, steps], k) => {
+          fell ||= kind.fondness < was[k]!;
+          const next = steps[began[k]!.length];
+          if (next !== undefined && kind.fondness >= next.from) began[k]!.push(second / 60);
+        });
+        if (frogs.frogs.some(({ state }) => state === BESIDE)) beside += 1;
+        gone.frogs = frogs.frogs.length === 0 ? gone.frogs + 1 : 0;
+        gone.fish = fish.fish.length === 0 ? gone.fish + 1 : 0;
+        [none.frogs, none.fish] = [Math.max(none.frogs, gone.frogs), Math.max(none.fish, gone.fish)];
+        if (second % EVERY === 0) looks.push(look(alone));
+      }
+      const said = kinds.map(([name], k) => `${name} ${began[k]!.slice(1).map((minute) => minute.toFixed(0)).join(", ")}`).join("; ");
+      const saw = `minutes by the river till they were used to her, then came to her: ${said}; a frog was out by her ${pc(beside / (HOUR * 60))} of the hour; ${visits} herons came and caught ${caught}; at the end ${frogs.frogs.length} frogs and ${fish.fish.length} fish, and never none for longer than ${(none.frogs / 60).toFixed(1)} and ${(none.fish / 60).toFixed(1)} minutes; plants ${span(looks, "plants", String)}`;
+      return judge(alone, saw, {
+        "each kind goes through every step": began.every((steps, k) => steps.length === kinds[k]![2].length),
+        "slowly": began.every((steps) => steps[2]! > 8),
+        "never falling": !fell,
+        "a frog only now and then out by her": beside > 0 && beside / (HOUR * 60) < 0.35,
+        "neither frogs nor fish wiped out": frogs.frogs.length > 0 && fish.fish.length > 0 && Math.max(none.frogs, none.fish) < 15 * 60,
+        "the herons go on hunting": caught >= 2,
+        "the plants live on": least(looks, "plants") > 60,
       });
     },
   },

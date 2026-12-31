@@ -1,14 +1,17 @@
+import assert from "node:assert/strict";
+
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, LASTS_AFTER, type Meadow } from "@little-forest/meadow/meadow";
 
-import { createFish, type Fishes } from "./fish.ts";
-import { createFrogs, type Frogs } from "./frogs.ts";
-import { createHerons, type Herons } from "./herons.ts";
+import { createFish, FISH_FOND_STEPS, type Fishes } from "./fish.ts";
+import type { Her } from "./fondness.ts";
+import { createFrogs, FROG_FOND_STEPS, type Frogs } from "./frogs.ts";
+import { createHerons, HERON_FOND_STEPS, type Herons, KEEPS } from "./herons.ts";
 
-// What the tests of the pond's animals share (fish.test.ts, herons.test.ts, herons-long.test.ts): a meadow of one screen with a round pond
+// What the tests of the pond's animals share (fish.test.ts, herons.test.ts, herons-long.test.ts and the water-fond tests): a meadow of one screen with a round pond
 // in its middle, deep there and shelving to its shore.
 export const [POND_X, POND_Y] = [24, 24];
-const ROUND = 4.5;
+export const ROUND = 4.5;
 const DEEP = 0.45;
 
 export interface PondLife {
@@ -21,8 +24,8 @@ export interface PondLife {
   run(seconds: number, each?: () => void): void;
 }
 
-// `old`: it has lasted already, with lilies and frogs on it. `herons`: whether they come.
-export function pondLife({ seed = 3, old = false, herons: come = true }: { seed?: number; old?: boolean; herons?: boolean } = {}): PondLife {
+// `old`: it has lasted already, with lilies and frogs on it. `herons`: whether they come. `her`: where she is, if she is there.
+export function pondLife({ seed = 3, old = false, herons: come = true, her }: { seed?: number; old?: boolean; herons?: boolean; her?: () => Her | undefined } = {}): PondLife {
   const meadow = createMeadow({ seed: 7, landWater: false, growing: false, flowering: false, drying: false });
   const cells: number[] = [];
   for (let y = 0; y < meadow.size; y += 1) {
@@ -42,9 +45,9 @@ export function pondLife({ seed = 3, old = false, herons: come = true }: { seed?
     });
   };
   fill();
-  const frogs = createFrogs(meadow, { seed });
-  const fish = createFish(meadow, { seed });
-  const herons = createHerons(meadow, frogs, fish, { seed });
+  const frogs = createFrogs(meadow, { seed, her });
+  const fish = createFish(meadow, { seed, her });
+  const herons = createHerons(meadow, frogs, fish, { seed, her });
   let ticks = 0;
   const run = (seconds: number, each?: () => void): void => {
     for (let gone = 0; gone < Math.round(seconds * TICK_HZ); gone += 1, ticks += 1) {
@@ -74,4 +77,46 @@ export function pondLife({ seed = 3, old = false, herons: come = true }: { seed?
     },
     run,
   };
+}
+
+// The old pond with its frogs and fish, and her: far off from it, or on its bank, east of it.
+export const FAR = { x: POND_X + 14, y: POND_Y };
+export const BANK = { x: POND_X + ROUND + 0.4, y: POND_Y };
+export function byThePond({ herons = false, at = FAR }: { herons?: boolean; at?: { x: number; y: number } } = {}): PondLife & { her: { x: number; y: number }; off: (one: { x: number; y: number }) => number; walk: (x: number, y: number, each?: () => void) => void } {
+  const her = { ...at };
+  let there = false;
+  const life = pondLife({ old: true, herons, her: (): Her | undefined => (there ? her : undefined) });
+  // Its lilies are grown, for its frogs to sit on.
+  for (const lily of life.meadow.lilies) Object.assign(lily, { growth: 1, flower: 0 });
+  life.run(12);
+  there = true;
+  const off = (one: { x: number; y: number }): number => Math.hypot(one.x - her.x, one.y - her.y);
+  // Walks her to (x, y), as a tap would.
+  const walk = (x: number, y: number, each?: () => void): void => {
+    for (let left = Math.hypot(x - her.x, y - her.y); left > 0.01; left = Math.hypot(x - her.x, y - her.y)) {
+      const share = Math.min(1, (2 * (1 / TICK_HZ)) / left);
+      [her.x, her.y] = [her.x + (x - her.x) * share, her.y + (y - her.y) * share];
+      life.run((1 / TICK_HZ), each);
+    }
+  };
+  return { ...life, her, off, walk };
+}
+
+// Half an hour of the pond with her on its bank, its animals at this step of their fondness to begin with: none is wiped out, and
+// herons catch about as many as without her, 6 in it (12 in an hour, measured on seeds 3, 4 and 5).
+const CAUGHT = [5, 7] as const;
+export function longByHer(step: number): void {
+  const { herons, frogs, fish, run } = byThePond({ herons: true, at: BANK });
+  herons.growFond(HERON_FOND_STEPS[step]!.from);
+  frogs.growFond(FROG_FOND_STEPS[step]!.from);
+  fish.growFond(FISH_FOND_STEPS[step]!.from);
+  let [many, held, fewest] = [0, false, Infinity];
+  run(30 * 60, () => {
+    const holds = herons.heron?.prey !== undefined;
+    if (holds && !held) many += 1;
+    held = holds;
+    fewest = Math.min(fewest, frogs.frogs.length, fish.fish.length);
+  });
+  assert.ok(fewest >= KEEPS, `never fewer than ${fewest}`);
+  assert.ok(many >= CAUGHT[0] && many <= CAUGHT[1], `${many} caught in half an hour`);
 }

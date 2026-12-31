@@ -2,6 +2,7 @@ import { TICK_HZ, TICK_SECONDS } from "@little-forest/meadow/clock";
 import { LASTS_AFTER, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
+import { createRegard, type Her } from "./fondness.ts";
 
 // The fish (ADR-0040 D7; Mick, voice.note_ecb5b1e58824: "Fish is also a nice touch for the water biome"): they live only in water
 // that lasts, a pond or the river (the meadow's `lasted`), deep enough to swim in, and never in a flood that runs off again. Never
@@ -39,6 +40,32 @@ export const SAD = 1;
 export const SINKING = 2;
 export type FishState = typeof SWIMMING | typeof SAD | typeof SINKING;
 
+// How they are with her as they grow fond of her (contract 5.1; ADR-0052 D1 to D3, D5; Mick, voice.note_9806dcd2cfdc: "I think we do
+// this mechanic with all the animals"): one fondness for them all, the seconds she has idled with one within FOND_WITHIN cells of
+// her (fondness.ts). Told only by where they swim: they dart off from her, then swim on as she comes, then gather in the water by
+// her where she sits on its bank. All there is to tune:
+//   from     the fondness it begins at, in seconds
+//   keeps    how far off her they keep, in cells, darting off if she comes nearer (0: they mind her no more)
+//   gathers  the share of their swims that bring them to the water by her while she is still (0: none)
+export interface FishFondStep {
+  readonly from: number;
+  readonly keeps: number;
+  readonly gathers: number;
+}
+export const FISH_FOND_STEPS: readonly FishFondStep[] = [
+  { from: 0, keeps: 2.8, gathers: 0 },
+  { from: 180, keeps: 0, gathers: 0 },
+  { from: 420, keeps: 0, gathers: 0.75 },
+];
+const FOND_WITHIN = 9;
+// Darting off, it goes this many cells a second. They gather from this far off, once she has been still this long, in seconds, if
+// water of theirs is this near her; to within GATHERS_ROUND cells of the place in it nearest to her.
+const DARTS = 2.4;
+const GATHERS_FROM = 9;
+const CALM_AFTER = 4;
+const BY_WATER = 3.5;
+const GATHERS_ROUND = 1.6;
+
 export interface Fish {
   readonly id: number;
   readonly state: FishState;
@@ -55,19 +82,24 @@ export interface Fish {
   readonly lastLeap: number;
   readonly sunk: number;
 }
-type Living = { -readonly [key in keyof Fish]: Fish[key] } & { goal: { x: number; y: number } | undefined; wait: number; dry: number; sad: number; held: boolean };
+type Living = { -readonly [key in keyof Fish]: Fish[key] } & { goal: { x: number; y: number } | undefined; wait: number; dry: number; sad: number; held: boolean; darts: boolean };
 
 export interface Fishes {
   readonly fish: readonly Fish[];
+  // How fond of her they have grown, in seconds (FISH_FOND_STEPS).
+  readonly fondness: number;
   tick(): void;
   // A heron has it: it is gone from the water.
   take(id: number): void;
   reset(seed: number): void;
   // For tests and the performance harness only, never her play: a grown one at (x, y); `held`, it stays there, water or none.
   crowdIn(x: number, y: number, held?: boolean): void;
+  // For tests and picture checks only, never her play: they are this fond of her, as if she had idled near them so long.
+  growFond(seconds: number): void;
 }
 
-export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {}): Fishes {
+// her: where she is now, in meadow cells, asked each tick; undefined while an event has her. Given none, they take no notice of her.
+export function createFish(meadow: Meadow, { seed = 1, her = () => undefined }: { seed?: number; her?: () => Her | undefined } = {}): Fishes {
   const { size } = meadow;
   const edge = forestEdge(size);
   let random = mulberry32(seed);
@@ -78,6 +110,7 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
   // Which water each cell is of, counting from 1, 0 for none; those of them she can see; and each water's cells.
   const water = new Int32Array(size * size);
   let waters: number[][] = [];
+  const regard = createRegard(FISH_FOND_STEPS, her);
 
   const cellAt = (x: number, y: number): number => Math.floor(y) * size + Math.floor(x);
   const spot = (cell: number): { x: number; y: number } => ({ x: (cell % size) + 0.5, y: Math.floor(cell / size) + 0.5 });
@@ -149,7 +182,7 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
   }
 
   function enter(x: number, y: number, growth: number, held = false): void {
-    fish.push({ id: nextId, state: SWIMMING, x, y, lastX: x, lastY: y, heading: random() * Math.PI * 2, growth, leap: 0, lastLeap: 0, sunk: 0, goal: undefined, wait: 1 + random(), dry: 0, sad: 0, held });
+    fish.push({ id: nextId, state: SWIMMING, x, y, lastX: x, lastY: y, heading: random() * Math.PI * 2, growth, leap: 0, lastLeap: 0, sunk: 0, goal: undefined, wait: 1 + random(), dry: 0, sad: 0, held, darts: false });
     nextId += 1;
   }
 
@@ -158,6 +191,37 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
     const steps = Math.ceil(Math.hypot(x - one.x, y - one.y) / 0.3);
     for (let k = 1; k <= steps; k += 1) if (water[cellAt(one.x + ((x - one.x) * k) / steps, one.y + ((y - one.y) * k) / steps)] === 0) return false;
     return true;
+  }
+
+  // Off from her, quickly: to the furthest from her of a few places it can swim straight to.
+  function dart(one: Living): void {
+    let best = regard.off(one.x, one.y) + 0.3;
+    for (let k = 0; k < 16; k += 1) {
+      const [turn, far] = [random() * Math.PI * 2, 1 + 2.5 * random()];
+      const [x, y] = [one.x + Math.cos(turn) * far, one.y + Math.sin(turn) * far];
+      if (regard.off(x, y) <= best || !open(one, x, y)) continue;
+      best = regard.off(x, y);
+      [one.goal, one.darts, one.heading] = [{ x, y }, true, Math.atan2(y - one.y, x - one.x)];
+    }
+  }
+
+  // Somewhere in its own water by her, as she sits near it; none if she is not still, or not by it, or it is far off or cannot swim straight there.
+  function byHer(one: Living): { x: number; y: number } | undefined {
+    if (regard.step.gathers === 0 || regard.calm < CALM_AFTER || regard.off(one.x, one.y) > GATHERS_FROM) return undefined;
+    const cells = waters[waterOf(one) - 1] ?? [];
+    let [nearest, best] = [-1, BY_WATER];
+    for (const cell of cells) {
+      const away = regard.off(spot(cell).x, spot(cell).y);
+      if (away < best) [nearest, best] = [cell, away];
+    }
+    if (nearest < 0) return undefined;
+    const { x, y } = spot(nearest);
+    for (let k = 0; k < 8; k += 1) {
+      const [turn, far] = [random() * Math.PI * 2, GATHERS_ROUND * Math.sqrt(random())];
+      const at = { x: x + Math.cos(turn) * far, y: y + Math.sin(turn) * far };
+      if (Math.hypot(at.x - one.x, at.y - one.y) > 0.3 && open(one, at.x, at.y)) return at;
+    }
+    return undefined;
   }
 
   // Its rest done, where it swims next, or a leap.
@@ -170,10 +234,15 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
         return;
       }
     }
+    const at = regard.step.gathers > 0 && random() < regard.step.gathers ? byHer(one) : undefined;
+    if (at !== undefined) {
+      [one.goal, one.heading] = [at, Math.atan2(at.y - one.y, at.x - one.x)];
+      return;
+    }
     for (let k = 0; k < 8; k += 1) {
       const x = Math.floor(one.x + (random() * 2 - 1) * SWIMS_WITHIN) + 0.2 + 0.6 * random();
       const y = Math.floor(one.y + (random() * 2 - 1) * SWIMS_WITHIN) + 0.2 + 0.6 * random();
-      if (Math.hypot(x - one.x, y - one.y) < 0.7 || !open(one, x, y)) continue;
+      if (Math.hypot(x - one.x, y - one.y) < 0.7 || regard.off(x, y) < regard.step.keeps || !open(one, x, y)) continue;
       one.goal = { x, y };
       one.heading = Math.atan2(y - one.y, x - one.x);
       return;
@@ -189,8 +258,10 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
       const long = Math.hypot(dx, dy);
       const [x, y] = [one.x + (dx / long) * SWIMS * TICK_SECONDS, one.y + (dy / long) * SWIMS * TICK_SECONDS];
       if (meadow.open[cellAt(x, y)] === 1) [one.x, one.y, one.heading, one.goal] = [x, y, Math.atan2(dy, dx), undefined];
+      one.darts = false;
       return;
     }
+    if (one.leap === 0 && !one.darts && regard.off(one.x, one.y) < regard.step.keeps) dart(one);
     const { goal } = one;
     if (goal === undefined) {
       one.wait -= TICK_SECONDS;
@@ -198,23 +269,27 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
       return;
     }
     const away = Math.hypot(goal.x - one.x, goal.y - one.y);
-    const far = one.leap > 0 ? (LEAP_FAR * TICK_SECONDS) / LEAP_SECONDS : SWIMS * TICK_SECONDS * Math.min(1, 0.25 + away);
+    const far = one.leap > 0 ? (LEAP_FAR * TICK_SECONDS) / LEAP_SECONDS : (one.darts ? DARTS : SWIMS) * TICK_SECONDS * Math.min(1, 0.25 + away);
     if (one.leap > 0) one.leap = Math.min(1, one.leap + TICK_SECONDS / LEAP_SECONDS);
     const share = away <= far ? 1 : far / away;
     const [x, y] = [one.x + (goal.x - one.x) * share, one.y + (goal.y - one.y) * share];
     // Its water has drawn in across its way.
     if (water[cellAt(x, y)] === 0) {
       if (one.leap === 0 || meadow.open[cellAt(x, y)] !== 1) one.goal = undefined;
-      if (one.goal === undefined) return;
+      if (one.goal === undefined) {
+        one.darts = false;
+        return;
+      }
     }
     [one.x, one.y] = [x, y];
-    if (share === 1 && (one.leap === 0 || one.leap === 1)) one.goal = undefined;
+    if (share === 1 && (one.leap === 0 || one.leap === 1)) [one.goal, one.darts] = [undefined, false];
   }
 
   function tick(): void {
     edge.centreOn(meadow.focus.x, meadow.focus.y);
     const { live } = meadow;
     if (fish.length > 0) fish = fish.filter(({ x, y, sunk }) => sunk < 1 && x > live.minX + 1 && y > live.minY + 1 && x < live.maxX - 1 && y < live.maxY - 1);
+    regard.tick(() => fish.some(({ x, y, state }) => state === SWIMMING && regard.off(x, y) <= FOND_WITHIN));
     if (ticks % LOOK === 0) {
       look();
       hatch();
@@ -251,6 +326,9 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
     get fish() {
       return fish;
     },
+    get fondness() {
+      return regard.seconds;
+    },
     tick,
     take(id) {
       fish = fish.filter((one) => one.id !== id);
@@ -262,7 +340,9 @@ export function createFish(meadow: Meadow, { seed = 1 }: { seed?: number } = {})
       waters = [];
       nextId = 1;
       ticks = hatching = 0;
+      regard.startOver();
     },
+    growFond: (seconds) => regard.startOver(seconds),
     crowdIn(x, y, held = false) {
       enter(x, y, 1, held);
     },

@@ -59,3 +59,56 @@ export function createFondness(most: number, from = 0): Fondness {
     },
   };
 }
+
+// How a kind is with her now: where she is, if they may mind her; how long she has stood still, in seconds; and the step of its
+// fondness it is at, by which it behaves (the frogs, the fish and the herons).
+export interface Regard<Step> {
+  readonly she: Her | undefined;
+  readonly calm: number;
+  readonly step: Step;
+  readonly seconds: number;
+  // Whether she took a step this tick, and how far off her (x, y) is: without end while they may not mind her.
+  readonly stirs: boolean;
+  off(x: number, y: number): number;
+  // Looks at where she is, once a tick; near: whether one of them is near her.
+  tick(near: () => boolean): void;
+  startOver(from?: number): void;
+}
+
+export function createRegard<Step extends { readonly from: number }>(steps: readonly Step[], her: () => Her | undefined): Regard<Step> {
+  const fondness = createFondness(steps.at(-1)!.from);
+  let she: Her | undefined;
+  let [calm, stirs] = [0, false];
+  let step = steps[0]!;
+  return {
+    get she() {
+      return she;
+    },
+    get calm() {
+      return calm;
+    },
+    get step() {
+      return step;
+    },
+    get seconds() {
+      return fondness.seconds;
+    },
+    get stirs() {
+      return stirs;
+    },
+    off: (x, y) => (she === undefined ? Infinity : Math.hypot(x - she.x, y - she.y)),
+    tick(near) {
+      const was = she;
+      const at = her();
+      she = at === undefined ? undefined : { ...at };
+      stirs = she !== undefined && was !== undefined && walks(was, she);
+      calm = she === undefined || was === undefined || stirs ? 0 : calm + TICK_SECONDS;
+      fondness.tick(she, near);
+      step = stepAt(steps, fondness.seconds);
+    },
+    startOver(from = 0) {
+      fondness.startOver(from);
+      [she, calm, stirs, step] = [undefined, 0, false, stepAt(steps, from)];
+    },
+  };
+}

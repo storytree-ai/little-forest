@@ -3,6 +3,7 @@ import type { Lily } from "@little-forest/meadow/lilies";
 import { FLOWER, type Meadow } from "@little-forest/meadow/meadow";
 
 import { forestEdge } from "./edges.ts";
+import { createRegard, type Her } from "./fondness.ts";
 
 // The frogs (ADR-0040 D7; Mick, voice.note_acc693593853: "Potentially can add frogs as well"): the swamp's own animal. Never placed
 // by her, they come in out of the wider forest from a random spot along its edge (edges.ts) once enough lilies stand on the water,
@@ -36,7 +37,41 @@ export const COMING = 0;
 export const HOME = 1;
 export const SAD = 2;
 export const LEAVING = 3;
-export type FrogState = typeof COMING | typeof HOME | typeof SAD | typeof LEAVING;
+// Hopping out to her, or sitting beside her.
+export const BESIDE = 4;
+export type FrogState = typeof COMING | typeof HOME | typeof SAD | typeof LEAVING | typeof BESIDE;
+
+// How they are with her as they grow fond of her (contract 5.1; ADR-0052 D1 to D3, D5; Mick, voice.note_9806dcd2cfdc: "I think we do
+// this mechanic with all the animals"): one fondness for them all, the seconds she has idled with one within FOND_WITHIN cells of
+// her (fondness.ts). Told only by what they do: they dive at her step, then stay on their lilies, then one at a time hops out
+// and sits beside her. All there is to tune:
+//   from    the fondness it begins at, in seconds
+//   shies   at a step of hers this near, in cells, a frog dives, and its next lily is no nearer her while there is another (0: they mind her no more)
+//   stays   how long one that hopped out to her sits beside her, in seconds (0: none comes)
+//   again   how long from one setting out till the next, in seconds
+export interface FrogFondStep {
+  readonly from: number;
+  readonly shies: number;
+  readonly stays: number;
+  readonly again: number;
+}
+export const FROG_FOND_STEPS: readonly FrogFondStep[] = [
+  { from: 0, shies: 3, stays: 0, again: 0 },
+  { from: 180, shies: 0, stays: 0, again: 0 },
+  { from: 480, shies: 0, stays: 14, again: 50 },
+];
+const FOND_WITHIN = 9;
+// One comes out to her from this near, once she has stood still this long, in seconds; to this far from her; and thinks better of
+// it if it is not there in this long.
+const COMES_FROM = 6;
+const CALM_AFTER = 2;
+const SITS_BY = 0.85;
+const GIVES_UP = 14;
+const HIDES = 0.6;
+// One that dives hops this far into the water, and is under it this long, in seconds; going down and coming up take SINKS each.
+const DIVES_FAR = 0.8;
+const UNDER_SECONDS = 4.5;
+const SINKS = 0.4;
 
 export interface Frog {
   readonly id: number;
@@ -56,6 +91,9 @@ export interface Frog {
   readonly pad: Lily | undefined;
   // How long its throat has been puffing, in seconds; 0 while it does not.
   readonly croak: number;
+  // How far down out of sight in the water it is, having dived from her, 0 to 1; and was a tick ago.
+  readonly under: number;
+  readonly lastUnder: number;
 }
 interface Living {
   id: number;
@@ -69,6 +107,12 @@ interface Living {
   lastHop: number;
   pad: Lily | undefined;
   croak: number;
+  under: number;
+  lastUnder: number;
+  // Until it comes up again, in seconds; where beside her it makes for; and how long it has been about that.
+  dive: number;
+  by: { x: number; y: number } | undefined;
+  out: number;
   from: { x: number; y: number };
   to: { x: number; y: number };
   // Until it hops again; until it is sad no more; the lily it makes for; and hops in a row that got it no nearer.
@@ -82,15 +126,20 @@ export interface Frogs {
   readonly frogs: readonly Frog[];
   // The grown, healthy lilies in her sight, as last counted.
   readonly lilies: number;
+  // How fond of her they have grown, in seconds (FROG_FOND_STEPS).
+  readonly fondness: number;
   tick(): void;
   // A heron has it (herons.ts): it is gone from the pond.
   take(id: number): void;
   reset(seed: number): void;
   // For the performance harness only, never her play: a frog already here, at (x, y).
   crowdIn(x: number, y: number): void;
+  // For tests and picture checks only, never her play: they are this fond of her, as if she had idled near them so long.
+  growFond(seconds: number): void;
 }
 
-export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}): Frogs {
+// her: where she is now, in meadow cells, asked each tick; undefined while an event has her. Given none, they take no notice of her.
+export function createFrogs(meadow: Meadow, { seed = 1, her = () => undefined }: { seed?: number; her?: () => Her | undefined } = {}): Frogs {
   const edge = forestEdge(meadow.size);
   let random = mulberry32(seed);
   let frogs: Living[] = [];
@@ -98,6 +147,10 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
   let lilies = 0;
   let fedTicks = 0;
   let sadTicks = 0;
+  const regard = createRegard(FROG_FOND_STEPS, her);
+  // Until another may come out to her, in seconds; and the last that did.
+  let till = 0;
+  let lastCame = -1;
 
   const good = (lily: Lily): boolean => lily.growth >= 0.8 && lily.health > 0.6;
   // One with a flower on it leaves no room to sit.
@@ -121,7 +174,7 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
   }
 
   function enter(x: number, y: number, state: FrogState): Living {
-    const frog: Living = { id: nextId, state, x, y, lastX: x, lastY: y, heading: 0, hop: 0, lastHop: 0, pad: undefined, croak: 0, from: { x, y }, to: { x, y }, wait: 0, sad: 0, goal: undefined, stuck: 0 };
+    const frog: Living = { id: nextId, state, x, y, lastX: x, lastY: y, heading: 0, hop: 0, lastHop: 0, pad: undefined, croak: 0, under: 0, lastUnder: 0, dive: 0, by: undefined, out: 0, from: { x, y }, to: { x, y }, wait: 0, sad: 0, goal: undefined, stuck: 0 };
     nextId += 1;
     frogs.push(frog);
     return frog;
@@ -154,20 +207,97 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
     leap(frog, frog.x + Math.cos(way) * long, frog.y + Math.sin(way) * long);
   }
 
-  function nearestPad(frog: Living, reach: number, not?: Lily): Lily | undefined {
+  // Whether the lily is nearer her than they will sit.
+  const nearHer = (lily: Lily): boolean => regard.off(lily.x, lily.y) < regard.step.shies;
+
+  // The nearest it can sit on; one near her only if there is no other.
+  function nearestPad(frog: Living): Lily | undefined {
     let found: Lily | undefined;
-    let best = reach;
+    let best = Infinity;
     for (const lily of meadow.lilies) {
-      const away = Math.hypot(lily.x - frog.x, lily.y - frog.y);
-      if (away < best && seat(lily) && lily.id !== not?.id && seen(lily) && free(lily, frog)) [found, best] = [lily, away];
+      const away = Math.hypot(lily.x - frog.x, lily.y - frog.y) + (nearHer(lily) ? 1000 : 0);
+      if (away < best && seat(lily) && seen(lily) && free(lily, frog)) [found, best] = [lily, away];
     }
     return found;
   }
 
   // Another pad near by, any of them.
   function otherPad(frog: Living): Lily | undefined {
-    const near = meadow.lilies.filter((lily) => seat(lily) && lily.id !== frog.pad?.id && Math.hypot(lily.x - frog.x, lily.y - frog.y) < PAD_REACH && free(lily, frog));
+    const near = meadow.lilies.filter((lily) => seat(lily) && lily.id !== frog.pad?.id && Math.hypot(lily.x - frog.x, lily.y - frog.y) < PAD_REACH && !nearHer(lily) && free(lily, frog));
     return near[Math.floor(random() * near.length)];
+  }
+
+  // Into the water, away from her, and under.
+  function dive(frog: Living): void {
+    const away = Math.atan2(frog.y - regard.she!.y, frog.x - regard.she!.x);
+    const turn = TURNS.find((turn) => wet(frog.x + Math.cos(away + turn) * DIVES_FAR, frog.y + Math.sin(away + turn) * DIVES_FAR));
+    // On dry ground with no water by it, it stays.
+    if (turn === undefined && !wet(frog.x, frog.y)) return;
+    if (turn !== undefined) leap(frog, frog.x + Math.cos(away + turn) * DIVES_FAR, frog.y + Math.sin(away + turn) * DIVES_FAR);
+    Object.assign(frog, { pad: undefined, goal: undefined, croak: 0, dive: UNDER_SECONDS, wait: 0 });
+  }
+
+  // Somewhere out of the water beside her to sit, on the frog's own side of her as near as may be,
+  // and not among flowers, which would hide it, if there is anywhere else.
+  function besideHer(frog: Living): { x: number; y: number } | undefined {
+    const she = regard.she!;
+    const way = Math.atan2(frog.y - she.y, frog.x - she.x);
+    let among: { x: number; y: number } | undefined;
+    for (const turn of TURNS) {
+      const at = { x: she.x + Math.cos(way + turn) * SITS_BY, y: she.y + Math.sin(way + turn) * SITS_BY };
+      if (wet(at.x, at.y) || !lands(at.x, at.y) || !clear(at.x, at.y)) continue;
+      let flowers = false;
+      meadow.flowersNear(at.x, at.y, HIDES, () => (flowers = true));
+      if (!flowers) return at;
+      among ??= at;
+    }
+    return among;
+  }
+
+  // Looks at where she is, once a tick: they grow fonder as she idles near one; new to her, those near dive at her step; and she
+  // standing still, the nearest hops out to her once they are fond enough, not the one that came last while there is another.
+  function lookAtHer(): void {
+    regard.tick(() => frogs.some(({ x, y, state }) => (state === HOME || state === BESIDE) && regard.off(x, y) <= FOND_WITHIN));
+    const { step, stirs, calm } = regard;
+    if (stirs && step.shies > 0) for (const frog of frogs) if (frog.state === HOME && frog.hop === 0 && frog.dive <= 0 && regard.off(frog.x, frog.y) < step.shies) dive(frog);
+    for (const frog of frogs) if (frog.state === BESIDE && calm === 0) goHome(frog);
+    till = Math.max(0, till - TICK_SECONDS);
+    if (step.stays === 0 || till > 0 || calm < CALM_AFTER) return;
+    let comer: Living | undefined;
+    let best = Infinity;
+    for (const frog of frogs) {
+      const away = regard.off(frog.x, frog.y);
+      const seems = away + (frog.id === lastCame ? COMES_FROM : 0);
+      if (frog.state === HOME && frog.hop === 0 && frog.dive <= 0 && away <= COMES_FROM && seems < best) [comer, best] = [frog, seems];
+    }
+    const by = comer && besideHer(comer);
+    if (comer === undefined || by === undefined) return;
+    Object.assign(comer, { state: BESIDE, by, out: 0, goal: undefined, croak: 0, wait: 0 });
+    [till, lastCame] = [step.again, comer.id];
+  }
+
+  // From beside her to the lilies again.
+  function goHome(frog: Living): void {
+    Object.assign(frog, { state: HOME, by: undefined, goal: undefined, wait: 0 });
+  }
+
+  // On its way out to her, hop by hop; and there, looking at her, for as long as it stays.
+  function visit(frog: Living): void {
+    frog.out += TICK_SECONDS;
+    if (Math.hypot(frog.by!.x - frog.x, frog.by!.y - frog.y) > 0.05) {
+      if (frog.out > GIVES_UP) return goHome(frog);
+      frog.wait -= TICK_SECONDS;
+      if (frog.wait > 0) return;
+      frog.wait = PAUSE * (0.7 + 0.6 * random());
+      toward(frog, frog.by!.x, frog.by!.y);
+      // There, it has as long as it stays.
+      if (frog.to.x === frog.by!.x && frog.to.y === frog.by!.y) frog.out = 0;
+      return;
+    }
+    frog.heading = Math.atan2(regard.she!.y - frog.y, regard.she!.x - frog.x);
+    // Once, it puffs its throat at her.
+    if (frog.croak === 0 && frog.out > 3 && frog.out - TICK_SECONDS <= 3) frog.croak = TICK_SECONDS;
+    if (frog.out > regard.step.stays) goHome(frog);
   }
 
   // Sitting done, what it does next; whether it has gone.
@@ -183,7 +313,7 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
     if (frog.goal !== undefined && !meadow.lilies.some((lily) => lily.id === frog.goal!.id && good(lily))) frog.goal = undefined;
     const pad = frog.pad !== undefined && good(frog.pad) ? frog.pad : undefined;
     if (frog.goal === undefined) {
-      if (frog.state === COMING || pad === undefined) frog.goal = nearestPad(frog, Infinity);
+      if (frog.state === COMING || pad === undefined) frog.goal = nearestPad(frog);
       // At home it puffs its throat, or moves on to another pad.
       else if (random() < 0.55) {
         frog.croak = TICK_SECONDS;
@@ -201,6 +331,7 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
     edge.centreOn(meadow.focus.x, meadow.focus.y);
     const { live } = meadow;
     if (frogs.length > 0) frogs = frogs.filter(({ x, y }) => x > live.minX + 1 && y > live.minY + 1 && x < live.maxX - 1 && y < live.maxY - 1);
+    lookAtHer();
     lilies = 0;
     for (const lily of meadow.lilies) if (good(lily) && seen(lily)) lilies += 1;
     let [staying, sad] = [0, 0];
@@ -226,7 +357,7 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
 
     let gone = false;
     for (const frog of frogs) {
-      [frog.lastX, frog.lastY, frog.lastHop] = [frog.x, frog.y, frog.hop >= 1 ? 0 : frog.hop];
+      [frog.lastX, frog.lastY, frog.lastHop, frog.lastUnder] = [frog.x, frog.y, frog.hop >= 1 ? 0 : frog.hop, frog.under];
       if (frog.hop >= 1) frog.hop = 0;
       if (frog.hop > 0) {
         frog.hop = Math.min(1, frog.hop + TICK_SECONDS / HOP_SECONDS);
@@ -238,6 +369,13 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
         frog.wait = sits();
         continue;
       }
+      if (frog.dive > 0 || frog.under > 0) {
+        // The water gone from over it, it is seen again at once.
+        frog.dive = wet(frog.x, frog.y) ? frog.dive - TICK_SECONDS : 0;
+        frog.under = Math.min(1, Math.max(0, frog.under + (frog.dive > SINKS ? 1 : -1) * (TICK_SECONDS / SINKS)));
+        if (frog.dive > 0) continue;
+        [frog.dive, frog.under] = [0, 0];
+      }
       if (frog.croak > 0) frog.croak = frog.croak + TICK_SECONDS > CROAK_SECONDS ? 0 : frog.croak + TICK_SECONDS;
       // Its pad withered away under it.
       if (frog.pad !== undefined && frog.pad.health <= 0) frog.pad = undefined;
@@ -246,6 +384,10 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
         if (enough) frog.state = COMING;
         else if (frog.sad <= 0) [frog.state, frog.wait] = [LEAVING, 0];
         else continue;
+      }
+      if (frog.state === BESIDE) {
+        visit(frog);
+        continue;
       }
       frog.wait -= TICK_SECONDS;
       if (frog.wait <= 0 && decide(frog)) [frog.id, gone] = [-1, true];
@@ -260,6 +402,9 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
     get lilies() {
       return lilies;
     },
+    get fondness() {
+      return regard.seconds;
+    },
     tick,
     take(id) {
       frogs = frogs.filter((frog) => frog.id !== id);
@@ -268,8 +413,11 @@ export function createFrogs(meadow: Meadow, { seed = 1 }: { seed?: number } = {}
       random = mulberry32(fresh);
       frogs = [];
       nextId = 1;
-      lilies = fedTicks = sadTicks = 0;
+      lilies = fedTicks = sadTicks = till = 0;
+      lastCame = -1;
+      regard.startOver();
     },
+    growFond: (seconds) => regard.startOver(seconds),
     crowdIn(x, y) {
       enter(x, y, HOME).wait = sits();
     },
