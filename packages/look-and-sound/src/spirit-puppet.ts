@@ -522,6 +522,12 @@ export function handAt(pose: Pose): Point {
   return put(placePieces(pose).forearml, JOINTS[pose.view].wrist);
 }
 
+// The top of her hair, a little to one side, in her own plane.
+export function hairAt(pose: Pose): Point {
+  const [u, v] = JOINTS[pose.view].neck;
+  return put(placePieces(pose).head, [u + 0.03, v + 0.24]);
+}
+
 // What trails behind her: how far each side of her loose hair and her skirt have swung (radians, to the right), and how far
 // her skirt has flown out and up.
 export interface Trailing {

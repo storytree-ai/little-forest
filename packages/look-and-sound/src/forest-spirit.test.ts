@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Color, ShaderMaterial, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle, WAKES_BY, WAKES_FROM } from "./forest-spirit.ts";
+import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_SCALE, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle, WAKES_BY, WAKES_FROM } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 import { between, createTrail, DANCES, FACE, goingPose, handAt, idlePose, IDLES, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
@@ -605,4 +605,15 @@ test("ADR-0047 D2 her hand is where it is drawn, for a butterfly to come to, and
   }
   for (let k = 1; k <= 12; k += 1) spirit.place(20 + right.x * 0.05 * k, 20 + right.z * 0.05 * k, 8 + k * FRAME, true);
   assert.ok(span(corners(spirit, ["head"]), 1)[1] > 0.6, "walking within a fifth of a second");
+});
+
+test("2.23 the top of her hair is where it is drawn, standing or sitting, for a bee to settle on", async () => {
+  const spirit = await drawn();
+  const top = (): number => spirit.hair(new Vector3()).sub(new Vector3().setFromMatrixPosition(spirit.figure.matrix)).length() / SPIRIT_SCALE;
+  spirit.place(20, 20, 1, false);
+  const standing = top();
+  const drawnTop = (): number => span(corners(spirit, ["head", "hairl", "hairr"]), 1)[1];
+  assert.ok(Math.abs(standing - drawnTop()) < 0.04, `${standing} against ${drawnTop()}`);
+  idles(spirit, "sits", () => {}, { side: 1, held: 0 });
+  assert.ok(top() < standing - 0.1, "lower as she sits");
 });

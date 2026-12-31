@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BUTTERFLY } from "@little-forest/animals/bees";
+import { BUTTERFLY, FOND_STEPS } from "@little-forest/animals/bees";
 import { GRAZING, SLEEPING } from "@little-forest/animals/rabbits";
 import { FLOWER, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
@@ -42,10 +42,13 @@ test("ADR-0047 D2 she finds a flower in bloom within reach, and water at her sid
   assert.equal(around.water(24, 24), -1);
 });
 
-test("ADR-0047 D2 only a butterfly that is near and well comes to her hand", () => {
+test("ADR-0047 D2 only a butterfly that is near and well comes to her hand, and none before they are fond enough of her (ADR-0052 D5)", () => {
   const { bees, ...rest } = forest();
   const butterflies = { ...bees, count: 2, id: Int32Array.of(4, 5), kind: Uint8Array.of(BUTTERFLY, BUTTERFLY + 1), x: Float32Array.of(27, 24), y: Float32Array.of(24, 24), state: new Uint8Array(2).fill(1) };
   const around = aroundHer({ bees: butterflies, ...rest });
+  bees.growFond(BUTTERFLY, FOND_STEPS[BUTTERFLY].at(-1)!.from - 1);
+  assert.equal(around.butterfly(24, 24), undefined, "not fond enough yet");
+  bees.growFond(BUTTERFLY, FOND_STEPS[BUTTERFLY].at(-1)!.from);
   assert.equal(around.butterfly(24, 24), 4);
   assert.equal(around.butterfly(24, 24, 4), 4);
   assert.equal(around.butterfly(24, 24, 9), undefined, "that one is gone");

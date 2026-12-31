@@ -32,6 +32,7 @@ import {
   createTrail,
   DANCES,
   goingPose,
+  hairAt,
   handAt,
   idlePose,
   IDLES,
@@ -106,6 +107,8 @@ export interface ForestSpirit {
   place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number, idling?: SpiritIdling, also?: SpiritAlso): void;
   // Where in the scene her nearer hand is, written into `out`: for a butterfly to come to.
   hand(out: Vector3): Vector3;
+  // And where the top of her hair is: for a bee to settle on.
+  hair(out: Vector3): Vector3;
   // Draws her this many cells nearer the camera than her feet: a little, unless she is before her home (home.ts).
   before(cells?: number): void;
 }
@@ -249,6 +252,10 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
     shadow.scale.setScalar((pose.size * pose.shown) / (1 + pose.lift * 1.6) || 1e-3);
   }
 
+  // A point of her own plane, in the scene.
+  const inScene = ([u, v]: Point, out: Vector3): Vector3 =>
+    out.setFromMatrixPosition(figure.matrix).addScaledVector(right, (shown.view === "side" && facingLeft ? -u : u) * SPIRIT_SCALE).addScaledVector(up, v * SPIRIT_SCALE);
+
   place(half, half, 0, false);
   return {
     group,
@@ -265,10 +272,8 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
     before(cells = FEET_NEARER) {
       material.uniforms.nearer!.value = cells;
     },
-    hand(out) {
-      const [u, v] = handAt(shown);
-      return out.setFromMatrixPosition(figure.matrix).addScaledVector(right, (shown.view === "side" && facingLeft ? -u : u) * SPIRIT_SCALE).addScaledVector(up, v * SPIRIT_SCALE);
-    },
+    hand: (out) => inScene(handAt(shown), out),
+    hair: (out) => inScene(hairAt(shown), out),
   };
 }
 

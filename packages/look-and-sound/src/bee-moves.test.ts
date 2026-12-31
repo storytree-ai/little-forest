@@ -32,6 +32,12 @@ test("2.3 a bee beats its wings, hovering and flying, wide and quick", () => {
   }
 });
 
+test("2.23 a bee sitting keeps its place, its wings folded and all but still", () => {
+  const poses = watch("sit");
+  assert.ok(range(poses, "wing") < 0.4 && beats(poses) <= 3, `${range(poses, "wing")}, ${beats(poses)}`);
+  assert.ok(poses.every((pose) => pose.along === 0 && pose.aside === 0 && pose.up === 0 && pose.low === 0));
+});
+
 test("2.3 a hungry bee is tired: low, nose and tail hanging, its wings slow and sagging", () => {
   const [hungry, flying] = [watch("want"), watch("fly")];
   assert.ok(beats(hungry) < beats(flying) / 2, `${beats(hungry)} beats against ${beats(flying)}`);

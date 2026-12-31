@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { Box3, type BufferAttribute, Color, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from "three";
 
-import { BEE, BUTTERFLY, createBees, FORAGING, HUNGRY, LEAVING } from "@little-forest/animals/bees";
+import { BEE, BUTTERFLY, createBees, FORAGING, HUNGRY, LEAVING, SETTLED } from "@little-forest/animals/bees";
 import { createMeadow, FLOWER } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
@@ -252,4 +252,36 @@ test("ADR-0047 D2 a butterfly called to her hand flies there smoothly, sits on i
   assert.ok(flies(GUEST_FLIES + 0.5) < 0.06);
   assert.ok(at().distanceTo(home) < 0.2, "and back at its flower");
   assert.equal(drawn.hungryButterflies.count, 2, "the others go on as they were");
+});
+
+test("2.23 a bee settled on her flies down onto her hair, sits there with its wings all but still, goes with her head, and flies off again", async () => {
+  const { bees } = threeBees();
+  const drawn = buildBees(await loadArtKinds([]), ramp(), 48);
+  const hair = new Vector3(-2.6, 0.9, -2.4);
+  const hand = new Vector3(-4, 0.5, -3.5);
+  const at = (): Vector3 => placed(drawn.flying, 0).position;
+  let now = 0;
+  const flies = (seconds: number): number => {
+    let fastest = 0;
+    for (let k = 0; k < seconds * 60; k += 1) {
+      const was = at();
+      now += 1 / 60;
+      drawn.place(bees, 1, now, undefined, hand, hair);
+      fastest = Math.max(fastest, at().distanceTo(was));
+    }
+    return fastest;
+  };
+  drawn.place(bees, 1, 0, undefined, hand, hair);
+  const before = at();
+  bees.state[0] = SETTLED;
+  bees.lastX[0] = bees.x[0]!;
+  bees.lastY[0] = bees.y[0]!;
+  assert.ok(flies(GUEST_FLIES + 0.2) < 0.06, "never a jump");
+  assert.ok(at().distanceTo(hair) < 0.1, "on her hair");
+  hair.x += 0.02;
+  drawn.place(bees, 1, (now += 1 / 60), undefined, hand, hair);
+  assert.ok(at().distanceTo(hair) < 0.1, "and goes with it");
+  bees.state[0] = FORAGING;
+  assert.ok(flies(GUEST_FLIES + 0.5) < 0.06);
+  assert.ok(at().distanceTo(before) < 0.2, "and back");
 });
