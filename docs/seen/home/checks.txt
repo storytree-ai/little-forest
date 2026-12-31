@@ -1,32 +1,58 @@
-ok   a pine with another before it-tablet
-ok   a pine with another before it
-ok   sun left on: a tree stands at the first night, 6.6 cells off
-ok   sun left on: a tree stands at the first night, 6.6 cells off-tablet
-ok   rain left on: a tree stands at the first night, 0.8 cells off
-ok   rain left on: a tree stands at the first night, 0.8 cells off-tablet
-ok   sun: her taps do nothing, the switch's among them
-ok   sun: her taps do nothing, the switch's among them-tablet
-ok   rain: her taps do nothing, the switch's among them
-ok   sun: she is in before night falls
-ok   sun: she is in before night falls-tablet
-ok   rain: she is in before night falls
-ok   rain: her taps do nothing, the switch's among them-tablet
-ok   rain: she is in before night falls-tablet
-ok   sun: her walking is hers again
-ok   sun: her walking is hers again-tablet
-ok   it is the closest
-ok   it is the closest-tablet
-ok   rain: her walking is hers again
-ok   a tap walks her again
-ok   a tap walks her again-tablet
-ok   it is the closest
-ok   rain: her walking is hers again-tablet
-ok   it is the closest-tablet
-ok   another tree is nearer on the second night
-ok   another tree is nearer on the second night-tablet
-ok   she sleeps in the same tree
-ok   she sleeps in the same tree-tablet
-ok   after the page was hidden her walking comes back too
-ok   after the page was hidden her walking comes back too-tablet
+ok   roof: she has grown it (1), and her walking is hers again
+ok   house: she has grown it (1), and her walking is hers again
+ok   bed: she has grown it (1), and her walking is hers again
+ok   bed: it is on day 1, where it has been all along
+ok   bed: a tap on it by day brings her over
+ok   bed: and she goes in
+ok   bed: her taps do nothing meanwhile, the switch's among them
+ok   house: she has grown it (2), and her walking is hers again
+ok   bed: and comes out again
+ok   roof: she has grown it (2), and her walking is hers again
+ok   roof: it is on day 2, where it has been all along
+ok   roof: a tap on it by day brings her over
+ok   roof: and she goes in
+ok   roof: her taps do nothing meanwhile, the switch's among them
+ok   roof: and comes out again
+ok   bed: she is in before night falls
+ok   house: she has grown it (3), and her walking is hers again
+ok   house: it is on day 3, where it has been all along
+ok   roof: she is in before night falls
+ok   house: a tap on it by day brings her over
+ok   house: and she goes in
+ok   bed: her walking is hers again in the morning
+ok   house: her taps do nothing meanwhile, the switch's among them
+ok   house: and comes out again
+ok   roof: her walking is hers again in the morning
+ok   house: she is in before night falls
+ok   from far off at the second dusk she comes home, grows its roof and sleeps under it
+ok   house: her walking is hers again in the morning
 
 every check passed
+ok   roof: she has grown it (1), and her walking is hers again-tablet
+ok   house: she has grown it (1), and her walking is hers again-tablet
+ok   bed: she has grown it (1), and her walking is hers again-tablet
+ok   bed: it is on day 1, where it has been all along-tablet
+ok   bed: a tap on it by day brings her over-tablet
+ok   bed: and she goes in-tablet
+ok   bed: her taps do nothing meanwhile, the switch's among them-tablet
+ok   house: she has grown it (2), and her walking is hers again-tablet
+ok   bed: and comes out again-tablet
+ok   roof: she has grown it (2), and her walking is hers again-tablet
+ok   roof: it is on day 2, where it has been all along-tablet
+ok   roof: a tap on it by day brings her over-tablet
+ok   roof: and she goes in-tablet
+ok   roof: her taps do nothing meanwhile, the switch's among them-tablet
+ok   bed: she is in before night falls-tablet
+ok   roof: and comes out again-tablet
+ok   house: she has grown it (3), and her walking is hers again-tablet
+ok   house: it is on day 3, where it has been all along-tablet
+ok   house: a tap on it by day brings her over-tablet
+ok   roof: she is in before night falls-tablet
+ok   house: and she goes in-tablet
+ok   bed: her walking is hers again in the morning-tablet
+ok   house: her taps do nothing meanwhile, the switch's among them-tablet
+ok   house: and comes out again-tablet
+ok   house: she is in before night falls-tablet
+ok   roof: her walking is hers again in the morning-tablet
+ok   from far off at the second dusk she comes home, grows its roof and sleeps under it-tablet
+ok   house: her walking is hers again in the morning-tablet

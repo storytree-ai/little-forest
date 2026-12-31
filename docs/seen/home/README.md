@@ -1,26 +1,20 @@
-# Her home tree, 2026-12-28
+# She grows her home, 2026-12-31
 
-For increment_768336189c2c (ADR-0048 D3 to D6, ADR-0047 D3). Captured on its branch, the built game played on the box (Chrome headless) by
+For increment_7ee37a01e562 (ADR-0051 D12, contract_48a67b77a921). Captured on its branch, the built game played on the box (Chrome headless) by
 `node packages/tablet/seen-home.ts docs/seen/home`, at 1280x800 on a desktop (the mouse) and at her tablet's size (1920x1200 pixels, 1.5 device
 pixel ratio, touch). Every check it makes passed in both ([checks](checks.txt)). Each picture has its `-tablet` twin.
 
-| what is seen | sun left on from the opening | rain left on from the opening |
-|---|---|---|
-| dusk is nearly over: the bars close in, the camera comes nearer, and she walks to the closest tree | [sets off](home-sun-01-sets-off.jpg) | [sets off](home-rain-01-sets-off.jpg) |
-| she lays her hands on it, and a door and then a window come | [touches](home-sun-02-touches.jpg), [the door](home-sun-03-the-door-comes.jpg) | [touches](home-rain-02-touches.jpg), [the door](home-rain-03-the-door-comes.jpg) |
-| she goes in, before night falls | [goes in](home-sun-04-goes-in.jpg) | [goes in](home-rain-04-goes-in.jpg) |
-| night: the window warm, her own small shadow asleep in it | [asleep](home-sun-05-asleep.jpg) | [asleep](home-rain-05-asleep.jpg) |
-| dawn: she comes out and stretches, and flowers have opened by her door | [comes out](home-sun-06-comes-out.jpg), [stretches](home-sun-07-stretches.jpg) | [comes out](home-rain-06-comes-out.jpg), [stretches](home-rain-07-stretches.jpg) |
-| her walking is hers again | [morning](home-sun-08-morning.jpg) | [morning](home-rain-08-morning.jpg) |
+| what is seen | first day: her bed | second day, in the rain: its roof | third day: her house |
+|---|---|---|---|
+| she dances beside it and it comes up | [1](home-bed-grows-1.jpg), [2](home-bed-grows-2.jpg), [3](home-bed-grows-3.jpg), [grown](home-bed-grows-4-grown.jpg) | [1](home-roof-grows-1.jpg), [2](home-roof-grows-2.jpg), [3](home-roof-grows-3.jpg), [grown](home-roof-grows-4-grown.jpg) | [1](home-house-grows-1.jpg), [2](home-house-grows-2.jpg), [3](home-house-grows-3.jpg), [grown](home-house-grows-4-grown.jpg) |
+| a tap on it by day: she comes, goes in, comes out | [comes](home-bed-tap-1-comes.jpg), [in](home-bed-tap-2-in.jpg), [out](home-bed-tap-3-comes-out.jpg) | [comes](home-roof-tap-1-comes.jpg), [in](home-roof-tap-2-in.jpg), [out](home-roof-tap-3-comes-out.jpg) | [comes](home-house-tap-1-comes.jpg), [in](home-house-tap-2-in.jpg), [out](home-house-tap-3-comes-out.jpg) |
+| dusk: she goes home and to bed | [goes home](home-bed-night-1-goes-home.jpg), [goes in](home-bed-night-2-goes-in.jpg) | [goes home](home-roof-night-1-goes-home.jpg), [goes in](home-roof-night-2-goes-in.jpg) | [goes home](home-house-night-1-goes-home.jpg), [goes in](home-house-night-2-goes-in.jpg) |
+| night: the bellflowers light one by one, and her own light drifts up | [asleep](home-bed-night-3-asleep.jpg), [later](home-bed-night-4-asleep.jpg) | [asleep](home-roof-night-3-asleep.jpg), [later](home-roof-night-4-asleep.jpg) | [asleep](home-house-night-3-asleep.jpg), [later](home-house-night-4-asleep.jpg) |
+| dawn: she stretches, flowers open round it, and her walking is hers | [stretches](home-bed-night-5-stretches.jpg), [morning](home-bed-night-6-morning.jpg) | [stretches](home-roof-night-5-stretches.jpg), [morning](home-roof-night-6-morning.jpg) | [stretches](home-house-night-5-stretches.jpg), [morning](home-house-night-6-morning.jpg) |
 
-With the sun the closest was the emblem tree, 6.6 cells off; with the rain, a young tree that had grown where she stood, 0.8 cells off.
+The second dusk, from 30 cells off and its roof not yet grown: [the screen dims](home-far-1-dims.jpg) and shows it [as she is almost home](home-far-2-almost-home.jpg);
+she grows the roof first, then sleeps under it.
 
-- [The door by day](home-door-by-day.jpg).
-- The second dusk, from 30 cells off: [the screen dims](home-far-01-dims.jpg) and shows her [almost home](home-far-02-almost-home.jpg), at the same tree though others are nearer.
-- A pine with another before it, [as it stood](home-grove-0-before.jpg), and [once it is her home](home-grove-1-home.jpg): the other has stepped aside.
-- [A living tree](home-living-tree.jpg), swollen to hold the door.
-
-Changed on looking: the door and window are drawn over the boughs (the emblem tree's leaves hid them); a living tree swells as it becomes
-her home (the door was bigger than the tree); she no longer shows whole for a frame as she falls asleep; the window's glow is behind it, so her shadow in it is seen.
-
-A tree always stands: on six maps, at 9126 places all over them, the closest pine was 3 cells off at the middle of them and 16 at the most, and nothing removes a pine.
+Changed on looking: her shadow in the window was washed out by its glow, which is now behind it; she lay beside her pillow, not on it; the
+blanket's patches were so small they looked like a broken picture. The whole house is 14 draw calls and about 7800 triangles, counted from its
+geometry; its frame time on a graphics card was not measured here.

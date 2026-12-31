@@ -1,128 +1,257 @@
+import type { Aim } from "@little-forest/hands/aim";
 import type { GameEvent } from "@little-forest/hands/events";
 import type { Spirit } from "@little-forest/hands/spirit";
-import type { SpiritMoment } from "@little-forest/look-and-sound/forest-spirit";
-import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, type TimeOfDay } from "@little-forest/meadow/day";
+import { SLEEP_SECONDS, type SpiritMoment } from "@little-forest/look-and-sound/forest-spirit";
+import { BED_AT, DOOR_AT, HALF_WIDE, PILLOW_WAY, touchesHome } from "@little-forest/look-and-sound/home";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { type Meadow, TREE } from "@little-forest/meadow/meadow";
+import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, type TimeOfDay } from "@little-forest/meadow/day";
+import type { Footprint, Meadow } from "@little-forest/meadow/meadow";
 
-// Her home tree (ADR-0048 D3 to D6; Mick, voice.note_3a2a66eb6b7e: "maybe she finds a tree magics it into her home goes in to sleep
-// then we get day again?"; voice.note_1842f5a63b33: "let's make it what ever tree is closest at the time and that becomes her
-// permanent home"), an event (hands' events.ts) at the end of every dusk. On the first night the closest standing tree to her is chosen, and it
-// is her home for as long as the forest lasts, however near another stands on a later night. She walks to it and lays her hands on it,
-// and a little door and a window come; she goes in, and is safe inside through the short night, its window warm; and at dawn she comes
-// out and stretches, to flowers opened by her door. She only watches: no tap does anything in it.
+// Her home, which she grows herself (contract_48a67b77a921, 2.4; ADR-0051 D12; Mick, voice.note_c7a30c528b15: "she grows the bed
+// and she eventually grows like a, a proper roof over the top of it and you know it turns to a proper house"). It comes up out of the
+// ground by her dancing, on one spot near where she starts: a bed on the first day, a roof over it the next, and the day after a house.
+// At the end of every dusk she goes home by herself and sleeps the short night there, and at dawn gets up and stretches, to flowers
+// opened round it. By day a tap on it brings her over, and she goes in for a moment and comes out again. Each of these is an event
+// (hands' events.ts): she only watches, and no tap does anything in it.
 //
-// The night is the meadow's own (day.ts), so it waits for the dawn there; but its own clock ends it whatever comes.
+// It is no plant and no land of the meadow's, so neither flood nor drought touches it: once grown it is there till a start-over.
+// The night is the meadow's own (day.ts), so she waits for the dawn there; but its own clock ends every event whatever comes.
+export const BED = 1;
+export const ROOF = 2;
+export const HOUSE = 3;
 
-// It begins this long before night falls, in seconds: enough to walk, touch the tree and go in, and the window lit as it darkens.
+// She grows the next of it this long into the day, in seconds, one a day; if she is far off then, or the day is too busy, before she
+// sleeps that night. A number to tune.
+export const GROWS_AT = 100;
+export const RAISES = 6.5;
+// She sets off home this long before night falls, in seconds, to be in as it darkens; and this much sooner with some of it to grow first.
 export const HEADS_HOME = 11;
+const GROWS_FIRST = RAISES + 3;
 // Later in the night than this there is no time left to go in and sleep, if another event held her till then.
 const TOO_LATE = NIGHT_SECONDS - 5;
-// Further from home than this, in cells, she sets off toward it, and the screen dims for a moment and shows her almost there.
+// Further from home than this, in cells, the screen dims for a moment as she sets off toward it at night, and shows her almost there.
 export const FAR = 11;
 const SETS_OFF = 1.2;
 const DIMS = 0.45;
+const PACE = 2.2;
+// She is where she is going by this long after she sets off, whatever comes.
 const THERE_BY = 5.4;
-const PACE = 2.8;
-const TOUCHES = 1.9;
-const TOUCHES_AFTER = 0.9;
+const TOUCHES = 0.9;
 const ENTERS = 1.4;
-const WAKES = 1;
 const LEAVES = 1.3;
+const CLIMBS = 2.4;
+const RESTS = 2.6;
+const WAKES = 1;
 const STRETCHES = 2.6;
-export const HOME_MOST = 45;
-// How far before the tree she stands, down the screen, in cells, and how near its middle her door is; and how far to the side she
-// passes it, coming from behind.
-export const DOORSTEP = 0.85;
-const DOORWAY = 0.12;
-const PASSES = 1;
-// Nothing grows within this of her doorstep.
-const DOORYARD = 0.55;
+export const HOME_MOST = 55;
 
-export interface Tree {
+// Where she stands, down the screen and across it from the middle of it, in cells: to dance it up, before her bed, and before her door.
+const DANCES = [0.9, -(HALF_WIDE + 0.65)] as const;
+const BEDSIDE = [1.05, 0.25] as const;
+const DOORSTEP = [1.45, DOOR_AT.across] as const;
+// She goes round it, this far to the side, coming from behind.
+const PASSES = HALF_WIDE + 0.45;
+// Its spot: this far from the middle of the map, where a forest opens, in cells, clear for this far round and for its dooryard before it.
+const [NEAREST, FURTHEST] = [3, 6.5];
+const PLOT = 1.35;
+const [YARD, YARD_WIDE] = [1.9, 0.95];
+// Something as tall as a tree this near before it would hide it. Each cell higher is worth going so much further for.
+const HIDES = 3.4;
+const HIGHER = 3;
+
+export interface Place {
   readonly x: number;
   readonly y: number;
 }
 const DOWN = Math.SQRT1_2;
-// So far down the screen, and across it to the right, from a tree.
-const before = ({ x, y }: Tree, down: number, across = 0): Tree => ({ x: x + (down + across) * DOWN, y: y + (down - across) * DOWN });
-
-// Of these trees the closest to her that she can walk to; undefined only with none.
-export function closestTree(from: Tree, trees: readonly Tree[], { min, max }: Meadow["reach"]): Tree | undefined {
-  let [closest, least]: [Tree | undefined, number] = [undefined, Infinity];
-  for (const tree of trees) {
-    const step = before(tree, DOORSTEP);
-    const away = Math.hypot(tree.x - from.x, tree.y - from.y);
-    if (away < least && step.x >= min && step.y >= min && step.x <= max && step.y <= max) [closest, least] = [tree, away];
-  }
-  return closest === undefined ? undefined : { x: closest.x, y: closest.y };
-}
-
-// The living trees on the land round her.
-export function livingTrees(meadow: Meadow): Tree[] {
-  const { minX, minY, maxX, maxY } = meadow.live;
-  const found: Tree[] = [];
-  for (let plant = 0; plant < meadow.flowerCount; plant += 1) {
-    const [x, y] = [meadow.flowerX[plant]!, meadow.flowerY[plant]!];
-    if (meadow.flowerKind[plant] === TREE && x >= minX && y >= minY && x < maxX && y < maxY) found.push({ x, y });
-  }
-  return found;
-}
+// So far down the screen from a place, and across it to the right.
+const from = ({ x, y }: Place, down: number, across = 0): Place => ({ x: x + (down + across) * DOWN, y: y + (down - across) * DOWN });
+// Where she stands to go into it.
+const stepOf = (home: Place, house: boolean): Place => (house ? from(home, ...DOORSTEP) : from(home, ...BEDSIDE));
+const apart = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y);
+const smooth = (t: number): number => {
+  const at = Math.min(1, Math.max(0, t));
+  return at * at * (3 - 2 * at);
+};
 
 export interface HomeEvent extends GameEvent {
   readonly moment: SpiritMoment | undefined;
   readonly through: number;
 }
 
-export interface HomeTree {
-  // Where it stands, from the first night on; and how it looks now: how far the door and window have come, how far the door stands open,
-  // how far she is up at the window inside, and how dim the screen is as it cuts to her nearly home, each 0 to 1.
-  readonly tree: Tree | undefined;
+export interface HerHome {
+  // Its spot, once settled; and how it looks now: how far it has grown (0 none, BED, ROOF, HOUSE, and between them as it comes up), how far
+  // its door stands open, how far she is up at the window inside, how far the blanket is over her, and how dim the screen is as it cuts to her nearly there.
+  readonly at: Place | undefined;
   readonly grown: number;
   readonly open: number;
   readonly inside: number;
+  readonly covered: number;
   readonly dim: number;
-  // The ground before its door, kept clear.
-  readonly dooryard: { x: number; y: number; radius: number } | undefined;
-  // Her going home, if it is time and she has not been tonight: begin it.
+  // The ground kept clear for it and before it, from when its spot is settled (Meadow's standStill): animals go round what stands there.
+  readonly clear: readonly Footprint[];
+  // Settles its spot, if it has none, clear of all that stands on the land.
+  settle(): void;
+  // Whether a tap at (x, y) on the ground is on it, as it is seen.
+  touched(x: number, y: number): boolean;
+  // She is to go in, once she is there: where to send her. Till then another tap or an event has her forget it.
+  tapped(): Aim;
+  forget(): void;
+  // What it is time for, if anything: begin it.
   due(): HomeEvent | undefined;
-  // Forgets it: a forest started over.
   startOver(): void;
 }
 
-// trees: every tree standing round her, asked on the first night alone. cut: the camera is to be at (x, y) at once.
-export function createHomeTree(meadow: Meadow, spirit: Spirit, trees: () => readonly Tree[], cut: (x: number, y: number) => void = () => {}): HomeTree {
-  let tree: Tree | undefined;
-  let [grown, open, inside, dim] = [0, 0, 0, 0];
-  // The last night she went home, counted from the first.
-  let slept = -1;
+// called: whether a tap has her. cut: the camera is to be at (x, y) at once.
+export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean, cut: (x: number, y: number) => void = () => {}): HerHome {
+  let at: Place | undefined;
+  let [grown, open, inside, covered, dim] = [0, 0, 0, 0, 0];
+  let clear: readonly Footprint[] = [];
+  // The last day she grew any of it, and the last night she went home, counted from the first.
+  let [grew, slept] = [-1, -1];
+  let visits = false;
 
-  function goHome(home: Tree, first: boolean): HomeEvent {
-    const step = before(home, DOORSTEP);
-    const door = before(home, DOORWAY);
-    const far = Math.hypot(spirit.x - step.x, spirit.y - step.y) > FAR;
-    let part: "goes" | "touches" | "enters" | "sleeps" | "leaves" | "stretches" = "goes";
+  function settle(): void {
+    if (at !== undefined) return;
+    const middle = { x: meadow.size / 2, y: meadow.size / 2 };
+    let best = -Infinity;
+    for (let away = NEAREST; away <= FURTHEST; away += 0.5) {
+      for (let k = 0; k < 24; k += 1) {
+        const turn = (k / 24) * Math.PI * 2;
+        const spot = { x: middle.x + Math.cos(turn) * away, y: middle.y + Math.sin(turn) * away };
+        const yard = from(spot, YARD);
+        if (!meadow.fits(spot.x, spot.y, PLOT) || !meadow.fits(yard.x, yard.y, YARD_WIDE) || meadow.river?.bed(spot.x, spot.y, PLOT + 1) === true) continue;
+        if (meadow.still.some((thing) => hides(thing, spot))) continue;
+        const score = HIGHER * (meadow.heightAt(spot.x, spot.y) - meadow.slopeAt(spot.y)) - away;
+        if (score > best) [best, at] = [score, spot];
+      }
+    }
+    // With no such spot, the nearest there is room at.
+    at ??= meadow.room(middle.x + NEAREST, middle.y - NEAREST, PLOT, false) ?? from(middle, 0, NEAREST);
+    keepClear();
+  }
+
+  function keepClear(): void {
+    if (at === undefined) return;
+    const stands = grown > 0;
+    clear = [
+      // As through a stone, no grass shows through it.
+      { ...at, radius: grown > BED ? HALF_WIDE : stands ? 0.8 : PLOT, solid: stands, ...(stands ? { stone: true } : {}) },
+      ...(stands ? [{ ...at, radius: PLOT }] : []),
+      { ...from(at, YARD), radius: YARD_WIDE },
+    ];
+  }
+
+  type Part = "goes" | "raises" | "touches" | "enters" | "sleeps" | "leaves" | "climbs" | "abed" | "rises" | "stretches";
+  function begin(home: Place, why: "grows" | "night" | "visits", grows: boolean): HomeEvent {
+    const stage = Math.floor(grown) + (grows ? 1 : 0);
+    const house = stage >= HOUSE;
+    const step = stepOf(home, house);
+    const into = house ? from(home, DOOR_AT.down, DOOR_AT.across) : from(home, BED_AT, PILLOW_WAY);
+    const parts: { part: Part; to?: Place }[] = [];
+    if (grows) parts.push({ part: "goes", to: from(home, ...DANCES) }, { part: "raises" });
+    if (why !== "grows") parts.push({ part: "goes", to: step }, ...(house ? (["touches", "enters", "sleeps", "leaves"] as const) : (["climbs", "abed", "rises"] as const)).map((part) => ({ part })));
+    if (why === "night") parts.push({ part: "stretches" });
+
+    let near = why !== "night" || apart(spirit, home) <= FAR;
     let [clock, since] = [0, 0];
     let moment: SpiritMoment | undefined;
     let through = 0;
     let opened = false;
-    let near = !far;
-    const touching = first ? TOUCHES : TOUCHES_AFTER;
-    const lasts = (seconds: number): boolean => (through = Math.min(1, since / seconds)) >= 1;
-    const next = (to: typeof part): void => {
-      // How she holds herself goes with it at once, or she would be seen for a frame as she began the last.
-      [part, since, through, moment] = [to, 0, 0, to === "goes" ? undefined : to];
-    };
-    // Behind the tree she goes round it, never through it.
-    const wayTo = (): Tree => {
+    // Behind it she goes round, never through it.
+    const wayTo = (to: Place): Place => {
       const [dx, dy] = [spirit.x - home.x, spirit.y - home.y];
       const [across, down] = [(dx - dy) * DOWN, (dx + dy) * DOWN];
-      return down < 0.1 && Math.abs(across) < PASSES - 0.05 ? before(home, 0.1, across < 0 ? -PASSES : PASSES) : step;
+      return down < 0.5 && Math.abs(across) < PASSES - 0.05 ? from(home, Math.min(0.55, down + 1), across < 0 ? -PASSES : PASSES) : to;
     };
     const flowers = (): void => {
       if (!opened) meadow.openBy(step.x, step.y);
       opened = true;
     };
+    const between = (share: number): void => spirit.stand(step.x + (into.x - step.x) * share, step.y + (into.y - step.y) * share);
+    // Whether she has slept, or rested, long enough.
+    const rested = (): boolean => {
+      if (why === "visits") return since >= RESTS;
+      const { phase, seconds: hour } = meadow.time;
+      if (phase !== "dusk") flowers();
+      const morning = phase === "day" || (phase === "dawn" && hour >= DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS + WAKES);
+      if (since < 1 || (!morning && clock < HOME_MOST - 10)) return false;
+      flowers();
+      return true;
+    };
+
+    // Moves the part she is in on; whether it is done.
+    function goOn(part: Part, to: Place | undefined, seconds: number): boolean {
+      const lasts = (length: number): boolean => (through = Math.min(1, since / length)) >= 1;
+      if (part !== "goes") moment = part;
+      switch (part) {
+        case "goes": {
+          if (!near) {
+            spirit.chase(to!.x, to!.y, PACE);
+            dim = Math.min(1, Math.max(0, (since - SETS_OFF) / DIMS));
+            if (dim < 1) return false;
+            near = true;
+            const almost = from(home, 2.6, to === step ? 3 : -4.2);
+            spirit.stand(almost.x, almost.y);
+            cut(from(home, 0.1).x, from(home, 0.1).y);
+          } else dim = Math.max(0, dim - seconds / DIMS);
+          const way = wayTo(to!);
+          const left = apart(way, spirit) + (way === to ? 0 : 2.5);
+          spirit.chase(way.x, way.y, Math.max(PACE, left / Math.max(0.3, THERE_BY - 1 - since)));
+          if (apart(to!, spirit) > 1e-3 && since < THERE_BY) return false;
+          spirit.stand(to!.x, to!.y);
+          dim = 0;
+          return true;
+        }
+        case "raises": {
+          const done = lasts(RAISES);
+          grown = Math.max(grown, stage - 1 + 0.999 * Math.min(1, Math.max(0, (through - 0.12) / 0.76)));
+          if (done) {
+            grown = stage;
+            keepClear();
+          }
+          return done;
+        }
+        case "touches": {
+          const done = lasts(TOUCHES);
+          open = smooth((through - 0.4) / 0.6);
+          return done;
+        }
+        case "enters":
+        case "leaves": {
+          const done = lasts(part === "enters" ? ENTERS : LEAVES);
+          const t = part === "enters" ? through : 1 - through;
+          between(Math.min(1, t / 0.85));
+          // It closes behind her, and opens before her.
+          open = Math.min(1, Math.max(0, (1 - t) / 0.15));
+          if (part === "leaves") {
+            open = Math.min(1, through / 0.15);
+            inside = Math.max(0, 1 - through / 0.15);
+            if (done) spirit.stand(step.x, step.y);
+          } else if (done) open = 0;
+          return done;
+        }
+        case "sleeps":
+          inside = Math.min(1, inside + seconds / 0.8);
+          through = since / SLEEP_SECONDS;
+          return rested();
+        case "climbs":
+        case "rises": {
+          const done = lasts(CLIMBS);
+          between(smooth((part === "climbs" ? through : 1 - through) / 0.55));
+          if (part === "rises") covered = 1 - smooth(through / 0.3);
+          return done;
+        }
+        case "abed":
+          covered = smooth(since / 1.4);
+          through = since / SLEEP_SECONDS;
+          return rested();
+        case "stretches":
+          open = Math.max(0, open - seconds / 0.6);
+          return lasts(STRETCHES);
+      }
+    }
+
     return {
       get moment() {
         return moment;
@@ -130,91 +259,30 @@ export function createHomeTree(meadow: Meadow, spirit: Spirit, trees: () => read
       get through() {
         return through;
       },
-      // At the tree and her before it; but where she is, till it cuts.
-      look: () => (near ? before(home, 0.1) : spirit),
+      // At it and her before it; but where she is, till it cuts.
+      look: () => (near ? from(home, 0.1) : spirit),
       step(seconds) {
         clock += seconds;
         since += seconds;
         moment = undefined;
-        switch (part) {
-          case "goes": {
-            if (!near) {
-              spirit.chase(step.x, step.y, PACE);
-              dim = Math.min(1, Math.max(0, (since - SETS_OFF) / DIMS));
-              if (dim < 1) break;
-              near = true;
-              const from = before(home, DOORSTEP + 1.6, 3.2);
-              spirit.stand(from.x, from.y);
-              const at = before(home, 0.1);
-              cut(at.x, at.y);
-            } else dim = Math.max(0, dim - seconds / DIMS);
-            const to = wayTo();
-            const left = Math.hypot(to.x - spirit.x, to.y - spirit.y) + (to === step ? 0 : 2);
-            spirit.chase(to.x, to.y, Math.max(PACE, left / Math.max(0.3, THERE_BY - 1 - since)));
-            if (Math.hypot(step.x - spirit.x, step.y - spirit.y) > 1e-3 && since < THERE_BY) break;
-            spirit.stand(step.x, step.y);
-            dim = 0;
-            next("touches");
-            break;
-          }
-          case "touches": {
-            const done = lasts(touching);
-            moment = "touches";
-            if (first) grown = Math.max(grown, Math.min(1, Math.max(0, (through - 0.2) / 0.6)));
-            open = Math.min(1, Math.max(0, (through - 0.75) / 0.25));
-            if (done) next("enters");
-            break;
-          }
-          case "enters":
-          case "leaves": {
-            const done = lasts(part === "enters" ? ENTERS : LEAVES);
-            moment = part;
-            const t = part === "enters" ? through : 1 - through;
-            const share = Math.min(1, t / 0.85);
-            spirit.stand(step.x + (door.x - step.x) * share, step.y + (door.y - step.y) * share);
-            // It closes behind her, and opens before her.
-            open = Math.min(1, Math.max(0, (1 - t) / 0.15));
-            if (part === "leaves") {
-              open = Math.min(1, through / 0.15);
-              inside = Math.max(0, 1 - through / 0.15);
-            }
-            if (!done) break;
-            if (part === "enters") {
-              open = 0;
-              next("sleeps");
-            } else {
-              spirit.stand(step.x, step.y);
-              next("stretches");
-            }
-            break;
-          }
-          case "sleeps": {
-            moment = "sleeps";
-            inside = Math.min(1, inside + seconds / 0.8);
-            const { phase, seconds: hour } = meadow.time;
-            if (phase !== "dusk") flowers();
-            const morning = phase === "day" || (phase === "dawn" && hour >= DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS + WAKES);
-            if (since < 1 || (!morning && clock < HOME_MOST)) break;
-            flowers();
-            next("leaves");
-            break;
-          }
-          case "stretches": {
-            moment = "stretches";
-            open = Math.max(0, 1 - since / 0.6);
-            if (!lasts(STRETCHES)) break;
-            [open, moment] = [0, undefined];
-            return false;
-          }
-        }
-        return true;
+        const { part, to } = parts[0]!;
+        if (!goOn(part, to, seconds)) return true;
+        parts.shift();
+        since = through = 0;
+        // How she holds herself goes with it at once, or she would be seen for a frame as she began the last.
+        const next = parts[0]?.part;
+        moment = next === "goes" ? undefined : next;
+        if (next !== undefined) return true;
+        open = 0;
+        return false;
       },
     };
   }
 
+  const today = (): number => Math.floor(meadow.ticks / (CYCLE_SECONDS * TICK_HZ));
   return {
-    get tree() {
-      return tree;
+    get at() {
+      return at;
     },
     get grown() {
       return grown;
@@ -225,31 +293,67 @@ export function createHomeTree(meadow: Meadow, spirit: Spirit, trees: () => read
     get inside() {
       return inside;
     },
+    get covered() {
+      return covered;
+    },
     get dim() {
       return dim;
     },
-    get dooryard() {
-      return tree === undefined ? undefined : { ...before(tree, DOORSTEP), radius: DOORYARD };
+    get clear() {
+      return clear;
+    },
+    settle,
+    touched: (x, y) => at !== undefined && touchesHome({ ...at, grown }, x, y),
+    tapped() {
+      visits = true;
+      const home = at ?? spirit;
+      const step = stepOf(home, grown >= HOUSE);
+      // From behind it she comes to its side first, and the event has her round it.
+      const [dx, dy] = [spirit.x - home.x, spirit.y - home.y];
+      const [across, down] = [(dx - dy) * DOWN, (dx + dy) * DOWN];
+      const { x, y } = down < 0.5 && Math.abs(across) < PASSES + 1 ? from(home, 0.3, across < 0 ? -PASSES : PASSES) : step;
+      return { x, y, flower: -1 };
+    },
+    forget() {
+      visits = false;
     },
     due() {
-      const night = Math.floor(meadow.ticks / (CYCLE_SECONDS * TICK_HZ));
-      if (night === slept || !headsHome(meadow.time)) return undefined;
-      const first = tree === undefined;
-      tree ??= closestTree(spirit, trees(), meadow.reach);
-      if (tree === undefined) return undefined;
-      slept = night;
-      if (first) meadow.settle(tree.x, tree.y);
-      return goHome(tree, first);
+      settle();
+      const day = today();
+      const grows = grown < Math.min(HOUSE, day + 1) && grew !== day;
+      const start = (why: "grows" | "night" | "visits", more: boolean): HomeEvent => {
+        visits = false;
+        if (more) grew = day;
+        if (why === "night") slept = day;
+        return begin(at!, why, more);
+      };
+      if (slept !== day && headsHome(meadow.time, grows ? GROWS_FIRST : 0)) return start("night", grows);
+      if (called() || spirit.travelling) return undefined;
+      if (visits) {
+        if (grown >= BED && apart(spirit, at!) < 3.5) return start("visits", false);
+        visits = false;
+      }
+      const { phase, seconds } = meadow.time;
+      if (grows && phase === "day" && seconds >= GROWS_AT && spirit.dance === undefined && apart(spirit, at!) <= FAR) return start("grows", true);
+      return undefined;
     },
     startOver() {
-      tree = undefined;
-      [grown, open, inside, dim, slept] = [0, 0, 0, 0, -1];
+      at = undefined;
+      clear = [];
+      [grown, open, inside, covered, dim, grew, slept, visits] = [0, 0, 0, 0, 0, -1, -1, false];
     },
   };
 }
 
-// Whether it is time for her to go home.
-export function headsHome({ seconds }: TimeOfDay): boolean {
+// Whether something standing there would hide a home at this spot, or crowd it.
+function hides({ x, y, radius, shelter }: Footprint, spot: Place): boolean {
+  const [dx, dy] = [x - spot.x, y - spot.y];
+  const [across, down] = [(dx - dy) * DOWN, (dx + dy) * DOWN];
+  return shelter === true && down > 0 && down < HIDES && Math.abs(across) < HALF_WIDE + radius + 0.4;
+}
+
+// Whether it is time for her to go home, given this much sooner than HEADS_HOME.
+export function headsHome({ seconds }: TimeOfDay, sooner = 0): boolean {
   const falls = DAY_SECONDS + DUSK_SECONDS;
-  return seconds >= falls - HEADS_HOME && seconds < falls + TOO_LATE;
+  return seconds >= falls - HEADS_HOME - sooner && seconds < falls + TOO_LATE;
 }

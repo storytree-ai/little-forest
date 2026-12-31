@@ -1,15 +1,15 @@
-// Her home tree as seen (ADR-0048 D3 to D6, increment_768336189c2c): builds the game and opens it at 1280x800 on the desktop and at
-// her tablet's size (1.5 device pixel ratio, touch), its time held, and runs three plays, each side by side:
-//   sun: the opening, then the sun left on to the first night, which is run frame by frame; the day after, her door by day; and the
-//        second dusk, from far off;
-//   rain: the opening, then the rain left on to the first night;
-//   grove: a pine whose door another tree would hide, and a living tree.
-// It checks against the game's state that a tree stands and is the closest, that her taps and one on the weather's switch do
-// nothing, that her walking is hers again, that a hidden page holds it, and that the second night is in the same tree.
+// Her home as seen (contract_48a67b77a921, 2.4; ADR-0051 D12, increment_7ee37a01e562): builds the game and opens it at 1280x800 on the
+// desktop and at her tablet's size (1.5 device pixel ratio, touch), its time held, once for each stage of it, side by side:
+//   bed: the opening, and the first day: she grows her bed; a tap on it; her night in it; and the second dusk from far off;
+//   roof: the same on the second day, with the rain on, and the sun left on till then;
+//   house: the same on the third day.
+// It checks against the game's state that each comes in its day and stays where it was, that a tap on it, on its picture and not only
+// its foot, brings her over to go in and come out, that no tap does anything in an event, that her walking is hers again, and that a
+// hidden page holds it.
 //
-//   node packages/tablet/seen-home.ts [out dir] [chrome path] [--only desktop|tablet] [--play sun|rain|grove]
+//   node packages/tablet/seen-home.ts [out dir] [chrome path] [--only desktop|tablet] [--play bed|roof|house]
 //
-// Writes home-*.jpg (with -tablet for the tablet's) and exits non-zero if a check fails. About a minute.
+// Writes home-*.jpg (with -tablet for the tablet's) and exits non-zero if a check fails. About a minute for each size.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,7 +20,7 @@ import { build, preview } from "vite";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
 
-import { HEADS_HOME } from "./src/home-event.ts";
+import { BED, GROWS_AT, HEADS_HOME, HOUSE, ROOF } from "./src/home-event.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const FLAGS = ["--only", "--play"];
@@ -28,7 +28,7 @@ const positional = process.argv.slice(2).filter((arg, k, all) => !arg.startsWith
 const out = positional[0] ?? ".";
 const chrome = positional[1] ?? "/usr/bin/google-chrome";
 const flag = (name: string): string | undefined => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
-const [only, play] = [flag("--only"), flag("--play")];
+const [only, asked] = [flag("--only"), flag("--play")];
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const dist = mkdtempSync(path.join(tmpdir(), "little-forest-home-"));
@@ -48,7 +48,7 @@ const FALLS = DAY_SECONDS + DUSK_SECONDS;
 interface Seen {
   locked: boolean;
   moment: string | undefined;
-  tree: { x: number; y: number } | undefined;
+  at: { x: number; y: number } | undefined;
   grown: number;
   inside: number;
   dim: number;
@@ -57,6 +57,7 @@ interface Seen {
   flowers: number;
   hour: number;
   phase: string;
+  day: number;
 }
 
 async function open(name: string, query: string) {
@@ -68,8 +69,8 @@ async function open(name: string, query: string) {
   const game = <T>(body: string): Promise<T> => page.evaluate(`(() => { const g = window.littleForest; ${body} })()`) as Promise<T>;
   await game("g.freeze(true); g.lightAt();");
   const now = (): Promise<Seen> =>
-    game<Seen>(`return { locked: g.events.locked, moment: g.moment(), tree: g.home.tree, grown: g.home.grown, inside: g.home.inside, dim: g.home.dim, spirit: { x: g.spirit.x, y: g.spirit.y },
-      weather: g.meadow.weather, flowers: g.meadow.flowerCount, hour: g.meadow.time.seconds, phase: g.meadow.time.phase };`);
+    game<Seen>(`return { locked: g.events.locked, moment: g.moment(), at: g.home.at, grown: g.home.grown, inside: g.home.inside, dim: g.home.dim, spirit: { x: g.spirit.x, y: g.spirit.y },
+      weather: g.meadow.weather, flowers: g.meadow.flowerCount, hour: g.meadow.time.seconds, phase: g.meadow.time.phase, day: Math.floor(g.meadow.ticks / 6000) };`);
   const runTill = async (until: (seen: Seen) => boolean, seconds: number, step = 0.2): Promise<Seen> => {
     let at = await now();
     for (let ran = 0; ran < seconds && !until(at); ran += step) {
@@ -90,135 +91,124 @@ async function open(name: string, query: string) {
     else await page.mouse.click(x, y);
     await page.waitForTimeout(60);
   };
-  // The closest standing tree to her, of all that stand round her.
-  const closest = (): Promise<{ x: number; y: number; away: number }> =>
-    game(`const s = g.spirit; return g.trees().map(({ x, y }) => ({ x, y, away: Math.hypot(x - s.x, y - s.y) })).sort((a, b) => a.away - b.away)[0];`);
-  return { page, name, game, now, runTill, toHour, shoot, tap, closest };
+  return { page, name, game, now, runTill, toHour, shoot, tap };
 }
 
-// The whole night, from her setting off, shot part by part.
-async function night(at: Awaited<ReturnType<typeof open>>, called: string): Promise<void> {
-  const { game, runTill, shoot, tap, now, name } = at;
-  await runTill((seen) => seen.locked, 3, 0.1);
-  await game("g.run(0.9);");
-  await shoot(`${called}-01-sets-off`, true);
-  await runTill((seen) => seen.moment === "touches", 9);
-  await game("g.run(0.5);");
-  await shoot(`${called}-02-touches`);
+type Open = Awaited<ReturnType<typeof open>>;
+
+// She grows the next of it, shot part by part.
+async function grows({ game, runTill, shoot, now, name }: Open, called: string, stage: number, shot = true): Promise<void> {
+  await runTill((seen) => seen.locked, 12, 0.2);
+  await runTill((seen) => seen.moment === "raises", 9, 0.1);
+  for (const [k, share] of shot ? ([[1, 0.25], [2, 0.5], [3, 0.8]] as const) : []) {
+    await runTill((seen) => seen.grown >= stage - 1 + share, 8, 0.1);
+    await shoot(`${called}-grows-${k}`, k === 1);
+  }
+  await runTill((seen) => !seen.locked, 14);
+  await game("g.run(2);");
+  if (shot) await shoot(`${called}-grows-4-grown`, true);
+  const seen = await now();
+  check(seen.grown === stage && !seen.locked, `${called}: she has grown it (${seen.grown}), and her walking is hers again${name}`);
+}
+
+// A tap on it by day, on the picture of it; she comes over from where she was, goes in, and comes out.
+async function tapped({ page, game, runTill, shoot, tap, now, name }: Open, called: string, stage: number): Promise<void> {
+  await game("const { x, y } = g.home.at; g.spirit.stand(x + 3.4, y - 0.4); g.run(2.5);");
+  // The page takes no touch in the first moment after an event.
+  await page.waitForTimeout(700);
+  const at = await game<{ x: number; y: number }>("return g.onScreen(g.home.at.x, g.home.at.y);");
   const was = await now();
+  // On its roof, well up the screen from its foot.
+  await tap(at.x, at.y - (stage === BED ? 14 : 70));
+  await game("g.run(1.1);");
+  await shoot(`${called}-tap-1-comes`);
+  const begins = await runTill((seen) => seen.locked, 8, 0.1);
+  check(begins.locked, `${called}: a tap on it by day brings her over${name}`);
+  const inside = await runTill((seen) => seen.moment === (stage === HOUSE ? "sleeps" : "abed"), 12, 0.1);
+  check(inside.moment !== undefined, `${called}: and she goes in${name}`);
+  await game("g.run(1.7);");
+  await shoot(`${called}-tap-2-in`, true);
   await tap(900, 300);
   await tap(50, 50);
-  const tapped = await now();
-  check(tapped.weather === was.weather && tapped.spirit.x === was.spirit.x, `${called}: her taps do nothing, the switch's among them${name}`);
-  await runTill((seen) => seen.grown > 0.6, 4, 0.1);
-  await shoot(`${called}-03-the-door-comes`);
-  await runTill((seen) => seen.moment === "enters", 4, 0.1);
-  await game("g.run(0.5);");
-  await shoot(`${called}-04-goes-in`);
-  const asleep = await runTill((seen) => seen.moment === "sleeps", 4);
-  check(asleep.phase === "dusk", `${called}: she is in before night falls${name}`);
-  await runTill((seen) => seen.phase === "night" && seen.hour > FALLS + 5, 14);
-  await shoot(`${called}-05-asleep`);
-  await runTill((seen) => seen.moment === "leaves", 14);
-  await game("g.run(0.6);");
-  await shoot(`${called}-06-comes-out`);
-  await runTill((seen) => seen.moment === "stretches", 4, 0.1);
-  await game("g.run(1.1);");
-  await shoot(`${called}-07-stretches`);
+  const ignored = await now();
+  check(ignored.weather === was.weather && ignored.moment !== undefined, `${called}: her taps do nothing meanwhile, the switch's among them${name}`);
+  await runTill((seen) => seen.moment === (stage === HOUSE ? "leaves" : "rises"), 8, 0.1);
+  await game(`g.run(${stage === HOUSE ? 0.8 : 1.3});`);
+  await shoot(`${called}-tap-3-comes-out`);
   const over = await runTill((seen) => !seen.locked, 8);
-  check(!over.locked, `${called}: her walking is hers again${name}`);
-  await game("g.run(1);");
-  await shoot(`${called}-08-morning`, true);
+  check(!over.locked, `${called}: and comes out again${name}`);
 }
 
-async function sun(name: string): Promise<void> {
-  const at = await open(name, "seed=7&opening");
-  const { page, game, now, runTill, toHour, shoot, tap, closest } = at;
-  await game("g.run(1);");
-  await runTill((seen) => !seen.locked, 40, 1);
-  await toHour(FALLS - HEADS_HOME - 1);
-  const tree = await closest();
-  check(tree !== undefined, `sun left on: a tree stands at the first night, ${tree.away.toFixed(1)} cells off${name}`);
-  await night(at, "sun");
-  const settled = await now();
-  check(Math.hypot(settled.tree!.x - tree.x, settled.tree!.y - tree.y) < 1e-3, `it is the closest${name}`);
-  await page.waitForTimeout(700);
-  await tap(900, 620);
-  await game("g.run(3);");
-  const walked = await now();
-  check(Math.hypot(walked.spirit.x - settled.spirit.x, walked.spirit.y - settled.spirit.y) > 1, `a tap walks her again${name}`);
-  await toHour(DAY_SECONDS / 2, "if (g.meadow.ticks % 300 === 0) g.meadow.switchTo(g.meadow.weather === 'rain' ? 'clear' : 'rain');");
-  await game("g.meadow.switchTo('clear'); g.spirit.stand(g.home.tree.x + 3, g.home.tree.y - 0.5); g.follow.jump(g.spirit.x, g.spirit.y); g.run(8);");
-  await shoot("door-by-day", true);
-  // Far off at the second dusk, right beside another tree.
-  await game("g.spirit.stand(g.home.tree.x + 26, g.home.tree.y - 14); g.follow.jump(g.spirit.x, g.spirit.y); g.run(0.3);");
-  await toHour(FALLS - HEADS_HOME);
-  check((await closest()).away < 20, `another tree is nearer on the second night${name}`);
-  await runTill((seen) => seen.locked, 2, 0.1);
-  await runTill((seen) => seen.dim > 0.4, 4, 0.1);
-  await shoot("far-01-dims", true);
-  await runTill((seen) => seen.dim === 0, 3, 0.1);
-  await game("g.run(0.3);");
-  await shoot("far-02-almost-home");
-  const asleep = await runTill((seen) => seen.moment === "sleeps", 12);
-  check(asleep.phase === "dusk" && asleep.tree!.x === settled.tree!.x && asleep.tree!.y === settled.tree!.y, `she sleeps in the same tree${name}`);
+// The whole night, from her setting off.
+async function night({ page, game, runTill, shoot, now, name }: Open, called: string, stage: number): Promise<void> {
+  const house = stage === HOUSE;
+  await runTill((seen) => seen.locked, 3, 0.1);
+  await game("g.run(1.2);");
+  await shoot(`${called}-night-1-goes-home`, true);
+  await runTill((seen) => seen.moment === (house ? "enters" : "climbs"), 10, 0.1);
+  await game(`g.run(${house ? 0.5 : 1.15});`);
+  await shoot(`${called}-night-2-goes-in`);
+  const asleep = await runTill((seen) => seen.moment === (house ? "sleeps" : "abed"), 4, 0.1);
+  check(asleep.phase === "dusk", `${called}: she is in before night falls${name}`);
+  await runTill((seen) => seen.phase === "night" && seen.hour > FALLS + 2, 14);
+  await shoot(`${called}-night-3-asleep`);
+  await runTill((seen) => seen.hour > FALLS + 7, 14);
+  await shoot(`${called}-night-4-asleep`);
   // The page hidden and shown again while she sleeps: it is held, and goes on.
   await game("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'));");
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
   await game("delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'));");
-  const over = await runTill((seen) => !seen.locked, 40, 0.5);
-  check(!over.locked, `after the page was hidden her walking comes back too${name}`);
-  await page.close();
+  await runTill((seen) => seen.moment === "stretches", 24, 0.1);
+  await game("g.run(1.1);");
+  await shoot(`${called}-night-5-stretches`);
+  const over = await runTill((seen) => !seen.locked, 8);
+  await game("g.run(1);");
+  await shoot(`${called}-night-6-morning`, true);
+  const { at, grown } = await now();
+  check(!over.locked && grown === stage && at !== undefined, `${called}: her walking is hers again in the morning${name}`);
 }
 
-async function rain(name: string): Promise<void> {
-  const at = await open(name, "seed=11&opening");
-  const { game, runTill, toHour, closest, page, now } = at;
+async function play(name: string, called: string, stage: number): Promise<void> {
+  const at = await open(name, "seed=7&opening");
+  const { game, now, runTill, toHour, shoot, page } = at;
   await game("g.run(1);");
   await runTill((seen) => !seen.locked, 40, 1);
-  await game("g.meadow.switchTo('rain');");
-  await toHour(FALLS - HEADS_HOME - 1);
-  const tree = await closest();
-  check(tree !== undefined, `rain left on: a tree stands at the first night, ${tree.away.toFixed(1)} cells off${name}`);
-  await night(at, "rain");
-  const { tree: home } = await now();
-  check(Math.hypot(home!.x - tree.x, home!.y - tree.y) < 1e-3, `it is the closest${name}`);
+  const { at: spot } = await now();
+  // The days before its own go by with nothing on them but what she grows.
+  if (stage === ROOF) await game("g.meadow.switchTo('clear');");
+  for (let day = 1; day <= stage; day += 1) {
+    await toHour(GROWS_AT - 1);
+    if (day === stage && stage === ROOF) await game("g.meadow.switchTo('rain');");
+    await game("if (Math.hypot(g.spirit.x - g.home.at.x, g.spirit.y - g.home.at.y) > 9) g.spirit.stand(g.home.at.x + 3, g.home.at.y);");
+    await grows(at, called, day, day === stage);
+    // Past the night, unseen.
+    if (day < stage) await toHour(5);
+  }
+  const seen = await now();
+  check(seen.at!.x === spot!.x && seen.at!.y === spot!.y && seen.day === stage - 1, `${called}: it is on day ${stage}, where it has been all along${name}`);
+  await tapped(at, called, stage);
+  await toHour(FALLS - HEADS_HOME - 0.3);
+  await night(at, called, stage);
+  if (stage === BED) {
+    // Far off at the second dusk, with the day too busy to have grown its roof: that comes first.
+    await game("g.spirit.stand(g.home.at.x + 26, g.home.at.y - 14); g.follow.jump(g.spirit.x, g.spirit.y); g.run(0.3);");
+    await toHour(FALLS - HEADS_HOME - 9);
+    await runTill((far) => far.locked, 2, 0.1);
+    await runTill((far) => far.dim > 0.4, 4, 0.1);
+    await shoot("far-1-dims", true);
+    await runTill((far) => far.dim === 0, 3, 0.1);
+    await shoot("far-2-almost-home");
+    const asleep = await runTill((far) => far.moment === "abed", 20, 0.1);
+    check(asleep.grown === ROOF && asleep.phase !== "day", `from far off at the second dusk she comes home, grows its roof and sleeps under it${name}`);
+  }
   await page.close();
 }
 
-async function grove(name: string): Promise<void> {
-  const [hidden, living] = await Promise.all([open(name, "seed=7&home"), open(name, "seed=7&home")]);
-  await Promise.all([
-    (async () => {
-      // Up the screen from a pine with another just down the screen from it.
-      await hidden.toHour(FALLS - HEADS_HOME - 0.5);
-      const found = await hidden.game<boolean>(`g.run(0.1); const pines = g.trees();
-        const t = pines.find((a) => pines.some((b) => { const d = (b.x - a.x + b.y - a.y) * 0.707, u = (b.x - a.x - b.y + a.y) * 0.707; return d > 0.6 && d < 1.8 && Math.abs(u) < 0.5; }));
-        if (t === undefined) return false; g.spirit.stand(t.x - 0.5, t.y - 0.5); g.follow.jump(t.x, t.y); return true;`);
-      check(found, `a pine with another before it${name}`);
-      await hidden.shoot("grove-0-before", true);
-      await hidden.runTill((seen) => seen.moment === "sleeps", 14);
-      await hidden.game("g.run(1.5);");
-      await hidden.shoot("grove-1-home", true);
-      await hidden.page.close();
-    })(),
-    (async () => {
-      await living.game("const h = g.meadow.size / 2; g.meadow.green(h, h); g.meadow.plant(h + 1.5, h - 1.5, 2);");
-      await living.toHour(FALLS - HEADS_HOME - 0.5);
-      await living.runTill((seen) => seen.moment === "sleeps", 14);
-      await living.game("g.run(1.5);");
-      await living.shoot("living-tree", true);
-      await living.page.close();
-    })(),
-  ]);
+const plays = { bed: BED, roof: ROOF, house: HOUSE };
+// A size at a time, so the box is never given more than it can draw.
+for (const name of ["", "-tablet"].filter((size) => only === undefined || (only === "tablet") === (size !== ""))) {
+  await Promise.all(Object.entries(plays).filter(([which]) => asked === undefined || asked === which).map(([which, stage]) => play(name, which, stage)));
 }
-
-const plays = { sun, rain, grove };
-await Promise.all(
-  ["", "-tablet"]
-    .filter((name) => only === undefined || (only === "tablet") === (name !== ""))
-    .flatMap((name) => Object.entries(plays).filter(([which]) => play === undefined || play === which).map(([, run]) => run(name))),
-);
 await browser.close();
 await server.close();
 rmSync(dist, { recursive: true, force: true });

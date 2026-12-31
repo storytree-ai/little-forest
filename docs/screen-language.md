@@ -21,7 +21,11 @@ that row is yours to remember.
 | Moon and stars | `packages/look-and-sound/src/night-sky.ts` | Shows it is night; the stars, that the forest is well | Goes to the forest beneath | contract_57d65aa4c8f6 (1.5) |
 | Performance panel (`?perf`), a parent's readout, top right | `packages/tablet/src/perf-overlay.ts` | Lets a grown-up read the frame rate on the tablet; she never sees it | Goes to the forest beneath | contract_28e15a7a25ce (4.1) |
 
-Not here, because they stand in the forest and are part of it: the emblem tree, her home's door and lit window, the soft
+Not here, because they stand in the forest and are part of it: the emblem tree, the soft
 shadows under the animals and under her, and the passing green at her feet as she walks (`packages/look-and-sound/src/foot-green.ts`,
 contract_701cfea50f6b, 2.22). So is the light that comes up round her as she notices a tap (`packages/look-and-sound/src/spirit-puppet.ts`,
 contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).
+
+Nor is her home (`packages/look-and-sound/src/home.ts`, `packages/tablet/src/home-event.ts`, contract_48a67b77a921, 2.4): the bed, roof and house she
+grows, its lit window and bellflowers, and the light that drifts up from it as she sleeps. It is the one thing standing in the forest that
+answers a tap of its own: she comes over, goes in for a moment and comes out.
