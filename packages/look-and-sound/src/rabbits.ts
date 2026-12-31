@@ -16,7 +16,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BURROWS_MOST, CAUGHT, COMING, CURLS, DIGGING, FLOPS, GRAZING, HOP_SECONDS, HUNGRY, LEAP_SECONDS, LEAPS, LEAVING, RABBITS_MOST, RESTING, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, TRUST_STEPS, TRUSTING, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
+import { BURROWS_MOST, CAUGHT, COMING, CURLS, DIGGING, FLOPS, GATHERED, GRAZING, HOP_SECONDS, HUNGRY, LEAP_SECONDS, LEAPS, LEAVING, RABBITS_MOST, RESTING, RUBS, SHELTERING, SLEEPING, SNIFFS, STANDS_UP, THIRSTY, TRUST_STEPS, TRUSTING, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, type Footprint } from "@little-forest/meadow/meadow";
 
@@ -330,7 +330,7 @@ function doing(rabbits: Rabbits, rabbit: number, low: boolean, digging: boolean,
   if (rabbits.state[rabbit] === CAUGHT) return rabbits.aloft[rabbit]! > 0.12 ? "limp" : "lie";
   const shows = rabbits.state[rabbit] === COMING || rabbits.state[rabbit] === WITH_HER ? SHOWS[rabbits.showing[rabbit]!] : undefined;
   if (shows !== undefined) return shows;
-  if (rabbits.state[rabbit] === WARY || rabbits.state[rabbit] === WATCHING || (rabbits.state[rabbit] === COMING && hop === 0)) return "stare";
+  if (rabbits.state[rabbit] === WARY || rabbits.state[rabbit] === WATCHING || ((rabbits.state[rabbit] === COMING || rabbits.state[rabbit] === GATHERED) && hop === 0)) return "stare";
   if (low && rabbits.thirsty[rabbit] === 0) return "search";
   if (low) return hop === 0 ? "seek" : "want";
   if (rabbits.state[rabbit] === SLEEPING && rabbits.home[rabbit]! < 0) return "nap";

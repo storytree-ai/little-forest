@@ -53,7 +53,7 @@ export function createForest(first = 1, sizes: ForestSizes = {}): Forest {
   // The bees and rabbits come and go by themselves, ticked with the meadow: she never places one.
   const bees = createBees(meadow, { seed, most: sizes.bees, her: sizes.her });
   const rabbits = createRabbits(meadow, { seed, most: sizes.rabbits, her: sizes.her });
-  const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience });
+  const foxes = createFoxes(meadow, rabbits, { seed, audience: sizes.audience, her: sizes.her });
   const frogs = createFrogs(meadow, { seed, her: sizes.her });
   const fish = createFish(meadow, { seed, her: sizes.her });
   const herons = createHerons(meadow, frogs, fish, { seed, her: sizes.her });

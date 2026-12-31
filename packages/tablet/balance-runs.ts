@@ -1,4 +1,5 @@
 import { BEE, BUTTERFLY, CIRCLING, FOND_STEPS, SETTLED } from "@little-forest/animals/bees";
+import { DASHING, FOX_FOND_STEPS, FOX_LEAVES, HOLDING, POUNCING, SAFE_WITHIN, SHOOED, VISITING, WATCHING } from "@little-forest/animals/foxes";
 import { FISH_FOND_STEPS } from "@little-forest/animals/fish";
 import { BESIDE, FROG_FOND_STEPS } from "@little-forest/animals/frogs";
 import { HERON_FOND_STEPS } from "@little-forest/animals/herons";
@@ -101,6 +102,8 @@ const COMES_BACK = 10;
 const BACK_EVERY = 5;
 const RAIN_EVERY = 5;
 const RAIN_FOR = 1.5;
+// Rabbits brought in at once for the foxes, enough for a family to come.
+const CROWD = 8;
 
 function grown(seed: number): { alone: LeftAlone; before: Look[] } {
   const alone = leaveAlone(seed);
@@ -302,6 +305,60 @@ export const RUNS: readonly Run[] = [
         "neither frogs nor fish wiped out": frogs.frogs.length > 0 && fish.fish.length > 0 && Math.max(none.frogs, none.fish) < 15 * 60,
         "the herons go on hunting": caught >= 2,
         "the plants live on": least(looks, "plants") > 60,
+      });
+    },
+  },
+  {
+    // ADR-0052 D6: no fox hunts close to her, and yet they feed, and they and the rabbits live on together. A forest left alone may be an hour
+    // without rabbits enough for a fox, so this one is given a crowd of them once it has grown up.
+    name: "foxes and rabbits, and her safe space",
+    seeds: [1, 2, 7],
+    run(seed) {
+      const { alone } = grown(seed);
+      const { rabbits, foxes } = alone.forest;
+      for (let k = 0; k < CROWD; k += 1) rabbits.crowdIn(alone.spirit.x + 3 * Math.cos(k), alone.spirit.y + 3 * Math.sin(k));
+      const was = new Map<number, number>();
+      const did = { hunts: 0, shooed: 0, visits: 0, close: 0 };
+      const steps = [0];
+      let [here, hungriest, fewest, most, first, taken, left, fell] = [0, 0, Infinity, 0, 0, 0, Infinity, false];
+      for (let second = 1; second <= HOUR * 60; second += 1) {
+        const fond = foxes.fondness;
+        for (let tick = 0; tick < TICK_HZ; tick += 1) {
+          alone.tick();
+          const scene = foxes.scene !== undefined;
+          if (scene) first = foxes.taken + 1;
+          if (foxes.taken > taken) [taken, left] = [foxes.taken, Math.min(left, rabbits.near)];
+          for (const fox of foxes.foxes) {
+            const near = Math.hypot(fox.x - alone.spirit.x, fox.y - alone.spirit.y) <= SAFE_WITHIN;
+            // Told of where she was a tick ago, it has a step's grace.
+            if (!scene && near && ([WATCHING, DASHING, POUNCING] as number[]).includes(fox.state) && fox.since > 0.2) did.close += 1;
+            if (was.get(fox.id) === fox.state) continue;
+            was.set(fox.id, fox.state);
+            if (scene) continue;
+            if (fox.state === DASHING) did.hunts += 1;
+            if (fox.state === SHOOED) did.shooed += 1;
+            if (fox.state === VISITING) did.visits += 1;
+            if (fox.state === HOLDING && near) did.close += 1;
+          }
+        }
+        fell ||= foxes.fondness < fond;
+        const next = FOX_FOND_STEPS[steps.length];
+        if (next !== undefined && foxes.fondness >= next.from) steps.push(second / 60);
+        if (foxes.foxes.length === 0) continue;
+        here += 1;
+        for (const { hunger } of foxes.foxes) hungriest = Math.max(hungriest, hunger);
+        [fewest, most] = [Math.min(fewest, rabbits.count), Math.max(most, rabbits.count)];
+      }
+      const fed = foxes.taken - first;
+      const saw = `foxes lived there ${(here / 60).toFixed(0)} minutes of ${HOUR}, with ${fewest} to ${most} rabbits, ${left} or more left near as one was taken; after the first scene ${did.hunts} hunts away from her caught ${fed}, ${did.close} close to her, ${did.shooed} tried and were shooed, the longest without food ${(hungriest / 60).toFixed(0)} minutes; ${did.visits} visits to her, used to her and then fond of her at ${steps.slice(1).map((minute) => minute.toFixed(0)).join(", ")} minutes; ${rabbits.count} rabbits at the end`;
+      return judge(alone, saw, {
+        "foxes live there a good while": here > 15 * 60,
+        "none hunts close to her": did.close === 0,
+        "now and then one is shooed": did.shooed >= 1 && did.shooed <= 10,
+        "away from her they still feed": fed >= 1 && did.hunts > fed,
+        "none is taken from the last few rabbits, and they live on, and never overrun it": left >= FOX_LEAVES && fewest >= 1 && rabbits.count >= 2 && most <= 25,
+        "they come to see her, and grow used to her": did.visits >= 3 && steps.length >= 2 && steps[1]! > 5,
+        "never falling": !fell,
       });
     },
   },

@@ -5,7 +5,7 @@ import { createSpirit } from "./spirit.ts";
 import { CHASES_FOR, CHASES_WITHIN, createWork, FIRST_STAY, type Surroundings } from "./work.ts";
 
 const FRAME = 1 / 30;
-const NOTHING: Surroundings = { spot: () => undefined, rabbit: () => undefined, find: () => undefined, dry: () => true, company: () => false };
+const NOTHING: Surroundings = { spot: () => undefined, rabbit: () => undefined, find: () => undefined, dry: () => true, company: () => false, fox: () => undefined };
 
 function atWork(around: Partial<Surroundings>, random = () => 0.5) {
   const spirit = createSpirit(20, 20);
@@ -103,4 +103,28 @@ test("2.7 one chase after another never takes her far from where she was last le
   let furthest = 0;
   h.run(300, true, () => (furthest = Math.max(furthest, h.spirit.x - 20)));
   assert.ok(furthest > 8 && furthest < CHASES_WITHIN + 2, `${furthest.toFixed(1)} cells`);
+});
+
+test("4.11 a fox that tries near her she runs at, whatever she was at, never up to it, and stops as it goes", () => {
+  const fox = { x: 26, y: 20 };
+  let here = true;
+  const h = atWork({ fox: () => (here ? fox : undefined), spot: () => ({ x: 14, y: 20 }) });
+  h.run(0.1);
+  assert.equal(h.work.doing, "shoos");
+  let nearest = Infinity;
+  h.run(6, true, () => (nearest = Math.min(nearest, fox.x - h.spirit.x)));
+  assert.ok(h.spirit.x > 21, `she ran at it (${h.spirit.x.toFixed(1)})`);
+  assert.ok(nearest > 1.5, `not up to it (${nearest.toFixed(1)})`);
+  here = false;
+  h.run(1);
+  assert.deepEqual([h.work.doing, h.spirit.travelling, h.work.playmate], ["stays", false, undefined]);
+});
+
+test("4.11 a tap or an event has her before any fox, and she stops short of water", () => {
+  const busy = atWork({ fox: () => ({ x: 26, y: 20 }) });
+  busy.run(5, false);
+  assert.deepEqual([busy.spirit.x, busy.work.doing], [20, "stays"]);
+  const bank = atWork({ fox: () => ({ x: 28, y: 20 }), dry: (x) => x < 22 });
+  bank.run(4);
+  assert.ok(bank.spirit.x < 22, `${bank.spirit.x.toFixed(1)}`);
 });
