@@ -1,0 +1,4 @@
+quiet-before-opening.webm: 746 leaps in 598 s (each minute: 28 131 136 127 17 112 68 44 44 39); at its loudest -28.5 dBFS
+quiet-before-grown.webm: 607 leaps in 598 s (each minute: 122 119 77 44 11 49 40 41 58 46); at its loudest -20.9 dBFS
+quiet-opening.webm: 27 leaps in 600 s (each minute: 3 3 2 3 8 1 3 2 1 1); at its loudest -42.4 dBFS
+quiet-grown.webm: 44 leaps in 600 s (each minute: 18 1 3 4 14 2 1 1 0 0); at its loudest -41.3 dBFS

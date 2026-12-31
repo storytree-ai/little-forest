@@ -1,0 +1,21 @@
+ok   tended, the land round her is lush, 158 plants in it
+ok   tended, the land round her is lush, 158 plants in it
+ok   left without water it browns (69%), and no sand yet (0%)
+ok   left without water it browns (69%), and no sand yet (0%)
+ok   the ground cracks and its plants wilt
+ok   the ground cracks and its plants wilt
+ok   all round her it is desert
+ok   all round her it is desert
+ok   rain darkens the desert to mud before anything grows (100% of the land round her)
+ok   rain darkens the desert to mud before anything grows (100% of the land round her)
+ok   then a first green washes over the mud, still without grass (100%)
+ok   then a first green washes over the mud, still without grass (100%)
+ok   and only then does grass grow (47%)
+ok   and only then does grass grow (47%)
+ok   and where she stands it grows green again (95%)
+ok   and where she stands it grows green again (95%)
+ok   left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (97%)
+ok   left a long while, the land no water reaches is desert, but where a pond of her rain only now dried (97%)
+
+every check passed
+exit 0

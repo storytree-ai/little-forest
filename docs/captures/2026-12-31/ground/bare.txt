@@ -1,0 +1,8 @@
+Of the ground within 11 cells of her that has once been green, the share that is bare dirt or sand, water and the river aside: four
+forests left alone 40 minutes in ordinary weather (leaveAlone, packages/tablet/src/left-alone.ts), looked at every five seconds. The means are from
+minute 10 on; the last column is at each fifth minute.
+
+seed 1 mean 7% most 29% over a tenth bare 32% of the time | by minutes since rain: 0:8% 1:8% 2:6% 3:3% 4:4% 5:5% 6:7% 7:10% 8:14% | 5:0%(0% sand) 10:0%(0% sand) 15:0%(0% sand) 20:10%(0% sand) 25:1%(0% sand) 30:1%(0% sand) 35:11%(0% sand) 40:4%(0% sand)
+seed 2 mean 3% most 13% over a tenth bare 2% of the time | by minutes since rain: 0:2% 1:2% 2:2% 3:3% 4:3% 5:5% 6:7% 7:4% | 5:0%(0% sand) 10:3%(0% sand) 15:0%(0% sand) 20:0%(0% sand) 25:0%(0% sand) 30:1%(0% sand) 35:2%(0% sand) 40:0%(0% sand)
+seed 7 mean 14% most 59% over a tenth bare 44% of the time | by minutes since rain: 0:20% 1:9% 2:8% 3:10% 4:9% 5:9% 6:15% 7:17% 8:24% 9:23% | 5:10%(0% sand) 10:4%(0% sand) 15:9%(1% sand) 20:7%(0% sand) 25:15%(0% sand) 30:10%(0% sand) 35:58%(0% sand) 40:13%(0% sand)
+seed 3 mean 14% most 66% over a tenth bare 48% of the time | by minutes since rain: 0:19% 1:9% 2:7% 3:9% 4:10% 5:11% 6:12% 7:26% 8:47% | 5:1%(0% sand) 10:4%(0% sand) 15:8%(0% sand) 20:8%(0% sand) 25:6%(0% sand) 30:27%(0% sand) 35:8%(0% sand) 40:13%(0% sand)

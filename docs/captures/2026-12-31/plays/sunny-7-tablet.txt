@@ -1,0 +1,72 @@
+ok   no rain falls in the opening
+     the forest is hers at 0:23
+ok   her switch sets sun
+ok   her switch sets the weather free
+     0 taps; what she did, in seconds: offers 448, watches 432, sits 412, stands 382, dances green 337, about 297, strolls 280, plays 154, event 147, lies 44, chases 31, walks 26, smells 8, dances rain 3
+     the most land in mud at once: 95%
+     drawn on the page in all the play: canvas, div, svg
+ok   no text
+
+  0:56  she first chases a rabbit
+  1:51  her bed is grown
+  4:00  her switch is tapped: clear is held
+  9:15  she is in bed at home
+ 11:50  her roof is grown
+ 21:49  her house is grown
+ 34:00  her switch is tapped: the weather is its own
+ 42:51  rain comes by itself
+ 42:52  (pictured)
+ 43:00  the sand has gone to mud: 95% of the land
+ 44:17  the rain goes by itself
+
+  0 min  day    clear       green   2%  sand  83%  mud  26%  under water   0%  plants 0  rabbits 0  foxes 0  home 0  health 1.00
+  1 min  day    clear       green   3%  sand  66%  mud  27%  under water   3%  plants 2  rabbits 1  foxes 0  home 0  health 1.00
+  2 min  day    clear       green  22%  sand  70%  mud   2%  under water   3%  plants 5  rabbits 1  foxes 0  home 1  health 0.91
+  3 min  day    clear       green  30%  sand  63%  mud   0%  under water   3%  plants 6  rabbits 1  foxes 0  home 1  health 0.99
+  4 min  day    clear       green  22%  sand  73%  mud   0%  under water   2%  plants 10  rabbits 1  foxes 0  home 1  health 0.98
+  5 min  day    clear held  green  25%  sand  66%  mud   4%  under water   2%  plants 14  rabbits 1  foxes 0  home 1  health 1.00
+  6 min  day    clear held  green  29%  sand  63%  mud   2%  under water   2%  plants 25  rabbits 2  foxes 0  home 1  health 1.00
+  7 min  dusk   clear held  green  33%  sand  61%  mud   0%  under water   3%  plants 48  rabbits 2  foxes 0  home 1  health 0.88
+  8 min  dusk   clear held  green  28%  sand  67%  mud   0%  under water   0%  plants 53  rabbits 2  foxes 0  home 1  health 0.74
+  9 min  dusk   clear held  green  31%  sand  63%  mud   0%  under water   0%  plants 55  rabbits 2  foxes 0  home 1  health 0.91
+ 10 min  day    clear held  green  20%  sand  64%  mud   0%  under water   0%  plants 54  rabbits 2  foxes 0  home 1  health 0.91
+ 11 min  day    clear held  green  15%  sand  65%  mud   0%  under water   0%  plants 50  rabbits 2  foxes 0  home 1  health 0.83
+ 12 min  day    clear held  green  10%  sand  70%  mud   0%  under water   0%  plants 40  rabbits 2  foxes 0  home 2  health 0.82
+ 13 min  day    clear held  green   7%  sand  76%  mud   0%  under water   0%  plants 31  rabbits 2  foxes 0  home 2  health 0.87
+ 14 min  day    clear held  green   6%  sand  75%  mud   0%  under water   0%  plants 24  rabbits 2  foxes 0  home 2  health 0.62
+ 15 min  day    clear held  green   5%  sand  78%  mud   0%  under water   0%  plants 17  rabbits 2  foxes 0  home 2  health 0.73
+ 16 min  day    clear held  green   3%  sand  84%  mud   0%  under water   0%  plants 11  rabbits 2  foxes 0  home 2  health 0.81
+ 17 min  dusk   clear held  green   4%  sand  90%  mud   0%  under water   0%  plants 9  rabbits 1  foxes 0  home 2  health 0.65
+ 18 min  dusk   clear held  green   3%  sand  93%  mud   0%  under water   0%  plants 8  rabbits 1  foxes 0  home 2  health 0.75
+ 19 min  dusk   clear held  green   3%  sand  93%  mud   0%  under water   0%  plants 6  rabbits 1  foxes 0  home 2  health 0.63
+ 20 min  day    clear held  green   3%  sand  95%  mud   0%  under water   0%  plants 9  rabbits 1  foxes 0  home 2  health 0.48
+ 21 min  day    clear held  green   2%  sand  97%  mud   0%  under water   0%  plants 8  rabbits 1  foxes 0  home 2  health 0.69
+ 22 min  day    clear held  green   2%  sand  97%  mud   0%  under water   0%  plants 8  rabbits 1  foxes 0  home 3  health 0.47
+ 23 min  day    clear held  green   3%  sand  96%  mud   0%  under water   0%  plants 8  rabbits 1  foxes 0  home 3  health 0.57
+ 24 min  day    clear held  green   3%  sand  96%  mud   0%  under water   0%  plants 8  rabbits 1  foxes 0  home 3  health 0.57
+ 25 min  day    clear held  green   3%  sand  95%  mud   0%  under water   0%  plants 6  rabbits 1  foxes 0  home 3  health 0.69
+ 26 min  day    clear held  green   3%  sand  95%  mud   0%  under water   0%  plants 6  rabbits 1  foxes 0  home 3  health 0.42
+ 27 min  dusk   clear held  green   2%  sand  95%  mud   0%  under water   0%  plants 3  rabbits 1  foxes 0  home 3  health 0.29
+ 28 min  dusk   clear held  green   2%  sand  95%  mud   0%  under water   0%  plants 1  rabbits 1  foxes 0  home 3  health 0.48
+ 29 min  dusk   clear held  green   2%  sand  96%  mud   0%  under water   0%  plants 1  rabbits 1  foxes 0  home 3  health 0.51
+ 30 min  day    clear held  green   2%  sand  97%  mud   0%  under water   0%  plants 4  rabbits 1  foxes 0  home 3  health 0.39
+ 31 min  day    clear held  green   2%  sand  96%  mud   0%  under water   0%  plants 4  rabbits 2  foxes 0  home 3  health 0.84
+ 32 min  day    clear held  green   1%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 2  foxes 0  home 3  health 0.63
+ 33 min  day    clear held  green   2%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 2  foxes 0  home 3  health 0.95
+ 34 min  day    clear held  green   1%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 2  foxes 0  home 3  health 0.65
+ 35 min  day    clear       green   2%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 2  foxes 0  home 3  health 0.49
+ 36 min  day    clear       green   3%  sand  97%  mud   0%  under water   0%  plants 1  rabbits 2  foxes 0  home 3  health 0.25
+ 37 min  dusk   clear       green   1%  sand  96%  mud   0%  under water   0%  plants 0  rabbits 1  foxes 0  home 3  health 0.29
+ 38 min  dusk   clear       green   2%  sand  97%  mud   0%  under water   0%  plants 0  rabbits 1  foxes 0  home 3  health 0.63
+ 39 min  dusk   clear       green   2%  sand  97%  mud   0%  under water   0%  plants 0  rabbits 1  foxes 0  home 3  health 0.78
+ 40 min  day    clear       green   2%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 1  foxes 0  home 3  health 0.47
+ 41 min  day    clear       green   2%  sand  97%  mud   0%  under water   0%  plants 3  rabbits 1  foxes 0  home 3  health 0.88
+ 42 min  day    clear       green   1%  sand  96%  mud   0%  under water   0%  plants 3  rabbits 2  foxes 0  home 3  health 0.85
+ 43 min  day    rain        green   3%  sand  65%  mud  95%  under water   1%  plants 3  rabbits 1  foxes 0  home 3  health 0.59
+ 44 min  day    rain        green   5%  sand   0%  mud  82%  under water  12%  plants 5  rabbits 1  foxes 0  home 3  health 0.98
+ 45 min  day    clear       green  79%  sand   0%  mud   0%  under water  13%  plants 14  rabbits 2  foxes 0  home 3  health 0.88
+ 46 min  day    clear       green  83%  sand   0%  mud   0%  under water  10%  plants 17  rabbits 2  foxes 0  home 3  health 0.99
+ 47 min  dusk   clear       green  83%  sand   0%  mud   2%  under water   7%  plants 26  rabbits 2  foxes 0  home 3  health 1.00
+ 48 min  dusk   clear       green  80%  sand   0%  mud   2%  under water   8%  plants 48  rabbits 2  foxes 0  home 3  health 1.00
+ 49 min  dusk   clear       green  79%  sand   0%  mud   2%  under water   6%  plants 97  rabbits 2  foxes 0  home 3  health 0.99
+ 50 min  day    clear       green  70%  sand   2%  mud   1%  under water   4%  plants 126  rabbits 2  foxes 0  home 3  health 0.99

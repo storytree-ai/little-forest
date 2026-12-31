@@ -1,0 +1,240 @@
+[
+  {
+    "case": "nothing wrong",
+    "opened": true,
+    "seconds": 2.5,
+    "asked": 93,
+    "errors": []
+  },
+  {
+    "case": "a picture: refused",
+    "opened": true,
+    "seconds": 6.1,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "a picture: error",
+    "opened": true,
+    "seconds": 6.6,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a picture: cut",
+    "opened": true,
+    "seconds": 7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a picture: stall",
+    "opened": true,
+    "seconds": 15.8,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a picture: silent",
+    "opened": true,
+    "seconds": 15.5,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a picture: portal",
+    "opened": true,
+    "seconds": 6.7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: refused",
+    "opened": true,
+    "seconds": 4.3,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: error",
+    "opened": true,
+    "seconds": 4.6,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: cut",
+    "opened": true,
+    "seconds": 4.4,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: stall",
+    "opened": true,
+    "seconds": 13.5,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: silent",
+    "opened": true,
+    "seconds": 13.7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a depth picture: portal",
+    "opened": true,
+    "seconds": 4.8,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the ground: refused",
+    "opened": true,
+    "seconds": 4.4,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "the ground: error",
+    "opened": true,
+    "seconds": 6.4,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the ground: cut",
+    "opened": true,
+    "seconds": 6,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the ground: stall",
+    "opened": true,
+    "seconds": 13.7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the ground: silent",
+    "opened": true,
+    "seconds": 14.4,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the ground: portal",
+    "opened": true,
+    "seconds": 5.2,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a model: refused",
+    "opened": true,
+    "seconds": 4.5,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "a model: error",
+    "opened": true,
+    "seconds": 4.7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a model: cut",
+    "opened": true,
+    "seconds": 5,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a model: stall",
+    "opened": true,
+    "seconds": 13.1,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a model: silent",
+    "opened": true,
+    "seconds": 13,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "a model: portal",
+    "opened": true,
+    "seconds": 4.7,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the script: refused",
+    "opened": true,
+    "seconds": 4.1,
+    "asked": 95,
+    "errors": []
+  },
+  {
+    "case": "the script: error",
+    "opened": true,
+    "seconds": 4.1,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the script: cut",
+    "opened": true,
+    "seconds": 3.8,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the script: stall",
+    "opened": true,
+    "seconds": 13.1,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the script: silent",
+    "opened": true,
+    "seconds": 13.2,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the script: portal",
+    "opened": true,
+    "seconds": 3.9,
+    "asked": 94,
+    "errors": []
+  },
+  {
+    "case": "the connection drops for 20 s and returns",
+    "opened": true,
+    "seconds": 28.3,
+    "asked": 99,
+    "errors": []
+  },
+  {
+    "case": "slow (2 Mbps, 300 ms), nothing lost",
+    "opened": true,
+    "seconds": 17.4,
+    "asked": 93,
+    "errors": []
+  },
+  {
+    "case": "slow, and one file in twelve goes wrong the first time",
+    "opened": true,
+    "seconds": 29.4,
+    "asked": 100,
+    "errors": []
+  }
+]

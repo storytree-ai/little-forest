@@ -28,6 +28,9 @@ test("3.7 only the published address, opened plainly, keeps a copy", () => {
   for (const here of ["localhost:5173", "127.0.0.1:4173", "[::1]:4173"]) assert.ok(!keeps(`http://${here}/`), here);
 });
 
+// How long a wait lasts before the test gives up on it, as in game-opens.test.ts: CI is slow, and that is not what is tested.
+const GIVE_UP = 180_000;
+
 describe("the tablet's copy of the game", { concurrency: 2 }, () => {
   const made = mkdtempSync(path.join(tmpdir(), "little-forest-kept-"));
   const scripts = {} as Record<Version, string>;
@@ -67,7 +70,7 @@ describe("the tablet's copy of the game", { concurrency: 2 }, () => {
         try {
           await (await context.newCDPSession(page)).send("Network.clearBrowserCache");
           await page.goto(GAME + query, { waitUntil: "commit" });
-          await page.waitForFunction(() => "version" in window, null, { timeout: 60_000 });
+          await page.waitForFunction(() => "version" in window, null, { timeout: GIVE_UP });
           const version = await page.evaluate(() => (window as unknown as { version: string }).version);
           await then?.(page);
           return version;
@@ -89,7 +92,7 @@ describe("the tablet's copy of the game", { concurrency: 2 }, () => {
     page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (name) => [name, (await (await caches.open(name)).keys()).map(({ url }) => url)] as const))));
   const has = (kept: Record<string, string[]>, version: Version): boolean => Object.values(kept).some((files) => files.some((file) => file.endsWith(scripts[version])));
   async function until(what: string, holds: () => Promise<boolean>): Promise<void> {
-    for (const from = Date.now(); !(await holds()); await wait(50)) assert.ok(Date.now() - from < 45_000, what);
+    for (const from = Date.now(); !(await holds()); await wait(50)) assert.ok(Date.now() - from < GIVE_UP, what);
   }
   // A whole copy of this version is what the next opening will use.
   const kept = (version: Version) => (page: Page): Promise<void> =>

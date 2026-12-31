@@ -16,6 +16,10 @@ import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { type Fault, type FaultyServer, serveFaultily } from "./faulty-server.ts";
 import type { Standing } from "./loading.ts";
 
+// How long a wait lasts before the test gives up on it. It says nothing of how fast the game opens: these all run at once,
+// drawn without a graphics card in CI, where an opening that works has taken a minute.
+const GIVE_UP = 180_000;
+
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 describe("the game opens on a patchy connection", { concurrency: true }, () => {
@@ -39,7 +43,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
       const page = await context.newPage();
       await page.goto(`${server.url}?seed=7&ticks=0`, { waitUntil: "commit" });
       await meanwhile?.();
-      await page.waitForSelector("canvas", { timeout: 60_000 });
+      await page.waitForSelector("canvas", { timeout: GIVE_UP });
       return await page.evaluate(() => window.littleForestLoading!.standing);
     } finally {
       await context.close();
@@ -140,7 +144,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     const state = (page: Page): Promise<string | undefined> => page.evaluate(() => document.getElementById("title")?.dataset.state);
     const counted = (page: Page): Promise<{ drawings: number; sounds: number }> => page.evaluate(() => ({ ...(window as unknown as { count: { drawings: number; sounds: number } }).count }));
     const until = async (page: Page, wanted: string | undefined): Promise<void> => {
-      for (const from = Date.now(); (await state(page)) !== wanted; await wait(30)) assert.ok(Date.now() - from < 60_000, `the title is ${wanted ?? "gone"}, not ${await state(page)}`);
+      for (const from = Date.now(); (await state(page)) !== wanted; await wait(30)) assert.ok(Date.now() - from < GIVE_UP, `the title is ${wanted ?? "gone"}, not ${await state(page)}`);
     };
     const tap = (page: Page, x: number, y: number): Promise<void> => (size === "tablet" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 
@@ -178,7 +182,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
         await tap(page, 640, 400);
         await until(page, undefined);
         // However slowly this machine draws, it goes on being drawn; a forest that waits is never drawn again.
-        for (const from = Date.now(); (await counted(page)).drawings <= before.drawings + 5; await wait(30)) assert.ok(Date.now() - from < 60_000, "the forest runs");
+        for (const from = Date.now(); (await counted(page)).drawings <= before.drawings + 5; await wait(30)) assert.ok(Date.now() - from < GIVE_UP, "the forest runs");
         assert.equal((await counted(page)).sounds, 1, "the tap let the sound begin");
       });
     });
@@ -189,7 +193,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     const page = await browser.newPage();
     try {
       await page.goto(`${server.url}?seed=7&ticks=0`);
-      await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
+      await page.waitForFunction(() => "littleForest" in window, null, { timeout: GIVE_UP });
       assert.equal(await page.evaluate(() => document.getElementById("title")), null);
     } finally {
       await page.close();
