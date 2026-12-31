@@ -458,7 +458,7 @@ test("ADR-0051 D6 her opening dance skips along: feet planted, then from foot to
 });
 
 // Left alone (ADR-0047 D2): each idle played through as hands' idles.ts runs it, this many seconds long.
-const IDLE_NAMES = ["about", "offers", "smells", "trails", "plays", "sits", "lies"] as const satisfies readonly SpiritIdle[];
+const IDLE_NAMES = ["about", "offers", "smells", "trails", "plays", "watches", "sits", "lies"] as const satisfies readonly SpiritIdle[];
 function idles(spirit: ForestSpirit, doing: SpiritIdle, see: (seconds: number) => void, { side = 1, length = 6, held = 0 }: { side?: 1 | -1; length?: number; held?: number } = {}): void {
   spirit.place(20, 20, 1, false);
   for (let k = 0; k <= length * 60; k += 1) {
@@ -516,6 +516,84 @@ test("ADR-0047 D2 each idle is told by her shape: bending to a flower, a hand ou
   assert.ok(rest.lean > 1.3 && Math.abs(rest.head) < 0.2 && Math.abs(rest.nod) < 0.08, "her head lies with her body, nearly still: rest, not a crouch or a sad rock");
   assert.ok(Math.abs(rest.footLv - later.footLv) < 0.01 && Math.abs(rest.footRv - later.footRv) < 0.01, "her feet rest behind her, not kicking in distress");
   assert.equal((await seen("offers", -1)).left, true, "to the side it is on");
+});
+
+test("ADR-0052 D4, ADR-0054 D3 she watches an animal with her head and body: pointing it out, bowing to one on the ground and tipping back to one in the air", async () => {
+  const seen = async (high: number, side: 1 | -1 = 1) => {
+    const spirit = await drawn();
+    let [pointed, lean, nod, hop] = [0, 0, 0, 0];
+    let before: { view: View; at: Point[] } | undefined;
+    spirit.place(20, 20, 1, false);
+    for (let k = 0; k <= 8 * 60; k += 1) {
+      const seconds = k * FRAME;
+      spirit.place(20, 20, 1 + (k + 1) * FRAME, false, undefined, 0, { doing: "watches", seconds, left: 8 - seconds, side, held: 0, high });
+      const at = corners(spirit);
+      assert.ok(span(at, 1)[1] < PICTURE.low + 2 * PICTURE.half - 0.03 && span(at, 0)[0] > -PICTURE.half + 0.02 && span(at, 0)[1] < PICTURE.half - 0.02, `inside her picture (${high}, ${seconds.toFixed(2)})`);
+      if (before?.view === spirit.pose.view) assert.ok(Math.max(...at.map(([u, v], i) => Math.hypot(u - before!.at[i]![0], v - before!.at[i]![1]))) < 0.09, `smooth (${high}, ${seconds.toFixed(2)})`);
+      before = { view: spirit.pose.view, at };
+      pointed = Math.max(pointed, ...corners(spirit, ["forearml"]).map(([u]) => u * side));
+      if (seconds > 3 && seconds < 4) [lean, nod] = [spirit.pose.lean, spirit.pose.nod];
+      hop = Math.max(hop, spirit.pose.lift);
+    }
+    return { pointed, lean, nod, hop, left: spirit.facingLeft };
+  };
+  const [low, high, left] = [await seen(-1), await seen(1), await seen(0, -1)];
+  assert.ok(low.pointed > 0.2 && high.pointed > 0.1, `an arm out to it (${low.pointed.toFixed(2)}, ${high.pointed.toFixed(2)})`);
+  assert.ok(low.lean > high.lean + 0.25 && low.nod < -0.3 && high.nod > 0.5, `her body and head go with it (${JSON.stringify({ low, high })})`);
+  assert.equal(left.left, true, "to the side it is on");
+});
+
+test("ADR-0052 D4 as an animal passes her she turns round to it, seen to turn, not flipped over in a frame", async () => {
+  const spirit = await drawn();
+  const wide = (): number => {
+    const [a, b] = span(corners(spirit), 0);
+    return b - a;
+  };
+  const watch = (from: number, side: 1 | -1, frames: number, see: () => void = () => {}): void => {
+    for (let k = 0; k < frames; k += 1) {
+      spirit.place(20, 20, from + k * FRAME, false, undefined, 0, { doing: "watches", seconds: from + k * FRAME, left: 5, side, held: 0, high: 0 });
+      see();
+    }
+  };
+  watch(3, 1, 60);
+  const whole = wide();
+  const widths: number[] = [];
+  watch(4, -1, 30, () => widths.push(wide()));
+  assert.ok(Math.min(...widths) < whole * 0.5, "she is seen narrower as she comes round");
+  assert.ok(widths[0]! > whole * 0.6 && widths.at(-1)! > whole * 0.8 && spirit.facingLeft, "from one side to the other");
+});
+
+test("2.2 ADR-0051 D2 she shows at once that she has noticed a tap: standing she lights up and throws up her arms; dancing or walking she lights up", async () => {
+  const spirit = await drawn();
+  const hands = (): number => middle(corners(spirit, ["forearml", "forearmr"]), 1);
+  spirit.place(20, 20, 1, false);
+  const [was, crown] = [hands(), spirit.pose.lift];
+  for (let k = 1; k <= 9; k += 1) spirit.place(20, 20, 1 + k * FRAME, false, undefined, 0, undefined, { noticed: { through: k / 36, side: 1 } });
+  assert.ok(spirit.pose.glow > 0.6 && spirit.pose.lift > crown + 0.02 && hands() > was + 0.1, `within a sixth of a second (${spirit.pose.glow.toFixed(2)}, ${spirit.pose.lift.toFixed(3)}, ${(hands() - was).toFixed(2)})`);
+  assert.ok(spirit.pose.lean > 0.05, "toward where it was");
+  let most = 0;
+  for (let k = 10; k <= 36; k += 1) {
+    spirit.place(20, 20, 1 + k * FRAME, false, undefined, 0, undefined, { noticed: { through: k / 36, side: 1 } });
+    most = Math.max(most, span(corners(spirit), 1)[1]);
+  }
+  assert.ok(most < PICTURE.low + 2 * PICTURE.half - 0.03, "inside her picture");
+  assert.ok(spirit.pose.glow < 0.05 && spirit.pose.lift < 0.01, "and it is over");
+  spirit.place(20, 20, 3, false, "green", 0.25, undefined, { noticed: { through: 0.4, side: 1 } });
+  assert.ok(spirit.pose.glow > 0.8, "in a dance, between its beats");
+});
+
+test("ADR-0047 D7 after a rabbit she runs with both arms out before her, unlike a walk at the same pace", async () => {
+  const reach = async (chasing: boolean): Promise<number> => {
+    const spirit = await drawn();
+    let least = Infinity;
+    spirit.place(20, 20, 1, false);
+    for (let k = 1; k <= 90; k += 1) {
+      spirit.place(20 + right.x * 2.5 * k * FRAME, 20 + right.z * 2.5 * k * FRAME, 1 + k * FRAME, true, undefined, 0, undefined, { chasing });
+      if (k > 40) least = Math.min(least, middle(corners(spirit, ["forearml"]), 0), middle(corners(spirit, ["forearmr"]), 0));
+    }
+    return least;
+  };
+  assert.ok((await reach(true)) > 0.1 && (await reach(false)) < 0.02);
 });
 
 test("ADR-0047 D2 her hand is where it is drawn, for a butterfly to come to, and walking off she is up at once", async () => {

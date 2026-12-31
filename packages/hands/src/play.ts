@@ -1,11 +1,14 @@
 import type { Meadow } from "@little-forest/meadow/meadow";
 
 import type { Aim } from "./aim.ts";
-import type { Spirit } from "./spirit.ts";
+import { BEATS, type Spirit } from "./spirit.ts";
 
 // What her hands do: a tap on the forest walks the spirit there, and that is all a tap does (ADR-0046 D4; Mick,
 // voice.note_38122e9c096f: "take away greening, instead where ever she walks and stays still gets seeded and greens to the
 // first stage"). On the water it stops on the nearest free bank rather than stand in it.
+// A tap is a nudge (ADR-0051 D2): she shows at once that she has noticed it (look-and-sound's forest-spirit.ts), whatever she is at,
+// and sets off a moment later, in her own time: out of a dance once the skip she is in is done. The latest tap wins, and one that
+// comes while she is on her way turns her there at once.
 // Where she stops she simply stands (ADR-0055; Mick, voice.note_f9318af447db: "the fact that she spins as soon as you move
 // her is annoying, she should be idle and the after a pause if she's still idle she dances"). Still there after a pause, she
 // dances her greening dance and the ground greens to a first stage, spreading outward from her, wider the longer she stays,
@@ -26,6 +29,8 @@ export const BANK_RADIUS = 0.3;
 // How long she stands still before she dances, in seconds: long enough that a run of taps never sets her dancing. A number
 // to tune by watching (ADR-0055 D2).
 export const SETTLE_SECONDS = 4;
+// How long she takes to notice a tap, in seconds, before she sets off for it.
+export const NOTICES = 0.6;
 // The beat of the dance the ground begins to green on: early enough to be seen to come of it.
 const GREEN_BEAT = 1;
 
@@ -37,7 +42,11 @@ export interface Play {
   step(seconds: number): void;
   // How long she has been greening where she stands, in seconds; undefined while she is not.
   readonly greening: number | undefined;
-  // An event begins (events.ts): what she was doing ends, and after it she greens where it left her.
+  // The tap she is just noticing: where it was, and how far through noticing it she is, 0 to 1; undefined once she has.
+  readonly noticed: { readonly x: number; readonly y: number; readonly through: number } | undefined;
+  // Whether a tap has her: from the tap till she has come to where it was.
+  readonly called: boolean;
+  // An event begins (events.ts): what she was doing ends, a tap she has yet to set off for with it, and after it she greens where it left her.
   pause(): void;
   // Forgets where she stood: a forest started over.
   startOver(): void;
@@ -54,6 +63,27 @@ export function createPlay(
   // she has been greening there, undefined till she is.
   let stood: number | undefined;
   let greening: number | undefined;
+
+  let notice: { x: number; y: number; seconds: number } | undefined;
+  // The tap she has yet to set off for, how long she has known of it, and how far through her dance she goes first.
+  let nudge: { target: Aim; waited: number; till: number } | undefined;
+  let called = false;
+
+  // Off to where she tapped.
+  function answer({ x: tapX, y: tapY, flower }: Aim): void {
+    nudge = undefined;
+    const [x, y] = [within(tapX), within(tapY)];
+    spirit.goTo(x, y, () => {
+      called = false;
+      if (flower >= 0) react(flower);
+      ashore(x, y);
+    });
+  }
+
+  function forget(): void {
+    notice = nudge = undefined;
+    called = false;
+  }
 
   // Standing at (x, y) in the water, the spirit steps out onto the nearest free bank.
   function ashore(x: number, y: number): void {
@@ -75,21 +105,35 @@ export function createPlay(
     get greening() {
       return greening;
     },
+    get noticed() {
+      return notice === undefined ? undefined : { x: notice.x, y: notice.y, through: notice.seconds / NOTICES };
+    },
+    get called() {
+      return called;
+    },
     switchWeather() {
       if (!meadow.weatherHeld) meadow.switchTo("rain");
       else if (meadow.weather === "rain") meadow.switchTo("clear");
       else meadow.releaseWeather();
       const { x, y } = spirit;
-      if (meadow.weather === "rain" && meadow.weatherHeld && !spirit.travelling && spirit.dance === undefined) spirit.goTo(x, y, () => ashore(x, y), { dance: "rain" });
+      if (meadow.weather === "rain" && meadow.weatherHeld && !spirit.travelling && !called && spirit.dance === undefined) spirit.goTo(x, y, () => ashore(x, y), { dance: "rain" });
     },
-    tap({ x: tapX, y: tapY, flower }) {
-      const [x, y] = [within(tapX), within(tapY)];
-      spirit.goTo(x, y, () => {
-        if (flower >= 0) react(flower);
-        ashore(x, y);
-      });
+    tap(target) {
+      called = true;
+      notice = { x: within(target.x), y: within(target.y), seconds: notice?.seconds ?? 0 };
+      if (spirit.travelling) answer(target);
+      else if (nudge !== undefined) nudge.target = target;
+      else nudge = { target, waited: 0, till: spirit.dance === undefined ? 0 : (Math.floor(spirit.dancing * BEATS) + 1) / BEATS };
     },
     step(seconds) {
+      if (notice !== undefined) {
+        notice.seconds += seconds;
+        if (notice.seconds >= NOTICES) notice = undefined;
+      }
+      if (nudge !== undefined) {
+        nudge.waited += seconds;
+        if (nudge.waited >= NOTICES && (spirit.dance === undefined || spirit.dancing >= nudge.till)) answer(nudge.target);
+      }
       if (spirit.travelling) {
         leave();
         stood = 0;
@@ -108,7 +152,7 @@ export function createPlay(
         return;
       }
       stood += seconds;
-      if (stood < SETTLE_SECONDS) return;
+      if (stood < SETTLE_SECONDS || nudge !== undefined) return;
       spirit.goTo(x, y, () => ashore(x, y), {
         dance: "green",
         beat(k) {
@@ -118,10 +162,12 @@ export function createPlay(
     },
     pause() {
       leave();
+      forget();
       stood = 0;
     },
     startOver() {
       leave();
+      forget();
       stood = undefined;
     },
   };

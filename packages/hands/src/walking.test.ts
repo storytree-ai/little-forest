@@ -40,6 +40,7 @@ function walking() {
   const frames = (seconds: number): void => {
     for (let frame = 0; frame < seconds * 60; frame += 1) {
       spirit.step(1 / 60);
+      play.step(1 / 60);
       follow.step(1 / 60, spirit.x, spirit.y);
       meadow.follow(follow.x, follow.y);
       stage.look(follow.x - MIDDLE, follow.y - MIDDLE, 1, meadow.slopeAt(follow.y));

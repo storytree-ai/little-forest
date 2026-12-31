@@ -16,6 +16,13 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Her work left alone, its own cost only (2026-12-31)
+
+For increment_abe0e9ca83d2. The box's NVIDIA driver and its library still did not match, so the frame budget itself was **not measured**. It draws
+nothing new: she is the same picture in other poses. What it adds each frame is her deciding what to do and looking for an animal to
+watch, timed in node over 20,000 frames with 50 bees and rabbits, 300 plants and four fox families: 0.004 ms a frame at the mean, 0.007 ms
+at the 95th percentile, and 3 ms the once at most.
+
 ## The green at her feet, main against its branch, in software only (2026-12-31)
 
 For increment_458b0497f6a4. The box's NVIDIA driver and its library no longer matched, so Chrome could draw on no card, and the budget itself

@@ -2,6 +2,7 @@ import { Mesh, type Object3D, PCFShadowMap, Vector2, Vector3, WebGLRenderer } fr
 
 import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
 
+import type { Her } from "@little-forest/animals/rabbits";
 import { createAim } from "@little-forest/hands/aim";
 import { createEvents, EVENT_BEHIND } from "@little-forest/hands/events";
 import { mountEvents } from "@little-forest/hands/events-view";
@@ -13,6 +14,7 @@ import { mountStartOver } from "@little-forest/hands/start-over-view";
 import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
 import { createTray, trayFirst } from "@little-forest/hands/tray";
 import { mountTray } from "@little-forest/hands/tray-view";
+import { createWork } from "@little-forest/hands/work";
 import { gameArtKinds } from "@little-forest/look-and-sound/art-kinds";
 import { buildBees } from "@little-forest/look-and-sound/bees";
 import { buildEmblemTree, emblemAt, EMBLEM_FOOTPRINT } from "@little-forest/look-and-sound/emblem-tree";
@@ -27,7 +29,7 @@ import { buildHome } from "@little-forest/look-and-sound/home";
 import { buildLilies } from "@little-forest/look-and-sound/lilies";
 import { buildMeadowPlants } from "@little-forest/look-and-sound/meadow-plants";
 import { gameFlatSources } from "@little-forest/look-and-sound/flattened";
-import { buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
+import { AZIMUTH_DEGREES, buildMeadowStage, groundPictures } from "@little-forest/look-and-sound/meadow-stage";
 import { buildNightSky } from "@little-forest/look-and-sound/night-sky";
 import { buildRabbits } from "@little-forest/look-and-sound/rabbits";
 import { buildScenery, floodClears, footprint, type SceneryPiece, washedAt } from "@little-forest/look-and-sound/scenery";
@@ -43,6 +45,7 @@ import { createForest } from "./forest.ts";
 import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
+import { surroundHer } from "./her-work.ts";
 import { createHomeTree, type HomeEvent, livingTrees, type Tree } from "./home-event.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createLoading } from "./loading.ts";
@@ -70,6 +73,7 @@ const arriving = Promise.all([groundPictures(load), gameFlatSources(load), gameA
 // new forest opens on its own natural heights (ADR-0039). A held meadow can be moved on by a picture check through
 // window.littleForest.advance(ticks). A held meadow opens green, as if her opening were long past, but with &opening, which opens it
 // as the game does: all desert, and the opening's cutscene (opening.ts) first, its clock held till the check runs it.
+// What she gets up to left alone beyond where she stands, strolling and chasing (her-work.ts), is there only with &opening or &work.
 // She goes home at dusk (home-event.ts) in a held meadow only with &opening or &home, and the first rabbit to trust her (trust-event.ts)
 // is an event there only with &opening or &trust, so that no check of something else is taken away to them.
 const query = new URLSearchParams(location.search);
@@ -84,12 +88,13 @@ const crowd = readCrowd(query);
 const opens = crowd === undefined && (still === undefined || query.has("opening"));
 const goesHome = opens || query.has("home");
 const meetsRabbits = opens || query.has("trust");
+const works = opens || query.has("work");
 const perf = wantsPerf(query);
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
 // The rabbits run from her or come to her (ADR-0047 D4), but take no notice of her while an event has her, unless it is theirs.
-const her = (): { x: number; y: number } | undefined => (events.locked && !(scene !== undefined && "idling" in scene) ? undefined : spirit);
+const her = (): Her | undefined => (events.locked && !(scene !== undefined && "idling" in scene) ? undefined : { x: spirit.x, y: spirit.y, works: work.doing !== "stays", plays: work.playmate });
 const forest = crowd === undefined ? createForest(seed, { size: mapSize, landWater, desert: opens, foxes: query.get("foxes") !== "0", audience: () => !events.locked && !resting(), her }) : crowdForest(seed, crowd, Number(query.get("foxes") ?? 0), query.has("swamp"), her);
 const { meadow, bees, rabbits, foxes, frogs, fish, herons, health } = forest;
 // Each tick's time is counted toward the frame's main-thread work, for the ?perf reading.
@@ -271,7 +276,7 @@ const croaks = createCroaks();
 let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather's picture in the top-left corner holds rain, then sun, then lets
-// natural weather come and go over the whole map (ADR-0051 D9); anywhere else it walks the spirit there, and where she
+// natural weather come and go over the whole map (ADR-0051 D9); anywhere else she notices it at once and walks there in her own time (ADR-0051 D2), and where she
 // then stays a while she dances and greens (ADR-0046 D4, ADR-0055). A tap on a plant does the same, and the plant wiggles as well.
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined = still !== undefined && opens ? 0 : undefined;
@@ -289,6 +294,14 @@ const play = createPlay(
 // What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to.
 const idles = createIdles(aroundHer(forest));
 const hand = new Vector3();
+// And where she takes herself, left alone: strolling to where the ground wants her, and chasing rabbits in play (ADR-0051 D1).
+const work = createWork(spirit, surroundHer(forest, () => idles.guest !== undefined));
+// Which side of her on the screen a tap she is noticing was.
+const across = (AZIMUTH_DEGREES * Math.PI) / 180;
+const noticed = (): { through: number; side: 1 | -1 } | undefined => {
+  const at = play.noticed;
+  return at === undefined ? undefined : { through: at.through, side: (at.x - spirit.x) * Math.cos(across) - (at.y - spirit.y) * Math.sin(across) < 0 ? -1 : 1 };
+};
 // The first rabbit to trust her (trust-event.ts).
 const firstTrust = createFirstTrust(meadow, rabbits, spirit, () => idles.now);
 const tray = createTray();
@@ -314,6 +327,7 @@ function restart(): void {
   asideFor = 0;
   spirit.stand(half, half);
   play.startOver();
+  work.startOver();
   follow.jump(half, half);
   toOpen = opens;
   over = undefined;
@@ -399,6 +413,7 @@ if (still !== undefined) {
       tray,
       play,
       idles,
+      work,
       hand,
       sound,
       lightAt,
@@ -536,7 +551,8 @@ function draw(alpha = 1): void {
   events.step(passed);
   spirit.step(passed);
   if (!events.locked) play.step(passed);
-  idles.step(passed, !events.locked && !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
+  if (works) work.step(passed, !events.locked && !play.called && !health.collapsed);
+  idles.step(passed, !events.locked && !spirit.travelling && !play.called && spirit.dance === undefined, spirit.x, spirit.y);
   const { x: lookX, y: lookY } = events.look ?? spirit;
   follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
   eventsView.show(events.shown);
@@ -553,7 +569,7 @@ function draw(alpha = 1): void {
   figure.before(homeDoor.covers(spirit.x, spirit.y));
   const acts = scene !== undefined && "moment" in scene ? scene : undefined;
   const idling = scene !== undefined && "idling" in scene ? scene.idling : idles.now;
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling);
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling, { noticed: noticed(), chasing: work.doing === "chases" });
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand));
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);

@@ -31,9 +31,9 @@ export interface Spirit {
   readonly dance: Dance | undefined;
   readonly dancing: number;
   // Runs to (x, y), dances there if told a dance, and calls arrive as it has done, dropping whatever it was on its way
-  // to do or dancing. Where it stands already, it dances at once.
-  goTo(x: number, y: number, arrive: () => void, dancing?: Dancing): void;
-  // In an event (events.ts), which has her go where it says, not her taps: runs on toward (x, y), up to `speed` cells a
+  // to do or dancing. Where it stands already, it dances at once. Given a pace, in cells a second, it goes no faster: a stroll.
+  goTo(x: number, y: number, arrive: () => void, dancing?: Dancing, pace?: number): void;
+  // In an event (events.ts) or after a rabbit in play (work.ts), where she goes is not her taps': runs on toward (x, y), up to `speed` cells a
   // second, told again each frame as that moves. A trip, a dance or standing still ends it.
   chase(x: number, y: number, speed: number): void;
   step(seconds: number): void;
@@ -63,7 +63,7 @@ export function createSpirit(x: number, y: number): Spirit {
     get dancing() {
       return dance === undefined ? -1 : dance.done;
     },
-    goTo(toX, toY, arrive, dancing) {
+    goTo(toX, toY, arrive, dancing, pace) {
       dance = chasing = undefined;
       const distance = Math.hypot(toX - at.x, toY - at.y);
       if (distance === 0 && dancing !== undefined) {
@@ -76,7 +76,7 @@ export function createSpirit(x: number, y: number): Spirit {
         fromY: at.y,
         toX,
         toY,
-        seconds: Math.min(TRIP_LONGEST, TRIP_BASE + TRIP_PER_CELL * distance),
+        seconds: pace === undefined ? Math.min(TRIP_LONGEST, TRIP_BASE + TRIP_PER_CELL * distance) : TRIP_BASE + distance / pace,
         done: 0,
         arrive,
         dancing,

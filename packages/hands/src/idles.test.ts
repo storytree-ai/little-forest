@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 
 import { createMeadow, GREEN_GROUND } from "@little-forest/meadow/meadow";
 
-import { type Around, createIdles, type Idle, IDLE_AFTER, REST_AFTER } from "./idles.ts";
-import { createPlay } from "./play.ts";
+import { type Around, createIdles, type Idle, IDLE_AFTER, REST_AFTER, type Watched } from "./idles.ts";
+import { createPlay, NOTICES } from "./play.ts";
 import { createSpirit } from "./spirit.ts";
 
 const FRAME = 1 / 30;
-const NOTHING: Around = { rabbit: () => undefined, flower: () => undefined, water: () => undefined, butterfly: () => undefined };
+const NOTHING: Around = { rabbit: () => undefined, flower: () => undefined, water: () => undefined, butterfly: () => undefined, animal: () => undefined };
 
 // What she does, in turn, standing for this long with this round her; and when each began, in seconds.
 function does(around: Partial<Around>, seconds: number): { doing: Idle; at: number }[] {
@@ -52,6 +52,33 @@ test("ADR-0047 D2 she turns to the side the thing is on, and leaves off when a r
   assert.ok(waited < 1.2, `her hand comes down (${waited.toFixed(1)} s)`);
 });
 
+test("ADR-0052 D4 an animal near is the first thing she turns to: she follows it as it goes by, turning as it passes her, and leaves off once it is gone", () => {
+  let at: Watched | undefined = { id: "frog 3", across: -3, high: 0 };
+  const idles = createIdles({ ...NOTHING, animal: (_x, _y, id) => (id === undefined || id === at?.id ? at : undefined) });
+  const wait = (seconds: number): void => {
+    for (let k = 0; k * FRAME < seconds; k += 1) idles.step(FRAME, true, 10, 10);
+  };
+  while (idles.now === undefined) wait(FRAME);
+  assert.deepEqual([idles.now.doing, idles.now.side], ["watches", -1]);
+  at = { ...at, across: 0.1 };
+  wait(0.2);
+  assert.equal(idles.now.side, -1, "just before her, she does not flit from side to side");
+  at = { ...at, across: 2, high: 1 };
+  wait(0.1);
+  assert.equal(idles.now.side, 1, "past her, she turns to it");
+  assert.ok(idles.now.high! > 0 && idles.now.high! < 0.9, "her head coming up to it");
+  wait(1.5);
+  assert.ok(idles.now.high! > 0.9);
+  at = undefined;
+  wait(1);
+  assert.notEqual(idles.now.doing, "watches");
+});
+
+test("ADR-0052 D4 with a rabbit, an animal, a flower and water near she turns to each", () => {
+  const all = does({ rabbit: () => 1, animal: () => ({ id: "heron", across: 2, high: 0 }), flower: () => -1 }, REST_AFTER + 1).map(({ doing }) => doing);
+  for (const doing of ["watches", "offers", "smells"] as const) assert.ok(all.includes(doing), `${doing} (${all})`);
+});
+
 test("ADR-0047 D2 a butterfly comes to her hand as she sits, the same one all the while, and goes when she lies down or it is gone", () => {
   let id: number | undefined = 7;
   const idles = createIdles({ ...NOTHING, butterfly: (_x, _y, wanted) => (wanted === undefined || wanted === id ? id : undefined) });
@@ -84,10 +111,10 @@ test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never
     const frame = (): void => {
       spirit.step(FRAME);
       play.step(FRAME);
-      idles.step(FRAME, !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
+      idles.step(FRAME, !spirit.travelling && spirit.dance === undefined && !play.called, spirit.x, spirit.y);
     };
     play.tap({ x: 22, y: 22, flower: -1 });
-    while (spirit.travelling) frame();
+    while (spirit.travelling || play.called) frame();
     const stood = { x: spirit.x, y: spirit.y };
     for (let k = 0; k < 90 / FRAME && idles.now?.doing !== wanted; k += 1) {
       frame();
@@ -98,6 +125,8 @@ test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never
     play.tap({ x: 26, y: 22, flower: -1 });
     frame();
     assert.equal(idles.now, undefined, `${wanted}: over at once`);
+    assert.ok(play.noticed !== undefined, `${wanted}: she has noticed`);
+    for (let k = 0; k < NOTICES / FRAME + 2; k += 1) frame();
     assert.ok(spirit.travelling && spirit.x > stood.x, `${wanted}: she walks`);
   }
 });
@@ -113,7 +142,7 @@ test("ADR-0047 D2 the ground goes on greening while she idles", () => {
   for (let k = 0; k < 60 / FRAME && idles.now?.doing !== "sits"; k += 1) {
     spirit.step(FRAME);
     play.step(FRAME);
-    idles.step(FRAME, !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
+    idles.step(FRAME, !spirit.travelling && spirit.dance === undefined && !play.called, spirit.x, spirit.y);
     if (began < 0 && idles.now !== undefined && play.greening !== undefined) [began, at] = [play.greening, green()];
   }
   assert.ok(play.greening! > began + 10, "she is greening still");

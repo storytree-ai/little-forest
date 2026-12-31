@@ -51,3 +51,25 @@ test("ADR-0047 D2 only a butterfly that is near and well comes to her hand", () 
   assert.equal(around.butterfly(24, 24, 9), undefined, "that one is gone");
   assert.equal(around.butterfly(40, 40), undefined);
 });
+
+test("ADR-0052 D4 any kind of animal near is one she can watch: which side it is on, high or low, and the same one as it goes by", () => {
+  const { rabbits, ...rest } = forest();
+  const around = aroundHer({ rabbits, ...rest });
+  assert.equal(around.animal(24, 24), undefined);
+  const rabbit = rabbits.crowdIn(...at(-3));
+  const seen = around.animal(24, 24)!;
+  assert.ok(seen.across < -2.9 && seen.across > -3.1 && seen.high < 0, `on the ground to her left (${JSON.stringify(seen)})`);
+  [rabbits.x[rabbit], rabbits.y[rabbit]] = at(2);
+  assert.ok(around.animal(24, 24, seen.id)!.across > 1.9, "gone by");
+  rabbits.under[rabbit] = 1;
+  assert.equal(around.animal(24, 24, seen.id), undefined, "gone down its burrow");
+  rabbits.under[rabbit] = 0;
+  [rabbits.x[rabbit], rabbits.y[rabbit]] = at(12);
+  assert.equal(around.animal(24, 24), undefined, "too far off");
+  for (const kind of ["fox", "frog", "heron", "bee"] as const) {
+    const own = forest();
+    ({ fox: own.foxes, frog: own.frogs, heron: own.herons, bee: own.bees })[kind].crowdIn(...at(3));
+    const id = aroundHer(own).animal(24, 24)?.id;
+    assert.ok(id?.startsWith(kind), `${kind}: ${id}`);
+  }
+});

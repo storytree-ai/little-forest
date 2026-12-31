@@ -27,6 +27,8 @@ import type { ArtKinds } from "./art-kinds.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import {
   between,
+  CHASING_RUN,
+  chasingPose,
   createTrail,
   DANCES,
   goingPose,
@@ -36,6 +38,7 @@ import {
   JOINTS,
   LAYERS,
   MOMENTS,
+  noticing,
   PIECES,
   placePieces,
   type Piece,
@@ -84,6 +87,8 @@ const STRIDE = { walk: 0.45, run: 1.15 } as const;
 const QUICKEST = { walk: 2.2, run: 3 } as const;
 // How long she takes to pass from one thing she does to the next, in seconds.
 const EASE = 0.32;
+// And to turn round to an animal as it passes her, seen edge on half way, as a paper figure turns.
+const TURNS = 0.3;
 
 export interface ForestSpirit {
   readonly group: Group;
@@ -97,8 +102,8 @@ export interface ForestSpirit {
   readonly facingLeft: boolean;
   // Puts her at (x, y) in meadow cells at this many seconds of real time, running on her way somewhere or standing, or
   // dancing this dance or in this moment of an event, this far through it (0 to 1); or with none of
-  // those, idling at this.
-  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number, idling?: SpiritIdling): void;
+  // those, idling at this. With it, whatever else she is at.
+  place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through?: number, idling?: SpiritIdling, also?: SpiritAlso): void;
   // Where in the scene her nearer hand is, written into `out`: for a butterfly to come to.
   hand(out: Vector3): Vector3;
   // Draws her this many cells nearer the camera than her feet: a little, unless she is before her home (home.ts).
@@ -113,6 +118,15 @@ export interface SpiritIdling {
   readonly left: number;
   readonly side: 1 | -1;
   readonly held: number;
+  // How high she looks, watching an animal: -1 down on the ground to 1 up in the air.
+  readonly high?: number;
+}
+
+// Whether she is just noticing a tap (hands' play.ts), how far through, 0 to 1, and to which side of the screen it was; and whether she
+// runs after a rabbit in play (hands' work.ts).
+export interface SpiritAlso {
+  readonly noticed?: { readonly through: number; readonly side: 1 | -1 };
+  readonly chasing?: boolean;
 }
 
 export interface Outline {
@@ -169,8 +183,10 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   let facingLeft = false;
   let from: Pose | undefined;
   let since = 0;
+  // How far round she has turned to where she faces, 0 to 1.
+  let round = 1;
 
-  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0, idling?: SpiritIdling): void {
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0, idling?: SpiritIdling, { noticed, chasing = false }: SpiritAlso = {}): void {
     const doing = running ? "going" : (dance ?? idling?.doing ?? "standing");
     // A dance stepped on while the clock is held (a picture check) moves her hair on with it.
     const danced = last !== undefined && doing === last.doing && dance !== undefined ? Math.max(0, through - last.through) * 2 : 0;
@@ -186,11 +202,13 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       }
     }
     // Idling, she is turned to the thing.
+    round = running || doing !== "watches" ? 1 : Math.min(1, round + passed / TURNS);
     if (!running && dance === undefined && idling !== undefined && idling.side < 0 !== facingLeft) {
+      if (doing === "watches" && last?.doing === "watches") round = 1 - round;
       if (shown.view === "side") turnTrail(trail.now);
       facingLeft = idling.side < 0;
     }
-    const run = Math.min(1, Math.max(0, (speed - WALKS) / (RUNS - WALKS)));
+    const run = chasing ? CHASING_RUN : Math.min(1, Math.max(0, (speed - WALKS) / (RUNS - WALKS)));
     if (running) cycle += passed * Math.min(speed / (STRIDE.walk + (STRIDE.run - STRIDE.walk) * run), QUICKEST.walk + (QUICKEST.run - QUICKEST.walk) * run);
     else cycle = 0;
 
@@ -198,8 +216,9 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
       from = shown;
       since = 0;
     } else since += passed;
-    const target = running ? goingPose(cycle + 0.1, run) : dance !== undefined ? { ...DANCES, ...MOMENTS }[dance](through) : idling !== undefined ? IDLES[idling.doing](idling.seconds, idling.left, idling.held) : idlePose(seconds);
+    const target = running ? (chasing ? chasingPose(cycle + 0.1, seconds) : goingPose(cycle + 0.1, run)) : dance !== undefined ? { ...DANCES, ...MOMENTS }[dance](through) : idling !== undefined ? IDLES[idling.doing](idling.seconds, idling.left, idling.held, idling.high) : idlePose(seconds);
     pose = from === undefined || since >= EASE ? target : between(from, target, since / EASE);
+    if (noticed !== undefined) pose = noticing(pose, noticed.through, noticed.side, doing === "standing");
 
     // Seen from the front she swings the way she swung in profile, to the screen's left or right.
     if (pose.view !== shown.view && facingLeft) turnTrail(trail.now);
@@ -214,7 +233,7 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
     last = { x, y, seconds, through, doing };
 
     for (const view of SPIRIT_VIEWS) outline[view].mesh.visible = view === pose.view;
-    poseOutline(outline[pose.view], pose, trail.now, pose.view === "side" && facingLeft);
+    poseOutline(outline[pose.view], pose, trail.now, pose.view === "side" && facingLeft, edgeOn(1 - 2 * smoothed(1 - round)));
     stale = true;
 
     const floor = ground(x, y);
@@ -253,14 +272,19 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   };
 }
 
+const smoothed = (t: number): number => t * t * (3 - 2 * t);
+// Never so narrow as she turns that she is not to be seen.
+const edgeOn = (round: number): number => (round < 0 ? Math.min(-0.25, round) : Math.max(0.25, round));
+
 function turnTrail(trailing: { hairL: number; hairR: number; skirt: number }): void {
   [trailing.hairL, trailing.hairR, trailing.skirt] = [-trailing.hairR, -trailing.hairL, -trailing.skirt];
 }
 
-function poseOutline(outline: Outline, pose: Pose, trailing: Parameters<typeof posePiece>[4], left: boolean): void {
+function poseOutline(outline: Outline, pose: Pose, trailing: Parameters<typeof posePiece>[4], left: boolean, round = 1): void {
   const placed = placePieces(pose);
   for (const piece of PIECES) posePiece(piece, outline.corners[piece], pose, placed[piece], trailing, outline.posed, outline.from[piece] * 2);
   if (left) for (let i = 0; i < outline.posed.length; i += 2) outline.posed[i] = -outline.posed[i]!;
+  if (round !== 1) for (let i = 0; i < outline.posed.length; i += 2) outline.posed[i] = outline.posed[i]! * round;
   // Spun round, her hair is over her back.
   outline.mesh.geometry.setIndex(Math.cos(pose.spin) < 0 ? outline.behind : outline.facing);
   outline.mesh.geometry.getAttribute("position").needsUpdate = true;
