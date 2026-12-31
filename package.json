@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.34.7",
   "scripts": {
     "test": "node --test",
+    "balance": "node packages/tablet/balance.ts",
     "typecheck": "tsc -p .",
     "build": "pnpm typecheck && pnpm --filter @little-forest/tablet build",
     "dev": "pnpm --filter @little-forest/tablet dev",
