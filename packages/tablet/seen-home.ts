@@ -19,7 +19,8 @@ import { fileURLToPath } from "node:url";
 import { build, preview } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
-import { DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
+import { TICK_HZ } from "@little-forest/meadow/clock";
+import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS } from "@little-forest/meadow/day";
 
 import { BED, GROWS_AT, HEADS_HOME, HOUSE, ROOF } from "./src/home-event.ts";
 
@@ -72,7 +73,7 @@ async function open(name: string, query: string) {
   await game("g.freeze(true); g.lightAt();");
   const now = (): Promise<Seen> =>
     game<Seen>(`return { locked: g.events.locked, moment: g.moment(), at: g.home.at, grown: g.home.grown, inside: g.home.inside, dim: g.home.dim, leaf: g.home.leaf, spirit: { x: g.spirit.x, y: g.spirit.y },
-      weather: g.meadow.weather, flowers: g.meadow.flowerCount, hour: g.meadow.time.seconds, phase: g.meadow.time.phase, day: Math.floor(g.meadow.ticks / 6000) };`);
+      weather: g.meadow.weather, flowers: g.meadow.flowerCount, hour: g.meadow.time.seconds, phase: g.meadow.time.phase, day: Math.floor(g.meadow.ticks / ${CYCLE_SECONDS * TICK_HZ}) };`);
   const runTill = async (until: (seen: Seen) => boolean, seconds: number, step = 0.2): Promise<Seen> => {
     let at = await now();
     for (let ran = 0; ran < seconds && !until(at); ran += step) {
@@ -152,9 +153,9 @@ async function night({ page, game, runTill, shoot, now, name }: Open, called: st
   await shoot(`${called}-night-2-goes-in`);
   const asleep = await runTill((seen) => seen.moment === (house ? "sleeps" : "abed"), 4, 0.1);
   check(asleep.phase === "dusk", `${called}: she is in before night falls${name}`);
-  await runTill((seen) => seen.phase === "night" && seen.hour > FALLS + 2, 14);
+  await runTill((seen) => seen.phase === "night" && seen.hour > FALLS + 0.8, 14);
   await shoot(`${called}-night-3-asleep`);
-  await runTill((seen) => seen.hour > FALLS + 7, 14);
+  await runTill((seen) => seen.hour > FALLS + NIGHT_SECONDS - 0.6, 14);
   await shoot(`${called}-night-4-asleep`);
   // The page hidden and shown again while she sleeps: it is held, and goes on.
   await game("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'));");
@@ -221,16 +222,16 @@ async function leaf(name: string): Promise<void> {
   await runTill((seen) => seen.locked, 3, 0.1);
   const abed = await runTill((seen) => seen.moment === "abed", 14, 0.1);
   check(abed.leaf === 0 && abed.phase === "dusk", `leaf: she lies down in the rain with nothing over her${name}`);
-  await game("g.run(1.3);");
+  await game("g.run(0.8);");
   await shoot("leaf-1-lies-in-the-rain", true);
   for (const [k, share, called] of [[2, 0.25, "comes-up"], [3, 0.5, "stands"], [4, 0.72, "bends"], [5, 1, "over-her"]] as const) {
     await runTill((seen) => seen.leaf >= share, 9, 0.1);
     await shoot(`leaf-${k}-${called}`);
   }
   await tap(900, 300);
-  const over = await runTill((seen) => seen.hour > FALLS + 8, 9, 0.1);
+  const over = await runTill((seen) => seen.hour > FALLS + NIGHT_SECONDS + 0.7, 9, 0.1);
   await shoot("leaf-6-asleep-under-it");
-  check(over.leaf === 1 && over.phase === "night" && over.locked, `leaf: it is over her in the night, and a tap does nothing to it${name}`);
+  check(over.leaf === 1 && over.phase === "dawn" && over.locked, `leaf: she sleeps on under it into the dawn, and a tap does nothing to it${name}`);
   await runTill((seen) => seen.moment === "rises", 24, 0.1);
   await runTill((seen) => seen.leaf < 0.6, 4, 0.1);
   await shoot("leaf-7-lifts");

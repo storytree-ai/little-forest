@@ -62,13 +62,16 @@ const byDay = (at: number) => ({ at, sky: WARM_SKY, skyIntensity: WARM_SKY_INTEN
 const byNight = (at: number) => lit(at, "#a3baff", 1.65, "#c6d3ff", 0.95);
 const morning = (at: number) => lit(at, "#fff0d8", 1.5, "#ffe6b8", 1.65);
 const dusk = (through: number): number => DAY_SECONDS + through * DUSK_SECONDS;
+// The dark is short, so that it never feels like waiting: it begins to fall this long before full night, in seconds, and has lifted this long after it.
+const DARK_FALLS = 12;
+const DARK_LIFTS = 6;
 const HOURS: ReadonlyArray<Mood & { readonly at: number }> = [
   morning(0),
   byDay(DAY_SECONDS / 6),
   byDay(DAY_SECONDS),
   lit(dusk(0.3), "#ffdfae", 1.5, "#ffbf70", 1.7),
-  lit(dusk(0.7), "#ffd0a6", 1.35, "#ffa968", 1.55),
-  lit(dusk(0.88), "#d9b0d8", 1.25, "#ffab8c", 1.1),
+  lit(dusk(1) - 20, "#ffd0a6", 1.35, "#ffa968", 1.55),
+  lit(dusk(1) - 9, "#d9b0d8", 1.25, "#ffab8c", 1.1),
   byNight(dusk(1)),
   byNight(CYCLE_SECONDS - DAWN_SECONDS),
   lit(CYCLE_SECONDS - DAWN_SECONDS / 2, "#ffd0d0", 1.35, "#ffc79a", 1.3),
@@ -97,8 +100,8 @@ const muted = (colour: Color, hour: Color, noon: Color): Color => colour.clone()
 // How far night has fallen: 0 by day and through the golden dusk, 1 all night, gone early in the dawn.
 export function nightfall({ phase, through }: TimeOfDay): number {
   if (phase === "night") return 1;
-  if (phase === "dusk") return ease(Math.max(0, (through - 0.85) / 0.15));
-  return phase === "dawn" ? ease(Math.max(0, 1 - through / 0.4)) : 0;
+  if (phase === "dusk") return ease(Math.max(0, 1 - ((1 - through) * DUSK_SECONDS) / DARK_FALLS));
+  return phase === "dawn" ? ease(Math.max(0, 1 - (through * DAWN_SECONDS) / DARK_LIFTS)) : 0;
 }
 
 export function moodLevel(health: number): number {

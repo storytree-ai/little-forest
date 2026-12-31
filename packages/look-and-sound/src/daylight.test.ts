@@ -43,6 +43,14 @@ test("1.5 night is calm: bright enough to find her by, and it comes and goes wit
   }
 });
 
+test("1.5 the dark is short: from its first falling to daylight again is under half a minute, and dusk stays golden till then", () => {
+  const hours = Array.from({ length: CYCLE_SECONDS * TICK_HZ }, (_, tick) => timeOfDay(tick));
+  const dark = hours.filter((time) => nightfall(time) > 0).length / TICK_HZ;
+  assert.ok(dark > 12 && dark < 25, `${dark} s of it`);
+  const nightfalls = DAY_SECONDS + DUSK_SECONDS;
+  assert.ok(warmth(forestMood(1, 0, 0, at(nightfalls - 20))) > warmth(forestMood(1, 0)) + 0.3, "golden still, 20 s before night");
+});
+
 test("4.1 a healthy dusk or night never looks like a sick forest, whose light has no colour in it at any hour", () => {
   const hours = Array.from({ length: CYCLE_SECONDS / 5 }, (_, k) => k * 5);
   const sickest = Math.max(...hours.flatMap((hour) => [colourful(forestMood(0, 1, 0, at(hour))), colourful(forestMood(0, 0, 0, at(hour)))]));

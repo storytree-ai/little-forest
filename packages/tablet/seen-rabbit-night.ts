@@ -38,7 +38,7 @@ const TIMES: readonly (readonly [string, number, string?])[] = [
   ["dusk", DAY_SECONDS + 0.55 * DUSK_SECONDS, "dusk"],
   ["late dusk", DAY_SECONDS + 0.7 * DUSK_SECONDS],
   ["night", DARK + NIGHT_SECONDS / 2, "dark"],
-  ["dawn", DAWN + 22, "dawn"],
+  ["dawn", DAWN + 0.75 * DAWN_SECONDS, "dawn"],
   ["morning", CYCLE_SECONDS + 5],
   ["later", CYCLE_SECONDS + 40],
 ];
@@ -69,7 +69,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     console.log(`${ok ? "ok  " : "FAIL"} ${tablet ? "tablet" : "desktop"}: ${what}`);
     if (!ok) failures.push(what);
   };
-  await page.goto(`${url}?map=48&seed=7&ticks=0`);
+  await page.goto(`${url}?map=48&seed=7&ticks=0&foxes=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   const game = <T>(body: string, a: unknown = null): Promise<T> =>
     page.evaluate(([text, arg]) => new Function("g", "a", text)((window as unknown as { littleForest: unknown }).littleForest, arg), [body, a] as const) as Promise<T>;

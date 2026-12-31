@@ -36,8 +36,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   does the lilies no harm; once their water has gone they droop, and are gone in two minutes unless it comes back, while the
   swamp fades as slowly as it came.
   A thirsty rabbit with no water near waits two minutes, showing its thirst, for her to make it rain before it wanders off.
-  Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), ten minutes in all: a forest opens in
-  the morning, its day turns to three minutes of golden dusk, then full night for ten seconds, dawn, and day again.
+  Day and night go round slowly by the meadow's own ticks (`day.ts`, ADR-0048 D1), nearly ten minutes in all: a forest opens in
+  the morning, its day turns to three minutes of golden dusk, then full night for four seconds, a quick dawn, and day again.
   The weather has a life of its own (ADR-0051 D9): rain comes and goes over the whole map from the forest's seed, with no rain
   in the opening. Her one picture switch cycles through held rain, held sun and a circling sun-and-cloud picture that lets
   natural weather resume. The land answers slowly (ADR-0043 D4): rain soaks it over a minute or so and pools in the hollows,
@@ -120,7 +120,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   rabbit herself. The first rabbit to come right up to her is one too (`packages/tablet/src/trust-event.ts`), some
   seven seconds long, once in a forest: she holds out a hand, and it sniffs her and rubs its chin on her; none is marked as hers. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048) to the
   home she grows herself (`home.ts`, ADR-0051 D12), near where she starts: a bed on the first day, a roof over it the next, and the day after a house, each
-  by her dancing. No flood or drought harms it, and a tap on it by day sends her in for a moment. She sleeps there through the ten seconds of night and gets up at dawn, some flowers newly open
+  by her dancing. No flood or drought harms it, and a tap on it by day sends her in for a moment. She sleeps there through the four seconds of night and gets up at dawn, some flowers newly open
   by her door. If it rains that night before she has a roof, a big leaf comes up by her pillow and slowly bends over her, once in a forest (ADR-0051 D13); nothing makes it rain for it. From far off the screen dims for a moment and shows her almost there. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
@@ -277,7 +277,7 @@ starting over gave a fresh, calm meadow.
 
 `node packages/tablet/seen-day.ts docs/seen/day` shoots the same place in the morning, at noon, dusk, night and dawn, dry and
 raining, well, wobbling and collapsed, at both sizes: a healthy dusk must be golden and night blue and still bright, a
-collapsed forest ashen at every hour, and one cycle of the meadow's ticks must hold ten seconds of night. The other picture
+collapsed forest ashen at every hour, and one cycle of the meadow's ticks must hold four seconds of night. The other picture
 checks are lit as at noon.
 
 `node packages/tablet/seen-emblem-tree.ts <out dir>` shoots the emblem tree itself where she starts, at six healths from balanced

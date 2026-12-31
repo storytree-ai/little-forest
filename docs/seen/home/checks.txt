@@ -4,8 +4,8 @@ ok   bed: she has grown it (1), and her walking is hers again
 ok   bed: it is on day 1, where it has been all along
 ok   bed: a tap on it by day brings her over
 ok   bed: and she goes in
-ok   bed: her taps do nothing meanwhile, the switch's among them
 ok   house: she has grown it (2), and her walking is hers again
+ok   bed: her taps do nothing meanwhile, the switch's among them
 ok   bed: and comes out again
 ok   roof: she has grown it (2), and her walking is hers again
 ok   roof: it is on day 2, where it has been all along
@@ -16,10 +16,10 @@ ok   roof: and comes out again
 ok   bed: she is in before night falls
 ok   house: she has grown it (3), and her walking is hers again
 ok   house: it is on day 3, where it has been all along
-ok   roof: she is in before night falls
 ok   house: a tap on it by day brings her over
-ok   house: and she goes in
 ok   bed: her walking is hers again in the morning
+ok   roof: she is in before night falls
+ok   house: and she goes in
 ok   house: her taps do nothing meanwhile, the switch's among them
 ok   house: and comes out again
 ok   roof: her walking is hers again in the morning
@@ -28,41 +28,39 @@ ok   from far off at the second dusk she comes home, grows its roof and sleeps u
 ok   house: her walking is hers again in the morning
 ok   leaf: she has grown it (1), and her walking is hers again
 ok   leaf: she lies down in the rain with nothing over her
-ok   leaf: it is over her in the night, and a tap does nothing to it
+ok   leaf: she sleeps on under it into the dawn, and a tap does nothing to it
 ok   leaf: it has gone by the time her walking is hers again
 ok   leaf: the next rainy night she has a roof, and it does not come
-ok   leaf: she has grown it (1), and her walking is hers again-tablet
-ok   leaf: she lies down in the rain with nothing over her-tablet
-ok   leaf: it is over her in the night, and a tap does nothing to it-tablet
-ok   leaf: it has gone by the time her walking is hers again-tablet
-ok   leaf: the next rainy night she has a roof, and it does not come-tablet
-
-every check passed
 ok   roof: she has grown it (1), and her walking is hers again-tablet
 ok   house: she has grown it (1), and her walking is hers again-tablet
 ok   bed: she has grown it (1), and her walking is hers again-tablet
 ok   bed: it is on day 1, where it has been all along-tablet
 ok   bed: a tap on it by day brings her over-tablet
 ok   bed: and she goes in-tablet
-ok   bed: her taps do nothing meanwhile, the switch's among them-tablet
 ok   house: she has grown it (2), and her walking is hers again-tablet
+ok   bed: her taps do nothing meanwhile, the switch's among them-tablet
 ok   bed: and comes out again-tablet
 ok   roof: she has grown it (2), and her walking is hers again-tablet
 ok   roof: it is on day 2, where it has been all along-tablet
 ok   roof: a tap on it by day brings her over-tablet
 ok   roof: and she goes in-tablet
 ok   roof: her taps do nothing meanwhile, the switch's among them-tablet
-ok   bed: she is in before night falls-tablet
 ok   roof: and comes out again-tablet
+ok   bed: she is in before night falls-tablet
 ok   house: she has grown it (3), and her walking is hers again-tablet
 ok   house: it is on day 3, where it has been all along-tablet
 ok   house: a tap on it by day brings her over-tablet
-ok   roof: she is in before night falls-tablet
 ok   house: and she goes in-tablet
 ok   bed: her walking is hers again in the morning-tablet
+ok   roof: she is in before night falls-tablet
 ok   house: her taps do nothing meanwhile, the switch's among them-tablet
 ok   house: and comes out again-tablet
-ok   house: she is in before night falls-tablet
 ok   roof: her walking is hers again in the morning-tablet
+ok   house: she is in before night falls-tablet
 ok   from far off at the second dusk she comes home, grows its roof and sleeps under it-tablet
 ok   house: her walking is hers again in the morning-tablet
+ok   leaf: she has grown it (1), and her walking is hers again-tablet
+ok   leaf: she lies down in the rain with nothing over her-tablet
+ok   leaf: she sleeps on under it into the dawn, and a tap does nothing to it-tablet
+ok   leaf: it has gone by the time her walking is hers again-tablet
+ok   leaf: the next rainy night she has a roof, and it does not come-tablet
