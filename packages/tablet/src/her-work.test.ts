@@ -2,24 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { createEvents, type GameEvent } from "@little-forest/hands/events";
-import { createIdles } from "@little-forest/hands/idles";
-import { createPlay } from "@little-forest/hands/play";
-import { createSpirit } from "@little-forest/hands/spirit";
-import { createWork } from "@little-forest/hands/work";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { GREEN_GROUND } from "@little-forest/meadow/meadow";
 
-import { aroundHer } from "./around-her.ts";
-import { createForest } from "./forest.ts";
-import { createFoxEvent } from "./fox-event.ts";
-import { surroundHer } from "./her-work.ts";
-import { createHome } from "./home-event.ts";
-import { createOpening } from "./opening.ts";
-import { createFirstTrust } from "./trust-event.ts";
+import { leaveAlone } from "./left-alone.ts";
 
 // A forest nobody touches (ADR-0051 D1): opened as the game opens it, all desert, and left for ten minutes, her own work and the
-// weather doing the rest, wired as main.ts wires them.
+// weather doing the rest (left-alone.ts).
 const MINUTES = 10;
 
 interface Left {
@@ -41,40 +30,10 @@ interface Left {
 }
 
 function left(seed: number): Left {
-  const forest = createForest(seed, {
-    desert: true,
-    audience: () => !events.locked,
-    her: () => (events.locked && !(scene !== undefined && "idling" in scene) ? undefined : { x: spirit.x, y: spirit.y, works: work.doing !== "stays", plays: work.playmate }),
-  });
+  const alone = leaveAlone(seed);
+  const { forest, spirit, work, idles, events, watched } = alone;
   const { meadow, rabbits, foxes } = forest;
-  let state = seed * 77 + 5;
-  const random = (): number => (state = (state * 16807) % 2147483647) / 2147483647;
   const middle = meadow.size / 2;
-  const spirit = createSpirit(middle, middle);
-  const play = createPlay(meadow, spirit, () => {});
-  const around = aroundHer(forest);
-  const watched = new Set<string>();
-  const idles = createIdles({ ...around, animal: (x, y, id) => {
-    const at = around.animal(x, y, id);
-    if (at !== undefined) watched.add(at.id.split(" ")[0]!);
-    return at;
-  } });
-  const work = createWork(spirit, surroundHer(forest, () => idles.guest !== undefined, random), random);
-  let scene: GameEvent | undefined;
-  const events = createEvents(
-    () => {
-      spirit.stand(spirit.x, spirit.y);
-      play.pause();
-    },
-    () => {
-      scene = undefined;
-      spirit.stand(spirit.x, spirit.y);
-    },
-  );
-  const home = createHome(meadow, spirit, () => play.called);
-  const trust = createFirstTrust(meadow, rabbits, spirit, () => idles.now);
-  events.begin(createOpening(meadow, spirit));
-  play.startOver();
   const now = () => {
     let green = 0;
     for (let y = middle - 15; y < middle + 15; y += 1) for (let x = middle - 15; x < middle + 15; x += 1) if (meadow.ground[y * meadow.size + x]! >= GREEN_GROUND) green += 1;
@@ -86,19 +45,7 @@ function left(seed: number): Left {
   const idled: Record<string, number> = {};
   const STEP = 1 / TICK_HZ;
   for (let ticks = 0; ticks < MINUTES * 60 * TICK_HZ; ) {
-    if (foxes.scene !== undefined && !events.locked) events.begin((scene = createFoxEvent(foxes, rabbits, spirit)));
-    else if (!events.locked && !forest.health.collapsed) {
-      const due = home.due() ?? trust.due();
-      if (due !== undefined) events.begin((scene = due));
-    }
-    events.step(STEP);
-    spirit.step(STEP);
-    if (!events.locked) play.step(STEP);
-    work.step(STEP, !events.locked && !play.called && !forest.health.collapsed);
-    idles.step(STEP, !events.locked && !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
-    const { x, y } = events.look ?? spirit;
-    meadow.follow(x, y);
-    forest.tick();
+    alone.tick();
     if (events.locked) {
       anchor = { x: spirit.x, y: spirit.y };
       if (began === undefined) continue;

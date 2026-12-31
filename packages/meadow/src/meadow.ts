@@ -274,7 +274,10 @@ export const THIRST = 1 / 75;
 // Rain makes up RAIN_MENDS each second, so a minute or so of it saves land at the warning and a few minutes bring back
 // a desert, to bare earth first. And however dry the land already was, nothing dries further for DRY_HOLDS seconds after the rain
 // stops. The ground she stands still on starts its time again, and only that: the rest of the land in her sight dries
-// unless it rains.
+// unless it rains. But once the sun has been out for DRY_AFTER, only water starts it again (ADR-0051 D10; Mick,
+// voice.note_1bbda09b7d57: "it'll dry out and the whole thing just becomes desert"): her dance still greens the ground,
+// which pales again after she leaves, and its drought goes on counting under her. Else, left alone, she would keep all the
+// land she works on green for ever.
 export const DRY_FROM = 80;
 export const DRY_HOLDS = 60;
 export const DRY_AFTER = 300;
@@ -631,7 +634,7 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
   const lasted = new Float32Array(cells);
   const lingers = new Uint8Array(cells);
   const slow = new Uint8Array(cells);
-  // For her green standing on what was desert: how long without water that ground had gone, to go back to as it fades; 0
+  // For her green standing on what was desert, or in a drought: how long without water that ground had gone, to go back to as it fades; 0
   // where her green lasts. And the cells she has ever stood over (1), or woken in her opening (2).
   const fleeting = new Float32Array(cells);
   const stoodOver = new Uint8Array(cells);
@@ -1040,6 +1043,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     if (patch === undefined) return 0;
     const { x, y, radius, before: was } = patch;
     patch.before = radius;
+    // Before a forest's first rain its drought is as old as it is: what her opening woke is no old drought.
+    const drought = Math.min(sunFor(), ticks * TICK_SECONDS) >= DRY_AFTER;
     let fresh = 0;
     disc(x, y, radius, (cell, amount) => {
       if (open[cell] === 1 || valley[cell] === 2) return;
@@ -1047,11 +1052,11 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
       // All of it to a cell from the edge, then less and less.
       const inside = (amount - 0.5) * 2 * radius;
       const share = Math.min(1, inside);
-      if (desert[cell]! > 0 && fleeting[cell] === 0) fleeting[cell] = without[cell]!;
+      if ((desert[cell]! > 0 || drought) && fleeting[cell] === 0) fleeting[cell] = without[cell]!;
       water[cell] = Math.max(water[cell]!, restWater[cell]! * share);
       // Greened, and its grass grown, once as the patch reaches it: what the rabbits then eat comes back only as her work mends it.
       grassHealth[cell] = Math.min(1, grassHealth[cell]! + HER_MENDS * share * seconds);
-      if (share > inside - (radius - was) || fleeting[cell]! > 0) {
+      if (share > inside - (radius - was) || fleeting[cell]! > DESERT_AFTER) {
         grassHealth[cell] = Math.max(grassHealth[cell]!, share);
         ground[cell] = Math.max(ground[cell]!, FIRST_GREEN * share);
         grass[cell] = Math.max(grass[cell]!, capacity(cell) * share);
@@ -1199,8 +1204,8 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     }
     // Rain on her green, or water standing by it, and it lasts; on desert without either it fades.
     if (fleeting[cell]! > 0) {
-      if (rained === 0 && feeding === 0) return fade(cell, seconds);
-      fleeting[cell] = 0;
+      if (rained === 0 && feeding === 0 && fleeting[cell]! > DESERT_AFTER) return fade(cell, seconds);
+      if (rained > 0 || feeding > 0) fleeting[cell] = 0;
     }
     const toward = (share: number): number => (seconds > 1 ? 1 - Math.exp(-share * seconds) : share * seconds);
     const rest = restWater[cell]!;
@@ -1212,6 +1217,12 @@ export function createMeadow({ seed = 1, size = MEADOW_SIZE, maxFlowers = size >
     // By the water it never goes without; further from it the sun pales it, but no more than that while the water feeds it.
     const most = feeding > 0 ? DRY_AFTER * Math.min(1, (FED_PALES * (FED_WATER - feeding)) / (FED_WATER - GROUND_DRY)) : DESERT_SECONDS;
     if (!drying) without[cell] = 0;
+    // Her green in a drought: the drought goes on under it, and the ground pales back to what it had come to.
+    else if (fleeting[cell]! > 0) {
+      const under = fleeting[cell]! + (1.5 - rest) * seconds;
+      without[cell] = Math.min(under, gone + (under * seconds) / FADE_SECONDS);
+      fleeting[cell] = without[cell] === under ? 0 : under;
+    }
     else if (rained > 0) without[cell] = Math.max(0, gone - rained * RAIN_MENDS * seconds);
     else if (gone > most) without[cell] = Math.max(most, gone - FED_MENDS * seconds);
     else if (drier || gone < DRY_FROM) without[cell] = Math.min(most, drier ? DESERT_SECONDS : DRY_FROM, gone + (1.5 - rest) * seconds);

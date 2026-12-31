@@ -43,7 +43,8 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   natural weather resume. The land answers slowly (ADR-0043 D4): rain soaks it over a minute or so and pools in the hollows,
   and ten minutes of it still leave most of the land dry underfoot. After the rain nothing visibly dries for a minute; then
   the grass pales, by five minutes it browns, the warning, and by about twelve it is desert, unless it rains or she stands
-  there. Land that comes into sight as she walks has had the same weather as the rest.
+  there. Once it has not rained for five minutes, her dancing greens the ground only for a while: the drought goes on under it, so
+  sun kept on makes desert of the land she works on too, the last of it round the pools as they dry, in about half an hour. Land that comes into sight as she walks has had the same weather as the rest.
   Each cell's grass has a hidden health, which its height follows (ADR-0051 D7). Rabbits eating it, a long sun and too little water
   lower it; her working there, water near by and rain, till two minutes after it stops, raise it, all over minutes. So grazed
   grass shrinks and grows again, and the ground under it stays green; it goes to straw only as the land dries.
@@ -160,7 +161,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   leaves fewer than two of either, so herons never empty a pond.
 
 `pnpm test` runs the tests, `pnpm dev` serves the game locally, and `pnpm build` typechecks and builds it into
-`packages/tablet/dist`. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
+`packages/tablet/dist`. `pnpm balance` runs the forest's long runs (`packages/tablet/balance-runs.ts`, ADR-0051 D10, D11): the whole
+forest, every animal in it, left alone and sped up on several seeds, in ordinary weather for an hour, with rain kept on and with sun kept
+on, then in ordinary weather again. It prints what each came to and fails if one did not lead where nature would; CI runs it after the
+tests. `pnpm balance "sun kept on:7"` runs one. Main is published to GitHub Pages by `.github/workflows/pages.yml`.
 
 `node packages/tablet/seen-meadow.ts docs/seen/living-meadow` screenshots the game on a fixed seed after a fixed
 number of ticks (`?seed=7&ticks=60`) in headless Chrome and checks each ground cell's colour on screen against the
