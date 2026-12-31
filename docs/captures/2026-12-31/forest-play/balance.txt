@@ -1,0 +1,14 @@
+| run | seed | what came of it | |
+|---|---|---|---|
+| ordinary weather | 1 | green 46% to 85%, sand at most 0%, water at most 17%, plants 158 to 190, rabbits 2 to 4; green moves 31%, 21%, 18%, 26%, 15% in each ten minutes | as it should |
+| ordinary weather | 2 | green 42% to 87%, sand at most 3%, water at most 15%, plants 150 to 195, rabbits 2 to 9; green moves 9%, 8%, 7%, 42%, 27% in each ten minutes | as it should |
+| ordinary weather | 7 | green 36% to 85%, sand at most 2%, water at most 15%, plants 142 to 203, rabbits 2 to 11; green moves 35%, 21%, 43%, 28%, 18% in each ten minutes | as it should |
+| rain kept on | 1 | water 10% before, 34% after 20 minutes of it (at most 39%); then in ordinary weather water 14%, green 73% | as it should |
+| rain kept on | 2 | water 8% before, 33% after 20 minutes of it (at most 39%); then in ordinary weather water 12%, green 86% | as it should |
+| rain kept on | 7 | water 5% before, 35% after 20 minutes of it (at most 39%); then in ordinary weather water 13%, green 84% | as it should |
+| sun kept on | 1 | after 30 minutes of it sand 82%, green 3% (12% in her view; 80% before), plants 8; ordinary rain came 9.1 minutes on: 99% of the sand went to mud, 100% of what greened went through it; 10 minutes on green 59%, plants 142 | as it should |
+| sun kept on | 2 | after 30 minutes of it sand 79%, green 4% (14% in her view; 72% before), plants 15; ordinary rain came 5.7 minutes on: 93% of the sand went to mud, 91% of what greened went through it; 10 minutes on green 56%, plants 128 | as it should |
+| sun kept on | 7 | after 30 minutes of it sand 66%, green 17% (22% in her view; 72% before), plants 65; ordinary rain came 7.6 minutes on: 100% of the sand went to mud, 100% of what greened went through it; 10 minutes on green 56%, plants 93 | as it should |
+| bees and butterflies grow fond of her | 1 | bees at ease with her, then circling her, then settling on her at 7, 15, 25 minutes; butterflies at ease with her, then circling her, then settling on her at 11, 22, 34 minutes; from then one is about her 32% of the time; plants 158 to 190, 8 bees and butterflies at the end among 41 blooms | as it should |
+| bees and butterflies grow fond of her | 2 | bees at ease with her, then circling her, then settling on her at 8, 18, 28 minutes; butterflies at ease with her, then circling her, then settling on her at 10, 21, 33 minutes; from then one is about her 38% of the time; plants 160 to 195, 8 bees and butterflies at the end among 43 blooms | as it should |
+| bees and butterflies grow fond of her | 7 | bees at ease with her, then circling her, then settling on her at 9, 17, 26 minutes; butterflies at ease with her, then circling her, then settling on her at 10, 18, 31 minutes; from then one is about her 37% of the time; plants 142 to 203, 8 bees and butterflies at the end among 43 blooms | as it should |

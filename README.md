@@ -318,6 +318,21 @@ rabbits, babies and foxes come and how each hunt went; with `--leave` she then s
 every stop is timed to its first green; a roamer, for how soon the river is found; and a leaver, who leaves the rain on for twenty minutes,
 set against a switcher who does not, and a soaker whose rain never stops. `--plays` picks them, as above.
 
+`pnpm play-forest <out>` is the play-test for how real the forest looks and grows (ADR-0053). Agents play it, and another judges it. It opens
+three forests, the first mostly watched, at both sizes, and for each a player chooses every turn from the picture before it (watch, tap or the
+switch: `packages/tablet/play-turn.ts`), the clock running on fast to the next. All the while it pictures the same three places, by the river, among
+the pines and in the open, and counts what grows there; at the end it records four minutes of the sound, and runs `pnpm balance` to be read beside.
+Whoever runs it starts it in the background and reads what it prints:
+
+1. A `PLAYER` line for each forest, within half a minute. Give each to a fresh agent of its own, saying only what the line says.
+2. A `JUDGE` line, once all are played and recorded. Give it to another fresh agent: never a player, nor whoever built what is judged. It gets the
+   pictures, the first section of the arc's list (research_193915e2c822, read from the library, or from a file with `--list`) and fixed questions.
+3. It checks that the judgement answers every question from pictures that are there, says where it is, and ends.
+
+`--forests 1` plays one, for a change on its branch, and `--forests 1 --both` that one at both sizes; `--minutes` says how long. Animals coming to
+her in gradual steps is marked not built yet, until the eleventh round has landed: then add `--animals`. Run it after each change to how the forest
+looks or grows, never on every pull request. The first is in `docs/captures/2026-12-31/forest-play`. What it costs in tokens is there too.
+
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
 CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,

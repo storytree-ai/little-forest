@@ -1,0 +1,44 @@
+00:23  tap 960 640, 30 s  A girl on a small green patch in dry sand with brown trees; blue water lower right, so I call her toward it
+00:53  tap 1200 440, 40 s  Grass has spread by the river, a rabbit up top, stepping stones across the water; I send her over the stones to the far bank
+01:33  switch, 40 s  She crossed the stones; thick grass along both banks, but dry sand and brown trees to the east, so I press the weather picture for rain  [the weather is now rain, kept on]
+02:13  tap 1220 380, 40 s  Rain has turned all the sand to dark wet earth, brown trees are green again and two flowers are up; I go east to see the little puddles
+02:53  tap 1210 460, 40 s  Still raining; the bare earth is now pale green and odd angular pools have opened, some standing over grass. Exploring further east
+03:33  tap 860 60, 50 s  She is crouched in the grass; new blades everywhere, ponds growing big and swallowing logs. I call her north to see how far the green reaches
+04:23  switch, 45 s  All green now with flowers and a burrow, but ponds keep widening and it looks soggy, so I press for sun  [the weather is now sun, kept on]
+05:08  tap 1100 240, 45 s  Sun is out, small pools shrinking, a rabbit by a white flower and a bush with pink buds; lovely. On to the log in the east
+05:53  tap 1140 140, 50 s  Pink and purple flowers dotted through full grass, ponds still there; heading north-east to the flowers by the pond
+06:43  switch, 45 s  Evening gold light; flowers all over, bees and a blue butterfly, a rabbit tucked under a purple flower, ground yellowing a little; I give the weather back to itself  [the weather is now its own]
+07:28  tap 1230 260, 50 s  Dusk; she sits by a flowering bush, one rabbit at the pond, one eating grass that is thinning near it. New land lies east, so I go there
+08:18  tap 1080 620, 60 s  Deep orange dusk, sitting girl, flowering bushes, a rabbit curled up, pools with red-brown rims; I try the big pond in the south-east
+09:18  watch, 40 s  Night scene: dark bars, stars and moon, she sleeps in a little bed of vines under a patchwork cover; I let her sleep
+09:58  tap 150 720, 45 s  Morning, she wakes at the starting place, once all sand, now grass, flowers, rabbits, butterflies; grass is dry-yellow away from her and two flowers droop. New pool in the west, going there
+10:43  tap 40 640, 50 s  Odd: I called her west but she is east of her bed, pointing at something. Orange fish and a lily pad in the river. Land yellowing. I call west again
+11:33  tap 60 520, 30 s  Second time she did not go west, she is by the two rocks with arms out. Bare brown spots by the bed, river lower. I try west once more, short turn to see her go
+12:03  tap 60 520, 45 s  Now she came west: two ponds with green rings round them, some trees standing in the water, the rest dry yellow with bare spots. Further west
+12:48  switch, 40 s  Three ponds, lily pads lying partly on the bank and one on dry mud at the left edge, brown bare patches growing; no rain has come by itself, so I press for rain  [the weather is now rain, kept on]
+13:28  tap 60 420, 45 s  Rain brought the green back quickly; ponds swell, lily pads float again, something splashes in the ponds; heading west past the bare patch
+14:13  switch, 20 s  Enough rain: brown patches greening, ponds joining up, a flowering bush drowned under water at the right. On to sun, which I will pass by quickly  [the weather is now sun, kept on]
+14:33  switch, 30 s  Bright and lush: she wandered west by herself to a tiny pool; flowering bushes, rabbits, fish shadows, a creature leaping at the left pond. Weather back to its own way  [the weather is now its own]
+15:03  tap 560 40, 50 s  Balanced and green, rabbits and bees busy, ponds holding, brown patches up right where grass is not back; I go north for new land
+15:53  tap 800 90, 50 s  She sits smelling a pink flower; lily pads have bloomed on the ponds, dark rich soil round their edges. Very pretty. Further north
+16:43  tap 1090 160, 50 s  Evening again; a frog sits on a lily pad, a fish by a lily, a long pond with blooms to the north. The bare brown patches in the east are still not healing. North-east now
+17:33  tap 1060 740, 55 s  Dusk, a second frog, a young round tree growing lower right, more bare red-brown patches in the grass, no rabbits here. I send her to the little tree
+18:28  watch, 60 s  She stopped on the bare patch, not at the little tree I called her to; a green glow starts under her feet and the earth ahead looks greener where she passed. I leave her to it as night nears
+19:28  watch, 40 s  Second night: her bed now has a leafy roof with lanterns, and a big grey den with a dark round door stands next to it. Bare paths worn round the bed. I let her sleep
+20:08  tap 1090 610, 40 s  Morning: rabbits around the bower, green only close to her, wilted flowers south, and the river has shrunk to a cracked dry bed lower right. I go look at the river
+20:48  switch, 45 s  She is north of the bower, not at the river I called her to. Ponds shrinking, lily pads on mud, bare patches and flowers fading beside the den: it wants rain, so I press for it  [the weather is now rain, kept on]
+21:33  tap 700 750, 45 s  Rain worked: grass deep green, drooping flowers stand again, river full. Rabbits out of sight in the rain. I call her south, where we have not been
+22:18  switch, 15 s  Her bower has become a little house with a round red door and a window! Everything lush, water high, so rain has done its work; I step on to sun  [the weather is now sun, kept on]
+22:33  switch, 25 s  A fox! It trots by the den toward two rabbits near the house; two frogs by the pool. Weather given back to itself, I watch what the fox does  [the weather is now its own]
+22:58  watch, 25 s  A little scene: a second den, a fox and three cubs thinking of an empty bowl, so they are hungry; a rabbit sits right beside them, unafraid, which looks odd. I watch
+23:23  tap 380 740, 40 s  Scene over, foxes gone from view; six rabbits round a burrow in the south-west and bare ground worn near them. I go south past the rabbits
+24:03  tap 740 740, 50 s  Seven rabbits now round the burrow, a frog in each pond, young round trees coming; lively and balanced. South again, between the trees
+24:53  tap 1060 730, 55 s  She stayed among the seven rabbits at the burrow instead of going far; the small pool by the fox den has nearly dried, big ponds hold. Calling south-east to new land
+25:48  tap 640 700, 35 s  Odd: called south-east, but she is north-west of the burrow. The little pool at left has dried up, one lily pad left on moss; two frogs together. Calling south to the pond edge
+26:23  tap 1160 620, 50 s  She came to the pond; it has split in two as it dries, lilies left on the bank, one fish. Six rabbits keep near her. Evening light starting. South-east for new land
+27:13  tap 960 740, 50 s  Orange dusk; she sits between ponds ringed with mossy dark soil, two frogs on pads, one rabbit much darker brown than the rest, or a young deer. Grass dry. Further south
+28:03  watch, 50 s  Rain came by itself for the first time I have seen, just when the grass was dry; she walks round the pond to look at a frog. No need for the switch, I watch
+28:53  watch, 60 s  Rain in the dark dusk; green is back and the two halves of the pond are one again, frogs happy on pads. Night should come, so I just watch
+29:53  tap 1000 40, 60 s  Early third morning at her house: rain has stopped, all green, river full, butterflies close around her hand, a rabbit by the wall. I explore north past the pool
+30:53  tap 740 60, 60 s  Bright morning: long lily pond runs down past trees to her house, rabbits, young round trees, only small bare spots. On north between the pines
+31:53  tap 960 350, 70 s  Bare patches here have closed; lily ponds in every corner, a frog, rabbits, young trees taller. The land settles gently toward dry again. Last walk east to the pond
