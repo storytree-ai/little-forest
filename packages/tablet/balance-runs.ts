@@ -1,3 +1,4 @@
+import { BEE, BUTTERFLY, CIRCLING, FOND_STEPS, SETTLED } from "@little-forest/animals/bees";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { GREEN_GROUND, type Weather } from "@little-forest/meadow/meadow";
 
@@ -188,6 +189,44 @@ export const RUNS: readonly Run[] = [
         "ordinary rain comes": meadow.weather === "rain" || waited < RAIN_COMES * 60,
         "mud before growth": mud.size > 0.8 * sand.length && through > 0.8 * greened.size,
         "the forest comes back": mean(back, "green") > 0.45 && mean(back, "sand") < 0.15 && after.at(-1)!.plants > 60,
+      });
+    },
+  },
+  {
+    // ADR-0052 D5: they come to her in the end, whatever forest she is in, and the flowers they leave for it do no worse.
+    name: "bees and butterflies grow fond of her",
+    seeds: [1, 2, 7],
+    run(seed) {
+      const alone = leaveAlone(seed);
+      const { bees, meadow } = alone.forest;
+      const kinds = [["bees", BEE], ["butterflies", BUTTERFLY]] as const;
+      // The minute each step began, by kind; and the seconds one was circling her or on her, of those either might have been.
+      const began: number[][] = [[0], [0]];
+      let [about, fond, fell] = [0, 0, false];
+      const looks: Look[] = [];
+      for (let second = 1; second <= HOUR * 60; second += 1) {
+        const was = kinds.map(([, kind]) => bees.fondness(kind));
+        for (let tick = 0; tick < TICK_HZ; tick += 1) alone.tick();
+        kinds.forEach(([, kind], k) => {
+          fell ||= bees.fondness(kind) < was[k]!;
+          const next = FOND_STEPS[kind][began[k]!.length];
+          if (next !== undefined && bees.fondness(kind) >= next.from) began[k]!.push(second / 60);
+        });
+        if (began.some((steps) => steps.length > 2)) {
+          fond += 1;
+          const states = bees.state.subarray(0, bees.count);
+          if (states.includes(CIRCLING) || states.includes(SETTLED)) about += 1;
+        }
+        if (second > GROWS_UP * 60 && second % EVERY === 0) looks.push(look(alone));
+      }
+      const said = kinds.map(([name], k) => `${name} at ease with her, then circling her, then settling on her at ${began[k]!.slice(1).map((minute) => minute.toFixed(0)).join(", ")} minutes`).join("; ");
+      const saw = `${said}; from then one is about her ${pc(about / Math.max(1, fond))} of the time; plants ${span(looks, "plants", String)}, ${bees.count} bees and butterflies at the end among ${bees.blooms} blooms`;
+      return judge(alone, saw, {
+        "each kind goes through every step": began.every((steps, k) => steps.length === FOND_STEPS[kinds[k]![1]].length),
+        "slowly": began.every((steps) => steps[2]! > 12 && steps[3]! > 20),
+        "never falling": !fell,
+        "only now and then about her": about / Math.max(1, fond) < 0.5,
+        "the flowers live on, and they among them": least(looks, "plants") > 60 && bees.count > 0 && meadow.flowerCount > 0,
       });
     },
   },

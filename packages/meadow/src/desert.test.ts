@@ -114,7 +114,7 @@ test("3.5 the shortest natural rain on a desert keeps the sand off for minutes, 
   meadow.switchTo("rain");
   run(meadow, 45);
   meadow.switchTo("clear");
-  run(meadow, 150);
+  run(meadow, 240);
   assert.equal(meadow.desert[middle], 0);
 });
 

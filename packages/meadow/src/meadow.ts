@@ -289,7 +289,7 @@ const DRIES_OVER = 60;
 const DRIES_AT = 1 / 30;
 export const DESERT_AFTER = 600;
 export const DESERT_SECONDS = 720;
-const RAIN_MENDS = 5;
+const RAIN_MENDS = 7;
 const FED_MENDS = 10;
 const FED_PALES = 1.6;
 // Rain returns a desert by stages (ADR-0051 D10): first its sand darkens to wet earth, then a first green washes over

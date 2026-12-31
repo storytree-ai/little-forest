@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { build, preview } from "vite";
 
+import { BUTTERFLY, FOND_STEPS } from "@little-forest/animals/bees";
 import { BONDED, TRUST_STEPS, TRUSTING } from "@little-forest/animals/rabbits";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
@@ -125,9 +126,9 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     await tapEnds("trailing her fingers");
   }
   if (part === "rabbits") {
-    // Rabbits about her, which trust her; flowers for the butterflies.
+    // Rabbits about her, which trust her; flowers for the butterflies, fond enough of her to come to her hand.
     await game(`const { meadow, rabbits } = g; const m = { x: meadow.size / 2, y: meadow.size / 2 }; g.stand(m.x, m.y);
-      g.showBees(true);
+      g.showBees(true); g.bees.growFond(${BUTTERFLY}, ${FOND_STEPS[BUTTERFLY].at(-1)!.from});
       for (const [x, y] of [[-1, 2.6], [2.8, -1], [2.6, 2.6]]) { const at = meadow.room(m.x + x, m.y + y, 0.5); rabbits.crowdIn(at.x, at.y); }
       for (let k = 0; k < 14; k += 1) { const f = meadow.crowdIn(m.x + 3.4 * Math.cos(k * 0.45), m.y + 3.4 * Math.sin(k * 0.45), 0); if (f >= 0) meadow.flowerGrowth[f] = meadow.flowerHealth[f] = 1; }`);
     const trusted = (step: number): Promise<void> => game(`g.rabbits.growFond(${TRUST_STEPS[step]!.from});`);

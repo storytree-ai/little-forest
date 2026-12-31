@@ -22,7 +22,7 @@ export interface FlierPose {
   faces: number;
 }
 
-export const DOES = ["hover", "fly", "want"] as const;
+export const DOES = ["hover", "fly", "want", "sit"] as const;
 export type Does = (typeof DOES)[number];
 
 // Its wings: how many beats a second, how far up and down from the middle of the beat, and where that middle is.
@@ -87,7 +87,7 @@ export function flierMoves({ beats, poses, twist, behind, heave }: Flight): Flie
     },
     pose(id, does, faces, seconds) {
       let was = all.get(id);
-      if (was === undefined) all.set(id, (was = { share: { hover: 0, fly: 0, want: 0 }, beat: id * 0.37, faces, lean: 0, seconds: -Infinity }));
+      if (was === undefined) all.set(id, (was = { share: { hover: 0, fly: 0, want: 0, sit: 0 }, beat: id * 0.37, faces, lean: 0, seconds: -Infinity }));
       const passed = seconds - was.seconds;
       const left = passed > 0 ? Math.exp(-passed * PASSES) : 0;
       const turnLeft = passed > 0 ? Math.exp(-passed * TURNS) : 0;

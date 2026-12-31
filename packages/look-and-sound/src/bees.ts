@@ -15,7 +15,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { BEES_MOST, BUTTERFLY, HUNGRY, LEAVING, type Bees } from "@little-forest/animals/bees";
+import { BEES_MOST, BUTTERFLY, HUNGRY, LEAVING, SETTLED, type Bees } from "@little-forest/animals/bees";
 
 import type { ArtKinds } from "./art-kinds.ts";
 import { beeMoves, poseBee } from "./bee-moves.ts";
@@ -50,12 +50,14 @@ export interface DrawnBees {
   readonly shadows: InstancedMesh;
   // Draws the bees as they are, alpha of the way from their last tick to this one, at this many seconds of real time.
   // The butterfly with this id, if one is named, comes to her hand, there in the scene, and folds and opens its wings on it; named no
-  // more, it flies back to where it is (ADR-0047 D2). Only how it is drawn: the bees are left as they are.
-  place(bees: Bees, alpha: number, seconds: number, guest?: number, hand?: Vector3): void;
+  // more, it flies back to where it is (ADR-0047 D2). A bee settled on her sits so on her hair, there in the scene (ADR-0052 D5).
+  // Only how they are drawn: the bees are left as they are.
+  place(bees: Bees, alpha: number, seconds: number, guest?: number, hand?: Vector3, hair?: Vector3): void;
 }
-// How long a butterfly takes to come to her hand, and to go back, in seconds; and how high over the hand it sits, in cells.
+// How long one takes to come to her hand or her hair, and to go back, in seconds; and how high over it it sits, in cells.
 export const GUEST_FLIES = 2.6;
 const ON_HAND = 0.05;
+const ON_HAIR = -0.03;
 
 // Room for the game's most bees, or for `most` (the performance harness's crowd); each flies over the land at the height
 // `ground` gives at its (x, y) in meadow cells.
@@ -88,21 +90,13 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
 
   const [beesMove, butterfliesMove] = [beeMoves(), butterflyMoves()];
   const here = new Set<number>();
-  // The one that is at her hand, or on its way there or back: how far, 0 to 1, and where the hand was last.
-  let guesting: { id: number; share: number } | undefined;
-  const handed = new Vector3();
+  // Those on her, or on their way there or back, by id: how far, 0 to 1, and where what they sit on was last.
+  const guesting = new Map<number, { share: number; readonly on: Vector3; over: number }>();
   let before: number | undefined;
 
-  function place(bees: Bees, alpha: number, seconds: number, guest?: number, hand?: Vector3): void {
+  function place(bees: Bees, alpha: number, seconds: number, guest?: number, hand?: Vector3, hair?: Vector3): void {
     const passed = before === undefined ? 0 : Math.min(0.1, Math.max(0, seconds - before));
     before = seconds;
-    if (guesting === undefined && guest !== undefined && hand !== undefined) guesting = { id: guest, share: 0 };
-    if (guesting !== undefined) {
-      const comes = guesting.id === guest && hand !== undefined;
-      if (comes) handed.copy(hand!);
-      guesting.share = Math.min(1, Math.max(0, guesting.share + ((comes ? 1 : -1) * passed) / GUEST_FLIES));
-      if (!comes && guesting.share === 0) guesting = undefined;
-    }
     // How many of each mesh are placed so far: bees well and hungry, butterflies well and hungry.
     const placed = [0, 0, 0, 0];
     const into = [flying, hungry, butterflies, hungryButterflies];
@@ -118,9 +112,20 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
       const mesh = (butterfly ? 2 : 0) + (low ? 1 : 0);
       const index = placed[mesh]!;
       here.add(bees.id[bee]!);
-      const share = guesting?.id === bees.id[bee] ? guesting!.share : 0;
+      const on = bees.id[bee] === guest ? hand : bees.state[bee] === SETTLED ? hair : undefined;
+      let sits = guesting.get(bees.id[bee]!);
+      if (sits === undefined && on !== undefined) guesting.set(bees.id[bee]!, (sits = { share: 0, on: new Vector3(), over: 0 }));
+      if (sits !== undefined) {
+        if (on !== undefined) {
+          sits.on.copy(on);
+          sits.over = on === hand ? ON_HAND : ON_HAIR;
+        }
+        sits.share = Math.min(1, Math.max(0, sits.share + ((on === undefined ? -1 : 1) * passed) / GUEST_FLIES));
+        if (on === undefined && sits.share === 0) guesting.delete(bees.id[bee]!);
+      }
+      const share = sits?.share ?? 0;
       const to = share * share * (3 - 2 * share);
-      const does = share > 0 && share < 1 ? "fly" : low ? "want" : Math.hypot(goneX, goneY) > FLYING ? "fly" : "hover";
+      const does = share === 1 ? "sit" : share > 0 ? "fly" : low ? "want" : Math.hypot(goneX, goneY) > FLYING ? "fly" : "hover";
       const pose = (butterfly ? butterfliesMove : beesMove).pose(bees.id[bee]!, does, bees.heading[bee]!, seconds);
       const [ahead, across] = [Math.cos(bees.heading[bee]!), Math.sin(bees.heading[bee]!)];
       x += ahead * pose.along - across * pose.aside;
@@ -128,10 +133,10 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
       const well = butterfly ? BUTTERFLY_HEIGHT : FLY_HEIGHT;
       let up = floor + well + (HUNGRY_HEIGHT - well) * pose.low + pose.up;
       if (to > 0) {
-        x += (handed.x - x) * to;
-        z += (handed.z - z) * to;
-        // Over the flowers in between, and down onto her hand.
-        up += (handed.y + ON_HAND - up) * to + 0.35 * Math.sin(Math.PI * to);
+        x += (sits!.on.x - x) * to;
+        z += (sits!.on.z - z) * to;
+        // Over the flowers in between, and down onto her.
+        up += (sits!.on.y + sits!.over - up) * to + 0.35 * Math.sin(Math.PI * to);
       }
       turn.setFromEuler(euler.set(pose.roll, -pose.faces, pose.pitch));
       into[mesh]!.setMatrixAt(index, matrix.compose(at.set(x, up, z), turn, unscaled));
@@ -140,6 +145,7 @@ export function buildBees(kinds: ArtKinds, ramp: Texture, meadowSize: number, mo
       placed[mesh]! += 1;
       shadows.setMatrixAt(bee, matrix.compose(at.set(x, floor + 0.1, z), turn.identity(), unscaled));
     }
+    for (const id of guesting.keys()) if (!here.has(id)) guesting.delete(id);
     beesMove.keep(here);
     butterfliesMove.keep(here);
     // An empty mesh still costs the renderer its setting up, for each of its parts and again in the shadows.

@@ -1,4 +1,4 @@
-import { BUTTERFLY, FORAGING, type Bees } from "@little-forest/animals/bees";
+import { BUTTERFLY, CIRCLING, FORAGING, type Bees } from "@little-forest/animals/bees";
 import { CAUGHT, COMING, GRAZING, SHELTERING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import type { Around, Side, Watched } from "@little-forest/hands/idles";
 import type { Fishes } from "@little-forest/animals/fish";
@@ -14,7 +14,7 @@ const RABBIT = { across: 2, deep: 1.1 } as const;
 const BLOOMS = { across: 0.95, deep: 0.6 } as const;
 // Water this far to her side, in cells, is in her fingers' reach.
 const WATER_AT = [0.45, 0.7] as const;
-// And how far off a butterfly may be to come to her hand; one that has set out for it may drift further.
+// And how far off a butterfly may be to come to her hand, once they are fond enough of her to settle (ADR-0052 D5); one that has set out for it may drift further.
 const BUTTERFLY_WITHIN = 6;
 const BUTTERFLY_DRIFTS = 10;
 // An animal to watch is this near her, on the screen's own ways, and not right before or behind her; and one she is watching may go
@@ -97,9 +97,10 @@ export function aroundHer({ meadow, rabbits, bees, foxes, frogs, fish, herons }:
       return undefined;
     },
     butterfly(x, y, id) {
+      if (!bees.settles(BUTTERFLY)) return undefined;
       let [found, best]: [number | undefined, number] = [undefined, id === undefined ? BUTTERFLY_WITHIN : BUTTERFLY_DRIFTS];
       for (let k = 0; k < bees.count; k += 1) {
-        if (bees.kind[k] !== BUTTERFLY || bees.state[k] !== FORAGING || (id !== undefined && bees.id[k] !== id)) continue;
+        if (bees.kind[k] !== BUTTERFLY || (bees.state[k] !== FORAGING && bees.state[k] !== CIRCLING) || (id !== undefined && bees.id[k] !== id)) continue;
         const away = Math.hypot(bees.x[k]! - x, bees.y[k]! - y);
         if (away < best) [found, best] = [bees.id[k]!, away];
       }

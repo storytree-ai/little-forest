@@ -1,6 +1,6 @@
 import { Mesh, type Object3D, PCFShadowMap, Vector2, Vector3, WebGLRenderer } from "three";
 
-import { FORAGING, HUNGRY as HUNGRY_BEE } from "@little-forest/animals/bees";
+import { CIRCLING, FORAGING, HUNGRY as HUNGRY_BEE, SETTLED } from "@little-forest/animals/bees";
 
 import type { Her } from "@little-forest/animals/rabbits";
 import { createAim } from "@little-forest/hands/aim";
@@ -266,8 +266,8 @@ const view = (x: number, y: number): { x: number; y: number } => {
   viewed.set(x - half, 0.3 + ground(x, y), y - half).project(stage.camera);
   return { x: viewed.x, y: viewed.y };
 };
-// A bee buzzes fullest at the flowers, more softly on its way in or out, and faintly when hungry.
-const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE ? 0.35 : 0.6);
+// A bee buzzes fullest at the flowers, more softly on its way in or out, faintly when hungry or round her, and settled on her not at all.
+const buzz = (bee: number): number => (bees.state[bee] === FORAGING ? 1 : bees.state[bee] === HUNGRY_BEE || bees.state[bee] === CIRCLING ? 0.35 : bees.state[bee] === SETTLED ? 0 : 0.6);
 // The animals' sounds take turns, with a long quiet after each.
 const turns = createTurns();
 // A rabbit running through grass rustles, softly.
@@ -292,9 +292,10 @@ const play = createPlay(
     if (still !== undefined) drawn = grown = -1;
   },
 );
-// What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to.
+// What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to, and her hair, for a bee.
 const idles = createIdles(aroundHer(forest));
 const hand = new Vector3();
+const hair = new Vector3();
 // And where she takes herself, left alone: strolling to where the ground wants her, and chasing rabbits in play (ADR-0051 D1).
 const work = createWork(spirit, surroundHer(forest, () => idles.guest !== undefined));
 // Which side of her on the screen a tap she is noticing was.
@@ -574,7 +575,7 @@ function draw(alpha = 1): void {
   const idling = scene !== undefined && "idling" in scene ? scene.idling : idles.now;
   figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling, { noticed: noticed(), chasing: work.doing === "chases" });
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
-  flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand));
+  flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand), figure.hair(hair));
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);
   prowling.place(foxes, still === undefined ? alpha : drawnAlpha, now);
   floating.place(meadow.lilies, meadow.live, now);

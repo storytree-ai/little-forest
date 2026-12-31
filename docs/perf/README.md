@@ -16,6 +16,20 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Bees and butterflies fond of her, main against its branch (2026-12-31)
+
+For increment_46834d356ca7. The box was busy with other work (a load of 16 to 24 on 12 cores), so the budget's own readings swung with it, main's as
+much as the branch's: `perf.ts` at 4x and 50:300, turn about, gave a p95 of 50.0 then 16.7 ms on main (`44add12`) and 50.0 then 16.8 ms on the
+branch. The budget was therefore met only in the quieter pair. What it costs was set apart from the load: the same 360 frames in held pages of
+each, unthrottled, on the card, every kind at its fondest, each frame's lowest time of four:
+
+| work ms a frame | main, mean | branch, mean | main, p95 | branch, p95 |
+|---|---|---|---|---|
+| 50 animals, 300 plants | 3.93 | 3.87 | 8.6 | 7.8 |
+| 100 animals, 600 plants | 4.62 | 4.51 | 9.6 | 9.1 |
+
+So it adds nothing that can be measured.
+
 ## Her work left alone, its own cost only (2026-12-31)
 
 For increment_abe0e9ca83d2. The box's NVIDIA driver and its library still did not match, so the frame budget itself was **not measured**. It draws
