@@ -6,6 +6,7 @@
   "exports": {
     "./edges": "./src/edges.ts",
     "./bees": "./src/bees.ts",
+    "./fondness": "./src/fondness.ts",
     "./rabbits": "./src/rabbits.ts",
     "./foxes": "./src/foxes.ts",
     "./frogs": "./src/frogs.ts",

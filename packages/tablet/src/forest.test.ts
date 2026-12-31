@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { WITH_HER } from "@little-forest/animals/rabbits";
+import { CURIOUS, TRUST_STEPS, WITH_HER } from "@little-forest/animals/rabbits";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { COLLAPSE_AFTER, STEADY_ABOVE } from "@little-forest/meadow/health";
 import { createMeadow, FLOWER, FOREST_SIZE, MEADOW_SIZE } from "@little-forest/meadow/meadow";
@@ -190,11 +190,12 @@ test("2.1 2.2 an ordinary game has far fewer flowers than it had, the bees still
   assert.ok(withBees > without * 1.15, `the bees make more flowers (${withBees} against ${without} without)`);
 });
 
-test("3.8 the forest tells its rabbits where she is: one comes to her as she stands still, and none while an event has her", () => {
+test("3.8 the forest tells its rabbits where she is: fond of her, one comes to her as she stands still, and none while an event has her", () => {
   let her: { x: number; y: number } | undefined;
   const forest = createForest(7, { size: MEADOW_SIZE, foxes: false, her: () => her });
   const middle = forest.meadow.size / 2;
   forest.rabbits.crowdIn(middle + 3, middle);
+  forest.rabbits.growFond(TRUST_STEPS[CURIOUS]!.from);
   const comes = (): boolean => {
     let came = false;
     run(forest, 12 * SECOND, () => (came ||= forest.rabbits.state[0] === WITH_HER));

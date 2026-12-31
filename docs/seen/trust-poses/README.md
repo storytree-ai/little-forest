@@ -11,6 +11,7 @@ moment one begins to show each thing. The first two of each are cut from the scr
 | trusting | [sniffs and rubs](pose-2-sniffs-and-rubs.jpg), [tablet](pose-2-sniffs-and-rubs-tablet.jpg), [close](pose-2-sniffs-and-rubs-close.jpg) | one stretches out and sniffs her, then, ears back, wipes its chin along her from side to side |
 | bonded | [leaps](pose-3-leaps.jpg), [tablet](pose-3-leaps-tablet.jpg), [close](pose-3-leaps-close.jpg) | one springs up beside her, twisting in the air with its hind legs kicked out, and lands where it was |
 | bonded | [flops](pose-4-flops.jpg), [tablet](pose-4-flops-tablet.jpg), [close](pose-4-flops-close.jpg) | one flops over on its side by her, its belly to the camera, its head up and looking about |
+| bonded | [curls up](pose-5-curls-up.jpg), [tablet](pose-5-curls-up-tablet.jpg), [close](pose-5-curls-up-close.jpg) | after its flop or its leaps, one curls up low beside her, its eyes shut, and stays (ADR-0052 D3; the pose it naps in) |
 | | [the whole screen](pose-screen.jpg), [tablet](pose-screen-tablet.jpg) | nothing is drawn over any of them |
 
 Who leaps and who flops goes by turns among all that come to her, so neither is any one rabbit's own. A leap begun is always finished,

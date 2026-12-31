@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createSpirit } from "./spirit.ts";
-import { CHASES_FOR, createWork, FIRST_STAY, type Surroundings } from "./work.ts";
+import { CHASES_FOR, CHASES_WITHIN, createWork, FIRST_STAY, type Surroundings } from "./work.ts";
 
 const FRAME = 1 / 30;
 const NOTHING: Surroundings = { spot: () => undefined, rabbit: () => undefined, find: () => undefined, dry: () => true, company: () => false };
@@ -96,4 +96,11 @@ test("a chase ends at the water's edge, when the rabbit is gone, and at once whe
   tapped.spirit.goTo(10, 10, () => {});
   tapped.run(6, false);
   assert.deepEqual([tapped.spirit.x, tapped.spirit.y, tapped.work.playmate], [10, 10, undefined]);
+});
+
+test("2.7 one chase after another never takes her far from where she was last left", () => {
+  const h = atWork({ rabbit: () => 1, find: () => ({ x: h.spirit.x + 3, y: 20 }) });
+  let furthest = 0;
+  h.run(300, true, () => (furthest = Math.max(furthest, h.spirit.x - 20)));
+  assert.ok(furthest > 8 && furthest < CHASES_WITHIN + 2, `${furthest.toFixed(1)} cells`);
 });

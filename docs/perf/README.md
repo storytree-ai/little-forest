@@ -191,6 +191,19 @@ The crowd never sees a night, so her home was timed apart: seed 7 at 4x, each fr
 So the night itself is no dearer than play, and the door by day costs up to about 2 ms a frame at 4x (it is eight more draws), within the budget;
 the order may be part of that, for the home was always timed first. Not measured: a quiet box, 6x, or her tablet itself.
 
+## With the rabbits warming to her slowly (2026-12-31, the same box, loaded by other work)
+
+Measured for increment_1e1de832e60b (ADR-0052 D3), `--counts 50:300 --throttle 1,4 --measure 6`, once each, p95 ms:
+
+| | load average at the end | 1x, standing | 1x, walking (sun, rain, sunshine) | 4x, standing | 4x, walking (sun, rain, sunshine) |
+|---|---|---|---|---|---|
+| branch | 9 | 16.7 | 16.7, 16.7, 16.7 | 33.4 | 16.8, 16.8, 33.3 |
+| main (`521d72e`) | 27 | 16.8 | 16.7, 16.7, 16.8 | 33.4 | **50.0**, **66.8**, **50.0** |
+
+The branch held the budget in every reading. Main's misses are the busier box's, so the two are no comparison. Nothing more is drawn. The
+steps' times, and a limit on how far a chase takes her, were set after this reading; neither adds work to a frame. Not measured: a quiet
+box, 6x, 100:600, or her tablet itself.
+
 ## With the rabbits' trust in their bodies (2026-12-28, the same box, loaded by other work)
 
 Measured for increment_ab8cb47f9c52 (ADR-0047 D4), this branch and main (`9b93ec0`) in the order run, `--throttle 4 --measure 5`:

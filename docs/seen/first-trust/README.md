@@ -15,7 +15,7 @@ way, sniffs her and rubs its chin on her; the bars open, the camera goes back, a
 
 Changed on looking: a rabbit coming from behind her was hidden by her, so in the event it comes round to her side on the screen.
 
-It begins the first time a rabbit comes right up to her, once they trust her that far (110 s of her standing still near them), and is
+It begins the first time a rabbit comes right up to her, once they trust her that far (800 s of her idling near them since ADR-0052 D3), and is
 seen whole once in a forest. A fox or bedtime calling the rabbit away ends it early, and then the next to come is the first. It does not
 begin in the last moments before she goes home.
 

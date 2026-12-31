@@ -73,7 +73,7 @@ async function seen(called: "standing" | "sitting", tablet: boolean): Promise<vo
     await page.waitForTimeout(60);
   };
   // Unseen, till they trust her so far; then she takes a step, so that the next comes to her afresh, and stands.
-  await game(`for (let k = 0; k < 4000 && g.rabbits.trust < ${TRUST_STEPS[TRUSTING]!.from - (called === "sitting" ? 36 : 0)}; k += 1) { g.keep(); g.advance(1); }
+  await game(`g.rabbits.growFond(${TRUST_STEPS[TRUSTING]!.from - (called === "sitting" ? 36 : 0)});
     g.play.tap({ x: g.spirit.x + 0.8, y: g.spirit.y, flower: -1 });`);
   const frames: Frame[] = [];
   let at = await step(0.1);
