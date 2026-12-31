@@ -168,6 +168,29 @@ export function goingPose(cycle: number, run: number): Pose {
   };
 }
 
+// After a rabbit in play (hands' work.ts): running, however slowly she covers the ground, both hands out before her to it, opening
+// and closing, and never pumping as they do when she runs to a tap.
+export const CHASING_RUN = 0.6;
+export function chasingPose(cycle: number, seconds: number): Pose {
+  const run = goingPose(cycle, CHASING_RUN);
+  const grasps = Math.sin(seconds * 9);
+  return { ...run, lean: 0.27, head: -0.12, nod: 0.25, upperL: 1.5 + 0.1 * grasps, foreL: 1.72 + 0.16 * grasps, upperR: 1.34 - 0.1 * grasps, foreR: 1.52 - 0.16 * grasps, reach: 1.15 };
+}
+
+// She has noticed a tap (hands' play.ts; ADR-0051 D2), laid over whatever she is at, this far through it: she lights up and hops,
+// looking up; and standing, she leans the way it was with her arms flung up, as a child called to play.
+export function noticing(pose: Pose, through: number, side: 1 | -1, standing: boolean): Pose {
+  const up = smooth(through / 0.22) * (1 - smooth((through - 0.55) / 0.45));
+  const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, through / 0.8)));
+  const lit = { ...pose, glow: Math.max(pose.glow, up), lift: pose.lift + (standing ? 0.06 : 0.025) * hop, nod: mix(pose.nod, 0.6, up) };
+  if (!standing || pose.view !== "stand") return lit;
+  return {
+    ...lit, lean: pose.lean + 0.13 * side * up, turn: mix(pose.turn, 0.5 * side, up), head: mix(pose.head, 0.08 * side, up),
+    upperL: mix(pose.upperL, side > 0 ? 2.25 : 1.75, up), foreL: mix(pose.foreL, side > 0 ? 2.6 : 2.2, up),
+    upperR: mix(pose.upperR, side < 0 ? 2.25 : 1.75, up), foreR: mix(pose.foreR, side < 0 ? 2.6 : 2.2, up), reach: mix(pose.reach, 1.15, up),
+  };
+}
+
 // Her dances (ADR-0040 D2), told apart by shape and motion alone, four beats each. The power works halfway through a
 // beat (hands' spirit.ts), and there she glows.
 export const DANCE_BEATS = 4;
@@ -329,7 +352,7 @@ export const MOMENTS: Readonly<Record<SpiritMoment, (through: number) => Pose>> 
 
 // Left alone (ADR-0047 D2; hands' idles.ts, which says which of these and when): each a pose at so many seconds into it, with so many
 // left, her hand held out for a butterfly from 0 to 1. All but looking about and playing are in profile, toward the thing.
-export type SpiritIdle = "about" | "offers" | "smells" | "trails" | "plays" | "sits" | "lies";
+export type SpiritIdle = "about" | "offers" | "smells" | "trails" | "plays" | "watches" | "sits" | "lies";
 const LOW = JOINTS.side.ankle;
 const eased = (seconds: number, left: number, over = 0.8): number => smooth(seconds / over) * smooth(left / over);
 
@@ -394,6 +417,28 @@ function trails(seconds: number, left: number): Pose {
   };
 }
 
+// Watching an animal (ADR-0052 D4), her body and her whole head following it, `high` from -1, on the ground, to 1, in the air: she points
+// it out at arm's length, up on her toes; then, her hands on her knees, bows to see it the better, or tips right back for one overhead;
+// and points again. She has no eyes to do it with (ADR-0054 D3).
+function watches(seconds: number, left: number, _held = 0, high = 0): Pose {
+  const e = eased(seconds, left, 0.5);
+  const again = (from: number, to: number): number => smooth((seconds - from) / 0.45) * smooth((to - seconds) / 0.45);
+  const points = Math.max(again(0.1, 2.2), again(4.6, 6.4)) * e;
+  const looks = e * (1 - points);
+  const low = Math.max(0, -high);
+  const up = Math.max(0, high);
+  const shifts = Math.sin(seconds * 1.9);
+  const toes = points * (0.6 + 0.4 * Math.sin(seconds * 7));
+  return {
+    ...STAND, view: "side", x: (-0.03 * low + 0.02 * up) * looks, y: 0.018 * toes - (0.045 + 0.03 * low) * looks,
+    lean: (0.1 - 0.12 * up) * points + (0.26 + 0.24 * low - 0.44 * up + 0.03 * shifts) * looks,
+    head: (0.06 * low - 0.16 * up) * e + 0.05 * shifts * looks, nod: (0.8 * high + 0.1 * shifts) * e,
+    upperL: mix(0.1, mix(0.62 - 0.3 * up, 1.42 + 0.62 * up - 0.34 * low, points), e), foreL: mix(0.2, mix(0.42, 1.5 + 0.72 * up - 0.34 * low, points), e),
+    upperR: mix(-0.05, mix(0.5 - 0.5 * up, -0.3, points), e), foreR: mix(0.1, mix(0.3, 0.1, points), e), reach: 1 + 0.25 * points,
+    footLu: LOW[0] + 0.03 * e, footRu: LOW[0] - 0.045 * e, footRv: LOW[1] + 0.02 * toes, footLv: LOW[1] + 0.018 * toes, footL: -0.4 * toes, footR: -0.45 * toes,
+  };
+}
+
 // Sitting in the grass, her legs out before her, leaning back on one hand, her feet wagging, looking about her.
 function sits(seconds: number, _left = Infinity, held = 0): Pose {
   const d = smooth(seconds / 1.2);
@@ -424,7 +469,7 @@ function lies(seconds: number, left: number): Pose {
   return { ...over, y: over.y + 0.115 * Math.sin(Math.PI * d), footLv: mix(LOW[1], down.footLv, kicks), footRv: mix(LOW[1], down.footRv, kicks) };
 }
 
-export const IDLES: Readonly<Record<SpiritIdle, (seconds: number, left: number, held: number) => Pose>> = { about, offers, smells, trails, plays, sits, lies };
+export const IDLES: Readonly<Record<SpiritIdle, (seconds: number, left: number, held: number, high?: number) => Pose>> = { about, offers, smells, trails, plays, watches, sits, lies };
 
 // Where the palm of her nearer hand is, in her own plane.
 export function handAt(pose: Pose): Point {

@@ -444,3 +444,43 @@ test("3.12 it sniffs and rubs only what it can reach: their trust growing while 
     assert.ok(seen.includes(SNIFFS) || seen.includes(LEAPS) || seen.includes(FLOPS), "and by and by what it now trusts her to");
   }
 });
+
+test("ADR-0047 D7 one she runs after in play runs from her, however fond they are, and only that one; it loses nothing by it, and comes back", () => {
+  const g = glade([[2, 0], [-2, 1]], [0, 0], TRUST_STEPS[BONDED]!.from);
+  const { rabbits, her } = g;
+  const [chased, other] = [rabbits.id[0]!, 1];
+  const play = her as { x: number; y: number; plays?: number; works?: boolean };
+  run(g, 1);
+  Object.assign(play, { plays: chased, works: true });
+  let [ran, otherRan] = [false, false];
+  for (let tick = 0; tick < 4 * SECOND; tick += 1) {
+    const away = Math.hypot(rabbits.x[0]! - her.x, rabbits.y[0]! - her.y);
+    if (away > 1.2) {
+      her.x += ((rabbits.x[0]! - her.x) / away) * 2.4 * TICK_SECONDS;
+      her.y += ((rabbits.y[0]! - her.y) / away) * 2.4 * TICK_SECONDS;
+    }
+    run(g, 1);
+    ran ||= rabbits.state[0] === STARTLED;
+    otherRan ||= rabbits.state[other] === STARTLED;
+  }
+  assert.deepEqual([ran, otherRan], [true, false]);
+  assert.equal(rabbits.count, 2);
+  assert.equal(rabbits.id[0], chased);
+  Object.assign(play, { plays: undefined, works: false });
+  assert.ok(run(g, 40 * SECOND, () => rabbits.state[0] === COMING || rabbits.state[0] === WITH_HER) >= 0, "it comes to her again of its own accord");
+});
+
+test("ADR-0051 D1 their trust goes on growing while she goes about her own work near them, and not while she walks to a tap", () => {
+  for (const works of [true, false]) {
+    const g = glade([[4, 0], [-4, 0]], [0, -3], TRUST_STEPS[TRUSTING]!.from);
+    Object.assign(g.her, { works });
+    run(g, 1);
+    const before = g.rabbits.trust;
+    for (let tick = 0; tick < 5 * SECOND; tick += 1) {
+      g.her.y += 1.2 * TICK_SECONDS;
+      run(g, 1);
+    }
+    if (works) assert.ok(g.rabbits.trust > before + 4, `${g.rabbits.trust}`);
+    else assert.equal(g.rabbits.trust, before);
+  }
+});

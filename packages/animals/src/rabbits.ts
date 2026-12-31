@@ -269,6 +269,19 @@ export const COMING = 15;
 export const WITH_HER = 16;
 export type RabbitState = typeof STARTLED | typeof WATCHING | typeof COMING | typeof WITH_HER | typeof ARRIVING | typeof GRAZING | typeof HUNGRY | typeof LEAVING | typeof THIRSTY | typeof DRINKING | typeof DIGGING | typeof RESTING | typeof SLEEPING | typeof FLEEING | typeof SHELTERING | typeof WARY | typeof CAUGHT;
 
+// Where she is, in meadow cells. Left alone and about her own work (hands' work.ts), her moving about is company to them as her
+// standing still is, so their trust grows on (ADR-0051 D1); and the rabbit she runs after in play, by its id, runs from her
+// however fond they are of her.
+export interface Her {
+  readonly x: number;
+  readonly y: number;
+  readonly works?: boolean;
+  readonly plays?: number;
+}
+// How near she comes before the one she plays with runs, and how far it runs, in cells.
+const PLAYS_WITHIN = 2.6;
+const PLAYS_RUNS = 3;
+
 // How many points round the edge a leaving rabbit looks over for the nearest it can get to.
 const EDGE_LOOKS = 400;
 // A rabbit sheltering by a bush or tree sits this far clear of it, on one of this many sides.
@@ -294,7 +307,7 @@ export interface RabbitsOptions {
   // The most rabbits the pool holds: RABBITS_MOST in the game, more for the performance harness's crowd.
   most?: number;
   // Where she is now, in meadow cells, asked each tick; undefined while an event has her. Given none, they take no notice of her.
-  her?: () => { readonly x: number; readonly y: number } | undefined;
+  her?: () => Her | undefined;
   // For tests only: the trust they start with.
   trust?: number;
 }
@@ -461,7 +474,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   // How long one searching has been at the place it came to, in seconds.
   const stopped = new Float32Array(most);
   // Where she is, if they may mind her now; whether she walks; and how long she has stood still, in seconds.
-  let she: { x: number; y: number } | undefined;
+  let she: Her | undefined;
   let walking = false;
   let calm = 0;
   // Whether she has just now stood long enough for them to come.
@@ -953,11 +966,11 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   function lookAtHer(raining: boolean): void {
     const at = her();
     const was = she;
-    she = at === undefined || raining || danger !== undefined ? undefined : { x: at.x, y: at.y };
+    she = at === undefined || raining || danger !== undefined ? undefined : { x: at.x, y: at.y, works: at.works, plays: at.plays };
     walking = she !== undefined && was !== undefined && Math.hypot(she.x - was.x, she.y - was.y) >= WALKING * TICK_SECONDS;
     calm = she === undefined || was === undefined || walking ? 0 : calm + TICK_SECONDS;
     settledDown = calm >= CALM_AFTER && calm - TICK_SECONDS < CALM_AFTER;
-    if (she === undefined || calm < CALM_AFTER) return;
+    if (she === undefined || (calm < CALM_AFTER && she.works !== true)) return;
     let [company, comer, soonest] = [0, -1, Infinity];
     let trusted = false;
     for (let rabbit = 0; rabbit < count; rabbit += 1) {
@@ -970,7 +983,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
       if (comes < soonest) [comer, soonest] = [rabbit, comes];
     }
     if (trusted) trust = Math.min(TRUST_STEPS.at(-1)!.from, trust + TICK_SECONDS);
-    if (comer >= 0 && company < step().company) come(comer);
+    if (calm >= CALM_AFTER && comer >= 0 && company < step().company) come(comer);
   }
 
   // What it shows beside her, this long after it came.
@@ -1022,10 +1035,12 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
   function startles(rabbit: number): boolean {
     const { scared } = step();
     const as = state[rabbit];
-    if (she === undefined || !walking || scared === 0) return false;
+    if (she === undefined || !walking) return false;
+    const plays = she.plays === id[rabbit];
+    if (scared === 0 && !plays) return false;
     if (as === COMING || as === WITH_HER) return true;
     if (as !== ARRIVING && as !== GRAZING && as !== DRINKING && as !== DIGGING && as !== WATCHING) return false;
-    return toHer(rabbit) <= scared * (1 - YOUNG_NEARER * (1 - grown[rabbit]!));
+    return toHer(rabbit) <= Math.max(plays ? PLAYS_WITHIN : 0, scared * (1 - YOUNG_NEARER * (1 - grown[rabbit]!)));
   }
 
   // It runs a little way from her. It loses nothing by it, and comes back to what it was at of its own accord.
@@ -1033,7 +1048,7 @@ export function createRabbits(meadow: Meadow, { seed = 1, most = meadow.size > M
     const { x: hx, y: hy } = she!;
     graze(rabbit);
     state[rabbit] = STARTLED;
-    const far = step().runs * (1 - YOUNG_NEARER * (1 - grown[rabbit]!));
+    const far = Math.max(she!.plays === id[rabbit] ? PLAYS_RUNS : 0, step().runs * (1 - YOUNG_NEARER * (1 - grown[rabbit]!)));
     const away = Math.atan2(y[rabbit]! - hy, x[rabbit]! - hx);
     const spot = spotRound(rabbit, x[rabbit]!, y[rabbit]!, far, away) ?? { x: x[rabbit]!, y: y[rabbit]! };
     [spotX[rabbit], spotY[rabbit]] = [spot.x, spot.y];

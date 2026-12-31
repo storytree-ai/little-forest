@@ -7,8 +7,8 @@ import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { createMeadow, FLOWER, GREEN_GROUND, MEADOW_SIZE, PATCH_MOST, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
 import { REACH_PX, createAim } from "./aim.ts";
-import { createPlay, SETTLE_SECONDS } from "./play.ts";
-import { createSpirit, DANCE_SECONDS } from "./spirit.ts";
+import { createPlay, NOTICES, SETTLE_SECONDS } from "./play.ts";
+import { BEATS, createSpirit, DANCE_SECONDS } from "./spirit.ts";
 import { REPEAT_MS, TAP_HOLD_MS, TAP_SLOP_PX, createTapReader } from "./taps.ts";
 import { createTray, trayFirst, type Control } from "./tray.ts";
 
@@ -73,7 +73,7 @@ function hands() {
     // How many cells are green; and on till she has got where she is going.
     green: () => meadow.ground.filter((ground) => ground >= GREEN_GROUND).length,
     arrive() {
-      while (spirit.travelling) h.wait(1 / 60);
+      while (spirit.travelling || play.called) h.wait(1 / 60);
     },
     reader,
     get time() {
@@ -139,7 +139,7 @@ test("2.1 ADR-0055 D2 taps closer together than the pause never set her dancing,
   for (const gap of [0.1, 0.6, 1, 2, 3, SETTLE_SECONDS - 0.1]) {
     for (const [x, y] of spots) {
       h.tap(x, y, { settle: 0 });
-      for (; h.spirit.travelling; h.wait(1 / 60)) danced ||= h.spirit.dance !== undefined;
+      for (; h.spirit.travelling || h.play.called; h.wait(1 / 60)) danced ||= h.spirit.dance !== undefined;
       for (let waited = 0; waited < gap - 1 / 60; waited += 1 / 60, h.wait(1 / 60)) danced ||= h.spirit.dance !== undefined;
     }
     h.tap(700, 300, { settle: 0.3 });
@@ -179,6 +179,64 @@ test("2.1 ADR-0046 D4 she leaves, and the meadow knows it: on desert the green f
   for (let tick = 0; tick < 300; tick += 1) h.meadow.tick();
   assert.equal(h.meadow.ground[was], 0, "faded behind her");
   assert.ok(h.meadow.ground[Math.floor(h.spirit.y) * MEADOW_SIZE + Math.floor(h.spirit.x)]! >= GREEN_GROUND, "and green where she stands now");
+});
+
+test("2.2 ADR-0051 D2 a tap is noticed at once, whatever she is at, and she sets off in her own time", () => {
+  const h = hands();
+  h.tap(700, 300, { settle: 0 });
+  assert.ok(h.play.noticed !== undefined && h.play.noticed.through < 0.1, "standing, she has noticed before the next frame");
+  const target = h.aim(700, 300, WIDTH, HEIGHT)!;
+  assert.ok(Math.hypot(h.play.noticed.x - target.x, h.play.noticed.y - target.y) < 1e-6, "and where");
+  const { x, y } = h.spirit;
+  h.wait(NOTICES * 0.6);
+  assert.deepEqual([h.spirit.x, h.spirit.y, h.play.called], [x, y, true], "she has not gone yet");
+  h.wait(NOTICES * 0.6);
+  assert.ok(h.spirit.travelling, "then she sets off");
+  h.arrive();
+  assert.equal(h.play.called, false);
+  assert.equal(h.play.noticed, undefined);
+  // In her dance: she finishes the skip she is in, not the whole of it.
+  h.wait(SETTLE_SECONDS + DANCE_SECONDS / BEATS + 0.2);
+  assert.equal(h.spirit.dance, "green");
+  const skip = Math.floor(h.spirit.dancing * BEATS);
+  h.tap(500, 480, { settle: 0 });
+  assert.ok(h.play.noticed !== undefined, "noticed as she dances");
+  let last = 0;
+  for (; !h.spirit.travelling; h.wait(1 / 60)) last = h.spirit.dancing;
+  assert.ok(last * BEATS > skip + 0.97 && last * BEATS < skip + 1.05, `to the end of its skip (${(last * BEATS).toFixed(2)})`);
+});
+
+test("2.2 ADR-0051 D2 the latest tap wins, and mashing never holds her where she is", () => {
+  const h = hands();
+  h.tap(900, 250, { settle: 0.1 });
+  h.tap(400, 300, { settle: 0.1 });
+  h.tap(700, 500, { settle: 0 });
+  h.arrive();
+  const target = h.aim(700, 500, WIDTH, HEIGHT)!;
+  assert.ok(Math.hypot(h.spirit.x - target.x, h.spirit.y - target.y) < 1e-6);
+  let waited = 0;
+  for (; !h.spirit.travelling && waited < 5; waited += 0.1) {
+    h.play.tap({ x: 20 + waited, y: 20, flower: -1 });
+    h.wait(0.1);
+  }
+  assert.ok(waited <= NOTICES + 0.15, `off after ${waited.toFixed(1)} s, tapped all the while`);
+  // On her way she turns to a new one at once, as she notices it.
+  h.play.tap({ x: 30, y: 30, flower: -1 });
+  h.wait(1 / 60);
+  assert.ok(h.play.noticed !== undefined && h.spirit.travelling);
+  h.arrive();
+  assert.deepEqual([h.spirit.x, h.spirit.y], [30, 30]);
+});
+
+test("2.2 a tap she has only noticed is dropped by an event, and by a start-over", () => {
+  for (const drop of ["pause", "startOver"] as const) {
+    const h = hands();
+    const { x, y } = h.spirit;
+    h.play.tap({ x: 30, y: 30, flower: -1 });
+    h.play[drop]();
+    h.wait(2);
+    assert.deepEqual([h.spirit.x, h.spirit.y, h.play.called, h.play.noticed], [x, y, false, undefined]);
+  }
 });
 
 test("a start-over drops where she stood: nothing greens till she walks again", () => {
@@ -313,7 +371,10 @@ test("a tap on a flower by the water leaves the spirit on the bank, as beside th
   const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
   const flower = meadow.plant(31.5, 28.5, FLOWER);
   play.tap({ x: 28.5, y: 28.5, flower });
-  for (let frame = 0; frame < 6 * 60; frame += 1) spirit.step(1 / 60);
+  for (let frame = 0; frame < 6 * 60; frame += 1) {
+    spirit.step(1 / 60);
+    play.step(1 / 60);
+  }
   assert.equal(meadow.open[Math.floor(spirit.y) * meadow.size + Math.floor(spirit.x)], 0, "out of the water");
   assert.deepEqual(reacted, [flower]);
 });
@@ -346,7 +407,7 @@ test("ADR-0051 D9 taps on the weather's picture hold rain, then sun, then let na
 test("ADR-0051 D9 mashing the switch follows its rain, sun, natural cycle, never in between; nor does it call her from where she is going", () => {
   const h = hands();
   h.meadow.ground.fill(0);
-  h.tap(1000, 200, { settle: 0.4 });
+  h.tap(1000, 200, { settle: NOTICES + 0.2 });
   assert.ok(h.spirit.travelling);
   for (let taps = 1; taps <= 9; taps += 1) {
     h.play.switchWeather();

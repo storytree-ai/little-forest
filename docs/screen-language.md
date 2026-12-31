@@ -23,4 +23,5 @@ that row is yours to remember.
 
 Not here, because they stand in the forest and are part of it: the emblem tree, her home's door and lit window, the soft
 shadows under the animals and under her, and the passing green at her feet as she walks (`packages/look-and-sound/src/foot-green.ts`,
-contract_701cfea50f6b, 2.22). The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).
+contract_701cfea50f6b, 2.22). So is the light that comes up round her as she notices a tap (`packages/look-and-sound/src/spirit-puppet.ts`,
+contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).

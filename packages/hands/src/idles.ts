@@ -1,10 +1,11 @@
 // What she does left alone (ADR-0047 D2; Mick, voice.note_69307eb2852a: "the focus should be idle animations for her to watch
 // when her character idles, it interacts withe the rabbits and plants etc"). They build the longer she stays: she looks
-// about; then turns to what is near, a rabbit, a flower or water, or plays by herself with nothing near; then sits down
+// about, or, with an animal of any kind near, watches it, following it with her head and turning as it passes her (ADR-0052 D4);
+// then turns to what is near, that animal, a rabbit, a flower or water, or plays by herself with nothing near; then sits down
 // in the grass, where a butterfly may come to her hand, and lies down, and sits up again. They are only how she looks
 // (look-and-sound's spirit-puppet.ts): she never moves from where she stands, so no rabbit is startled and the ground greens
-// on, and the moment she walks, dances or an event has her they are over. In seconds of real time.
-export type Idle = "about" | "offers" | "smells" | "trails" | "plays" | "sits" | "lies";
+// on, and the moment a tap calls her, or she strolls off by herself (work.ts), dances or an event has her, they are over. In seconds of real time.
+export type Idle = "about" | "offers" | "smells" | "trails" | "plays" | "watches" | "sits" | "lies";
 // The side of the screen a thing is on from her: 1 the right, -1 the left.
 export type Side = 1 | -1;
 
@@ -15,6 +16,16 @@ export interface Around {
   flower(x: number, y: number): Side | undefined;
   water(x: number, y: number): Side | undefined;
   butterfly(x: number, y: number, id?: number): number | undefined;
+  // The animal most worth watching from there; or, told one's id, where that one is while it can still be watched.
+  animal(x: number, y: number, id?: string): Watched | undefined;
+}
+
+// An animal she watches: which it is; how far it is to the right of her on the screen, in cells (to the left, below 0); and how high
+// she looks to see it, from -1, down at her feet, to 1, up in the air.
+export interface Watched {
+  readonly id: string;
+  readonly across: number;
+  readonly high: number;
 }
 
 export interface Idling {
@@ -25,6 +36,8 @@ export interface Idling {
   readonly left: number;
   readonly side: Side;
   readonly held: number;
+  // Watching an animal, how high she looks, -1 to 1.
+  readonly high?: number;
 }
 
 export interface Idles {
@@ -40,6 +53,7 @@ export interface Idles {
 export const IDLE_AFTER = 2.5;
 const ABOUT_FOR = 6;
 const NEAR_FOR = 6;
+const WATCHES_FOR = 8;
 const NEAR_TURNS = 3;
 const SITS_FOR = 24;
 const LIES_FOR = 20;
@@ -47,6 +61,9 @@ export const REST_AFTER = IDLE_AFTER + ABOUT_FOR + NEAR_TURNS * NEAR_FOR;
 // How long her hand takes to come down when a rabbit goes, and to go out for a butterfly.
 export const LEAVES_OFF = 0.8;
 const HOLDS_OUT = 1;
+// An animal this far past her other side, in cells, turns her round; and how quickly her head follows it up and down, in seconds.
+const TURNS_ROUND = 0.4;
+const FOLLOWS = 0.35;
 // She has sat this long before a butterfly comes, and one comes only with this long left for it to stay. Up from
 // lying, she is sitting already, this far into it.
 const GUEST_AFTER = 3;
@@ -57,24 +74,39 @@ export function createIdles(around: Around): Idles {
   let stood = 0;
   let turns = 0;
   let side: Side = 1;
-  let now: { doing: Idle; seconds: number; left: number; side: Side; held: number } | undefined;
+  let now: { doing: Idle; seconds: number; left: number; side: Side; held: number; high: number } | undefined;
   let guest: number | undefined;
+  let watched = "";
+  const done = new Set<Idle>();
 
   function begin(doing: Idle, length: number, to: Side = side, from = 0): void {
     side = to;
-    now = { doing, seconds: from, left: length - from, side, held: 0 };
+    now = { doing, seconds: from, left: length - from, side, held: 0, high: 0 };
+    done.add(doing);
   }
 
-  // A rabbit first, then a flower, then water: but not what she has just done, if there is another.
+  function watch(animal: Watched): void {
+    watched = animal.id;
+    begin("watches", WATCHES_FOR, animal.across < 0 ? -1 : 1);
+    now!.high = animal.high;
+  }
+
+  // A rabbit first, then any animal, then a flower, then water: what she has not done here yet, or at least not just now, if she can.
   function near(x: number, y: number): void {
     turns += 1;
-    const found = ([["offers", around.rabbit(x, y)], ["smells", around.flower(x, y)], ["trails", around.water(x, y)]] as const).filter(([, to]) => to !== undefined);
-    const [doing, to] = found.find(([doing]) => doing !== now?.doing) ?? found[0] ?? (["plays", side] as const);
-    begin(doing, NEAR_FOR, to);
+    const animal = around.animal(x, y);
+    const found = ([["offers", around.rabbit(x, y)], ["watches", animal === undefined ? undefined : side], ["smells", around.flower(x, y)], ["trails", around.water(x, y)]] as const).filter(([, to]) => to !== undefined);
+    const [doing, to] = found.find(([doing]) => !done.has(doing)) ?? found.find(([doing]) => doing !== now?.doing) ?? found[0] ?? (["plays", side] as const);
+    if (doing === "watches") watch(animal!);
+    else begin(doing, NEAR_FOR, to);
   }
 
   function next(x: number, y: number): void {
-    if (now === undefined) begin("about", ABOUT_FOR);
+    if (now === undefined) {
+      const animal = around.animal(x, y);
+      if (animal === undefined) begin("about", ABOUT_FOR);
+      else watch(animal);
+    }
     else if (now.doing === "sits") begin("lies", LIES_FOR);
     else if (now.doing === "lies") begin("sits", SITS_FOR, side, SAT_BY);
     else if (turns < NEAR_TURNS) near(x, y);
@@ -93,6 +125,7 @@ export function createIdles(around: Around): Idles {
       if (!standing) {
         stood = turns = 0;
         now = guest = undefined;
+        done.clear();
         return;
       }
       stood += seconds;
@@ -103,6 +136,14 @@ export function createIdles(around: Around): Idles {
       }
       if (now === undefined || now.left <= 0) next(x, y);
       if (now!.doing === "offers" && now!.left > LEAVES_OFF && around.rabbit(x, y, now!.side) === undefined) now!.left = LEAVES_OFF;
+      if (now!.doing === "watches" && now!.left > LEAVES_OFF) {
+        const animal = around.animal(x, y, watched);
+        if (animal === undefined) now!.left = LEAVES_OFF;
+        else {
+          if (Math.abs(animal.across) > TURNS_ROUND) side = now!.side = animal.across < 0 ? -1 : 1;
+          now!.high += (animal.high - now!.high) * (1 - Math.exp(-seconds / FOLLOWS));
+        }
+      }
       if (guest !== undefined) guest = now!.doing === "sits" && now!.left > LEAVES_OFF ? around.butterfly(x, y, guest) : undefined;
       else if (now!.doing === "sits" && now!.seconds > GUEST_AFTER && now!.left > GUEST_STAYS) guest = around.butterfly(x, y);
       now!.held = Math.min(1, Math.max(0, now!.held + ((guest === undefined ? -1 : 1) * seconds) / HOLDS_OUT));

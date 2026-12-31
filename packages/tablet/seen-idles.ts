@@ -79,14 +79,14 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     await sheet.screenshot({ path: path.join(out, `idle-${what}${name}.jpg`), type: "jpeg", quality: 85 });
     await sheet.close();
   };
-  // A real tap, off to one side: the next frame she is on her way, whatever she was at. Then she stands where she was again.
+  // A real tap, off to one side: the next frame she has noticed, whatever she was at, and a moment later she is on her way. Then she stands where she was again.
   const tapEnds = async (what: string): Promise<void> => {
     const back = await game<{ x: number; y: number }>("return { x: g.spirit.x, y: g.spirit.y };");
     const [x, y] = [WIDTH * 0.62 * nearer, HEIGHT * 0.6 * nearer];
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
     await page.waitForTimeout(100);
-    check(await game<boolean>("g.run(0.034, 30); return g.idles.now === undefined && g.spirit.travelling;"), `a tap ends it at once: ${what}`);
+    check(await game<boolean>("g.run(0.034, 30); const over = g.idles.now === undefined && g.play.noticed !== undefined; g.run(0.7, 30); return over && g.spirit.travelling;"), `a tap ends it at once: ${what}`);
     // The next tap is not taken for a repeat of this one.
     await page.waitForTimeout(700);
     await game(`g.stand(${back.x}, ${back.y}); g.run(0.1);`);

@@ -7,6 +7,7 @@
     "./taps": "./src/taps.ts",
     "./spirit": "./src/spirit.ts",
     "./idles": "./src/idles.ts",
+    "./work": "./src/work.ts",
     "./aim": "./src/aim.ts",
     "./play": "./src/play.ts",
     "./events": "./src/events.ts",
