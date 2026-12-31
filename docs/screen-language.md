@@ -29,3 +29,6 @@ contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. The p
 Nor is her home (`packages/look-and-sound/src/home.ts`, `packages/tablet/src/home-event.ts`, contract_48a67b77a921, 2.4): the bed, roof and house she
 grows, its lit window and bellflowers, and the light that drifts up from it as she sleeps. It is the one thing standing in the forest that
 answers a tap of its own: she comes over, goes in for a moment and comes out.
+
+Nor is the big leaf that bends over her bed (the same two files, contract_e8ce1410f3a1, 2.8), once in a forest, on a rainy night before she has
+a roof: the forest looking after her while she cannot yet look after herself. It grows by her pillow and goes again as she gets up; a tap does nothing, for she is asleep.

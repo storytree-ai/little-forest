@@ -593,7 +593,7 @@ function draw(alpha = 1): void {
   const hush = Math.max(health.dusk, 1 - dawn);
   applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time, weather.sunshine * (1 - events.cue)));
   nightSky.update(now, time, shown, weather.overcast, looking, nearer(), events.cue);
-  homeStands.update(home.at === undefined ? undefined : { ...home.at, floor: ground(home.at.x, home.at.y), grown: home.grown, open: home.open, lit: Math.max(nightfall(time), home.inside), inside: home.inside, covered: home.covered }, now);
+  homeStands.update(home.at === undefined ? undefined : { ...home.at, floor: ground(home.at.x, home.at.y), grown: home.grown, open: home.open, lit: Math.max(nightfall(time), home.inside), inside: home.inside, covered: home.covered, leaf: home.leaf }, now);
   emblem.update(shown, now);
   // The sound comes only from what is in the forest: the animals in view, one at a time, and the rain while it rains.
   sound.hear({

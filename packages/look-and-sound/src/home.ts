@@ -52,8 +52,15 @@ const BELLS: readonly (readonly [x: number, y: number, z: number, from: number])
   [-0.62, 0.62, 0.3, 1], [0.86, 0.36, 0.3, 1], [-0.98, 1.3, 0.86, 2], [0.02, 1.3, 0.88, 3], [0.98, 1.3, 0.86, 2],
 ];
 
+// The leaf that bends over her in her bed on a rainy night before her roof (contract_e8ce1410f3a1, 2.8; ADR-0051 D13): where it comes up, behind
+// her pillow; which way it bows, across her to her feet; how long its stalk and its blade are, and how wide the blade is.
+const LEAF = { x: -1, z: -0.62, way: 0.48, stalk: 1.3, long: 1.95, wide: 1.45 } as const;
+const [STALK_RINGS, STALK_SIDES, BLADE_ROWS, BLADE_SIDES] = [9, 6, 16, 8];
+const DROPS = 4;
+
 // What of it is drawn: where it stands in meadow cells and at what height, how far it has grown (0 none, 1 its bed, 2 its roof,
-// 3 its house), its door this far open, this brightly lit, she this far up at its window, and its blanket this far drawn up over her.
+// 3 its house), its door this far open, this brightly lit, she this far up at its window, its blanket this far drawn up over her,
+// and the leaf this far come up and bent over her.
 export interface HomeLook {
   readonly x: number;
   readonly y: number;
@@ -63,6 +70,7 @@ export interface HomeLook {
   readonly lit?: number;
   readonly inside?: number;
   readonly covered?: number;
+  readonly leaf?: number;
 }
 
 export interface Home {
@@ -74,6 +82,7 @@ export interface Home {
   readonly window: Mesh;
   readonly sleeper: Mesh;
   readonly motes: InstancedMesh;
+  readonly leaf: Mesh;
   // Draws it so at this many seconds of real time; or given none, not at all.
   update(look: HomeLook | undefined, seconds?: number): void;
   // How much nearer the camera than her feet she is to be drawn at (x, y), if she is before it or in it (forest-spirit.ts's before).
@@ -236,6 +245,90 @@ function roofGeometry(): BufferGeometry {
   return mergeGeometries(parts);
 }
 
+// The leaf over her bed, one stalk and blade bent afresh as it comes: bend(share, seconds) shapes it, and gives where its tip is.
+function bendingLeaf(): { geometry: BufferGeometry; bend(share: number, seconds: number): Vector3 } {
+  const [stalkCorners, across] = [STALK_RINGS * STALK_SIDES, BLADE_SIDES + 1];
+  const many = stalkCorners + BLADE_ROWS * across;
+  const position = new Float32BufferAttribute(new Float32Array(many * 3), 3);
+  const colours: number[] = [];
+  const faces: number[] = [];
+  const [stem, blade, rib, vein] = [new Color("#93b661"), new Color("#7fae55"), new Color("#c6dc92"), new Color("#93c068")];
+  for (let k = 0; k < stalkCorners; k += 1) colours.push(stem.r, stem.g, stem.b);
+  for (let row = 0; row < BLADE_ROWS; row += 1) {
+    for (let k = 0; k < across; k += 1) {
+      const side = Math.abs((k / BLADE_SIDES) * 2 - 1);
+      // Its veins run out and forward from the rib.
+      const tint = side < 0.01 ? rib : (row + BLADE_ROWS - Math.round(side * 3)) % 3 === 0 ? vein : blade;
+      colours.push(tint.r, tint.g, tint.b);
+    }
+  }
+  for (let ring = 0; ring + 1 < STALK_RINGS; ring += 1) {
+    for (let k = 0; k < STALK_SIDES; k += 1) {
+      const [a, b] = [ring * STALK_SIDES + k, ring * STALK_SIDES + ((k + 1) % STALK_SIDES)];
+      faces.push(a, b, a + STALK_SIDES, b, b + STALK_SIDES, a + STALK_SIDES);
+    }
+  }
+  for (let row = 0; row + 1 < BLADE_ROWS; row += 1) {
+    for (let k = 0; k < BLADE_SIDES; k += 1) {
+      const a = stalkCorners + row * across + k;
+      faces.push(a, a + 1, a + across, a + 1, a + across + 1, a + across);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  geometry.setIndex(faces);
+
+  const ahead = new Vector3(Math.cos(LEAF.way), 0, Math.sin(LEAF.way));
+  const beside = new Vector3(-Math.sin(LEAF.way), 0, Math.cos(LEAF.way));
+  const [at, along, out, corner] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  return {
+    geometry,
+    bend(share, seconds) {
+      const size = least(smooth(share / 0.55));
+      const bows = smooth((share - 0.3) / 0.7);
+      // Never quite still, and the rain on it is felt.
+      const sways = 0.03 * Math.sin(seconds * 1.1) + 0.012 * Math.sin(seconds * 4.3);
+      // How far over it leans, from upright, this share of the way along it: nodding a little as it comes, and at last right over.
+      const leans = (t: number): number => (0.1 + 0.35 * t * t) * (1 - bows) + (0.12 + 1.62 * Math.sin(Math.min(1, t * 1.05) * Math.PI * 0.5) ** 1.4) * bows + sways * t;
+      const all = LEAF.stalk + LEAF.long;
+      at.set(LEAF.x, 0, LEAF.z);
+      const step = (from: number, to: number): void => {
+        const lean = leans((from + to) / 2 / all);
+        along.set(0, Math.cos(lean), 0).addScaledVector(ahead, Math.sin(lean));
+        out.set(0, Math.sin(lean), 0).addScaledVector(ahead, -Math.cos(lean));
+        at.addScaledVector(along, (to - from) * size);
+      };
+      for (let ring = 0; ring < STALK_RINGS; ring += 1) {
+        const so = (ring / (STALK_RINGS - 1)) * LEAF.stalk;
+        step(ring === 0 ? 0 : ((ring - 1) / (STALK_RINGS - 1)) * LEAF.stalk, so);
+        const thick = (0.062 - 0.028 * (so / LEAF.stalk)) * size;
+        for (let k = 0; k < STALK_SIDES; k += 1) {
+          const turn = (k / STALK_SIDES) * Math.PI * 2;
+          corner.copy(at).addScaledVector(beside, Math.cos(turn) * thick).addScaledVector(out, Math.sin(turn) * thick);
+          position.setXYZ(ring * STALK_SIDES + k, corner.x, corner.y, corner.z);
+        }
+      }
+      // Folded in as it comes up, and open once it is over her.
+      const opens = 0.3 + 0.7 * smooth((share - 0.2) / 0.5);
+      for (let row = 0; row < BLADE_ROWS; row += 1) {
+        const t = row / (BLADE_ROWS - 1);
+        if (row > 0) step(LEAF.stalk + ((row - 1) / (BLADE_ROWS - 1)) * LEAF.long, LEAF.stalk + t * LEAF.long);
+        const half = (LEAF.wide / 2) * size * Math.sin(Math.PI * t ** 0.62) ** 0.75;
+        for (let k = 0; k < across; k += 1) {
+          const v = (k / BLADE_SIDES) * 2 - 1;
+          // Its sides hang a little lower than its rib, so it sheds the rain.
+          corner.copy(at).addScaledVector(beside, v * half * opens).addScaledVector(out, -(v * v) * half * (0.24 + 0.7 * (1 - opens)) + (v === 0 ? 0.012 : 0));
+          position.setXYZ(stalkCorners + row * across + k, corner.x, corner.y, corner.z);
+        }
+      }
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      return at;
+    },
+  };
+}
+
 export function buildHome(meadowSize: number): Home {
   const [elevation, azimuth] = [(ELEVATION_DEGREES * Math.PI) / 180, (AZIMUTH_DEGREES * Math.PI) / 180];
   // In its own frame: the way to the camera, and square to it.
@@ -319,8 +412,14 @@ export function buildHome(meadowSize: number): Home {
   motes.renderOrder = 3;
   bells.frustumCulled = motes.frustumCulled = false;
 
+  const bending = bendingLeaf();
+  const leafOver = casts(new Mesh(bending.geometry, leafy));
+  // Off its tip, once it is over her.
+  const drops = new InstancedMesh(new IcosahedronGeometry(0.032, 1).scale(1, 1.5, 1), new MeshBasicMaterial({ color: "#cfe4ea" }), DROPS);
+  leafOver.frustumCulled = drops.frustumCulled = false;
+
   const group = new Group();
-  group.add(bed, roof, walls, bells, halo, motes);
+  group.add(bed, roof, walls, bells, halo, motes, leafOver, drops);
   group.rotation.y = azimuth;
   group.visible = false;
   const [matrix, at, size, upright, tint] = [new Matrix4(), new Vector3(), new Vector3(), new Quaternion(), new Color()];
@@ -335,11 +434,12 @@ export function buildHome(meadowSize: number): Home {
     window,
     sleeper,
     motes,
+    leaf: leafOver,
     update(look, seconds = 0) {
       stands = look;
       group.visible = look !== undefined && look.grown > 0;
       if (look === undefined || !group.visible) return;
-      const { x, y, floor, grown, open = 0, lit = 0, inside = 0, covered = 0 } = look;
+      const { x, y, floor, grown, open = 0, lit = 0, inside = 0, covered = 0, leaf: comes = 0 } = look;
       group.position.set(x - half, floor, y - half);
       const [first, second, third] = [grown, grown - 1, grown - 2].map((share) => Math.min(1, Math.max(0, share))) as [number, number, number];
       // The bed swells up out of the ground, and its blanket opens last.
@@ -377,6 +477,20 @@ export function buildHome(meadowSize: number): Home {
         bells.setColorAt(k, tint.copy(BELL_BY_DAY).multiplyScalar(0.75).lerp(WARM, lights * (0.95 + 0.05 * Math.sin(seconds * 3.1 + k * 2))));
       });
       bells.instanceMatrix.needsUpdate = bells.instanceColor!.needsUpdate = true;
+
+      leafOver.visible = comes > 0;
+      drops.visible = comes > 0.9;
+      if (leafOver.visible) {
+        const tip = bending.bend(comes, seconds);
+        for (let k = 0; drops.visible && k < DROPS; k += 1) {
+          // It swells at the tip, and falls.
+          const age = (seconds / 2.6 + k / DROPS) % 1;
+          const falls = Math.max(0, age - 0.6) * 2.6;
+          const down = tip.y - 0.03 - 3.2 * falls * falls;
+          drops.setMatrixAt(k, matrix.compose(at.set(tip.x, Math.max(0, down), tip.z), upright.identity(), size.setScalar(least(down > 0 ? Math.min(1, age / 0.5) : 0))));
+        }
+        drops.instanceMatrix.needsUpdate = true;
+      }
 
       halo.visible = lit > 0;
       (halo.material as MeshBasicMaterial).opacity = 0.34 * lit * (1 + 0.04 * Math.sin(seconds * 2.3) + 0.02 * Math.sin(seconds * 5.1));

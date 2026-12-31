@@ -120,7 +120,7 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   seven seconds long, once in a forest: she holds out a hand, and it sniffs her and rubs its chin on her; none is marked as hers. And at the end of every dusk she goes home (`packages/tablet/src/home-event.ts`, ADR-0048) to the
   home she grows herself (`home.ts`, ADR-0051 D12), near where she starts: a bed on the first day, a roof over it the next, and the day after a house, each
   by her dancing. No flood or drought harms it, and a tap on it by day sends her in for a moment. She sleeps there through the ten seconds of night and gets up at dawn, some flowers newly open
-  by her door. From far off the screen dims for a moment and shows her almost there. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
+  by her door. If it rains that night before she has a roof, a big leaf comes up by her pillow and slowly bends over her, once in a forest (ADR-0051 D13); nothing makes it rain for it. From far off the screen dims for a moment and shows her almost there. When the meadow has collapsed and the hush has fallen, a seed in an open hand shows big in the middle
   of the screen, and a tap on it starts a fresh meadow; nothing else does anything while it rests, and nothing scolds.
 - `packages/animals`: the animals that come, never placed by her, through the one gap in the forest edge, at the end
   of a worn way in with nothing over it (ADR-0036 D3). Bees come
@@ -242,7 +242,7 @@ fox's scene and a later, plain hunt frame by frame and shoots each part. It chec
 do nothing but the one it asks for, that it goes on without one, and that her walking is hers again. `?foxes=0` keeps foxes away.
 
 `node packages/tablet/seen-home.ts docs/seen/home` grows her home at both sizes, a bed, its roof in the rain and the house, each on its day,
-and shoots it coming up, a tap on it by day, and the night in it; then a second dusk from far off. It checks that each comes in its day and stays where it was,
+and shoots it coming up, a tap on it by day, and the night in it; then a second dusk from far off; and the leaf that bends over her bed in the rain (`--play leaf` for that alone). It checks that each comes in its day and stays where it was,
 that a tap on the picture of it sends her in and out again, that taps in an event do nothing, and that her walking comes back. A held meadow has it only with `&home` or `&opening`.
 
 `node packages/tablet/seen-swamp.ts docs/seen/swamp` lives beside a slow bend of the river at both sizes, rained on now and again, and shoots

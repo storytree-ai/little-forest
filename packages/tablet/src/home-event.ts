@@ -43,6 +43,12 @@ const CLIMBS = 2.4;
 const RESTS = 2.6;
 const WAKES = 1;
 const STRETCHES = 2.6;
+// The leaf that bends over her, once, on a rainy night before her roof (contract_e8ce1410f3a1, 2.8; ADR-0051 D13): how long after she lies down it
+// begins, how long it takes, how long at least it is over her before she gets up, and how long it takes to go as she does.
+const LEAF_WAITS = 1.6;
+const LEAF_COMES = 8;
+const LEAF_STAYS = 4;
+const LEAF_GOES = 4.4;
 export const HOME_MOST = 55;
 
 // Where she stands, down the screen and across it from the middle of it, in cells: to dance it up, before her bed, and before her door.
@@ -81,13 +87,15 @@ export interface HomeEvent extends GameEvent {
 
 export interface HerHome {
   // Its spot, once settled; and how it looks now: how far it has grown (0 none, BED, ROOF, HOUSE, and between them as it comes up), how far
-  // its door stands open, how far she is up at the window inside, how far the blanket is over her, and how dim the screen is as it cuts to her nearly there.
+  // its door stands open, how far she is up at the window inside, how far the blanket is over her, how dim the screen is as it cuts to her nearly there,
+  // and how far the leaf has come up and bent over her.
   readonly at: Place | undefined;
   readonly grown: number;
   readonly open: number;
   readonly inside: number;
   readonly covered: number;
   readonly dim: number;
+  readonly leaf: number;
   // The ground kept clear for it and before it, from when its spot is settled (Meadow's standStill): animals go round what stands there.
   readonly clear: readonly Footprint[];
   // Settles its spot, if it has none, clear of all that stands on the land.
@@ -105,11 +113,13 @@ export interface HerHome {
 // called: whether a tap has her. cut: the camera is to be at (x, y) at once.
 export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean, cut: (x: number, y: number) => void = () => {}): HerHome {
   let at: Place | undefined;
-  let [grown, open, inside, covered, dim] = [0, 0, 0, 0, 0];
+  let [grown, open, inside, covered, dim, leaf] = [0, 0, 0, 0, 0, 0];
   let clear: readonly Footprint[] = [];
   // The last day she grew any of it, and the last night she went home, counted from the first.
   let [grew, slept] = [-1, -1];
   let visits = false;
+  // Whether this forest has had its leaf.
+  let sheltered = false;
 
   function settle(): void {
     if (at !== undefined) return;
@@ -158,6 +168,8 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
     let moment: SpiritMoment | undefined;
     let through = 0;
     let opened = false;
+    // How long ago the leaf began to come over her tonight, if it has.
+    let leafing: number | undefined;
     // Behind it she goes round, never through it.
     const wayTo = (to: Place): Place => {
       const [dx, dy] = [spirit.x - home.x, spirit.y - home.y];
@@ -169,13 +181,22 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
       opened = true;
     };
     const between = (share: number): void => spirit.stand(step.x + (into.x - step.x) * share, step.y + (into.y - step.y) * share);
+    // The weather is only looked at, never made to rain for it. Once begun it stays, whatever the weather does.
+    const shelter = (seconds: number): void => {
+      const { phase } = meadow.time;
+      if (!sheltered && why === "night" && stage < ROOF && since >= LEAF_WAITS && meadow.weather === "rain" && (phase === "dusk" || phase === "night")) [sheltered, leafing] = [true, 0];
+      if (leafing === undefined) return;
+      leafing += seconds;
+      leaf = Math.min(1, leafing / LEAF_COMES);
+    };
     // Whether she has slept, or rested, long enough.
     const rested = (): boolean => {
       if (why === "visits") return since >= RESTS;
       const { phase, seconds: hour } = meadow.time;
       if (phase !== "dusk") flowers();
       const morning = phase === "day" || (phase === "dawn" && hour >= DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS + WAKES);
-      if (since < 1 || (!morning && clock < HOME_MOST - 10)) return false;
+      const seen = leafing === undefined || leafing >= LEAF_COMES + LEAF_STAYS;
+      if (since < 1 || (!(morning && seen) && clock < HOME_MOST - 10)) return false;
       flowers();
       return true;
     };
@@ -245,6 +266,7 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
         case "abed":
           covered = smooth(since / 1.4);
           through = since / SLEEP_SECONDS;
+          shelter(seconds);
           return rested();
         case "stretches":
           open = Math.max(0, open - seconds / 0.6);
@@ -266,6 +288,7 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
         since += seconds;
         moment = undefined;
         const { part, to } = parts[0]!;
+        if (part !== "abed") leaf = Math.max(0, leaf - seconds / LEAF_GOES);
         if (!goOn(part, to, seconds)) return true;
         parts.shift();
         since = through = 0;
@@ -298,6 +321,9 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
     },
     get dim() {
       return dim;
+    },
+    get leaf() {
+      return leaf;
     },
     get clear() {
       return clear;
@@ -340,7 +366,7 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
     startOver() {
       at = undefined;
       clear = [];
-      [grown, open, inside, covered, dim, grew, slept, visits] = [0, 0, 0, 0, 0, -1, -1, false];
+      [grown, open, inside, covered, dim, leaf, grew, slept, visits, sheltered] = [0, 0, 0, 0, 0, 0, -1, -1, false, false];
     },
   };
 }
