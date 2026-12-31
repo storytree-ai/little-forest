@@ -573,7 +573,7 @@ function draw(alpha = 1): void {
   figure.before(homeStands.covers(spirit.x, spirit.y));
   const acts = scene !== undefined && "moment" in scene ? scene : undefined;
   const idling = scene !== undefined && "idling" in scene ? scene.idling : idles.now;
-  figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling, { noticed: noticed(), chasing: work.doing === "chases" });
+  figure.place(spirit.x, spirit.y, now, spirit.travelling, acts?.moment ?? spirit.dance, acts?.moment === undefined ? spirit.dancing : acts.through, idling, { noticed: noticed(), chasing: work.doing === "chases" || work.doing === "shoos" });
   // Bees glide between the meadow's ticks; a held meadow draws them where they are.
   flying.place(bees, still === undefined ? alpha : drawnAlpha, now, idles.guest, figure.hand(hand), figure.hair(hair));
   hopping.place(rabbits, still === undefined ? alpha : drawnAlpha, now, burrowsNear(), meadow.burrows);

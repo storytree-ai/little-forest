@@ -1,4 +1,4 @@
-import { COMING, GRAZING, STARTLED, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
+import { COMING, GATHERED, GRAZING, STARTLED, WARY, WATCHING, WITH_HER, type Rabbits } from "@little-forest/animals/rabbits";
 import { SETTLED, type Bees } from "@little-forest/animals/bees";
 import type { Foxes } from "@little-forest/animals/foxes";
 import { BESIDE, type Frogs } from "@little-forest/animals/frogs";
@@ -75,7 +75,7 @@ export function surroundHer({ meadow, bees, rabbits, foxes, frogs }: { readonly 
       if (foxes.scene !== undefined || meadow.time.phase !== "day" || meadow.weather === "rain") return undefined;
       let [found, best]: [number | undefined, number] = [undefined, Infinity];
       for (let k = 0; k < rabbits.count; k += 1) {
-        if (rabbits.state[k] === WARY) return undefined;
+        if (rabbits.state[k] === WARY || rabbits.state[k] === GATHERED) return undefined;
         if (rabbits.state[k] !== GRAZING && rabbits.state[k] !== WATCHING) continue;
         const away = Math.hypot(rabbits.x[k]! - x, rabbits.y[k]! - y);
         if (away < PLAYS[0] || away > PLAYS[1] || away >= best || Math.hypot(rabbits.x[k]! - left.x, rabbits.y[k]! - left.y) > ROAMS || !dryWay(x, y, rabbits.x[k]!, rabbits.y[k]!)) continue;
@@ -96,8 +96,9 @@ export function surroundHer({ meadow, bees, rabbits, foxes, frogs }: { readonly 
       if (guest()) return true;
       for (let k = 0; k < bees.count; k += 1) if (bees.state[k] === SETTLED) return true;
       if (frogs.frogs.some(({ state }) => state === BESIDE)) return true;
-      for (let k = 0; k < rabbits.count; k += 1) if (rabbits.state[k] === COMING || rabbits.state[k] === WITH_HER) return true;
+      for (let k = 0; k < rabbits.count; k += 1) if (rabbits.state[k] === COMING || rabbits.state[k] === WITH_HER || rabbits.state[k] === GATHERED) return true;
       return false;
     },
+    fox: () => foxes.shooing,
   };
 }

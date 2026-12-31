@@ -16,6 +16,21 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Foxes and her safe space, main against its branch (2026-12-31)
+
+For increment_24fb9625cc7f. `perf.ts --counts 50:300 --throttle 1,4 --measure 4 --foxes 4`, main (`74f7583`) and the branch turn about, on a very
+busy box (load 19 to 35 on 12 cores). At 1x every reading held 60 fps. At 4x **neither build held 33.4 ms throughout**, and the branch was no worse than main:
+
+| 4x: p95 ms / mean work ms | standing | walking, sun | walking, rain | walking, sunshine |
+|---|---|---|---|---|
+| main, first | 50.0 / 22.1 | 33.4 / 16.9 | 83.3 / 39.3 | 99.9 / 35.9 |
+| the branch, first | 49.9 / 21.1 | 33.3 / 14.6 | 50.0 / 19.5 | 50.0 / 21.9 |
+| main, second | 33.4 / 16.8 | 83.4 / 34.9 | 66.7 / 29.8 | 83.4 / 43.0 |
+| the branch, second | 33.3 / 15.8 | 66.6 / 28.8 | 66.7 / 29.5 | 66.7 / 24.7 |
+
+So the misses are the box's load, by comparison and not by a quiet reading. Nothing more is drawn. The crowd's foxes stand still and are not ticked, so their
+tick was timed apart: over twenty minutes of a forest with a family in it, 0.05 ms on average and 2.5 ms at the 99th percentile, unthrottled, ten times a second.
+
 ## Frogs, fish and herons fond of her, main against its branch (2026-12-31)
 
 For increment_a70ffffcb89e. `perf.ts --counts 50:300 --throttle 1,4 --measure 4 --swamp 1` on the box's GPU, main (`2e5e232`) and the branch turn about,

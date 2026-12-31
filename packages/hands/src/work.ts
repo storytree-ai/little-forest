@@ -7,17 +7,19 @@ import type { Spirit } from "./spirit.ts";
 // the ground wants her, and stays there. Now and then she runs after a rabbit in play: it always gets away, and loses nothing by
 // it (ADR-0047 D7). She is never in a hurry, and never strolls off from a rabbit that is coming to her. A tap or an event has her
 // before any of it. In meadow cells, and seconds of real time.
-export type Doing = "stays" | "strolls" | "chases";
+// A fox that tries for a rabbit near her comes before all of that but a tap or an event: she runs at it, and it goes (contract 4.11, ADR-0052 D6).
+export type Doing = "stays" | "strolls" | "chases" | "shoos";
 
 // What the forest round her offers: somewhere to go and dance, from (x, y) and no great way from where she was last left; a rabbit
-// near enough to run after, and to where she was last left, by its id, and where that one is while it still plays; whether she can run at (x, y); and whether an
-// animal is coming to her or with her.
+// near enough to run after, and to where she was last left, by its id, and where that one is while it still plays; whether she can run at (x, y); whether an
+// animal is coming to her or with her; and where a fox is that has tried near her, while it wants shooing.
 export interface Surroundings {
   spot(x: number, y: number, left: { readonly x: number; readonly y: number }): { x: number; y: number } | undefined;
   rabbit(x: number, y: number, left: { readonly x: number; readonly y: number }): number | undefined;
   find(id: number): { readonly x: number; readonly y: number } | undefined;
   dry(x: number, y: number): boolean;
   company(): boolean;
+  fox(): { readonly x: number; readonly y: number } | undefined;
 }
 
 export interface Work {
@@ -50,6 +52,8 @@ export const CHASES_FOR = 5;
 const CHASE_SPEED = 2.5;
 const CHASE_EASE = 0.7;
 const NEVER_NEARER = 1.1;
+// Nor nearer a fox she shoos than this.
+const NEVER_NEARER_FOX = 2.4;
 const LOOKS_AHEAD = 1.1;
 // Nor does a chase take her further than this from where she was last left: a stroll can still bring her back.
 export const CHASES_WITHIN = 15;
@@ -72,6 +76,21 @@ export function createWork(spirit: Spirit, around: Surroundings, random: () => n
     stay = stays % LONG_EVERY === 0 ? LONG_STAY : STAY[0] + (STAY[1] - STAY[0]) * random();
   }
 
+  // Eases her run on `toward`, or, not running on, to a stop; whether she still goes.
+  function runsOn(on: boolean, seconds: number): boolean {
+    speed = Math.min(CHASE_SPEED, Math.max(0, speed + ((on ? 1 : -1) * CHASE_SPEED * seconds) / CHASE_EASE));
+    if (speed > 0) spirit.chase(spirit.x + toward.x, spirit.y + toward.y, speed);
+    else spirit.stand(spirit.x, spirit.y);
+    return speed > 0;
+  }
+  const clearAhead = (): boolean => around.dry(spirit.x + toward.x * LOOKS_AHEAD, spirit.y + toward.y * LOOKS_AHEAD);
+
+  function shoo(seconds: number, fox: { readonly x: number; readonly y: number } | undefined): void {
+    const away = fox === undefined ? 0 : Math.hypot(fox.x - spirit.x, fox.y - spirit.y);
+    if (fox !== undefined && away > 0) toward = { x: (fox.x - spirit.x) / away, y: (fox.y - spirit.y) / away };
+    if (!runsOn(away > NEVER_NEARER_FOX && clearAhead(), seconds) && fox === undefined) settle();
+  }
+
   function chase(seconds: number): void {
     chased += seconds;
     const rabbit = playmate === undefined || chased >= CHASES_FOR ? undefined : around.find(playmate);
@@ -79,10 +98,8 @@ export function createWork(spirit: Spirit, around: Surroundings, random: () => n
     if (rabbit !== undefined && away > NEVER_NEARER) toward = { x: (rabbit.x - spirit.x) / away, y: (rabbit.y - spirit.y) / away };
     else playmate = undefined;
     if (Math.hypot(spirit.x - left.x, spirit.y - left.y) > CHASES_WITHIN) playmate = undefined;
-    if (!around.dry(spirit.x + toward.x * LOOKS_AHEAD, spirit.y + toward.y * LOOKS_AHEAD)) playmate = undefined;
-    speed = Math.min(CHASE_SPEED, Math.max(0, speed + ((playmate === undefined ? -1 : 1) * CHASE_SPEED * seconds) / CHASE_EASE));
-    if (speed > 0) return spirit.chase(spirit.x + toward.x, spirit.y + toward.y, speed);
-    spirit.stand(spirit.x, spirit.y);
+    if (!clearAhead()) playmate = undefined;
+    if (runsOn(playmate !== undefined, seconds)) return;
     sinceChase = 0;
     settle();
   }
@@ -103,6 +120,9 @@ export function createWork(spirit: Spirit, around: Surroundings, random: () => n
         left = { x: spirit.x, y: spirit.y };
         return;
       }
+      const fox = around.fox();
+      if (fox !== undefined && doing !== "shoos") [doing, playmate, speed] = ["shoos", undefined, doing === "chases" ? speed : 0];
+      if (doing === "shoos") return shoo(seconds, fox);
       if (doing === "chases") return chase(seconds);
       if (spirit.travelling) return;
       if (doing === "strolls") settle();

@@ -2,7 +2,7 @@
 import { BoxGeometry, CircleGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { CARRYING, COMING_OUT, CUBS, DASHING, DEN_FACES, FAMILIES_MOST, type Fox, type Foxes, GOING_IN, HOLDING, LEAP_SECONDS, LEAVING, POUNCING, SEARCHING, SITTING, STALKING, WATCHING } from "@little-forest/animals/foxes";
+import { CARRYING, COMING_OUT, CUBS, DASHING, DEN_FACES, FAMILIES_MOST, type Fox, type Foxes, GOING_IN, HOLDING, LEAP_SECONDS, LEAVING, POUNCING, SEARCHING, SHOOED, SITTING, STALKING, VISITING, WATCHING } from "@little-forest/animals/foxes";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 
 import type { ArtKinds } from "./art-kinds.ts";
@@ -138,6 +138,7 @@ function doing(fox: Fox): FoxDoes {
   const moving = Math.hypot(fox.x - fox.lastX, fox.y - fox.lastY) > 0.01;
   switch (fox.state) {
     case STALKING: return "stalk";
+    case SHOOED:
     case WATCHING: return "crouch";
     case DASHING: return moving ? "go" : "crouch";
     case POUNCING: return "leap";
@@ -146,6 +147,7 @@ function doing(fox: Fox): FoxDoes {
     case SEARCHING: return "seek";
     case GOING_IN:
     case COMING_OUT: return "duck";
+    case VISITING:
     case SITTING: return moving ? "go" : "sit";
     case LEAVING: return "go";
     default: return moving ? "go" : "stand";
