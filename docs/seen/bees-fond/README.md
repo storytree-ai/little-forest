@@ -17,7 +17,7 @@ Left alone, the minute each step began, from `pnpm balance "bees and butterflies
 
 | | at ease | circles her | settles on her |
 |---|---|---|---|
-| bees | 7, 8, 8 | 15, 19, 17 | 24, 31, 26 |
-| butterflies | 13, 10, 9 | 21, 23, 17 | 34, 40, 30 |
+| bees | 7, 8, 9 | 15, 18, 17 | 25, 28, 26 |
+| butterflies | 11, 10, 10 | 22, 21, 18 | 34, 33, 31 |
 
 **To tune** is one table, `FOND_STEPS` in `packages/animals/src/bees.ts`.
