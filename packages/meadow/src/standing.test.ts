@@ -144,6 +144,38 @@ test("3.5 ADR-0046 D4 on ground that is not desert her green lasts with no rain,
   }
 });
 
+test("ADR-0051 D10 sun left on turns the land to desert though she comes back to dance on it: past the warning only water starts its time again", () => {
+  const meadow = earth();
+  // She dances there half a minute in every three, as she does left alone.
+  let desertAt: number | undefined;
+  for (let minute = 0; minute < 24 && desertAt === undefined; minute += 3) {
+    stand(meadow, 30);
+    assert.ok(meadow.ground[middle]! >= GREEN_GROUND && meadow.dry[middle]! < 0.2, `minute ${minute}: green under her as she dances`);
+    meadow.leave();
+    run(meadow, 150);
+    if (meadow.desert[middle] === 1) desertAt = minute + 3;
+  }
+  assert.ok(desertAt !== undefined && desertAt >= 12 && desertAt <= 21, `desert at ${desertAt} minutes`);
+});
+
+test("ADR-0051 D10 her dance never hastens the drought: ground she danced on late in it stays green after, and dries in its own time", () => {
+  const [danced, not] = [earth(), earth()];
+  for (const meadow of [danced, not]) {
+    stand(meadow, 10);
+    meadow.leave();
+    run(meadow, 360);
+  }
+  stand(danced, 20);
+  danced.leave();
+  run(not, 20);
+  for (let second = 0; second < 200; second += 5) {
+    run(danced, 5);
+    run(not, 5);
+    assert.ok(danced.ground[middle]! >= not.ground[middle]! - 0.01, `${second} s on, no browner for her dance`);
+    assert.ok(danced.desert[middle]! <= not.desert[middle]! + 0.01);
+  }
+});
+
 test("ADR-0046 D4 ADR-0051 D7 what is grazed where she stands is not greened over and over: it stays short, its ground green, and only her work mends it, slowly", () => {
   const meadow = earth();
   stand(meadow, 5);

@@ -23,7 +23,7 @@ jobs:
           node-version: 24
       - run: "corepack enable"
       - run: "pnpm install --frozen-lockfile"
-      - run: "pnpm test && pnpm build"
+      - run: "pnpm test && pnpm balance && pnpm build"
   verify:
     needs: test
     if: always()

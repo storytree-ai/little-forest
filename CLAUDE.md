@@ -14,4 +14,8 @@ tablet is the later target. It is built by agents for Mick. Its plan lives in th
 - **Work through without stopping for approval.** The checks, CI and Mick's review of the pull request are the gates.
   Stop only for a real decision only Mick can make; anything that costs money (a paid asset tool or model) is one.
 - **Land work by a non-draft pull request** on storytree-ai/little-forest. Close the storytree increment when it merges.
-- **Test:** `pnpm test`.
+- **A new animal or mechanic adds its own long run.** In the same pull request, add a run to `RUNS` in
+  `packages/tablet/balance-runs.ts`: the forest left alone and sped up, saying what the new thing does to it over a long time
+  and what must hold (ADR-0051 D11). Every run there must still pass: ordinary weather stays in balance, rain kept on floods,
+  sun kept on makes desert, and the forest comes back from both. If one fails, tune the forest, not the run.
+- **Test:** `pnpm test`, and `pnpm balance` (the long runs, a minute or two) when you change how the forest lives.
