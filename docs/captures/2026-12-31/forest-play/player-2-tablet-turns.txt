@@ -1,0 +1,46 @@
+00:24  tap 318 480, 30 s  A purple girl stands on a round patch of green in dry sand with brown trees. The one bright green tree draws me, so I tap it.
+00:54  tap 620 125, 30 s  A rabbit has come at the top edge of the green! Trees near the water went green and a second grass patch grew. I tap the rabbit.
+01:24  tap 673 98, 40 s  Pink flowers opened and the rabbit sits in the grass. The river is wide and blue. The girl went down towards the river, not to the rabbit. I tap a pink flower.
+02:04  tap 725 125, 40 s  A little bed with a pillow and pink blanket has appeared on the grass, and a flowering bush. The rabbit is drinking at the river. The green link between the two patches has dried to sand again. I tap the bed.
+02:44  watch, 40 s  The girl came to the bed and stands in front of it. The rabbit is nibbling a tall tuft of grass. The green keeps to a circle in the sand. I watch to see if she lies down.
+03:24  tap 300 325, 40 s  Rain! Clouds in a row along the top, all the brown trees turned green at once, a pond appeared by the trees and a burrow hole by the tuft. I tap the pond to splash in it.
+04:04  tap 1125 400, 45 s  Sun is back, two ponds of blue water and green spreading, new flowers. The rabbit sits by its hole. The girl walked past the first pond and faces me with arms out. I tap the rabbit.
+04:49  watch, 45 s  Two rabbits now! One by the white flower, one by the tall tuft. Four ponds and lots of green. A log lies on top of the pond. The girl walked up past the bed to the trees. I watch the two rabbits.
+05:34  tap 998 398, 40 s  A blue butterfly flutters among the pink flowers, and tiny bees at two flowers. Two rabbits by the burrow. Flowers everywhere. I tap the butterfly.
+06:14  watch, 45 s  She followed on past the bed to trees by another pond, behind a tree. Two trees stand right in the pond water, a bit odd. A bunny by a white flower. It is all green now. I watch where she goes.
+06:59  tap 585 595, 45 s  The light has gone golden, evening is coming. Butterflies at the flowers, a small new flower bush sprouting. The bunny sniffs a white flower. I tap the bunny.
+07:44  tap 470 325, 45 s  The girl kneels or sits by a white flower at dusk. Many flower bushes now, butterflies and bees, two rabbits by the hole. It is getting late so I tap the bed for her to sleep.
+08:29  watch, 45 s  She came and stands at the bed at dusk. The rabbits are gone, maybe in the burrow. Flowers all over. I watch her go to bed.
+09:14  watch, 40 s  Night, lovely! She sleeps under the blanket with a moon and stars, lights glow on the bed, dark bars top and bottom. Bees and butterflies are still flying in the night. I watch her sleep.
+09:54  switch, 45 s  Morning, she is up again and the two rabbits are out. The ponds have shrunk and the grass is a bit yellow. I press the corner picture to see what it does.  [the weather is now rain, kept on]
+10:39  tap 1037 704, 50 s  The picture is now a rain cloud and it rains; everything is greener and the ponds fuller. Lily pads float on the river, and dark stones make a line across the water. I tap a stepping stone.
+11:29  tap 556 759, 45 s  Still raining, the river is swelling over its banks, more lily pads, and something little and golden in the water like a fish. The girl stopped by the rocks, not at the stones. I tap the golden thing.
+12:14  tap 745 300, 40 s  Surprise, a little leafy roof has grown over the bed. The girl did not go to the golden fish but home; she is mostly hidden behind a new young tree. New baby trees, no rabbits in the rain. I tap the leafy house.
+12:54  tap 160 193, 45 s  She stands at her leafy hut in the rain. A golden fish swims in the pond now, the pond has grown and swallowed the log. I tap the fish.
+13:39  watch, 45 s  She came and sits at the edge of the pond with the golden fish, there is a lily pad too. Lovely. It keeps raining. I watch the fish with her.
+14:24  tap 850 462, 45 s  It rains and rains. More lily pads. She left the fish and walks alone. I have not seen a rabbit for a long time, so I tap the burrow to look for them.
+15:09  tap 1210 633, 50 s  Water lilies with pink flowers on the river, which has turned green-blue and wide. Still no rabbits. The girl is by the big tree and did not stay at the burrow. I tap a pink water lily.
+15:59  tap 686 556, 40 s  A big green frog sits on a lily pad! And two golden fish in the river, lots of lilies. I tap the frog.
+16:39  switch, 50 s  A second frog in the upper pond. The frog here looks at the girl, who barely moved. The river keeps creeping over the grass. So much rain and no rabbits, I press the corner cloud for sunshine.  [the weather is now sun, kept on]
+17:29  tap 552 257, 45 s  The switch shows a sun now and golden evening light. The rabbit is back! Three golden fish, one frog on a pad and one frog hopping in the grass. The girl sits by a purple flower. I tap the rabbit.
+18:14  watch, 45 s  She came over near the rabbit. Three frogs on lily pads and more fish. It is getting darker, bedtime light. I watch her with the rabbit.
+18:59  tap 1020 120, 45 s  Moon and stars are fading in over the forest while she is still out by a white flower. Three frogs sit together on the river. Rabbit is away. I tap the moon.
+19:44  tap 550 525, 50 s  Dawn, she is at her leafy hut again and a rabbit has come out of the burrow. The pond is full of lily pads with a fish, and a frog in the right pond. I tap the rabbit.
+20:34  tap 680 540, 45 s  So many rabbits, about seven, some little baby ones! Ponds shrinking with dark mud around, frogs in the lower one. The girl is by the pond behind a flower. I tap the middle rabbits.
+21:19  watch, 20 s  Dark bars closed in, a little scene in daytime, a close look at the forest without the girl. There is a big new burrow at the bottom left, much larger than the rabbits' one. I watch to see who lives there.
+21:39  tap 708 250, 40 s  The girl has walked to the big new burrow. It is empty and dark. No rabbits here. Ponds are drying to little puddles. I tap the dark hole to see who is in it.
+22:19  tap 640 472, 40 s  Three tiny orange foxes in a row in front of the den! The girl is hidden behind the den, only a sliver of purple on top, hard to find her. Some flowers are drooping. I tap the baby foxes.
+22:59  watch, 45 s  The girl stands at the den mouth where the baby foxes were, but they are gone, probably back inside. The far grass is yellowing in the sun and some pink flowers wilted. I wait to see if they come out.
+23:44  watch, 45 s  The girl steps back and points at the den, nobody out. Bare brown patches show in the dry grass, ponds are tiny. Frogs still sit by the puddle, though a lily pad lies on mud. I keep watching the den.
+24:29  tap 1153 147, 45 s  The girl wandered off behind some fir trees; dry yellow grass up here and wilting white flowers. Two frogs still at the shrinking pond. I tap a frog to go see it.
+25:14  tap 391 155, 45 s  A second big den has appeared at the top left. The girl is almost all hidden behind a fir tree by the frogs' pond. Brown bare earth is growing, flowers droop, no rabbits at the burrow. I tap the new den.
+25:59  switch, 45 s  Pale cracked desert and brown patches spread, grass is thinning round the rabbit burrow. Two rabbits left to see. The girl is again hidden behind a fir. The forest looks thirsty, so I press the corner sun to change it.  [the weather is now its own]
+26:44  tap 1170 575, 45 s  The switch shows sun and cloud with arrows again, but no rain yet. The girl walks in bare dry land, sand and brown earth. Two dens in view, foxes nowhere. I tap the lower den to look for the baby foxes.
+27:29  tap 528 265, 45 s  The river has shrunk to a thin green stream between cracked banks, lilies gone. Bare sand round the rabbit burrow. Evening. One rabbit left near the trees. She walked past the den. I tap the rabbit.
+28:14  switch, 45 s  She sits near the rabbit. Fir trees at the left have turned brown, desert on both sides, flowers wilting. It has not rained by itself, so I press the switch for rain to help the forest.  [the weather is now rain, kept on]
+28:59  watch, 40 s  Rain! The grass is greening at once, flowers stand up, the river is filling. The dark bars are closing, night and bedtime. One rabbit by the big tree. I watch.
+29:39  tap 585 315, 40 s  The leafy roof is a real little house now, with a round window, a door and a chimney! She stands at the door in the morning rain. The ponds are full again. I tap the round window.
+30:19  switch, 40 s  The bare earth is nearly all grass again, frogs and a fish in the lily pond, house door shut. No rabbits out in the rain. Enough water, I press the cloud for sun so animals come out.  [the weather is now sun, kept on]
+30:59  tap 552 457, 40 s  Sunny and lush green, all sand gone. Two rabbits cuddle close together by the burrow, and the girl is right there. I tap the rabbits.
+31:39  watch, 45 s  Two rabbits play among the firs with the girl near them. The river is wide with lilies again. The den is quiet. I just watch.
+32:24  tap 795 630, 40 s  Stepping stones cross the river and she is close to them. Green all round, a rabbit, frogs by the pond, den still quiet. I tap a stone in the river to see if she crosses.

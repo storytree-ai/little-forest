@@ -1,0 +1,10 @@
+The last 45 seconds have the rain kept on.
+silent for 73% of 241 seconds; longest quiet 51 seconds; loudest -49 dB (full scale is 0; silent is under -75)
+short sounds begun: rustle 1, croak 2
+
+heard, from when to when, and how loud at the most:
+  0:05 to 0:07  a short sound  -55 dB
+  0:40 to 0:48  bees  -62 dB
+  1:36 to 1:37  a short sound  -54 dB
+  2:17 to 2:24  bees  -57 dB
+  3:15 to 4:01  rain  -49 dB
