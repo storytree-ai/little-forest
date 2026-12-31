@@ -13,7 +13,7 @@ import { build } from "vite";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 
 import { type Fault, type FaultyServer, serveFaultily } from "./faulty-server.ts";
-import { keepsCopy } from "./keep.ts";
+import { keepCopy, keepsCopy } from "./keep.ts";
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -26,6 +26,26 @@ test("3.7 only the published address, opened plainly, keeps a copy", () => {
   assert.ok(keeps("https://storytree-ai.github.io/little-forest/"));
   assert.ok(!keeps("https://storytree-ai.github.io/little-forest/?perf"));
   for (const here of ["localhost:5173", "127.0.0.1:4173", "[::1]:4173"]) assert.ok(!keeps(`http://${here}/`), here);
+});
+
+// Chrome now and then leaves a whole new version waiting though the one before it is idle, too seldom for a browser test to
+// catch: here is one that takes over only when it is asked again.
+test("3.4 a whole new version that is left waiting is asked again to take over", async (t) => {
+  const page = new EventTarget();
+  for (const name of ["addEventListener", "removeEventListener"] as const) {
+    const had = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value: page[name].bind(page) });
+    t.after(() => (had === undefined ? Reflect.deleteProperty(globalThis, name) : Object.defineProperty(globalThis, name, had)));
+  }
+  let asked = 0;
+  const its = {
+    active: {},
+    installing: null,
+    waiting: { postMessage: () => void ((asked += 1) === 2 && (its.waiting = null)) } as { postMessage(): void } | null,
+    update: async () => {},
+  };
+  await keepCopy({ register: async () => its } as unknown as ServiceWorkerContainer);
+  assert.equal(asked, 2, "asked till it takes over, and then no more");
 });
 
 // How long a wait lasts before the test gives up on it, as in game-opens.test.ts: CI is slow, and that is not what is tested.
