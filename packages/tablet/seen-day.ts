@@ -5,7 +5,7 @@
 //
 // It checks what is on the screen: that a healthy dusk is golden and a healthy night blue, and night still bright; that a
 // collapsed forest has far less colour in its light than a healthy one at dusk and at night, and is dimmer; that rain falls
-// by night; and that full night lasts about ten seconds of the meadow's ticks and then it is day again.
+// by night; and that full night lasts about four seconds of the meadow's ticks and then it is day again.
 //
 //   node packages/tablet/seen-day.ts [out dir] [chrome path]
 //

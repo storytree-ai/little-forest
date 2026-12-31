@@ -33,4 +33,6 @@ by the check. Once in a forest, on a rainy night before her roof; the next rainy
 7. [it lifts as she gets up](home-leaf-7-lifts.jpg)
 8. [morning, and it has gone](home-leaf-8-morning.jpg)
 
+The night was made much shorter on 2027-01-01 (increment_6b381b13399d, [old and new](../day/README.md)) and all of these taken again: she now sleeps on under the leaf into the dawn.
+
 Changed on looking: it was too dark to stand out at night, and made bigger it hid her face, so it now stands further back.

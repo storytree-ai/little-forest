@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { DAY_SECONDS, DUSK_SECONDS, timeOfDay } from "@little-forest/meadow/day";
+import { DAY_SECONDS, DUSK_SECONDS, NIGHT_SECONDS, timeOfDay } from "@little-forest/meadow/day";
 
 import { BED_AT, buildHome, touchesHome } from "./home.ts";
 import { buildNightSky } from "./night-sky.ts";
@@ -97,7 +97,7 @@ test("2.4 her poses: she lies down in her bed from standing and gets up again, a
 
 test("1.5 the moon and stars keep their size and their place in sight as an event brings the camera nearer", () => {
   const sky = buildNightSky();
-  const night = timeOfDay((DAY_SECONDS + DUSK_SECONDS + 5) * 10);
+  const night = timeOfDay((DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS / 2) * 10);
   sky.update(0, night, 1, 0, { x: 3, z: 4 }, 1.6);
   assert.ok(Math.abs(sky.group.scale.x - 1 / 1.6) < 1e-9);
 });

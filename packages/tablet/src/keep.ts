@@ -8,6 +8,10 @@ export const keepsCopy = ({ hostname, search }: { hostname: string; search: stri
 
 const PAUSE = 30_000;
 const LONGEST_PAUSE = 600_000;
+/** Between asking a whole new version to take over and asking it again. */
+const ASK_AGAIN = 1000;
+/** Said to a keeper that is whole and still waits: take over now. */
+export const TAKE_OVER = "take over";
 
 /** Keeps the published version, whole, for the next opening. One that is cut off is taken up again, after a pause or when the
  * connection comes back; what had arrived of it is not fetched again. */
@@ -16,12 +20,18 @@ export async function keepCopy(workers: ServiceWorkerContainer): Promise<void> {
     try {
       const its = await workers.register("./keeper.js", { updateViaCache: "none" });
       if (its.active !== null) await its.update();
-      if (its.installing === null || (await arrives(its.installing))) return;
+      if (its.installing === null || (await arrives(its.installing))) return await takesOver(its);
     } catch {
       // No connection, or the host has no answer: tried again below.
     }
     await rest(pause);
   }
+}
+
+// A new keeper asks to take over as soon as it is whole, but Chrome sometimes misses that the one before it has nothing left to
+// do, and the new one then waits for minutes, past the next opening. Asked again, it takes over.
+async function takesOver(its: ServiceWorkerRegistration): Promise<void> {
+  for (await rest(ASK_AGAIN); its.waiting !== null; await rest(ASK_AGAIN)) its.waiting.postMessage(TAKE_OVER);
 }
 
 const arrives = (keeper: ServiceWorker): Promise<boolean> =>

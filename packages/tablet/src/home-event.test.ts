@@ -156,7 +156,7 @@ test("2.4 she goes home each night, sleeps it through, in bed and then in the ho
     const { moments, asleep, seconds, walked } = watch();
     assert.deepEqual(moments, [...during, "stretches"]);
     assert.ok(asleep.has("dusk") && asleep.has("night"), "in before night falls");
-    assert.ok(seconds > NIGHT_SECONDS && seconds < 32, `${seconds} s`);
+    assert.ok(seconds > NIGHT_SECONDS && seconds < 20, `her taps are not hers for ${seconds} s`);
     assert.ok(walked < 0.7, `she walks, never jumps (${walked})`);
     assert.ok(meadow.flowerCount > before, "something has changed");
     assert.deepEqual([home.open, home.inside, home.covered, home.dim], [0, 0, 0, 0]);
@@ -212,12 +212,12 @@ test("ADR-0048 far from home at dusk the way back is short: it cuts to her nearl
   const { asleep, seconds } = watch();
   assert.equal(cuts.length, 1);
   assert.ok(near(cuts[0]!, home.at!) < 1);
-  assert.ok(asleep.has("dusk") && seconds < 32);
+  assert.ok(asleep.has("dusk") && seconds < 20);
 });
 
 test("ADR-0047 D3 her walking always comes back: begun late in the night, or with the forest's own clock stopped", () => {
   const late = grownTo(BED);
-  late.clock(FALLS + 4);
+  late.clock(FALLS + NIGHT_SECONDS - 1.5);
   assert.deepEqual(late.watch().moments, [...IN_BED, "stretches"]);
   const stopped = told(undefined, true);
   stopped.clock(FALLS - HEADS_HOME);
@@ -235,7 +235,7 @@ test("2.8 on a rainy night before she has a roof, a leaf bends slowly over her a
   const { leaf, moments, asleep, seconds } = watch();
   assert.ok(bends(leaf), "all the way over her");
   assert.deepEqual(moments, [...IN_BED, "stretches"], "she sleeps as on any night");
-  assert.ok(asleep.has("night") && seconds < 34, `${seconds} s`);
+  assert.ok(asleep.has("night") && seconds < 24, `${seconds} s`);
   assert.ok(leaf.every((share, k) => Math.abs(share - (leaf[k - 1] ?? 0)) < 0.02), "slowly, never all at once");
   assert.ok(leaf.filter((share) => share === 1).length > 3 * FPS, "and stays a while");
   assert.equal(home.leaf, 0);
@@ -292,7 +292,7 @@ test("2.8 rain that comes only late in the night still has it seen whole, her sl
   const { leaf, seconds } = late.watch(false, () => {
     if (late.meadow.time.seconds >= FALLS + NIGHT_SECONDS - 1) late.meadow.switchTo("rain");
   });
-  assert.ok(bends(leaf) && seconds < 45, `${seconds} s`);
+  assert.ok(bends(leaf) && seconds < 28, `${seconds} s`);
   const stops = grownTo(BED);
   stops.meadow.switchTo("rain");
   stops.clock(FALLS - HEADS_HOME);

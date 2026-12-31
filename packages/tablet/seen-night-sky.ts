@@ -21,7 +21,7 @@ const [WIDTH, HEIGHT] = [1280, 800];
 const NEARER = 2.5;
 const NIGHTFALL = DAY_SECONDS + DUSK_SECONDS;
 // The change is shot at these seconds after full night starts.
-const MOMENTS = [-24, -18, -12, 0, NIGHT_SECONDS / 2, NIGHT_SECONDS + 4, NIGHT_SECONDS + 7, NIGHT_SECONDS + 10];
+const MOMENTS = [-14, -8, -4, 0, NIGHT_SECONDS / 2, NIGHT_SECONDS + 2, NIGHT_SECONDS + 4, NIGHT_SECONDS + 7];
 
 const [out = ".", chrome = "/usr/bin/google-chrome"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });

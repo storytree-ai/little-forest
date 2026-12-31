@@ -10,6 +10,7 @@
 // The host is shared with other pages: it answers only for the game's own page and files, and touches only copies named after its
 // own folder (contract_dff011a29148). An address with a query is a check, and gets everything from the host
 // (contract_b63bc79af159).
+import { TAKE_OVER } from "./keep.ts";
 import { createLoading } from "./loading.ts";
 
 export interface Kept {
@@ -37,6 +38,7 @@ interface Keeper {
   readonly clients: { get(id: string): Promise<{ readonly url: string } | undefined> };
   skipWaiting(): Promise<void>;
   addEventListener(type: "install", heard: (event: Lasting) => void): void;
+  addEventListener(type: "message", heard: (event: Lasting & { readonly data: unknown }) => void): void;
   addEventListener(type: "fetch", heard: (event: Asked) => void): void;
 }
 const keeper = globalThis as unknown as Keeper;
@@ -93,6 +95,11 @@ keeper.addEventListener("install", (event) =>
     })(),
   ),
 );
+
+// The page asks this of a keeper that is whole and still waits (keep.ts).
+keeper.addEventListener("message", (event) => {
+  if (event.data === TAKE_OVER) event.waitUntil(keeper.skipWaiting());
+});
 
 async function removeOld(): Promise<void> {
   const copy = await caches.open(name);

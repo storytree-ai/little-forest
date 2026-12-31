@@ -25,29 +25,28 @@ export const HOUSE = 3;
 export const GROWS_AT = 100;
 export const RAISES = 6.5;
 // She sets off home this long before night falls, in seconds, to be in as it darkens; and this much sooner with some of it to grow first.
-export const HEADS_HOME = 11;
+export const HEADS_HOME = 7.75;
 const GROWS_FIRST = RAISES + 3;
 // Later in the night than this there is no time left to go in and sleep, if another event held her till then.
-const TOO_LATE = NIGHT_SECONDS - 5;
+const TOO_LATE = NIGHT_SECONDS - 1;
 // Further from home than this, in cells, the screen dims for a moment as she sets off toward it at night, and shows her almost there.
 export const FAR = 11;
 const SETS_OFF = 1.2;
 const DIMS = 0.45;
 const PACE = 2.2;
 // She is where she is going by this long after she sets off, whatever comes.
-const THERE_BY = 5.4;
+const THERE_BY = 4.4;
 const TOUCHES = 0.9;
 const ENTERS = 1.4;
 const LEAVES = 1.3;
 const CLIMBS = 2.4;
 const RESTS = 2.6;
-const WAKES = 1;
 const STRETCHES = 2.6;
 // The leaf that bends over her, once, on a rainy night before her roof (contract_e8ce1410f3a1, 2.8; ADR-0051 D13): how long after she lies down it
 // begins, how long it takes, how long at least it is over her before she gets up, and how long it takes to go as she does.
-const LEAF_WAITS = 1.6;
-const LEAF_COMES = 8;
-const LEAF_STAYS = 4;
+const LEAF_WAITS = 1;
+const LEAF_COMES = 6;
+const LEAF_STAYS = 3.2;
 const LEAF_GOES = 4.4;
 export const HOME_MOST = 55;
 
@@ -194,7 +193,7 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
       if (why === "visits") return since >= RESTS;
       const { phase, seconds: hour } = meadow.time;
       if (phase !== "dusk") flowers();
-      const morning = phase === "day" || (phase === "dawn" && hour >= DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS + WAKES);
+      const morning = phase === "day" || (phase === "dawn" && hour >= DAY_SECONDS + DUSK_SECONDS + NIGHT_SECONDS);
       const seen = leafing === undefined || leafing >= LEAF_COMES + LEAF_STAYS;
       if (since < 1 || (!(morning && seen) && clock < HOME_MOST - 10)) return false;
       flowers();

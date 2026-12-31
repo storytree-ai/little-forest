@@ -16,7 +16,7 @@ import { build, preview } from "vite";
 
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
-import { DAWN_SECONDS, CYCLE_SECONDS } from "@little-forest/meadow/day";
+import { CYCLE_SECONDS, DAWN_SECONDS, NIGHT_SECONDS } from "@little-forest/meadow/day";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 // The close pictures are cut from a screen this many times bigger, which shows the same forest, only nearer.
@@ -59,7 +59,7 @@ async function shootGame(name: string, scale: number, touch: boolean): Promise<v
   await rained(page);
   keep(`rain-game${name}.jpg`, await shoot(page));
   if (!touch) {
-    await game(page, `g.lightAt(${CYCLE_SECONDS - DAWN_SECONDS - 5}); g.run(1 / 30);`);
+    await game(page, `g.lightAt(${CYCLE_SECONDS - DAWN_SECONDS - NIGHT_SECONDS / 2}); g.run(1 / 30);`);
     keep("rain-night.jpg", await shoot(page));
   }
   await page.close();

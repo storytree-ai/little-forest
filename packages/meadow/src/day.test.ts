@@ -26,7 +26,7 @@ test("1.3 the day goes round slowly, by ticks: about ten minutes, day then dusk 
 });
 
 test("1.3 full night is very short, and nearly all the rest is day and a long dusk", () => {
-  assert.ok(NIGHT_SECONDS >= 5 && NIGHT_SECONDS <= 15, `night lasts ${NIGHT_SECONDS} s`);
+  assert.ok(NIGHT_SECONDS >= 3 && NIGHT_SECONDS <= 5, `night lasts ${NIGHT_SECONDS} s`);
   assert.ok(DAY_SECONDS + DUSK_SECONDS >= 0.9 * CYCLE_SECONDS);
   assert.ok(DUSK_SECONDS >= 120, "dusk is long: time for a rabbit, and for her, to go home");
 });
