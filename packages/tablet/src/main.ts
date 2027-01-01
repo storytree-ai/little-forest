@@ -46,6 +46,7 @@ import { createFoxEvent, type FoxEvent } from "./fox-event.ts";
 import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
 import { surroundHer } from "./her-work.ts";
+import { wantsGirl } from "./girl-switch.ts";
 import { createHome, type HomeEvent } from "./home-event.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createLoading } from "./loading.ts";
@@ -63,7 +64,13 @@ const loading = window.littleForestLoading ?? createLoading();
 const { load } = loading;
 // The title she plays from (title.ts), or none in a held meadow or a crowd.
 const title = window.littleForestTitle ?? openTitle(loading);
-const arriving = Promise.all([groundPictures(load), gameFlatSources(load), gameArtKinds(load)]);
+const arriving = Promise.all([
+  groundPictures(load),
+  gameFlatSources(load),
+  gameArtKinds(load),
+  // The girl Mick locked, for a parent who asks to see her (girl-switch.ts).
+  WITH_GIRL && wantsGirl(new URLSearchParams(location.search)) ? import("@little-forest/look-and-sound/locked-girl").then(async ({ buildLockedGirl, gameGirl }) => ({ buildLockedGirl, files: await gameGirl(load) })) : undefined,
+]);
 
 // A fixed meadow for a picture to be checked against (?seed=7&ticks=600 runs 600 ticks and holds the meadow still
 // there, though the spirit still runs where she taps; &plants=0 leaves the tufts, flowers, animals, scenery,
@@ -83,7 +90,7 @@ const landWater = query.get("land") !== "dry";
 const mapSize = query.has("map") ? Number(query.get("map")) : FOREST_SIZE;
 
 // For the performance harness and a parent's reading (never her play): ?crowd=50:300 fills the meadow with that many
-// animals and plants at once, and ?perf shows the frame rate in a corner.
+// animals and plants at once, ?perf shows the frame rate in a corner, and ?girl draws the girl Mick locked (girl-switch.ts).
 const crowd = readCrowd(query);
 const opens = crowd === undefined && (still === undefined || query.has("opening"));
 const goesHome = opens || query.has("home");
@@ -106,7 +113,7 @@ const tick = (): void => {
   tickMs += performance.now() - start;
   ticked += 1;
 };
-const [pictures, flatSources, art] = await arriving;
+const [pictures, flatSources, art, girl] = await arriving;
 const stage = buildMeadowStage(pictures);
 // Everything stands on the land as it lies, at its height under (x, y) in meadow cells.
 const half = meadow.size / 2;
@@ -130,7 +137,7 @@ if (!bare) stage.scene.add(plants.group);
 const spirit = createSpirit(half, half);
 // The camera goes with it (ADR-0040 D5), and the forest lives round where the camera looks.
 const follow = createFollow(meadow.size);
-const figure = buildForestSpirit(kinds, ramp, meadow.size, ground);
+const figure = girl === undefined ? buildForestSpirit(kinds, ramp, meadow.size, ground) : girl.buildLockedGirl(girl.files, meadow.size, ground);
 if (!bare) stage.scene.add(figure.group);
 // The still scenery, the bought kit's pieces flattened to pictures: pine groves, rocks, logs, ferns and bushes round
 // the glade, set out once, so a start-over keeps it, and further off from the forest's own seed as she comes to it.

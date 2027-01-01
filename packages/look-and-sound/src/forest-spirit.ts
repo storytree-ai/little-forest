@@ -67,7 +67,7 @@ export const SPIRIT_VIEWS = ["stand", "side"] as const satisfies readonly View[]
 
 // Her colours, the art factory's palette's own, kept equal by a test: her shadow, the halo round her, and its light.
 export const SPIRIT_COLOURS = { shadow: "#4b4378", halo: "#b79be0", light: "#fdf6e3" } as const;
-const SHADES = { hair: 0.05, head: 0.14, dress: 0.12, limbs: 0.22 } as const;
+export const SHADES = { hair: 0.05, head: 0.14, dress: 0.12, limbs: 0.22 } as const;
 // Drawn larger than her figure, so she is found at a glance: about a cell tall.
 export const SPIRIT_SCALE = 1.5;
 // The piece of her plane her picture holds, in cells of her figure: this far either way of her middle, and from below
@@ -75,7 +75,7 @@ export const SPIRIT_SCALE = 1.5;
 export const PICTURE = { half: 0.46, low: -0.08 } as const;
 const PICTURE_PIXELS = 256;
 // How much nearer the camera than her feet she is drawn, in cells.
-const FEET_NEARER = 0.3;
+export const FEET_NEARER = 0.3;
 // How she leans back from the camera, in radians: as high as it looks down, so she lies square to its sight.
 const LEAN_BACK = (ELEVATION_DEGREES * Math.PI) / 180;
 // Going slower than the first she walks, faster than the second she runs, in cells a second (hands' trips: a tap close by
@@ -91,16 +91,12 @@ const EASE = 0.32;
 // And to turn round to an animal as it passes her, seen edge on half way, as a paper figure turns.
 const TURNS = 0.3;
 
+// What the game asks of her, whichever girl is drawn: the flat one here, or the one Mick locked (locked-girl.ts).
 export interface ForestSpirit {
   readonly group: Group;
   // The picture of her standing in the forest, and the soft spot under her.
   readonly figure: Mesh<PlaneGeometry, ShaderMaterial>;
   readonly shadow: Mesh;
-  // Each view's pieces as posed, two numbers a corner across and up her plane, and where each piece's corners start.
-  readonly outline: Readonly<Record<View, Outline>>;
-  // The pose she is in, and whether she faces the screen's left in profile.
-  readonly pose: Pose;
-  readonly facingLeft: boolean;
   // Puts her at (x, y) in meadow cells at this many seconds of real time, running on her way somewhere or standing, or
   // dancing this dance or in this moment of an event, this far through it (0 to 1); or with none of
   // those, idling at this. With it, whatever else she is at.
@@ -111,6 +107,14 @@ export interface ForestSpirit {
   hair(out: Vector3): Vector3;
   // Draws her this many cells nearer the camera than her feet: a little, unless she is before her home (home.ts).
   before(cells?: number): void;
+}
+
+export interface FlatSpirit extends ForestSpirit {
+  // Each view's pieces as posed, two numbers a corner across and up her plane, and where each piece's corners start.
+  readonly outline: Readonly<Record<View, Outline>>;
+  // The pose she is in, and whether she faces the screen's left in profile.
+  readonly pose: Pose;
+  readonly facingLeft: boolean;
 }
 
 // What she is at, left alone (hands' idles.ts): how long she has been and how long she will be, in seconds; toward which side of
@@ -143,7 +147,7 @@ export interface Outline {
 }
 
 // She stands on the land at the height `ground` gives at her (x, y) in meadow cells.
-export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number, ground: (x: number, y: number) => number = () => 0): ForestSpirit {
+export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: number, ground: (x: number, y: number) => number = () => 0): FlatSpirit {
   const outline = Object.fromEntries(SPIRIT_VIEWS.map((view) => [view, readOutline(view, kinds, ramp)])) as Record<View, Outline>;
   const puppet = new Scene();
   for (const view of SPIRIT_VIEWS) puppet.add(outline[view].mesh);
@@ -170,10 +174,8 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
   group.add(shadow, figure);
 
   const half = meadowSize / 2;
-  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
-  const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
-  const up = new Vector3(0, 1, 0).applyAxisAngle(right, -LEAN_BACK);
-  const square = new Matrix4().makeBasis(right, up, new Vector3().crossVectors(right, up));
+  const square = squareToCamera();
+  const [right, up] = [new Vector3().setFromMatrixColumn(square, 0), new Vector3().setFromMatrixColumn(square, 1)];
 
   const sized = new Vector3();
   const trail = createTrail();
@@ -275,6 +277,14 @@ export function buildForestSpirit(kinds: ArtKinds, ramp: Texture, meadowSize: nu
     hand: (out) => inScene(handAt(shown), out),
     hair: (out) => inScene(hairAt(shown), out),
   };
+}
+
+// How her picture is turned to lie square to the camera's sight: its columns the screen's right, up it, and toward us.
+export function squareToCamera(): Matrix4 {
+  const azimuth = (AZIMUTH_DEGREES * Math.PI) / 180;
+  const right = new Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+  const up = new Vector3(0, 1, 0).applyAxisAngle(right, -LEAN_BACK);
+  return new Matrix4().makeBasis(right, up, new Vector3().crossVectors(right, up));
 }
 
 const smoothed = (t: number): number => t * t * (3 - 2 * t);
@@ -414,6 +424,19 @@ function drawPicture(renderer: WebGLRenderer, puppet: Scene, eye: Camera, pictur
   renderer.setRenderTarget(target);
 }
 
+// Lying back, her head is over the ground behind her, where a flower there would poke through: drawn at the depth of
+// her feet (a little nearer the camera, clear of the ground), she sorts like a drawing standing where her feet are.
+export const AT_HER_FEET = `uniform float nearer;
+varying vec2 at;
+void main() {
+  at = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  vec4 feet = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+  feet.z += nearer;
+  feet = projectionMatrix * feet;
+  gl_Position.z = feet.z / feet.w * gl_Position.w;
+}`;
+
 // Herself, from her outline's picture: soft-edged, each layer one flat shade, all of them a little deeper at her crown and thinning at her feet,
 // lit by nothing; outside her edge the halo, brightest where it touches her.
 function shadowMaterial(picture: Texture): ShaderMaterial {
@@ -430,18 +453,7 @@ function shadowMaterial(picture: Texture): ShaderMaterial {
       shown: { value: 1 },
       nearer: { value: FEET_NEARER },
     },
-    // Lying back, her head is over the ground behind her, where a flower there would poke through: drawn at the depth of
-    // her feet (a little nearer the camera, clear of the ground), she sorts like a drawing standing where her feet are.
-    vertexShader: `uniform float nearer;
-varying vec2 at;
-void main() {
-  at = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-  vec4 feet = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
-  feet.z += nearer;
-  feet = projectionMatrix * feet;
-  gl_Position.z = feet.z / feet.w * gl_Position.w;
-}`,
+    vertexShader: AT_HER_FEET,
     fragmentShader: `uniform sampler2D picture;
 uniform vec3 shade;
 uniform vec3 halo;
@@ -477,7 +489,7 @@ void main() {
 }
 
 // A round spot on the ground, dark in its middle and fading to nothing at its rim.
-function softSpot(radius: number): BufferGeometry {
+export function softSpot(radius: number): BufferGeometry {
   const geometry = new CircleGeometry(radius, 20).rotateX(-Math.PI / 2);
   const colour = new Float32Array(geometry.getAttribute("position").count * 4).fill(1);
   for (let i = 0; i < colour.length / 4; i += 1) colour[i * 4 + 3] = i === 0 ? 0.62 : 0;
