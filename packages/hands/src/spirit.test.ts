@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BEATS, createSpirit, DANCE_SECONDS, RAIN_DANCE_SECONDS } from "./spirit.ts";
+import { BEATS, createSpirit, DANCE_SECONDS, GIRL_TRIPS, RAIN_DANCE_SECONDS } from "./spirit.ts";
 
 function fly(spirit: ReturnType<typeof createSpirit>, seconds: number, fps = 60): void {
   for (let frame = 0; frame < Math.round(seconds * fps); frame += 1) spirit.step(1 / fps);
@@ -127,4 +127,76 @@ test("ADR-0040 D5 a forest started over has the spirit back where she starts, wi
   assert.deepEqual([spirit.x, spirit.y, spirit.travelling, spirit.dancing], [10, 10, false, -1]);
   fly(spirit, 5);
   assert.equal(acted, 0);
+});
+
+// The girl Mick locked goes at a child's pace, not the flat girl's (contract 2.9).
+const goes = (spirit: ReturnType<typeof createSpirit>, most = 30): { seconds: number; fastest: number; jerk: number } => {
+  let [seconds, fastest, jerk, x, y, was] = [0, 0, 0, spirit.x, spirit.y, [0, 0]];
+  while (spirit.travelling && seconds < most) {
+    spirit.step(1 / 60);
+    seconds += 1 / 60;
+    const now = [(spirit.x - x) * 60, (spirit.y - y) * 60];
+    fastest = Math.max(fastest, Math.hypot(now[0]!, now[1]!));
+    if (spirit.travelling) jerk = Math.max(jerk, Math.hypot(now[0]! - was[0]!, now[1]! - was[1]!));
+    [x, y, was] = [spirit.x, spirit.y, now];
+  }
+  return { seconds, fastest, jerk };
+};
+
+test("2.9 a girl's trip takes no longer than its longest, never outruns her legs, and ends exactly where the tap was", () => {
+  let before = 0;
+  for (let distance = 0.25; distance <= GIRL_TRIPS.furthest; distance += 0.25) {
+    const spirit = createSpirit(50, 50, GIRL_TRIPS);
+    let acted = 0;
+    const to = { x: 50 + distance * Math.cos(distance), y: 50 + distance * Math.sin(distance) };
+    spirit.goTo(to.x, to.y, () => (acted += 1));
+    const { seconds, fastest, jerk } = goes(spirit);
+    assert.deepEqual([spirit.x, spirit.y, acted], [to.x, to.y, 1]);
+    assert.ok(seconds <= GIRL_TRIPS.longest, `${distance} cells in ${seconds.toFixed(2)} s`);
+    assert.ok(seconds >= before - 0.35, "further is hardly ever sooner");
+    assert.ok(fastest <= GIRL_TRIPS.run + 1e-6 && jerk < 0.2, `${distance} cells at up to ${fastest.toFixed(2)}, changing by ${jerk.toFixed(2)} in a frame`);
+    before = seconds;
+  }
+});
+
+test("2.9 a tap close by is a walk, and one across the glade a run", () => {
+  const pace = (distance: number): number => {
+    const spirit = createSpirit(50, 50, GIRL_TRIPS);
+    spirit.goTo(50 + distance, 50, () => {});
+    return goes(spirit).fastest;
+  };
+  assert.ok(pace(2) <= 1.35, `${pace(2)}`);
+  assert.ok(pace(12) >= 2.8, `${pace(12)}`);
+});
+
+test("2.2, 2.9 tapped again and again on her way, she keeps going, turns without a jump, and the latest tap wins", () => {
+  let random = 7;
+  const next = (): number => (random = (random * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 60; round += 1) {
+    const spirit = createSpirit(50, 50, GIRL_TRIPS);
+    const acts: number[] = [];
+    let to = { x: 0, y: 0 };
+    for (let tap = 0; tap < 4; tap += 1) {
+      to = { x: 44 + 12 * next(), y: 44 + 12 * next() };
+      spirit.goTo(to.x, to.y, () => acts.push(tap));
+      for (let wait = 30 * next(); tap < 3 && wait > 0 && spirit.travelling; wait -= 1) {
+        const [x, y] = [spirit.x, spirit.y];
+        spirit.step(1 / 60);
+        assert.ok(Math.hypot(spirit.x - x, spirit.y - y) <= GIRL_TRIPS.run / 60 + 1e-6);
+      }
+    }
+    assert.ok(goes(spirit).seconds <= GIRL_TRIPS.longest);
+    assert.deepEqual([spirit.x, spirit.y, acts.at(-1)], [to.x, to.y, 3]);
+  }
+});
+
+test("2.7, 2.9 her stroll keeps its pace, and a slow frame takes her just as far", () => {
+  const at = (fps: number): number => {
+    const spirit = createSpirit(50, 50, GIRL_TRIPS);
+    spirit.goTo(60, 50, () => {}, undefined, 1.3);
+    fly(spirit, 3, fps);
+    return spirit.x;
+  };
+  assert.ok(at(60) > 52.5 && at(60) < 53.9, `${at(60)}`);
+  assert.ok(Math.abs(at(60) - at(10)) < 0.05);
 });

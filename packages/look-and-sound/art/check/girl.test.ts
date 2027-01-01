@@ -15,7 +15,7 @@ const art = fileURLToPath(new URL("..", import.meta.url));
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const girl = path.join(art, "girl");
 const credits = path.join(art, "..", "credits.json");
-const MOVEMENTS = ["happy", "jump", "sit", "skip", "stand"];
+const MOVEMENTS = ["happy", "jump", "run", "sit", "skip", "stand", "walk"];
 
 type Json = Record<string, any>;
 
@@ -46,7 +46,7 @@ function only(problems: string[], start: string): void {
 
 test("5.1 the girl in the repository is the locked one, and a changed byte in any locked file fails, naming it", () => {
   assert.deepEqual(checkGirl(girl, credits), []);
-  const locked = ["girl.vrm", "girl.json", ...MOVEMENTS.map((name) => `movements/${name}.json`), "make/make_girl.py", "make/export_vrm.py"];
+  const locked = ["girl.vrm", "girl.json", ...MOVEMENTS.map((name) => `movements/${name}.json`), "look/wind.js", "make/make_girl.py", "make/export_vrm.py"];
   for (const file of locked) {
     only(problemsAfter((copy) => {
       const bytes = readFileSync(path.join(copy.girl, file));
@@ -85,7 +85,7 @@ test("5.2 a movement posed for the game needs no credit; one from a recording do
   // With the children's recordings uncredited, each movement cut from them is named.
   for (const lose of [(json: Json) => delete json.works["kinder-gator"], (json: Json) => (json.works["kinder-gator"].credit = ""), (json: Json) => (json.works["kinder-gator"].licence = "CC-BY-NC-4.0")]) {
     const problems = problemsAfter((copy) => edit(copy.credits, lose));
-    assert.deepEqual(problems.map((problem) => problem.split(":").slice(0, 2).join(":")), ["happy", "jump", "skip", "stand"].map((name) => `credit: ${name}.json`));
+    assert.deepEqual(problems.map((problem) => problem.split(":").slice(0, 2).join(":")), ["happy", "jump", "run", "skip", "stand", "walk"].map((name) => `credit: ${name}.json`));
   }
 });
 

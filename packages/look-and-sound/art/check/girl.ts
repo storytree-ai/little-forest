@@ -27,6 +27,17 @@ const KEPT = [
   "make/vrm.sh",
 ];
 
+/**
+ * What has changed since in the files she was locked with, each on Mick's word, with its checksum. On 1 January 2027, asked about the
+ * mended run, the walk with her head up and the calmer wind on her dress, he said "Use all three". The run and walk of the locked
+ * list stay out.
+ */
+const CHANGED: Readonly<Record<string, string>> = {
+  "movements/run.json": "a102a6aa8f7d3b029f263244e957e230cbd1d7ce822c9b90ca69850319fdfa7c",
+  "movements/walk.json": "974a073787b3b779dd7b2f3cd402fcfe95536f4d7bfc93d510299ceb6206a9a5",
+  "look/wind.js": "3b5da3a7ec522116a078c584bf62d7a7ccc5a6c85104fc28756f550eca2ec545",
+};
+
 /** The one model allowed a skeleton, from the repository's root. */
 const HER_MODEL = "packages/look-and-sound/art/girl/girl.vrm";
 
@@ -55,9 +66,9 @@ function checkLocked(girl: string): string[] {
     const [sum, file] = line.split(" *./") as [string, string];
     return [file, sum];
   }));
-  return KEPT.flatMap((file) => {
+  return [...KEPT, ...Object.keys(CHANGED)].flatMap((file) => {
     if (!existsSync(path.join(girl, file))) return [`locked: ${file}: it is missing`];
-    return sha256(readFileSync(path.join(girl, file))) === sums.get(file) ? [] : [`locked: ${file}: it is not the file Mick locked; a change to her is a new version, which he locks (ADR-0061)`];
+    return sha256(readFileSync(path.join(girl, file))) === (CHANGED[file] ?? sums.get(file)) ? [] : [`locked: ${file}: it is not the file Mick locked; a change to her is a new version, which he locks (ADR-0061)`];
   });
 }
 
@@ -65,7 +76,7 @@ function checkMovements(girl: string, credits: string): string[] {
   const movements = JSON.parse(readFileSync(path.join(girl, "movements.json"), "utf8")) as Record<string, Partial<Movement>>;
   const { works } = JSON.parse(readFileSync(credits, "utf8")) as { works: Record<string, Work> };
   const files = readdirSync(path.join(girl, "movements")).sort();
-  const problems = Object.keys(movements).filter((file) => !files.includes(file) && !KEPT.includes(`movements/${file}`)).map((file) => `movement: ${file}: movements.json names it, but there is no such file`);
+  const problems = Object.keys(movements).filter((file) => !files.includes(file) && ![...KEPT, ...Object.keys(CHANGED)].includes(`movements/${file}`)).map((file) => `movement: ${file}: movements.json names it, but there is no such file`);
   for (const file of files) {
     const movement = movements[file] ?? {};
     if ("posed" in movement && said(movement.posed)) continue;

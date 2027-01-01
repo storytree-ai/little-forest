@@ -8,7 +8,7 @@ import { createEvents, EVENT_BEHIND } from "@little-forest/hands/events";
 import { mountEvents } from "@little-forest/hands/events-view";
 import { createIdles } from "@little-forest/hands/idles";
 import { createPlay } from "@little-forest/hands/play";
-import { createSpirit } from "@little-forest/hands/spirit";
+import { createSpirit, GIRL_TRIPS } from "@little-forest/hands/spirit";
 import { startOverButton, startOverFirst } from "@little-forest/hands/start-over";
 import { mountStartOver } from "@little-forest/hands/start-over-view";
 import { createTapReader, listenForTaps } from "@little-forest/hands/taps";
@@ -134,7 +134,7 @@ const ramp = stage.ramp;
 const plants = buildMeadowPlants(meadow, kinds, ramp);
 const bare = query.get("plants") === "0";
 if (!bare) stage.scene.add(plants.group);
-const spirit = createSpirit(half, half);
+const spirit = createSpirit(half, half, girl === undefined ? undefined : GIRL_TRIPS);
 // The camera goes with it (ADR-0040 D5), and the forest lives round where the camera looks.
 const follow = createFollow(meadow.size);
 const figure = girl === undefined ? buildForestSpirit(kinds, ramp, meadow.size, ground) : girl.buildLockedGirl(girl.files, meadow.size, ground);
