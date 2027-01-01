@@ -32,6 +32,7 @@ import { sceneryPieces } from "@little-forest/look-and-sound/scenery";
 import { createMeadow, DIRT_GROUND, FLOWER, GREEN_GROUND, HEALTHY, MEADOW_SIZE, WILTING } from "@little-forest/meadow/meadow";
 
 import { stood } from "./standing.ts";
+import { keep } from "./weather-switch.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -108,6 +109,7 @@ const seen = async (name: string, scale: number): Promise<void> => {
   await page.waitForTimeout(800);
   const game = <T>(read: string): Promise<T> => page.evaluate((body) => new Function("g", `return ${body}`)((window as unknown as { littleForest: Game }).littleForest), read) as Promise<T>;
   const tap = (at: Point) => press(page, touch, at);
+  const tapSwitch = () => tap(middleOf("weather"));
   const settled = () => page.waitForFunction(() => {
     const { spirit } = (window as unknown as { littleForest: Game }).littleForest;
     return !spirit.travelling && spirit.dancing < 0;
@@ -149,9 +151,9 @@ const seen = async (name: string, scale: number): Promise<void> => {
   await page.screenshot({ path: path.join(out, `flowers-1-greened${name}.png`), clip: close });
 
   // Her rain takes it on past its first stage.
-  await tap(middleOf("weather"));
+  await keep(page, "rain", tapSwitch);
   await advance(1.5 * MINUTE);
-  await tap(middleOf("weather"));
+  await keep(page, "clear", tapSwitch);
   // On a few minutes, a minute at a time: the lush grass comes into flower by itself.
   let opened = 0;
   for (let minute = 0; minute < 4 && opened < 6; minute += 1) {
@@ -192,13 +194,13 @@ const seen = async (name: string, scale: number): Promise<void> => {
     const one = drooped.sort((a, b) => a.health - b.health)[0]!;
     await page.screenshot({ path: path.join(out, `flowers-4-drooping-close${name}.png`), clip: box(screen(one.x, one.y, 0.3), 200, 150) });
     // Her switch to rain, and they stand up again.
-    await tap(middleOf("weather"));
+    await keep(page, "rain", tapSwitch);
     await settled();
     await advance(15 * TICK_HZ);
     const back = (await states()).filter((flower) => drooped.some(({ x, y }) => x === flower.x && y === flower.y));
     check(back.length === drooped.length && back.every(({ harm }) => harm === HEALTHY), `a quarter of a minute of rain and all of them stand up again (${back.length} of ${drooped.length})${name}`);
     await page.screenshot({ path: path.join(out, `flowers-5-recovered${name}.png`), clip: close });
-    await tap(middleOf("weather"));
+    await keep(page, "clear", tapSwitch);
     await settled();
   }
   // And left dry for good, they go before the desert comes.

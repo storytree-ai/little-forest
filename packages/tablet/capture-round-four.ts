@@ -33,6 +33,7 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { BURROW_RADIUS, createMeadow, DIRT_GROUND, FLOWER, GRASS_FLOOR, GREEN_GROUND, MEADOW_SIZE } from "@little-forest/meadow/meadow";
 
 import { stood } from "./standing.ts";
+import { keep } from "./weather-switch.ts";
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -186,9 +187,10 @@ async function lived(profile: Profile): Promise<void> {
   await shot("greened");
 
   // 3. A minute of rain: it runs downhill and pools in the low ground.
-  await tap(middleOf("weather"), 600, false);
+  const tapSwitch = () => tap(middleOf("weather"), 600, false);
+  await keep(page, "rain", tapSwitch);
   await advance(60 * TICK_HZ);
-  await tap(middleOf("weather"), 600, false);
+  await keep(page, "clear", tapSwitch);
   const pooled = await game<{ wet: number; wetHeight: number; dryHeight: number }>(
     "let [w, wh, dh] = [0, 0, 0]; for (let c = 0; c < g.meadow.height.length; c += 1) { if (g.meadow.open[c] === 1) { w += 1; wh += g.meadow.height[c]; } else dh += g.meadow.height[c]; } return { wet: w, wetHeight: wh / Math.max(1, w), dryHeight: dh / (g.meadow.height.length - w) };",
   );
@@ -292,7 +294,7 @@ async function lived(profile: Profile): Promise<void> {
 
   // 3. The rain left on: the pools widen, the land is not flooded away, and the rabbits sit it out in shelter, on dry ground.
   const before = await game<number[]>("return Array.from(g.rabbits.id.slice(0, g.rabbits.count))");
-  await tap(middleOf("weather"), 600, false);
+  await keep(page, "rain", tapSwitch);
   await advance(2 * MINUTE);
   await shot("rain-kept-up");
   await advance(3.5 * MINUTE);

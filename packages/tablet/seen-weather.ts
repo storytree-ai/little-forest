@@ -3,7 +3,7 @@
 // between pictures. The land round her is set green, and she taps the switch: the sky just after the tap, and a second on; three minutes of rain; the switch
 // tapped back, the sun just after; then the land as the rain stopped and one, two, three and five minutes later. It checks
 // that the sky turns at once and the switch shows it, that the ground's colour on the screen holds for the first minute and has
-// paled by the second and more by the third, and that land a long walk off has had the same weather. Then rain left on for
+// paled by the second and more by the third, and that land a long walk off has had the same weather. Then rain kept on for
 // ten minutes, which floods nothing away.
 //
 //   node packages/tablet/seen-weather.ts [out dir] [chrome path]
@@ -19,6 +19,8 @@ import { build, preview } from "vite";
 import { createTray } from "@little-forest/hands/tray";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
+
+import { keep, kept } from "./weather-switch.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -78,7 +80,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
 
   await game("(() => { const { x, y } = g.spirit; for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) g.meadow.green(x + dx, y + dy); })()");
   await page.waitForTimeout(400);
-  said((await game<string>("g.meadow.weather")) === "clear" && (await shown()) === "clear", "a forest starts sunny, and the switch shows the sun");
+  said((await game<string>("g.meadow.weather")) === "clear" && (await shown()) === "auto", "a forest starts sunny, and the switch shows the weather comes and goes by itself");
   await picture("1-sunny");
 
   await press();
@@ -124,19 +126,19 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   said(Math.abs(there - here) < 0.2, `60 cells off, the land has dried as it has by her (${there.toFixed(2)}, ${here.toFixed(2)})`);
   await picture("7-a-long-walk-off");
 
-  await press();
+  await keep(page, "rain", press);
   await minutes(10);
   const flooded = await open();
   said(flooded > 0.05 && flooded < 0.35, `rain left on for ten minutes pools, and never floods the land away (${(flooded * 100).toFixed(0)}% under water)`);
   await page.waitForTimeout(800);
   await picture("8-rained-ten-minutes");
-  // Mashed, the switch shows the weather it is.
+  // Mashed, the switch shows what it is keeping.
   for (let tap = 0; tap < 5; tap += 1) {
     await press();
     await page.waitForTimeout(120);
   }
   await page.waitForTimeout(200);
-  said((await shown()) === (await game<string>("g.meadow.weather")), `mashed, it shows the weather it is (${await shown()})`);
+  said((await shown()) === (await kept(page)), `mashed, it shows what it is keeping (${await shown()})`);
   await page.close();
 }
 

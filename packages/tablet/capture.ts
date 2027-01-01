@@ -233,7 +233,7 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const after = await game(page, (g) => ({ x: g.spirit.x, y: g.spirit.y }));
     check(1, after.x === spirit.x && after.y === spirit.y, "no movement controls: arrow keys, WASD and space move nothing");
     const controls = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("button, input, select, a, [data-weather], [data-action]"), (el) => el.dataset.weather ?? el.dataset.action ?? el.tagName).sort().join(" "));
-    check(1, controls === "clear", `nothing on the page to steer by: the only control is the weather's switch (${controls})`);
+    check(1, controls === "auto", `nothing on the page to steer by: the only control is the weather's switch (${controls})`);
     await shoot(page, "01-planted");
     check(9, (await game(page, (g) => g.sound.state)) === "running", "her first tap's release started the sound");
 
