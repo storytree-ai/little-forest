@@ -1,7 +1,8 @@
 # The girl Mick locked
 
 On 31 December 2026 Mick locked her: "we lock this girl in as she is and she becomes the foundation" (ADR-0061). These are
-her files, as he locked them. The game does not draw her yet, and nothing here is in the published build.
+her files, as he locked them. The game draws her (`../../src/locked-girl.ts`) only on a page
+a parent opens with `?girl`, till he says she takes the flat girl's place. Without it, nothing here is fetched.
 
 | File | What it is |
 | --- | --- |

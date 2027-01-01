@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Color, ShaderMaterial, Vector3 } from "three";
 
 import { loadArtKinds, type ArtKinds, type ArtRecord } from "./art-kinds.ts";
-import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_SCALE, SPIRIT_VIEWS, type ForestSpirit, type SpiritDance, type SpiritIdle, WAKES_BY, WAKES_FROM } from "./forest-spirit.ts";
+import { buildForestSpirit, PICTURE, SPIRIT_COLOURS, SPIRIT_KIND, SPIRIT_SCALE, SPIRIT_VIEWS, type FlatSpirit, type SpiritDance, type SpiritIdle, WAKES_BY, WAKES_FROM } from "./forest-spirit.ts";
 import { AZIMUTH_DEGREES, buildMeadowStage, towardCamera } from "./meadow-stage.ts";
 import { between, createTrail, DANCES, FACE, goingPose, handAt, idlePose, IDLES, JOINTS, LAYERS, MOMENTS, PIECES, placePieces, posePiece, STAND, type Piece, type Point, type View } from "./spirit-puppet.ts";
 
@@ -20,10 +20,10 @@ async function assetKinds(tool: "blender" | "sculta" = record.drawn): Promise<Ar
   const bytes = readFileSync(fileURLToPath(new URL(record.versions[tool].glb.file, folder)));
   return loadArtKinds([{ record, glb: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }]);
 }
-const drawn = async (tool?: "blender" | "sculta"): Promise<ForestSpirit> => buildForestSpirit(await assetKinds(tool), ramp, 48);
+const drawn = async (tool?: "blender" | "sculta"): Promise<FlatSpirit> => buildForestSpirit(await assetKinds(tool), ramp, 48);
 
 // Where the corners of these pieces are now, across and up her own plane, in cells of her figure.
-function corners(spirit: ForestSpirit, pieces: readonly Piece[] = PIECES): Point[] {
+function corners(spirit: FlatSpirit, pieces: readonly Piece[] = PIECES): Point[] {
   const outline = spirit.outline[spirit.pose.view];
   return pieces.flatMap((piece) => {
     const [from, count] = [outline.from[piece], outline.corners[piece].length / 3];
@@ -51,7 +51,7 @@ const FRAME = 1 / 60;
 
 // Moves her along the ground at this many cells a second to the screen's right (or left, if less than 0), looking at
 // her each frame; she starts from standing.
-function go(spirit: ForestSpirit, speed: number, seconds: number, see: () => void = () => {}): void {
+function go(spirit: FlatSpirit, speed: number, seconds: number, see: () => void = () => {}): void {
   spirit.place(20, 20, 1, false);
   for (let k = 1; k <= seconds * 60; k += 1) {
     spirit.place(20 + right.x * speed * k * FRAME, 20 + right.z * speed * k * FRAME, 1 + k * FRAME, true);
@@ -72,7 +72,7 @@ test("ADR-0051 D3 poses ease in and out, across views and by the shortest turn",
 });
 
 // Dances her through a dance, looking at her each frame.
-function dances(spirit: ForestSpirit, dance: SpiritDance, see: (through: number) => void): void {
+function dances(spirit: FlatSpirit, dance: SpiritDance, see: (through: number) => void): void {
   spirit.place(20, 20, 1, false);
   for (let k = 0; k < 120; k += 1) {
     spirit.place(20, 20, 1 + (k + 1) * FRAME, false, dance, k / 120);
@@ -459,7 +459,7 @@ test("ADR-0051 D6 her opening dance skips along: feet planted, then from foot to
 
 // Left alone (ADR-0047 D2): each idle played through as hands' idles.ts runs it, this many seconds long.
 const IDLE_NAMES = ["about", "offers", "smells", "trails", "plays", "watches", "sits", "lies"] as const satisfies readonly SpiritIdle[];
-function idles(spirit: ForestSpirit, doing: SpiritIdle, see: (seconds: number) => void, { side = 1, length = 6, held = 0 }: { side?: 1 | -1; length?: number; held?: number } = {}): void {
+function idles(spirit: FlatSpirit, doing: SpiritIdle, see: (seconds: number) => void, { side = 1, length = 6, held = 0 }: { side?: 1 | -1; length?: number; held?: number } = {}): void {
   spirit.place(20, 20, 1, false);
   for (let k = 0; k <= length * 60; k += 1) {
     spirit.place(20, 20, 1 + (k + 1) * FRAME, false, undefined, 0, { doing, seconds: k * FRAME, left: length - k * FRAME, side, held });

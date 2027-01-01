@@ -37,11 +37,11 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     rmSync(dist, { recursive: true, force: true });
   });
 
-  async function opens(server: FaultyServer, meanwhile?: () => Promise<void>): Promise<Standing> {
+  async function opens(server: FaultyServer, meanwhile?: () => Promise<void>, asks = ""): Promise<Standing> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true });
     try {
       const page = await context.newPage();
-      await page.goto(`${server.url}?seed=7&ticks=0`, { waitUntil: "commit" });
+      await page.goto(`${server.url}?seed=7&ticks=0${asks}`, { waitUntil: "commit" });
       await meanwhile?.();
       await page.waitForSelector("canvas", { timeout: GIVE_UP });
       return await page.evaluate(() => window.littleForestLoading!.standing);
@@ -53,7 +53,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
 
   test("1.3 after a file of every kind, and the script, has failed or stalled once", async () => {
     const wrong = new Map<string, Fault>([
-      [files.find((file) => file.endsWith(".js"))!, "cut"],
+      [named("index"), "cut"],
       [named("pine-01-colour"), "refused"],
       [named("pine-02-normal"), "error"],
       [named("pine-03-depth"), "cut"],
@@ -81,6 +81,32 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     });
     const total = sent.reduce((sum, bytes) => sum + bytes, 0);
     assert.ok(sent.length > 80 && total <= 2_800_000, `${sent.length} files, ${total} bytes`);
+  });
+
+  // The names of hers, from her files as Mick locked them, and a word only the library that reads them has.
+  const HERS = /^(girl|stand)-[\w-]+\.(vrm|json)$/;
+  const LIBRARY = "VRMC_springBone";
+  const scriptsOf = (server: FaultyServer): string[] => [...new Set(server.asked)].filter((file) => file.endsWith(".js"));
+  const holds = (file: string): boolean => readFileSync(path.join(dist, "assets", file)).includes(LIBRARY);
+
+  test("2.27 without the parent's word, nothing of the locked girl is fetched or kept on the tablet", async () => {
+    const server = await serveFaultily(dist);
+    await opens(server);
+    assert.deepEqual(server.asked.filter((file) => HERS.test(file)), []);
+    assert.deepEqual(scriptsOf(server).map(holds), [false], "one script, without the library that reads her");
+    const kept = Object.keys(JSON.parse(/^const KEPT = (.*);$/m.exec(readFileSync(path.join(dist, "keeper.js"), "utf8"))![1]!).files).map((file) => path.basename(file));
+    assert.ok(kept.length > 80);
+    assert.deepEqual(kept.filter((file) => HERS.test(file) || (file.endsWith(".js") && holds(file))), []);
+  });
+
+  test("2.24, 2.27 with the word, the game opens with the girl Mick locked, byte for byte, from a script of its own", async () => {
+    const server = await serveFaultily(dist);
+    const standing = await opens(server, undefined, "&girl");
+    assert.equal(standing.arrived, standing.files);
+    const hers = new Map([...new Set(server.asked)].filter((file) => HERS.test(file)).map((file) => [file.replace(/-[\w-]+(?=\.)/, ""), file]));
+    assert.deepEqual([...hers.keys()].sort(), ["girl.json", "girl.vrm", "stand.json"]);
+    for (const [name, file] of hers) assert.ok(readFileSync(path.join(dist, "assets", file)).equals(readFileSync(new URL(`../../look-and-sound/art/girl/${name === "stand.json" ? "movements/" : ""}${name}`, import.meta.url))), name);
+    assert.deepEqual(scriptsOf(server).map(holds), [true], "one script, and not the other one too");
   });
 
   test("1.5 after the connection drops part-way and comes back, without a reload", async () => {

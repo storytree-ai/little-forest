@@ -10,6 +10,7 @@
     "./meadow-plants": "./src/meadow-plants.ts",
     "./art-kinds": "./src/art-kinds.ts",
     "./forest-spirit": "./src/forest-spirit.ts",
+    "./locked-girl": "./src/locked-girl.ts",
     "./weather": "./src/weather.ts",
     "./bees": "./src/bees.ts",
     "./rabbits": "./src/rabbits.ts",
@@ -32,6 +33,7 @@
   "dependencies": {
     "@little-forest/animals": "workspace:*",
     "@little-forest/meadow": "workspace:*",
+    "@pixiv/three-vrm": "3.7.0",
     "three": "0.187.0"
   },
   "devDependencies": {

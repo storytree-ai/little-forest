@@ -333,6 +333,10 @@ Whoever runs it starts it in the background and reads what it prints:
 her in gradual steps is marked not built yet, until the eleventh round has landed: then add `--animals`. Run it after each change to how the forest
 looks or grows, never on every pull request. The first is in `docs/captures/2026-12-31/forest-play`. What it costs in tokens is there too.
 
+`?girl` on the page's address, for a parent, draws the girl Mick locked where the flat one stands (ADR-0061); so far she only
+stands. `node packages/tablet/seen-locked-girl.ts <out>` sets the two beside each other (`docs/seen/girl-in-the-meadow`), and
+`perf.ts --girl 1` measures the game with her.
+
 `node packages/tablet/perf.ts docs/perf` measures the frame budget (`docs/perf/README.md`): the game crowded to the
 research pass's target of 50 animals and 300 plants (`?crowd`) and its 2x headroom (`?crowd=100:600`), unthrottled and
 CPU-throttled 4x and 6x in headless Chrome on the box's GPU, read through the game's own `?perf` reading (fps,
