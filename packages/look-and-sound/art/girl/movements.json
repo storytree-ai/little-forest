@@ -1,5 +1,7 @@
 {
   "stand.json": { "from": "kinder-gator", "recording": "POSE-child005-idle-002.bvh" },
+  "walk.json": { "from": "kinder-gator", "recording": "POSE-child004-walk-003.bvh" },
+  "run.json": { "from": "kinder-gator", "recording": "POSE-child005-run_as_fast_as_you_can-001.bvh" },
   "skip.json": { "from": "kinder-gator", "recording": "POSE-child005-skip-002.bvh" },
   "happy.json": { "from": "kinder-gator", "recording": "POSE-child005-happy_walk-001.bvh" },
   "jump.json": { "from": "kinder-gator", "recording": "POSE-child004-jump-001.bvh" },
