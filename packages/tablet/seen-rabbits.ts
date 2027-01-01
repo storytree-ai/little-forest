@@ -256,8 +256,8 @@ async function watch(name: string, scale: number): Promise<void> {
       await settled();
       const hidden = await page.screenshot();
       await game("g.showRabbits(true)");
-      // One going in at home, or on its way down, is drawn at the burrow's mouth, a little off its middle.
-      const differs = await differing(shown, hidden, await seenAt(about, 0.2), what === "burrow" || what === "going-down" ? 44 : 22);
+      // One going in at home, on its way down, or just back up is drawn at the burrow's mouth, a little off its middle.
+      const differs = await differing(shown, hidden, await seenAt(about, 0.2), ["burrow", "going-down", "back-up"].includes(what) ? 44 : 22);
       if (gone) check(differs <= 5, `${what}: rabbit ${about.id} is down its burrow, out of sight (${differs} pixels differ there)`);
       else check(differs >= 40, `${what}: rabbit ${about.id} is drawn where the game holds it (${differs} pixels differ there)`);
     }
@@ -349,15 +349,14 @@ async function watch(name: string, scale: number): Promise<void> {
   await advance(300);
   await shoot("two");
 
-  // 7. A thirsty rabbit drinks at the water, in sight (the rain's pools are water too, and some out of
-  // sight: each drink seen elsewhere is waited out for the next).
+  // 7. A thirsty rabbit drinks at the water, in sight (the rain's pools are water too, and some out of sight). A drink
+  // out of sight, or one all but done as it is come upon and over before it can be shot, is passed over for the next.
   let drinker: Rabbit | undefined;
-  for (let k = 0; k < 6; k += 1) {
+  for (let k = 0; k < 6 && drinker === undefined; k += 1) {
     await advance(1800, "drinking");
     await advance(8);
-    drinker = (await now()).rabbits.find((r) => r.drinking === 1);
-    if (drinker === undefined || onScreen(await seenAt(drinker))) break;
-    await advance(60);
+    for (const rabbit of (await now()).rabbits) if (rabbit.drinking === 1 && onScreen(await seenAt(rabbit))) drinker ??= rabbit;
+    if (drinker === undefined) await advance(60);
   }
   check(drinker !== undefined, "a rabbit drinks");
   if (drinker !== undefined) {
