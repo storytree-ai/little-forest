@@ -33,4 +33,4 @@ change turn about in the same held land, 32 frames each, by a throwaway script:
 | green, main | 157.5 | 159.2 | 171.2 |
 | green, this change | 149.3 | 157.1 | 172.9 |
 
-No difference beyond the box's noise. The last measure on the card is in [docs/perf](../../perf/README.md) (29 December 2026).
+No difference beyond the box's noise. On 2 January 2027 the budget was measured on the card, and holds: [docs/perf](../../perf/README.md).
