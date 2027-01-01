@@ -9,11 +9,11 @@ import { type Mesh, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { SPIRIT_COLOURS, SPIRIT_SCALE } from "./forest-spirit.ts";
 import { buildLockedGirl, CALM, GIRL_PLAYS, type GirlFiles, type LockedGirl, readGirl } from "./locked-girl.ts";
 import { AZIMUTH_DEGREES, towardCamera } from "./meadow-stage.ts";
-import { DANCES, IDLES, MOMENTS } from "./spirit-puppet.ts";
+import { DANCES, IDLES, MOMENTS, WAKES_BY, WAKES_FROM, wakesAlong } from "./spirit-puppet.ts";
 
 const file = (name: string): ArrayBuffer => new Uint8Array(readFileSync(new URL(`../art/girl/${name}`, import.meta.url))).buffer;
 const json = (name: string) => JSON.parse(Buffer.from(file(name)).toString());
-const files = async (): Promise<GirlFiles> => ({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json"), jump: json("movements/jump.json") });
+const files = async (): Promise<GirlFiles> => ({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json"), jump: json("movements/jump.json"), skip: json("movements/skip.json"), happy: json("movements/happy.json") });
 const girl = async (ground?: (x: number, y: number) => number): Promise<LockedGirl> => buildLockedGirl(await files(), 48, ground);
 
 // How every bone of hers is turned and where it is, in numbers; or only those so named.
@@ -134,6 +134,8 @@ test("2.26 a list says what she plays for everything the game can ask of her, an
   const asked = ["standing", "going", "chasing", "noticing", ...Object.keys(DANCES), ...Object.keys(MOMENTS), ...Object.keys(IDLES)];
   assert.deepEqual(Object.keys(GIRL_PLAYS).sort(), asked.sort(), "a name the game has and the list has not, or the other way about: say what she plays for it, or \"not yet\"");
   assert.deepEqual([GIRL_PLAYS.standing, GIRL_PLAYS.going, GIRL_PLAYS.chasing, GIRL_PLAYS.noticing], ["stand", "goes", "chases", "notices"]);
+  assert.match(GIRL_PLAYS.wakes, /skip.*stand-in/, "the opening, till its own dance is made");
+  assert.match(GIRL_PLAYS.rain, /skip.*stand-in/, "and the rain");
   const [her, still] = [await girl(), await girl()];
   still.place(20, 20, 1, false);
   still.place(20, 20, 1.05, false);
@@ -274,4 +276,95 @@ test("2.29 a tap noticed standing is a small hop toward it, and after a rabbit b
       assert.ok(reach.dot(forward) > 0.2, `her ${side} hand is ${reach.dot(forward).toFixed(2)} m ahead of her shoulder`);
     }
   }, { chasing: true });
+});
+
+// Her feet through a dance from standing to standing again, at so many frames a second: how far one slides while it is on the ground, in cells,
+// how often each comes down, how high both are off it at once, and that nothing of her jumps.
+async function dances(dance: "rain" | "wakes", seconds: number, fps: number, see: (her: LockedGirl, through: number) => void = () => {}): Promise<{ slid: number; lands: Record<string, number>; high: number }> {
+  const her = await girl();
+  const landed: Record<string, { x: number; y: number } | undefined> = {};
+  const lands = { l: 0, r: 0 };
+  let [slid, high] = [0, 0];
+  let before: [string, Quaternion][] | undefined;
+  const turn = (AZIMUTH_DEGREES * Math.PI) / 180;
+  her.place(20, 20, 1, false);
+  for (let frame = 1; frame <= (seconds + 2) * fps; frame += 1) {
+    const through = frame / fps / seconds;
+    const { over, nearer } = dance === "wakes" ? wakesAlong(through) : { over: 0, nearer: 0 };
+    const [x, y] = [20 + over * Math.cos(turn) + nearer * Math.sin(turn), 20 - over * Math.sin(turn) + nearer * Math.cos(turn)];
+    her.place(x, y, 1 + frame / fps, false, through < 1 ? dance : undefined, through);
+    const up = SIDES.map((side) => {
+      const ball = where(her, `ball_${side}`);
+      assert.ok(ball.y > 0, "never in the ground");
+      const at = { x: x + ball.x * her.size, y: y + ball.z * her.size };
+      if (ball.y > 0.038) landed[side] = undefined;
+      else {
+        if (landed[side] === undefined) lands[side] += 1;
+        const from = (landed[side] ??= at);
+        slid = Math.max(slid, Math.hypot(at.x - from.x, at.y - from.y));
+      }
+      return ball.y;
+    });
+    high = Math.max(high, Math.min(...up));
+    const now = body(her);
+    for (const [k, [name, turned]] of now.entries()) if (before !== undefined && fps === 60) assert.ok(turned.angleTo(before[k]![1]) * 60 < 45, `${name} turns at ${(turned.angleTo(before[k]![1]) * 60).toFixed(0)} radians a second, ${(through * seconds).toFixed(2)} s in`);
+    before = now;
+    see(her, through);
+  }
+  assert.ok(Math.cos(her.heading - turn) > 0.99, "and then she faces us");
+  return { slid, lands, high };
+}
+
+test("2.26, 2.28 at the opening she skips round where she stopped, facing the way she goes, each foot staying where it lands", async () => {
+  for (const fps of [30, 60]) {
+    const ways: number[] = [];
+    const { slid, lands, high } = await dances("wakes", 8, fps, (her, through) => {
+      if (through > WAKES_FROM + 0.1 && through < WAKES_BY - 0.1) ways.push(her.heading);
+    });
+    assert.ok(slid < 0.1, `a foot slid ${slid.toFixed(3)} cells at ${fps} frames a second`);
+    assert.ok(Math.min(lands.l!, lands.r!) >= 8, `a step and a hop on each foot, again and again: ${JSON.stringify(lands)}`);
+    assert.ok(high > 0.04, `off the ground: ${high.toFixed(3)} m`);
+    assert.ok(Math.max(...ways.map(Math.sin)) > 0.9 && Math.min(...ways.map(Math.sin)) < -0.9, "she turns as she goes round");
+  }
+});
+
+test("2.26, 2.28 for rain she skips on the spot, both hands over her head, her feet under her", async () => {
+  for (const fps of [30, 60]) {
+    const { slid, lands, high } = await dances("rain", 3.2, fps, (her, through) => {
+      for (const side of SIDES) {
+        const ball = where(her, `ball_${side}`);
+        if (through < 1 && ball.y < 0.038) assert.ok(Math.hypot(ball.x, ball.z) < 0.22, `under her: ${Math.hypot(ball.x, ball.z).toFixed(2)} m`);
+        if (through > 0.25 && through < 1) assert.ok(where(her, `hand_${side}`).y > where(her, "head").y + 0.05, "her arms lifted");
+      }
+    });
+    assert.ok(slid < 0.1, `a foot slid ${slid.toFixed(3)} cells at ${fps} frames a second`);
+    assert.ok(Math.min(lands.l!, lands.r!) >= 4, `${JSON.stringify(lands)}`);
+    assert.ok(high > 0.04, `off the ground: ${high.toFixed(3)} m`);
+  }
+});
+
+test("2.26, 2.29 she takes up the rain from her last steps, and a tap takes her out of it at any moment, without a jump in her pose or a foot sliding", async () => {
+  for (let wait = 0; wait < 72; wait += 9) {
+    const her = await girl();
+    let [x, speed] = [20, 0];
+    let before: [string, Quaternion][] | undefined;
+    const landed: Record<string, number | undefined> = {};
+    for (let frame = 0; frame < 210 + wait; frame += 1) {
+      const rains = frame >= 64 && frame < 100 + wait;
+      speed = Math.min(speed + 4 / 60, Math.max(speed - 5 / 60, frame > 30 && frame < 100 + wait ? 0 : 2.5));
+      x += (frame < 100 ? speed : -speed) / 60;
+      her.place(x, 20, 1 + frame / 60, speed > 0, rains ? "rain" : undefined, rains ? (frame - 64) / 192 : -1);
+      const now = body(her);
+      for (const [k, [name, turn]] of now.entries()) if (before !== undefined) assert.ok(turn.angleTo(before[k]![1]) * 60 < 45, `${name} turns at ${(turn.angleTo(before[k]![1]) * 60).toFixed(0)}, ${frame} frames in, sent off after ${wait}`);
+      before = now;
+      for (const side of SIDES) {
+        const ball = where(her, `ball_${side}`);
+        if (ball.y > 0.036) landed[side] = undefined;
+        else {
+          const at = x + ball.x * her.size;
+          assert.ok(Math.abs(at - (landed[side] ??= at)) < 0.1, `her ${side} foot slid, ${frame} frames in, sent off after ${wait}`);
+        }
+      }
+    }
+  }
 });

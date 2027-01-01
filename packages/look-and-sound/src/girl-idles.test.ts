@@ -14,7 +14,7 @@ import type { SpiritIdle } from "./spirit-puppet.ts";
 
 const file = (name: string): ArrayBuffer => new Uint8Array(readFileSync(new URL(`../art/girl/${name}`, import.meta.url))).buffer;
 const json = (name: string) => JSON.parse(Buffer.from(file(name)).toString());
-const girl = async (): Promise<LockedGirl> => buildLockedGirl({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json"), jump: json("movements/jump.json") }, 48);
+const girl = async (): Promise<LockedGirl> => buildLockedGirl({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json"), jump: json("movements/jump.json"), skip: json("movements/skip.json"), happy: json("movements/happy.json") }, 48);
 const where = ({ bones }: LockedGirl, bone: string): Vector3 => new Vector3().setFromMatrixPosition(bones[bone]!.matrixWorld);
 const body = ({ bones }: LockedGirl): [string, Quaternion][] => Object.entries(bones).filter(([name]) => !/^(hair|skirt)_/.test(name)).map(([name, bone]) => [name, bone.getWorldQuaternion(new Quaternion())]);
 

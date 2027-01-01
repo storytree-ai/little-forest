@@ -3,6 +3,7 @@
 // shared between quicker legs and longer steps (`pacing`), and whatever is left her feet make good: a foot stays just where it came down till it lifts, then
 // goes, along the way the recording swings it, to where she will be when it lands. Her knees follow her feet, and her hips come
 // down a little if a leg would not reach. So her feet hold however she sets off, turns or stops, and she turns round on the spot by stepping.
+// Her recorded skips, in which each foot comes down twice, a step and a hop, go the same way: along her path, or on the spot.
 //
 // Lengths are in metres at her own size and turns in radians about the upright, 0 facing along z, but for the paces named as cells.
 import { type Object3D, Quaternion, Vector3 } from "three";
@@ -91,6 +92,53 @@ export function readGait({ fps, frames, seconds, speed }: Movement, poseAt: (sec
   return { seconds, speed, steps: { l: step("l"), r: step("r") } };
 }
 
+type Landed = Omit<Moment, "along"> & { readonly z: number };
+interface Contact {
+  // When in the movement the foot comes down, 0 to 1, for how much of it it stays, and how far ahead of her it is halfway through that.
+  readonly lands: number;
+  readonly down: number;
+  readonly middle: number;
+}
+export interface Skip {
+  readonly seconds: number;
+  readonly speed: number;
+  // When in it both feet are on the ground: she takes it up there, and leaves it only when they are.
+  readonly starts: number;
+  readonly feet: Readonly<Record<Side, { readonly contacts: readonly Contact[]; readonly rows: readonly Landed[] }>>;
+}
+// A foot is on the ground while it is no higher than this over the lowest it goes, in metres.
+const ON_GROUND = 0.016;
+
+/** Reads where her feet go in a recorded skip, as readGait does in a walk. */
+export function readSkip({ fps, frames, seconds, speed }: Movement, poseAt: (seconds: number) => void, bones: Readonly<Record<string, Object3D>>): Skip {
+  const moments = Array.from({ length: frames }, (_, k) => {
+    poseAt(k / fps);
+    return Object.fromEntries(SIDES.map((side) => {
+      const { x, y, z } = bones[`ball_${side}`]!.getWorldPosition(new Vector3());
+      return [side, { x, high: y, z, turn: bones[`foot_${side}`]!.getWorldQuaternion(new Quaternion()) }];
+    })) as Record<Side, Landed>;
+  });
+  const foot = (side: Side) => {
+    const rows = moments.map((moment) => moment[side]);
+    const lowest = Math.min(...rows.map(({ high }) => high));
+    const low = (k: number): boolean => rows[(k + frames) % frames]!.high < lowest + ON_GROUND;
+    const contacts: Contact[] = [];
+    for (let k = 0; k < frames; k += 1) {
+      if (!low(k) || low(k - 1)) continue;
+      let n = 1;
+      while (n < frames && low(k + n)) n += 1;
+      contacts.push({ lands: k / frames, down: n / frames, middle: (rows[k]!.z + rows[(k + n - 1) % frames]!.z) / 2 });
+    }
+    if (contacts.length === 0) throw new Error("a foot that never comes down, or never lifts");
+    return { contacts, rows };
+  };
+  const feet = { l: foot("l"), r: foot("r") };
+  const down = (side: Side, at: number): boolean => feet[side].contacts.some((contact) => part(at - contact.lands) < contact.down);
+  const starts = moments.map((_, k) => k / frames).find((at) => down("l", at) && down("r", at));
+  if (starts === undefined) throw new Error("a skip with never both feet on the ground");
+  return { seconds, speed, starts, feet };
+}
+
 /** How her pace is shared: how much of a run it is, how long a double step takes her, in seconds, and how far her feet are down for, in metres. */
 export function pacing(walk: Gait, run: Gait, speed: number, size: number): { run: number; seconds: number; quicker: number; longer: number } {
   const much = smooth((speed * size - GOING.walks) / (GOING.runs - GOING.walks));
@@ -121,6 +169,10 @@ interface Foot {
   // What is left of a change of plan, fading out.
   offHigh: number;
   offTurn: Quaternion;
+  // In the air in a skip: how far through that it is, 0 to 1, and how far it was from where the recording has it as it lifted, from her.
+  swung: number;
+  offX: number;
+  offZ: number;
 }
 
 export interface Legs {
@@ -133,6 +185,11 @@ export interface Legs {
   /** How fast she goes, smoothed, in metres a second. */
   readonly velocity: { readonly x: number; readonly z: number };
   readonly stepping: boolean;
+  /** How much of her going is a skip; and where in the skip she is, 0 to 1. */
+  readonly skips: number;
+  readonly skipped: number;
+  /** Has her skip so from now on, wherever she goes or on the spot; or, without one, leave off as soon as both feet are on the ground. */
+  skip(as: Skip | undefined): void;
   /** Moves her on by `seconds`, in which she went (dx, dz), turning to face `facing` when not going anywhere. */
   step(seconds: number, dx: number, dz: number, facing: number): void;
   /** Turns her in the air, both feet off the ground. */
@@ -158,19 +215,22 @@ const IN_PLACE = 0.05;
 // A foot lifts early if it is left this far behind, or is turned this far from her. One she set off from rolls onto its toes by this far.
 const LEFT_BEHIND = 0.27;
 const ROLLS = 0.18;
-// How much further up onto its toes than recorded a foot goes, in radians, before her hips come down for it.
+// How much further up onto its toes than recorded a foot goes, in radians, before her hips come down for it. (Skipping, it is as recorded.)
 const TIPTOES = 0.7;
 const TWISTED = 1;
 const FADES = 0.07;
 
 export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait, run: Gait, stand: Readonly<Record<Side, { x: number; z: number }>>, size: number, heading: number): Legs {
-  const foot = (): Foot => ({ x: 0, z: 0, way: 0, fromX: 0, fromZ: 0, fromWay: 0, lifted: 0, down: true, due: false, flat: true, tip: 0, was: 0, high: 0, turn: new Quaternion(), offHigh: 0, offTurn: new Quaternion() });
+  const foot = (): Foot => ({ x: 0, z: 0, way: 0, fromX: 0, fromZ: 0, fromWay: 0, lifted: 0, down: true, due: false, flat: true, tip: 0, was: 0, high: 0, turn: new Quaternion(), offHigh: 0, offTurn: new Quaternion(), swung: 0, offX: 0, offZ: 0 });
   const feet = { l: foot(), r: foot() };
   // The ball of her foot from its ankle, in her foot's own turn.
   const toe = Object.fromEntries(SIDES.map((side) => [side, bones[`ball_${side}`]!.position.clone()])) as Record<Side, Vector3>;
   const velocity = { x: 0, z: 0 };
   let turning = 0;
   let [going, much, cycle, stepping, held, fresh] = [0, 0, 0, false, 0, true];
+  // The skip she is to do, and the one she is in; how much of her going it is; and where in it she is.
+  let [asked, skipping]: (Skip | undefined)[] = [];
+  let [skips, skipped] = [0, 0];
 
   const ahead = (x: number, z: number, way = heading): { x: number; z: number } => ({ x: x * Math.cos(way) + z * Math.sin(way), z: z * Math.cos(way) - x * Math.sin(way) });
   const sample = (list: readonly Moment[], through: number): { x: number; high: number; along: number; turn: Quaternion } => {
@@ -200,6 +260,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
   const behind = ({ x, z }: Foot): number => Math.max(0, -(x * velocity.x + z * velocity.z) / (Math.hypot(velocity.x, velocity.z) || 1));
   const planned = (side: Side): { high: number; turn: Quaternion } => {
     const one = feet[side];
+    if (skipping !== undefined) return inSkip(skipping, side, skipped);
     const p = part(cycle - landsAt(side));
     if (!one.down) {
       const q = (p - one.lifted) / (1 - one.lifted);
@@ -215,13 +276,12 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
   let pace = { run: 0, seconds: walk.seconds, quicker: 1, longer: 1 };
   const downFor = (side: Side): number => Math.min(stepOf(side, "down"), GOING.reach / Math.max(1e-6, Math.hypot(velocity.x, velocity.z) * pace.seconds));
 
-  function setOff(): void {
+  function setOff(afresh = going === 0): void {
     stepping = true;
     // The foot further behind the way she is to go lifts first.
     const way = Math.hypot(velocity.x, velocity.z) > STILL ? velocity : { x: 0, z: 0 };
     const first: Side = feet.l.x * way.x + feet.l.z * way.z < feet.r.x * way.x + feet.r.z * way.z ? "l" : "r";
     // Still passing out of her last steps, she goes on with them.
-    const afresh = going === 0;
     if (afresh) cycle = part(landsAt(first) + downFor(first) + 1e-6);
     for (const side of SIDES) {
       const one = feet[side];
@@ -231,6 +291,52 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
         one.flat = true;
         one.was = part(cycle - landsAt(side));
       }, () => planned(side));
+    }
+  }
+
+  const inSkip = ({ feet: recorded }: Skip, side: Side, through: number): Landed => {
+    const { rows } = recorded[side];
+    const at = part(through) * rows.length;
+    const [a, b, t] = [rows[Math.floor(at) % rows.length]!, rows[(Math.floor(at) + 1) % rows.length]!, part(at)];
+    return { x: mix(a.x, b.x, t), high: mix(a.high, b.high, t), z: mix(a.z, b.z, t), turn: a.turn.clone().slerp(b.turn, t) };
+  };
+
+  // Takes up a skip from however she stands or goes, her feet where they are.
+  function takeUp(skip: Skip): void {
+    if (going === 0) skips = 1;
+    [stepping, skipped] = [true, skip.starts];
+    for (const side of SIDES) keep(feet[side], () => ((skipping = skip), (feet[side].down = true)), () => planned(side));
+  }
+
+  // Moves her feet on in her skip: one on the ground stays there, and one in the air goes as recorded, from where it lifted to where it is to land.
+  function skipOn(skip: Skip, seconds: number): void {
+    const speed = Math.hypot(velocity.x, velocity.z);
+    const more = speed / skip.speed;
+    const rate = Math.min(GOING.quickest, Math.max(1, more ** GOING.legs)) / skip.seconds;
+    skipped = part(skipped + seconds * rate);
+    for (const side of SIDES) {
+      const one = feet[side];
+      const { contacts } = skip.feet[side];
+      const down = contacts.some(({ lands, down }) => part(skipped - lands) < down);
+      const now = inSkip(skip, side, skipped);
+      if (one.down && !down) {
+        const from = ahead(one.x, one.z, -heading);
+        Object.assign(one, { down, offX: from.x - now.x, offZ: from.z - now.z, fromWay: one.way });
+      }
+      one.down = down;
+      if (!down) {
+        const next = contacts.reduce((a, b) => (part(a.lands - skipped) < part(b.lands - skipped) ? a : b));
+        const since = Math.min(...contacts.map(({ lands, down }) => part(skipped - lands - down)));
+        one.swung = since / (since + part(next.lands - skipped));
+        // It lands as far ahead of her as she will pass over it; on the spot, under her.
+        const to = inSkip(skip, side, next.lands);
+        const lands = next.middle * Math.min(1, more) + Math.min(GOING.reaches, (speed * next.down) / rate / 2);
+        const share = smooth(one.swung);
+        const at = ahead(now.x + one.offX * (1 - share), now.z + one.offZ * (1 - share) + (lands - to.z) * share);
+        [one.x, one.z] = [at.x, at.z];
+        one.way = one.fromWay + wrapped(heading - one.fromWay) * share;
+      }
+      Object.assign(one, { high: now.high, turn: now.turn });
     }
   }
 
@@ -245,6 +351,17 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     return { x: rests.x + velocity.x * reach, z: rests.z + velocity.z * reach };
   }
 
+  // She goes on by (dx, dz), and a foot is that much further behind her.
+  function goesOn(one: Foot, seconds: number, dx: number, dz: number): void {
+    one.x -= dx;
+    one.z -= dz;
+    one.fromX -= dx;
+    one.fromZ -= dz;
+    const fade = Math.exp(-seconds / FADES);
+    one.offHigh *= fade;
+    one.offTurn.slerp(inverse.identity(), 1 - fade);
+  }
+
   function step(seconds: number, dx: number, dz: number, facing: number): void {
     const quick = 1 - Math.exp(-seconds / 0.05);
     velocity.x += (dx / seconds - velocity.x) * quick;
@@ -253,11 +370,13 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     if (speed < STILL / 4) velocity.x = velocity.z = 0;
     const off = wrapped(facing - heading);
     const stopped = Math.hypot(dx, dz) < STILL * seconds;
+    if (asked !== undefined && skipping === undefined) takeUp(asked);
     if (!stepping && (speed > STILL || Math.abs(off) > TURNS_FROM) && !fresh) setOff();
     fresh = false;
     going = Math.min(1, Math.max(0, going + ((stepping ? 1 : -1) * seconds) / GOING.eases));
     // Her feet keep hold of where they are a while longer than she goes.
     held = stepping ? 1 : Math.max(0, held - seconds / 0.35);
+    skips = Math.min(1, Math.max(0, skips + ((skipping !== undefined ? 1 : -1) * seconds) / GOING.eases));
     if (!stepping) {
       turning = 0;
       return;
@@ -267,6 +386,17 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     turning += (Math.min(most, Math.max(-most, off * 10)) - turning) * quick;
     heading = wrapped(heading + turning * seconds);
     pace = pacing(walk, run, speed, size);
+    if (skipping !== undefined) {
+      for (const side of SIDES) goesOn(feet[side], seconds, dx, dz);
+      skipOn(skipping, seconds);
+      if (asked === skipping || !feet.l.down || !feet.r.down) return;
+      // She steps out of it.
+      skipping = undefined;
+      setOff(true);
+      for (const side of SIDES) Object.assign(feet[side], planned(side));
+      return;
+    }
+    if (skips > 0) skipped = part(skipped + seconds / walk.seconds);
     much += (pace.run - much) * (1 - Math.exp(-seconds / 0.12));
     // Turning, and putting her feet together as she sets off and stops, she steps briskly.
     const brisk = stopped || (feet.l.down && feet.l.flat) || (feet.r.down && feet.r.flat) ? GOING.quickest : Math.max(pace.quicker, mix(pace.quicker, GOING.quickest, smooth(Math.abs(off) / 0.6)));
@@ -276,13 +406,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     let placed = true;
     for (const side of SIDES) {
       const one = feet[side];
-      one.x -= dx;
-      one.z -= dz;
-      one.fromX -= dx;
-      one.fromZ -= dz;
-      const fade = Math.exp(-seconds / FADES);
-      one.offHigh *= fade;
-      one.offTurn.slerp(inverse.identity(), 1 - fade);
+      goesOn(one, seconds, dx, dz);
       const p = part(cycle - landsAt(side));
       const wraps = p < one.was - 0.5;
       one.was = p;
@@ -346,6 +470,15 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     get stepping() {
       return stepping;
     },
+    get skips() {
+      return skips;
+    },
+    get skipped() {
+      return skipped;
+    },
+    skip(as) {
+      asked = as;
+    },
     velocity,
     step,
     turnTo(to) {
@@ -384,13 +517,13 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
         const most = long(side) * 0.997;
         hip.add({ x: backX, y: lift, z: backZ });
         const p = part(cycle - landsAt(side));
-        const q = one.down ? 0 : (p - one.lifted) / (1 - one.lifted);
+        const q = one.down ? 0 : skipping !== undefined ? one.swung : (p - one.lifted) / (1 - one.lifted);
         const axis = new Vector3(1, 0, 0).applyAxisAngle(UP, one.way);
         const ball = ankle.clone().add(toe[side].clone().applyQuaternion(turn));
         const from = ankle.clone().sub(ball);
         const tipped = (by: number): Vector3 => from.clone().applyAxisAngle(axis, by).add(ball);
         if (one.down) {
-          let [low, high] = [0, hold > 0 && ankle.distanceTo(hip) > most ? TIPTOES : 0];
+          let [low, high] = [0, hold > 0 && ankle.distanceTo(hip) > most ? TIPTOES * (1 - skips) : 0];
           for (let k = 0; k < 9; k += 1) {
             const by = (low + high) / 2;
             if (tipped(by).distanceTo(hip) > most) low = by;

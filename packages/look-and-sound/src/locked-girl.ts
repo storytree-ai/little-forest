@@ -42,29 +42,29 @@ import { type VRM, VRMLoaderPlugin, VRMSpringBoneCollider, VRMSpringBoneCollider
 import { type LoadFile, loadOnce, readModel } from "./files.ts";
 import { AT_HER_FEET, FEET_NEARER, type ForestSpirit, PICTURE as FLAT_PICTURE, SHADES, softSpot, SPIRIT_COLOURS, SPIRIT_SCALE, type Place, type SpiritAlso, type SpiritIdling, squareToCamera } from "./forest-spirit.ts";
 import { createGirlIdles } from "./girl-idles.ts";
-import { createLegs, readGait, wrapped } from "./girl-legs.ts";
+import { createLegs, readGait, readSkip, wrapped } from "./girl-legs.ts";
 import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
-import type { SpiritDance, SpiritIdle, SpiritMoment } from "./spirit-puppet.ts";
+import { type SpiritDance, type SpiritIdle, type SpiritMoment, WAKES_BY, WAKES_FROM } from "./spirit-puppet.ts";
 
 /** Everything the game can ask of her. */
 export type Asked = "standing" | "going" | "chasing" | "noticing" | SpiritDance | SpiritMoment | SpiritIdle;
 
 /** What plays on her for each. What is not yet made plays as standing. */
-export const GIRL_PLAYS: Readonly<Record<Asked, "stand" | "goes" | "chases" | "notices" | "looks about" | "holds out a hand" | "bends to it" | "trails her fingers" | "twirls and jumps" | "turns to it" | "not yet">> = {
+export const GIRL_PLAYS: Readonly<Record<Asked, "stand" | "goes" | "chases" | "notices" | "looks about" | "holds out a hand" | "bends to it" | "trails her fingers" | "twirls and jumps" | "turns to it" | "happy skip on the spot, a stand-in" | "skips round, a stand-in" | "not yet">> = {
   standing: "stand",
   // Her walk and her run (girl-legs.ts): wherever the game moves her, whatever it asks of her there.
   going: "goes",
   chasing: "chases",
   noticing: "notices",
-  // Her dances.
+  // Her dances. For rain, a movement she already has, till its own dance is made.
   green: "not yet",
-  rain: "not yet",
+  rain: "happy skip on the spot, a stand-in",
   // The foxes' scene.
   dismay: "not yet",
   looks: "not yet",
   gives: "not yet",
-  // The opening.
-  wakes: "not yet",
+  // The opening: the same, till its own dance is made.
+  wakes: "skips round, a stand-in",
   // Her home.
   raises: "not yet",
   climbs: "not yet",
@@ -111,6 +111,8 @@ export interface GirlFiles {
   readonly walk: Movement;
   readonly run: Movement;
   readonly jump: Movement;
+  readonly skip: Movement;
+  readonly happy: Movement;
 }
 
 export interface LockedGirl extends ForestSpirit {
@@ -128,12 +130,12 @@ export interface LockedGirl extends ForestSpirit {
 
 /** Her files, as Mick locked them. */
 export async function gameGirl(load: LoadFile = loadOnce): Promise<GirlFiles> {
-  const urls = import.meta.glob<string>(["../art/girl/girl.vrm", "../art/girl/girl.json", "../art/girl/movements/{stand,walk,run,jump}.json"], { eager: true, query: "?url", import: "default" });
+  const urls = import.meta.glob<string>(["../art/girl/girl.vrm", "../art/girl/girl.json", "../art/girl/movements/{stand,walk,run,jump,skip,happy}.json"], { eager: true, query: "?url", import: "default" });
   const url = (name: string): string => urls[`../art/girl/${name}`]!;
   const json = <T>(file: ArrayBuffer): T => JSON.parse(new TextDecoder().decode(file)) as T;
   const movement = (name: string): Promise<Movement> => load(url(`movements/${name}.json`), json<Movement>);
-  const [model, facts, stand, walk, run, jump] = await Promise.all([load(url("girl.vrm"), readGirl), load(url("girl.json"), json<GirlFacts>), movement("stand"), movement("walk"), movement("run"), movement("jump")]);
-  return { model, facts, stand, walk, run, jump };
+  const [model, facts, stand, walk, run, jump, skip, happy] = await Promise.all([load(url("girl.vrm"), readGirl), load(url("girl.json"), json<GirlFacts>), movement("stand"), movement("walk"), movement("run"), movement("jump"), movement("skip"), movement("happy")]);
+  return { model, facts, stand, walk, run, jump, skip, happy };
 }
 
 export async function readGirl(file: ArrayBuffer): Promise<VRM> {
@@ -171,15 +173,16 @@ const HOPS = { high: 0.07, over: 0.06, turns: 0.6, from: 0.22, to: 0.64, bends: 
 const LOWEST = 0.03;
 // In the water it is this high by her, and so nearer us, for her to reach it without folding right over.
 const OVER_WATER = 0.13;
-// Which way her arms go from her shoulders and her elbows, to her left, up and ahead: both out to a rabbit, and up as she is called.
+// Which way her arms go from her shoulders and her elbows, to her left, up and ahead: both out to a rabbit, up as she is called, and up to the rain.
 const ARMS = {
   chase: { upper: [0.2, -0.3, 1], lower: [-0.1, 0.12, 1] },
   notice: { upper: [0.9, 0.25, 0.25], lower: [0.5, 0.9, 0.3] },
+  rain: { upper: [0.75, 0.75, 0.2], lower: [0.3, 1, 0.15] },
 } as const;
 
 // She walks and runs wherever she is moved (girl-legs.ts), turned the way she goes, and turns back to face us as she stops.
 // She stands on the land at the height `ground` gives at her (x, y) in meadow cells.
-export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFiles, meadowSize: number, ground: (x: number, y: number) => number = () => 0): LockedGirl {
+export function buildLockedGirl({ model, facts, stand, walk, run, jump, skip, happy }: GirlFiles, meadowSize: number, ground: (x: number, y: number) => number = () => 0): LockedGirl {
   model.humanoid.autoUpdateHumanBones = false;
   // She faces us.
   const holder = new Group();
@@ -213,7 +216,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
   const size = TALL / (facts.tall * Math.cos(EYE_UP) + 0.1 * Math.sin(EYE_UP));
   const mixer = new AnimationMixer(model.scene);
   holder.rotation.y = 0;
-  const moves = { stand: readMove("stand", stand), walk: readMove("walk", walk), run: readMove("run", run), jump: readMove("jump", jump) };
+  const moves = { stand: readMove("stand", stand), walk: readMove("walk", walk), run: readMove("run", run), jump: readMove("jump", jump), skip: readMove("skip", skip), happy: readMove("happy", happy) };
   function readMove(name: string, movement: Movement) {
     const action = mixer.clipAction(clipOf(name, movement)).play();
     holder.position.set(0, 0, 0);
@@ -223,16 +226,17 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
       holder.position.copy(footing);
       holder.updateMatrixWorld(true);
     };
-    const gait = movement.speed > 0 ? readGait(movement, poseAt, bones) : undefined;
+    const skips = name === "skip" || name === "happy" ? readSkip(movement, poseAt, bones) : undefined;
+    const gait = movement.speed > 0 && skips === undefined ? readGait(movement, poseAt, bones) : undefined;
     poseAt(movement.seconds / 2);
     const rests = Object.fromEntries((["l", "r"] as const).map((side) => [side, bones[`ball_${side}`]!.getWorldPosition(new Vector3())])) as Record<"l" | "r", Vector3>;
     action.stop();
-    return { action, footing, gait, rests };
+    return { action, footing, gait, skips, rests };
   }
   const legs = createLegs(bones, moves.walk.gait!, moves.run.gait!, moves.stand.rests, size, ROUND);
   for (const { action } of Object.values(moves)) action.reset().play().setEffectiveWeight(0);
   mixer.setTime(0);
-  for (const name of ["walk", "run", "jump"] as const) moves[name].action.setEffectiveTimeScale(0);
+  for (const name of ["walk", "run", "jump", "skip", "happy"] as const) moves[name].action.setEffectiveTimeScale(0);
 
   // What is laid over the recordings, and how the recordings had it: put back before they next play.
   const laidOver = ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r", "hand_l", "hand_r", "neck_01", "head", "spine_01", "spine_02", "spine_03"].map((name) => ({ bone: bones[name]!, turn: bones[name]!.quaternion.clone() }));
@@ -248,6 +252,10 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
   let hopsFrom = ROUND;
   let chasing = false;
   let reaching = 0;
+  // The skip she is to do, and the one she last did; and how much her arms are up to the rain.
+  let skipsAs: "skip" | "happy" | undefined;
+  let skipped: "skip" | "happy" = "skip";
+  let raised = 0;
   const over = { x: 0, z: 0 };
   // Which way the game takes her, smoothed, in metres a second; and which way she looked as she noticed a tap, for how much longer, if
   // she does not go.
@@ -266,6 +274,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
     const through = notice?.through ?? 0;
     const called = notice === undefined ? 0 : smooth(through / 0.3) * (1 - smooth((through - 0.6) / 0.4));
     if (reaching > 0) armsOut(ARMS.chase, smooth(reaching));
+    if (raised > 0) armsOut(ARMS.rain, smooth(raised));
     if (called > 0) {
       if (hops) armsOut(ARMS.notice, 0.75 * called);
       // She looks up.
@@ -322,19 +331,23 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
     const back = notice !== undefined && hops ? { x: 0, z: 0 } : { x: over.x - was.x, z: over.z - was.z };
     const { velocity, heading: faced } = legs;
     if (goes) facing = Math.atan2(taken.x, taken.z);
+    if (skipsAs !== undefined) skipped = skipsAs;
+    legs.skip(skipsAs === undefined ? undefined : moves[skipsAs].skips);
     legs.step(STEP, dx + back.x + idles.aside.x - stood.x, dz + back.z + idles.aside.z - stood.z, facing);
     reaching = Math.min(1, Math.max(0, reaching + ((chasing ? 1 : -1) * STEP) / 0.3));
+    raised = Math.min(1, Math.max(0, raised + ((skipsAs === "happy" ? 1 : -1) * STEP) / 0.4));
 
-    const { going, run: much } = legs;
+    const { going, run: much, skips } = legs;
     const jumps = idles.jump.share * (1 - going);
-    const shares = { stand: 1 - going - jumps, walk: going * (1 - much), run: going * much, jump: jumps };
+    const shares = { stand: 1 - going - jumps, walk: going * (1 - much) * (1 - skips), run: going * much * (1 - skips), jump: jumps, skip: 0, happy: 0, [skipped]: going * skips };
     moves.jump.action.time = idles.jump.seconds;
     recorded();
     footing.set(0, 0, 0);
-    for (const name of ["stand", "walk", "run", "jump"] as const) {
-      const { action, footing: own, gait } = moves[name];
+    for (const name of ["stand", "walk", "run", "jump", "skip", "happy"] as const) {
+      const { action, footing: own, gait, skips: recorded } = moves[name];
       action.setEffectiveWeight(shares[name]);
       if (gait !== undefined) action.time = ((gait.steps.l.lands + legs.cycle) % 1) * gait.seconds;
+      if (recorded !== undefined) action.time = legs.skipped * recorded.seconds;
       footing.addScaledVector(own, shares[name]);
     }
     mixer.update(STEP);
@@ -386,7 +399,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
   let stepped: number | undefined;
   const at = { x: 0, y: 0 };
   let last = { x: 0, y: 0, seconds: 0 };
-  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, _through?: number, idlingAt?: SpiritIdling, also: SpiritAlso = {}): void {
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, through = 0, idlingAt?: SpiritIdling, also: SpiritAlso = {}): void {
     const due = Math.floor(seconds / STEP + 1e-3);
     const passed = Math.min(MOST_STEPS * STEP, seconds - last.seconds);
     const gone = Math.hypot(x - last.x, y - last.y);
@@ -405,6 +418,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFi
     idling = dance === undefined && notice === undefined && !running ? idlingAt : undefined;
     thing = idling?.at === undefined ? undefined : seenFrom(x, y, idling.at, idling.doing === "trails" ? OVER_WATER : LOWEST);
     chasing = also.chasing === true;
+    skipsAs = dance === "rain" ? "happy" : dance === "wakes" && through >= WAKES_FROM && through < WAKES_BY ? "skip" : undefined;
     const steps = stepped === undefined ? 0 : Math.min(MOST_STEPS, due - stepped);
     for (let k = 1; k <= steps; k += 1) {
       const share = passed <= 0 ? 1 : Math.min(1, Math.max(0, 1 - (seconds - (due - steps + k) * STEP) / passed));
