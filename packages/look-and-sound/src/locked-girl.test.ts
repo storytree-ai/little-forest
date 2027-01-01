@@ -1,4 +1,4 @@
-// The girl Mick locked, as the game draws her (ADR-0061): contracts 2.24 to 2.30. That she is the same girl to look at is
+// The girl Mick locked, as the game draws her (ADR-0061): contracts 2.24 to 2.30 (her idles are in girl-idles.test.ts). That she is the same girl to look at is
 // judged by eye, from seen-locked-girl.ts's pictures.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ import { DANCES, IDLES, MOMENTS } from "./spirit-puppet.ts";
 
 const file = (name: string): ArrayBuffer => new Uint8Array(readFileSync(new URL(`../art/girl/${name}`, import.meta.url))).buffer;
 const json = (name: string) => JSON.parse(Buffer.from(file(name)).toString());
-const files = async (): Promise<GirlFiles> => ({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json") });
+const files = async (): Promise<GirlFiles> => ({ model: await readGirl(file("girl.vrm")), facts: json("girl.json"), stand: json("movements/stand.json"), walk: json("movements/walk.json"), run: json("movements/run.json"), jump: json("movements/jump.json") });
 const girl = async (ground?: (x: number, y: number) => number): Promise<LockedGirl> => buildLockedGirl(await files(), 48, ground);
 
 // How every bone of hers is turned and where it is, in numbers; or only those so named.

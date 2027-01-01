@@ -148,3 +148,16 @@ test("ADR-0047 D2 the ground goes on greening while she idles", () => {
   assert.ok(play.greening! > began + 10, "she is greening still");
   assert.ok(green() >= at && at > 0);
 });
+
+test("2.31 she knows where the thing is as it moves, and where it last was once it goes", () => {
+  let at: { x: number; y: number; high: number } | undefined = { x: 10.5, y: 10, high: 0.3 };
+  const idles = createIdles({ ...NOTHING, rabbit: () => (at === undefined ? undefined : 1), where: (doing) => (doing === "offers" ? at : undefined) });
+  while (idles.now?.doing !== "offers") idles.step(FRAME, true, 10, 10);
+  assert.deepEqual(idles.now.at, at);
+  at = { x: 10.6, y: 10.1, high: 0.3 };
+  idles.step(FRAME, true, 10, 10);
+  assert.deepEqual(idles.now.at, at);
+  at = undefined;
+  idles.step(FRAME, true, 10, 10);
+  assert.deepEqual(idles.now?.at, { x: 10.6, y: 10.1, high: 0.3 }, "her hand does not jump as it goes");
+});

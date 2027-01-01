@@ -79,6 +79,33 @@ test("ADR-0052 D4 any kind of animal near is one she can watch: which side it is
   }
 });
 
+test("2.31 she is told where the rabbit's head, the flower's bloom and the top of the water are, on the side she turned to, and where the animal she watches is", () => {
+  const own = forest();
+  const { meadow, rabbits, bees } = own;
+  const around = aroundHer(own);
+  const near = (place: { x: number; y: number } | undefined, [x, y]: readonly [number, number], within = 0.01): boolean => place !== undefined && Math.hypot(place.x - x, place.y - y) < within;
+  assert.equal(around.where!("offers", 24, 24, 1, ""), undefined);
+  const [left, right] = [rabbits.crowdIn(...at(-0.7)), rabbits.crowdIn(...at(0.65))];
+  // Facing her, its head is nearer to her than its middle.
+  rabbits.heading[left] = Math.atan2(RIGHT[1], RIGHT[0]);
+  assert.ok(near(around.where!("offers", 24, 24, -1, ""), at(-0.42)), "the head of the one to her left");
+  assert.ok(near(around.where!("offers", 24, 24, 1, ""), at(0.65), 0.3) && rabbits.x[right] !== undefined, "or of the one to her right");
+  const flower = meadow.crowdIn(...at(0.6), FLOWER);
+  meadow.flowerGrowth[flower] = 1;
+  const bloom = around.where!("smells", 24, 24, 1, "")!;
+  assert.ok(near(bloom, [meadow.flowerX[flower]!, meadow.flowerY[flower]!]) && bloom.high > meadow.heightAt(bloom.x, bloom.y) + 0.3);
+  const [wx, wy] = at(-0.45);
+  const cell = Math.floor(wy) * meadow.size + Math.floor(wx);
+  meadow.open[cell] = 1;
+  meadow.depth[cell] = 0.2;
+  const water = around.where!("trails", 24, 24, -1, "")!;
+  assert.ok(near(water, at(-0.45)) && Math.abs(water.high - meadow.heightAt(wx, wy) - 0.2) < 1e-6);
+  bees.crowdIn(...at(3));
+  const bee = around.where!("watches", 24, 24, 1, `bee ${bees.id[0]}`);
+  assert.ok(near(bee, [bees.x[0]!, bees.y[0]!]) && bee!.high > meadow.heightAt(...at(3)) + 0.9);
+  assert.equal(around.where!("plays", 24, 24, 1, ""), undefined);
+});
+
 test("5.1 a frog on its way out to her, or beside her, is company she does not stroll off from (ADR-0052 D5)", () => {
   const her = { x: 24, y: 24 };
   const own = createForest(7, { size: MEADOW_SIZE, foxes: false, landWater: false, her: () => her });

@@ -6,6 +6,7 @@ import { AZIMUTH_DEGREES } from "@little-forest/look-and-sound/meadow-stage";
 import { DAY_SECONDS, DUSK_SECONDS } from "@little-forest/meadow/day";
 import type { Meadow } from "@little-forest/meadow/meadow";
 
+import { rabbitsHead } from "./around-her.ts";
 import { HEADS_HOME } from "./home-event.ts";
 
 // The first rabbit to trust her (ADR-0047 D3, D4), an event (hands' events.ts) seen whole once in a forest: as the first to come right
@@ -81,7 +82,7 @@ export function createFirstTrust(meadow: Meadow, rabbits: Rabbits, spirit: Spiri
         look = { x: (spirit.x + rabbits.x[rabbit]!) / 2, y: (spirit.y + rabbits.y[rabbit]!) / 2 };
         const left = Math.min(TRUST_MOST - clock, GREETS_FOR - by);
         const { doing, seconds: since, held } = idling!;
-        idling = { doing, side, seconds: since + seconds, left, held: Math.min(1, left / LETS_DOWN, held + seconds / HOLDS_OUT) };
+        idling = { doing, side, at: rabbitsHead(rabbits, rabbit, meadow), seconds: since + seconds, left, held: Math.min(1, left / LETS_DOWN, held + seconds / HOLDS_OUT) };
         return true;
       },
     };

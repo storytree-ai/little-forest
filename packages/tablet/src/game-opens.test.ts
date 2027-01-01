@@ -84,7 +84,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
   });
 
   // The names of hers, from her files as Mick locked them, and a word only the library that reads them has.
-  const HERS = /^(girl|stand|walk|run)-[\w-]+\.(vrm|json)$/;
+  const HERS = /^(girl|stand|walk|run|jump)-[\w-]+\.(vrm|json)$/;
   const LIBRARY = "VRMC_springBone";
   const scriptsOf = (server: FaultyServer): string[] => [...new Set(server.asked)].filter((file) => file.endsWith(".js"));
   const holds = (file: string): boolean => readFileSync(path.join(dist, "assets", file)).includes(LIBRARY);
@@ -104,7 +104,7 @@ describe("the game opens on a patchy connection", { concurrency: true }, () => {
     const standing = await opens(server, undefined, "&girl");
     assert.equal(standing.arrived, standing.files);
     const hers = new Map([...new Set(server.asked)].filter((file) => HERS.test(file)).map((file) => [file.replace(/-[\w-]+(?=\.)/, ""), file]));
-    assert.deepEqual([...hers.keys()].sort(), ["girl.json", "girl.vrm", "run.json", "stand.json", "walk.json"]);
+    assert.deepEqual([...hers.keys()].sort(), ["girl.json", "girl.vrm", "jump.json", "run.json", "stand.json", "walk.json"]);
     for (const [name, file] of hers) assert.ok(readFileSync(path.join(dist, "assets", file)).equals(readFileSync(new URL(`../../look-and-sound/art/girl/${/^girl/.test(name) ? "" : "movements/"}${name}`, import.meta.url))), name);
     assert.deepEqual(scriptsOf(server).map(holds), [true], "one script, and not the other one too");
   });
