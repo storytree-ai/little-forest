@@ -4,6 +4,7 @@
 //                           assets/<id>/make.sculta in Sculta, write each version's GLB, and record its hash and
 //                           triangle counts in asset.json
 //   pnpm art check [<id>]   the deterministic checks `pnpm test` runs, on both versions, for one asset or all
+//                           (all: the painted scenery and the locked girl's files too)
 //   pnpm art render <id>    its renders: each version close-up, at game scale, as a silhouette and in a herd in the
 //                           game (a plant at meadow density); both side by side, close up and at game scale; with
 //                           growth states, every state of both in rows, close up and at game scale, and every state
@@ -22,6 +23,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkAsset, findAssets, loadFactory, sha256, TOOLS, triangleCounts, type AssetRecord, type Tool } from "./check/checks.ts";
+import { checkGirl, checkSkeletons } from "./check/girl.ts";
 import { checkFlattened } from "./flatten/checks.ts";
 import { flatten } from "./flatten/flatten.ts";
 import { makeSculta } from "./sculta/lf_art.ts";
@@ -95,9 +97,11 @@ function check(id: string | undefined): void {
     console.log(problems.length === 0 ? `${asset.id}: every check passes` : problems.join("\n"));
   }
   if (id === undefined) {
-    const problems = checkFlattened(art);
-    failed ||= problems.length > 0;
-    console.log(problems.length === 0 ? "flattened: every check passes" : problems.join("\n"));
+    const girl = [...checkGirl(path.join(art, "girl"), path.join(art, "..", "credits.json")), ...checkSkeletons(path.join(art, "../../.."))];
+    for (const [name, problems] of Object.entries({ flattened: checkFlattened(art), girl })) {
+      failed ||= problems.length > 0;
+      console.log(problems.length === 0 ? `${name}: every check passes` : problems.join("\n"));
+    }
   }
   if (failed) process.exit(1);
 }

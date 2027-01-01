@@ -1,0 +1,19 @@
+{
+  "about": "The works the girl's movements come from, each with its maker, its licence and the credit to show. art/girl/movements.json says which movement comes from which. The sounds' credits are in sounds/manifest.json. The repository is public, so only CC0 or credited CC-BY work may be in it.",
+  "works": {
+    "kinder-gator": {
+      "title": "Kinder-Gator 2.0",
+      "source": "https://zenodo.org/records/4079507",
+      "author": "Dong, Aristidou, Shamir, Mahler and Jain (2020)",
+      "licence": "CC-BY-4.0",
+      "credit": "Movements: Kinder-Gator 2.0, by Dong, Aristidou, Shamir, Mahler and Jain (2020), https://zenodo.org/records/4079507, CC BY 4.0, cut into loops and fitted to her."
+    },
+    "mesh2motion": {
+      "title": "Mesh2Motion",
+      "source": "https://github.com/Mesh2Motion/mesh2motion-app",
+      "author": "Mesh2Motion",
+      "licence": "CC0-1.0",
+      "credit": "Sit: Mesh2Motion, public domain, legs repositioned."
+    }
+  }
+}

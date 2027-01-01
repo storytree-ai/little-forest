@@ -1,0 +1,2 @@
+# The locked girl's files are checked byte for byte, so no checkout may change their line endings.
+packages/look-and-sound/art/girl/** -text

@@ -21,6 +21,8 @@ outside tool, nothing of it ships) and headless Chrome.
 - **A remake is free to reimagine** (ADR-0040 D10): the old asset's shape, parts, colours and way of moving bind nothing,
   and its scripts are yours to rewrite. Keep the style sheet, the kind, the states the game asks for and the table's size.
 - **Keep the child's name out of everything**, file names and colours included.
+- **The locked girl is not an asset, and no example to follow** (ADR-0061). She alone has a skeleton and is made in Blender
+  only; an asset session never touches `girl/`, and its own asset still has no skeleton and both tools' versions.
 
 ## The steps
 

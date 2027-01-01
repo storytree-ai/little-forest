@@ -4,7 +4,8 @@ Every asset is made to this sheet, so a rabbit, a bee and a tree made in separat
 numbers live in `style.json` and its colours in `palette.json`; both tools' libraries (`blender/lf_art.py` and
 `sculta/lf_art.ts`) build to them and `check/` holds every committed GLB, each tool's version, to them in `pnpm test`.
 It comes from the art factory investigation (storytree `research_a3a974a8fc2b`, section 3; ADR-0025), and since the 5.6
-art pass its look is the one her character sets (ADR-0045 D1); every asset is made in both tools (ADR-0026).
+art pass its look is the one her character sets (ADR-0045 D1); every asset is made in both tools (ADR-0026), save the girl
+(below).
 
 ## The look
 
@@ -146,6 +147,9 @@ kit-flattening step makes, sized in `flatten/flatten.json`.
 
 - **No skeletons.** Skinned meshes do not instance well in three.js. A thing moves by its instance transform (where it is,
   which way it faces, a hop) and by its named moving parts, each its own mesh turned at its joint.
+  **The girl Mick locked is the one exception** (ADR-0061 D4): the rule is there for many copies on screen, and there is one
+  of her. Her model, `girl/girl.vrm`, has a skeleton, and is made in Blender only. `check/girl.ts` refuses a skeleton in any
+  other model, and any change to her: a change is a new version, which Mick locks. `girl/README.md` says the rest.
 - **Sway.** What bends (stems, grass, leaves, ears) carries a per-vertex `_SWAY` weight, 0 (still) to 1 (sways most),
   set by the make script through the library: the trailing that needs no part of its own. The game's material bends each vertex by it.
 - **Growth states are named meshes in one GLB** (for a flower: `seedling`, `bud`, `bloom`), each drawn as its

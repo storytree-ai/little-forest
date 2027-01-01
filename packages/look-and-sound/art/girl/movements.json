@@ -1,0 +1,7 @@
+{
+  "stand.json": { "from": "kinder-gator", "recording": "POSE-child005-idle-002.bvh" },
+  "skip.json": { "from": "kinder-gator", "recording": "POSE-child005-skip-002.bvh" },
+  "happy.json": { "from": "kinder-gator", "recording": "POSE-child005-happy_walk-001.bvh" },
+  "jump.json": { "from": "kinder-gator", "recording": "POSE-child004-jump-001.bvh" },
+  "sit.json": { "from": "mesh2motion", "recording": "sit-ground-idle.glb" }
+}
