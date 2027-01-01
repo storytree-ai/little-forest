@@ -115,8 +115,8 @@ function keep({ meadow }: Pick<Game, "meadow">): void {
   if (meadow.lower(min + 3.5, max - 2.5) && meadow.lower(min + 3.5, max - 2.5)) meadow.rain(min + 3.5, max - 2.5);
 }
 // What the animal arrays held of each animal, by its id, over every tick the session moved on: where it was first and
-// last seen, whether it was ever hungry, and whether it is gone.
-type Seen = { first: Point & { tick: number }; last: Point & { state: number; tick: number }; hungry: boolean; gone: boolean };
+// last seen, whether it was ever hungry or (a rabbit) munching, and whether it is gone.
+type Seen = { first: Point & { tick: number }; last: Point & { state: number; tick: number }; hungry: boolean; munched: boolean; gone: boolean };
 // She stands at (x, y), this many seconds by then, or, with no place, leaves.
 type Stand = { tick: number; at?: [number, number, number] };
 type Track = { bees: Record<number, Seen>; rabbits: Record<number, Seen> };
@@ -291,15 +291,17 @@ async function session(profile: Profile, record: boolean): Promise<void> {
                 here.add(id);
                 const at = { x: herd.x[k]!, y: herd.y[k]!, tick: g.meadow.ticks };
                 // It came from where it was a tick before it was first held.
-                const seen = (track[kind][id] ??= { first: { x: herd.lastX[k]!, y: herd.lastY[k]!, tick: at.tick }, last: { ...at, state: herd.state[k]! }, hungry: false, gone: false });
+                const seen = (track[kind][id] ??= { first: { x: herd.lastX[k]!, y: herd.lastY[k]!, tick: at.tick }, last: { ...at, state: herd.state[k]! }, hungry: false, munched: false, gone: false });
                 seen.last = { ...at, state: herd.state[k]! };
                 seen.hungry ||= herd.state[k] === 2;
+                seen.munched ||= kind === "rabbits" && g.rabbits.munching[k] === 1;
               }
               for (const [id, seen] of Object.entries(track[kind])) if (!here.has(Number(id))) seen.gone = true;
             }
             const gone = Object.values(track.rabbits).concat(Object.values(track.bees)).some((s) => s.gone && s.hungry);
             if (stop === "bee" && g.bees.count > 0) return t + 1;
             if (stop === "rabbit" && g.rabbits.count > 0) return t + 1;
+            if (stop === "munching" && g.rabbits.munching.slice(0, g.rabbits.count).includes(1)) return t + 1;
             if (stop === "hungry" && g.rabbits.hungry + g.bees.hungry > 0) return t + 1;
             if (stop === "leaving" && Object.values(track.rabbits).concat(Object.values(track.bees)).some((s) => s.hungry && !s.gone && s.last.state === 3)) return t + 1;
             if (stop === "gone" && gone) return t + 1;
@@ -356,6 +358,11 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     if (firstRabbit !== undefined) {
       check(5, atEdge(firstRabbit.first, RABBIT_OFF), `it walked in from the forest's edge (${firstRabbit.first.x.toFixed(2)}, ${firstRabbit.first.y.toFixed(2)})`);
     }
+    // Pictured at a mouthful: by the settled reading below it may be raining, and they shelter.
+    await step(600, "munching");
+    await game(page, (g) => g.freeze(true));
+    await shoot(page, "05-grazing");
+    await game(page, (g) => g.freeze(false));
     const settledAt = 3000;
     const now = await game(page, (g) => g.meadow.ticks);
     await step(Math.max(0, settledAt - now), "");
@@ -364,13 +371,13 @@ async function session(profile: Profile, record: boolean): Promise<void> {
       flowers: g.meadow.flowerCount,
       bees: g.bees.count,
       rabbits: g.rabbits.count,
-      munching: Array.from(g.rabbits.munching.slice(0, g.rabbits.count)).filter((m) => m > 0).length,
       grass: Array.from(g.meadow.grass),
+      grassHealth: Array.from(g.meadow.grassHealth),
       wobbling: g.health.wobbling,
       health: g.health.health,
     }));
     await game(page, (g) => g.freeze(true));
-    const stable = await shoot(page, "05-grazing");
+    const stable = await shoot(page, "05-settled");
     await game(page, (g) => g.freeze(false));
     // The same meadow grown headlessly: as big, the same still things standing on it, the same plants, her in the same
     // places, and kept at the same moment: with its bees and rabbits, without bees, without rabbits.
@@ -400,15 +407,19 @@ async function session(profile: Profile, record: boolean): Promise<void> {
     const overTen = (sizes: { bees?: number }): number => Array.from({ length: 10 }, (_, k) => flowersIn(twin(sizes, k + 1))).reduce((sum, n) => sum + n, 0);
     const [flowersWithBees, flowersWithoutBees] = [overTen({}), overTen({ bees: 0 })];
     check(4, flowersWithBees > flowersWithoutBees, `with bees the flowers spread faster: ${flowersWithBees} flowers over ten forests at ${settled.ticks / 10} s against ${flowersWithoutBees} with no bees`);
-    const glade = (grass: ArrayLike<number>) => {
+    const munched = Object.values((await tracked()).rabbits).filter((seen) => seen.munched).length;
+    const glade = (of: ArrayLike<number>) => {
       const { min, max } = same.meadow.glade;
       let sum = 0;
-      for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) sum += grass[y * MEADOW_SIZE + x]!;
+      for (let y = min; y < max; y += 1) for (let x = min; x < max; x += 1) sum += of[y * MEADOW_SIZE + x]!;
       return sum / (max - min) ** 2;
     };
-    check(5, settled.rabbits > 0 && settled.munching > 0, `${settled.rabbits} rabbits, ${settled.munching} munching`);
-    check(5, glade(settled.grass) < glade(noRabbits.meadow.grass) - 0.02, `they eat the grass: the glade's grass ${glade(settled.grass).toFixed(2)} against ${glade(noRabbits.meadow.grass).toFixed(2)} with no rabbits`);
-    result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithBees, flowersWithoutBees, bees: settled.bees, rabbits: settled.rabbits, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
+    check(5, settled.rabbits > 0 && munched > 0, `${settled.rabbits} rabbits, and ${munched} seen munching by then`);
+    // Eating wears the grass's hidden health, and its height follows that slowly (ADR-0051 D7), so both are read.
+    const [worn, unworn] = [glade(settled.grassHealth), glade(noRabbits.meadow.grassHealth)];
+    check(5, worn < unworn - 0.02, `eating wears the grass's hidden health: the glade's ${worn.toFixed(2)} against ${unworn.toFixed(2)} with no rabbits`);
+    check(5, glade(settled.grass) < glade(noRabbits.meadow.grass) - 0.02, `and the grass stands shorter for it: the glade's ${glade(settled.grass).toFixed(2)} against ${glade(noRabbits.meadow.grass).toFixed(2)} with no rabbits`);
+    result.readings.settled = { ticks: settled.ticks, flowers: settled.flowers, flowersWithBees, flowersWithoutBees, bees: settled.bees, rabbits: settled.rabbits, munched, gladeHealth: worn, gladeHealthWithoutRabbits: unworn, glade: glade(settled.grass), gladeWithoutRabbits: glade(noRabbits.meadow.grass) };
 
     // 9. The sound: no bed, only what is in the forest, the animals in turns with a long quiet after each: moved on, a second
     // at a time, until it is the bees' turn.
