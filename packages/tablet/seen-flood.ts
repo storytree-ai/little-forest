@@ -24,6 +24,8 @@ import { floodClears, sceneryPieces, washedAt } from "@little-forest/look-and-so
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { createMeadow, DROWNING, FLOWER, LONG_GRASS, MEADOW_SIZE, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
+import { keep } from "./weather-switch.ts";
+
 const [WIDTH, HEIGHT] = [1280, 800];
 const SEED = 3;
 const at = process.argv.indexOf("--profiles");
@@ -132,7 +134,7 @@ async function session(name: string, scale: number, touch: boolean): Promise<voi
   check(before.drooping === 0 && [FLOWER, SHRUB, TREE, LONG_GRASS].every((kind) => before.kinds[kind]! > 0), `before: ${JSON.stringify(before)}`);
   await shot("01-before");
 
-  await tapSwitch();
+  await keep(page, "rain", tapSwitch);
   let waited = 0;
   while ((await standing()).drooping < 4 && waited < 120) await run(3), (waited += 3);
   await run(6);
@@ -155,7 +157,7 @@ async function session(name: string, scale: number, touch: boolean): Promise<voi
   await shot("03-cleared");
 
   // The sun again, and the water gone.
-  await tapSwitch();
+  await keep(page, "clear", tapSwitch);
   await game("g.meadow.depth.fill(0)");
   await run(1);
   const after = await standing();
@@ -163,7 +165,7 @@ async function session(name: string, scale: number, touch: boolean): Promise<voi
   await page.waitForTimeout(7000);
   await shot("04-after");
 
-  await tapSwitch();
+  await keep(page, "rain", tapSwitch);
   await run(50);
   const again = await standing();
   check(again.bare < after.bare, `rained on, it greens again: ${after.bare} bare cells, then ${again.bare}`);
