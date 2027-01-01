@@ -40,16 +40,17 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type VRM, VRMLoaderPlugin, VRMSpringBoneCollider, VRMSpringBoneColliderShapePlane } from "@pixiv/three-vrm";
 
 import { type LoadFile, loadOnce, readModel } from "./files.ts";
-import { AT_HER_FEET, FEET_NEARER, type ForestSpirit, PICTURE as FLAT_PICTURE, SHADES, softSpot, SPIRIT_COLOURS, SPIRIT_SCALE, type SpiritAlso, type SpiritIdling, squareToCamera } from "./forest-spirit.ts";
+import { AT_HER_FEET, FEET_NEARER, type ForestSpirit, PICTURE as FLAT_PICTURE, SHADES, softSpot, SPIRIT_COLOURS, SPIRIT_SCALE, type Place, type SpiritAlso, type SpiritIdling, squareToCamera } from "./forest-spirit.ts";
+import { createGirlIdles } from "./girl-idles.ts";
 import { createLegs, readGait, wrapped } from "./girl-legs.ts";
-import { AZIMUTH_DEGREES } from "./meadow-stage.ts";
+import { AZIMUTH_DEGREES, ELEVATION_DEGREES } from "./meadow-stage.ts";
 import type { SpiritDance, SpiritIdle, SpiritMoment } from "./spirit-puppet.ts";
 
 /** Everything the game can ask of her. */
 export type Asked = "standing" | "going" | "chasing" | "noticing" | SpiritDance | SpiritMoment | SpiritIdle;
 
 /** What plays on her for each. What is not yet made plays as standing. */
-export const GIRL_PLAYS: Readonly<Record<Asked, "stand" | "goes" | "chases" | "notices" | "not yet">> = {
+export const GIRL_PLAYS: Readonly<Record<Asked, "stand" | "goes" | "chases" | "notices" | "looks about" | "holds out a hand" | "bends to it" | "trails her fingers" | "twirls and jumps" | "turns to it" | "not yet">> = {
   standing: "stand",
   // Her walk and her run (girl-legs.ts): wherever the game moves her, whatever it asks of her there.
   going: "goes",
@@ -74,13 +75,13 @@ export const GIRL_PLAYS: Readonly<Record<Asked, "stand" | "goes" | "chases" | "n
   sleeps: "not yet",
   leaves: "not yet",
   stretches: "not yet",
-  // Left alone.
-  about: "not yet",
-  offers: "not yet",
-  smells: "not yet",
-  trails: "not yet",
-  plays: "not yet",
-  watches: "not yet",
+  // Left alone (girl-idles.ts). Sitting, she stands yet, but holds her hand out for a butterfly.
+  about: "looks about",
+  offers: "holds out a hand",
+  smells: "bends to it",
+  trails: "trails her fingers",
+  plays: "twirls and jumps",
+  watches: "turns to it",
   sits: "not yet",
   lies: "not yet",
 };
@@ -109,6 +110,7 @@ export interface GirlFiles {
   readonly stand: Movement;
   readonly walk: Movement;
   readonly run: Movement;
+  readonly jump: Movement;
 }
 
 export interface LockedGirl extends ForestSpirit {
@@ -126,12 +128,12 @@ export interface LockedGirl extends ForestSpirit {
 
 /** Her files, as Mick locked them. */
 export async function gameGirl(load: LoadFile = loadOnce): Promise<GirlFiles> {
-  const urls = import.meta.glob<string>(["../art/girl/girl.vrm", "../art/girl/girl.json", "../art/girl/movements/{stand,walk,run}.json"], { eager: true, query: "?url", import: "default" });
+  const urls = import.meta.glob<string>(["../art/girl/girl.vrm", "../art/girl/girl.json", "../art/girl/movements/{stand,walk,run,jump}.json"], { eager: true, query: "?url", import: "default" });
   const url = (name: string): string => urls[`../art/girl/${name}`]!;
   const json = <T>(file: ArrayBuffer): T => JSON.parse(new TextDecoder().decode(file)) as T;
   const movement = (name: string): Promise<Movement> => load(url(`movements/${name}.json`), json<Movement>);
-  const [model, facts, stand, walk, run] = await Promise.all([load(url("girl.vrm"), readGirl), load(url("girl.json"), json<GirlFacts>), movement("stand"), movement("walk"), movement("run")]);
-  return { model, facts, stand, walk, run };
+  const [model, facts, stand, walk, run, jump] = await Promise.all([load(url("girl.vrm"), readGirl), load(url("girl.json"), json<GirlFacts>), movement("stand"), movement("walk"), movement("run"), movement("jump")]);
+  return { model, facts, stand, walk, run, jump };
 }
 
 export async function readGirl(file: ArrayBuffer): Promise<VRM> {
@@ -165,6 +167,10 @@ const WINDIEST = 1.6;
 // Noticing a tap, she hops this high and this far toward it, in metres, turning this far to it, in radians; in the air between these
 // shares of it, and bending her knees this much before and after.
 const HOPS = { high: 0.07, over: 0.06, turns: 0.6, from: 0.22, to: 0.64, bends: 0.035 } as const;
+// The lowest her hand goes, in metres: her fingers, on the ground.
+const LOWEST = 0.03;
+// In the water it is this high by her, and so nearer us, for her to reach it without folding right over.
+const OVER_WATER = 0.13;
 // Which way her arms go from her shoulders and her elbows, to her left, up and ahead: both out to a rabbit, and up as she is called.
 const ARMS = {
   chase: { upper: [0.2, -0.3, 1], lower: [-0.1, 0.12, 1] },
@@ -173,7 +179,7 @@ const ARMS = {
 
 // She walks and runs wherever she is moved (girl-legs.ts), turned the way she goes, and turns back to face us as she stops.
 // She stands on the land at the height `ground` gives at her (x, y) in meadow cells.
-export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, meadowSize: number, ground: (x: number, y: number) => number = () => 0): LockedGirl {
+export function buildLockedGirl({ model, facts, stand, walk, run, jump }: GirlFiles, meadowSize: number, ground: (x: number, y: number) => number = () => 0): LockedGirl {
   model.humanoid.autoUpdateHumanBones = false;
   // She faces us.
   const holder = new Group();
@@ -207,7 +213,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
   const size = TALL / (facts.tall * Math.cos(EYE_UP) + 0.1 * Math.sin(EYE_UP));
   const mixer = new AnimationMixer(model.scene);
   holder.rotation.y = 0;
-  const moves = { stand: readMove("stand", stand), walk: readMove("walk", walk), run: readMove("run", run) };
+  const moves = { stand: readMove("stand", stand), walk: readMove("walk", walk), run: readMove("run", run), jump: readMove("jump", jump) };
   function readMove(name: string, movement: Movement) {
     const action = mixer.clipAction(clipOf(name, movement)).play();
     holder.position.set(0, 0, 0);
@@ -226,15 +232,20 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
   const legs = createLegs(bones, moves.walk.gait!, moves.run.gait!, moves.stand.rests, size, ROUND);
   for (const { action } of Object.values(moves)) action.reset().play().setEffectiveWeight(0);
   mixer.setTime(0);
-  for (const name of ["walk", "run"] as const) moves[name].action.setEffectiveTimeScale(0);
+  for (const name of ["walk", "run", "jump"] as const) moves[name].action.setEffectiveTimeScale(0);
 
   // What is laid over the recordings, and how the recordings had it: put back before they next play.
-  const laidOver = ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r", "head", "spine_02"].map((name) => ({ bone: bones[name]!, turn: bones[name]!.quaternion.clone() }));
+  const laidOver = ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r", "hand_l", "hand_r", "neck_01", "head", "spine_01", "spine_02", "spine_03"].map((name) => ({ bone: bones[name]!, turn: bones[name]!.quaternion.clone() }));
   const recorded = (): void => laidOver.forEach(({ bone, turn }) => bone.quaternion.copy(turn));
+  // What she does on her feet, left alone: read as she stands at rest, and laid over her standing.
+  const idles = createGirlIdles(bones);
+  let idling: SpiritIdling | undefined;
+  let thing: Vector3 | undefined;
   // How far through noticing a tap she is, and to which side; whether she hops for it, standing; how far she has hopped over; and how much
   // her arms are out to a rabbit.
   let notice: { through: number; side: 1 | -1 } | undefined;
   let hops = false;
+  let hopsFrom = ROUND;
   let chasing = false;
   let reaching = 0;
   const over = { x: 0, z: 0 };
@@ -249,8 +260,9 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
   const pose = (aheadX = 0, aheadZ = 0): void => {
     recorded();
     holder.rotation.y = legs.heading;
-    holder.position.copy(footing).applyAxisAngle(holder.up, legs.heading).add({ x: over.x, y: 0, z: over.z });
+    holder.position.copy(footing).applyAxisAngle(holder.up, legs.heading).add({ x: over.x + idles.aside.x, y: 0, z: over.z + idles.aside.z });
     holder.updateMatrixWorld(true);
+    idles.bend(legs.heading);
     const through = notice?.through ?? 0;
     const called = notice === undefined ? 0 : smooth(through / 0.3) * (1 - smooth((through - 0.6) / 0.4));
     if (reaching > 0) armsOut(ARMS.chase, smooth(reaching));
@@ -264,8 +276,10 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
     }
     const air = hops ? Math.sin(Math.PI * between(through, HOPS.from, HOPS.to)) : 0;
     const bent = hops ? Math.sin(Math.PI * between(through, 0, HOPS.from + 0.04)) + Math.sin(Math.PI * between(through, HOPS.to - 0.04, 0.96)) : 0;
-    legs.place(holder, aheadX - over.x, aheadZ - over.z, HOPS.high * Math.max(0, air), HOPS.bends * Math.max(0, bent));
+    const back = idles.back;
+    legs.place(holder, aheadX - over.x - idles.aside.x, aheadZ - over.z - idles.aside.z, HOPS.high * Math.max(0, air), HOPS.bends * Math.max(0, bent) + idles.crouch, -back * Math.sin(legs.heading), -back * Math.cos(legs.heading));
     holder.updateMatrixWorld(true);
+    idles.reach(legs.heading);
     followLegs();
   };
   // A turn of the world's as one of a bone's parent's.
@@ -283,19 +297,21 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
         bone.updateMatrixWorld(true);
       }
   }
-  // Moves her on by a step, in which she went (dx, dz), in metres.
-  const step = (dx = 0, dz = 0): void => {
+  // Moves her on by a step, in which she went (dx, dz), in metres, `until` seconds before the moment she is drawn at.
+  const step = (dx = 0, dz = 0, until = 0): void => {
     const quick = 1 - Math.exp(-STEP / 0.05);
     [taken.x, taken.z] = [taken.x + (dx / STEP - taken.x) * quick, taken.z + (dz / STEP - taken.z) * quick];
     const goes = Math.hypot(taken.x, taken.z) * size > 0.15;
     looksFor = Math.max(0, looksFor - STEP);
-    let facing = looksFor > 0 ? looks : ROUND;
+    const stood = { ...idles.aside };
+    idles.step(STEP, idling === undefined ? undefined : { ...idling, seconds: idling.seconds - until, left: idling.left + until }, thing, legs.heading, ROUND);
+    let facing = looksFor > 0 ? looks : idles.facing ?? ROUND;
     const was = { ...over };
     if (notice !== undefined && hops) {
       facing = looks = ROUND + HOPS.turns * notice.side;
       looksFor = 0.5;
       const share = smooth(between(notice.through, HOPS.from, HOPS.to));
-      if (!legs.stepping) legs.turnTo(ROUND + HOPS.turns * notice.side * share);
+      if (!legs.stepping) legs.turnTo(hopsFrom + wrapped(looks - hopsFrom) * share);
       [over.x, over.z] = [Math.cos(ROUND) * HOPS.over * notice.side * share, -Math.sin(ROUND) * HOPS.over * notice.side * share];
     } else if (goes || looksFor === 0) {
       const left = Math.hypot(over.x, over.z);
@@ -306,14 +322,16 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
     const back = notice !== undefined && hops ? { x: 0, z: 0 } : { x: over.x - was.x, z: over.z - was.z };
     const { velocity, heading: faced } = legs;
     if (goes) facing = Math.atan2(taken.x, taken.z);
-    legs.step(STEP, dx + back.x, dz + back.z, facing);
+    legs.step(STEP, dx + back.x + idles.aside.x - stood.x, dz + back.z + idles.aside.z - stood.z, facing);
     reaching = Math.min(1, Math.max(0, reaching + ((chasing ? 1 : -1) * STEP) / 0.3));
 
     const { going, run: much } = legs;
-    const shares = { stand: 1 - going, walk: going * (1 - much), run: going * much };
+    const jumps = idles.jump.share * (1 - going);
+    const shares = { stand: 1 - going - jumps, walk: going * (1 - much), run: going * much, jump: jumps };
+    moves.jump.action.time = idles.jump.seconds;
     recorded();
     footing.set(0, 0, 0);
-    for (const name of ["stand", "walk", "run"] as const) {
+    for (const name of ["stand", "walk", "run", "jump"] as const) {
       const { action, footing: own, gait } = moves[name];
       action.setEffectiveWeight(shares[name]);
       if (gait !== undefined) action.time = ((gait.steps.l.lands + legs.cycle) % 1) * gait.seconds;
@@ -368,7 +386,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
   let stepped: number | undefined;
   const at = { x: 0, y: 0 };
   let last = { x: 0, y: 0, seconds: 0 };
-  function place(x: number, y: number, seconds: number, _running: boolean, _dance?: SpiritDance | SpiritMoment, _through?: number, _idling?: SpiritIdling, also: SpiritAlso = {}): void {
+  function place(x: number, y: number, seconds: number, running: boolean, dance?: SpiritDance | SpiritMoment, _through?: number, idlingAt?: SpiritIdling, also: SpiritAlso = {}): void {
     const due = Math.floor(seconds / STEP + 1e-3);
     const passed = Math.min(MOST_STEPS * STEP, seconds - last.seconds);
     const gone = Math.hypot(x - last.x, y - last.y);
@@ -379,14 +397,19 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
       last = { x, y, seconds: last.seconds };
     }
     if (also.noticed === undefined) hops = false;
-    else if (notice === undefined) hops = !legs.stepping && gone === 0;
+    else if (notice === undefined) {
+      hops = gone === 0 && (!legs.stepping || idling !== undefined);
+      hopsFrom = legs.heading;
+    }
     notice = also.noticed;
+    idling = dance === undefined && notice === undefined && !running ? idlingAt : undefined;
+    thing = idling?.at === undefined ? undefined : seenFrom(x, y, idling.at, idling.doing === "trails" ? OVER_WATER : LOWEST);
     chasing = also.chasing === true;
     const steps = stepped === undefined ? 0 : Math.min(MOST_STEPS, due - stepped);
     for (let k = 1; k <= steps; k += 1) {
       const share = passed <= 0 ? 1 : Math.min(1, Math.max(0, 1 - (seconds - (due - steps + k) * STEP) / passed));
       const [toX, toY] = [last.x + (x - last.x) * share, last.y + (y - last.y) * share];
-      step((toX - at.x) / size, (toY - at.y) / size);
+      step((toX - at.x) / size, (toY - at.y) / size, (steps - k) * STEP);
       [at.x, at.y] = [toX, toY];
     }
     stepped = due;
@@ -399,7 +422,21 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
     figure.matrix.copy(square).setPosition(x - half, floor, y - half);
     figure.matrixWorldNeedsUpdate = true;
     material.uniforms.seconds!.value = seconds % 1000;
-    shadow.position.set(x - half, floor + 0.1, y - half);
+    shadow.position.set(x - half + idles.aside.x * size, floor + 0.1, y - half + idles.aside.z * size);
+  }
+
+  // A place in the forest as one in her own scene, in metres from her feet, that is drawn just where it is. Her picture is taken from lower
+  // than the game looks from, so the same spot on the screen is not the same spot by her: near and far stay as they are, and the height
+  // makes it up; or, where that would be underground, it comes nearer.
+  const [sine, cosine, steep, flat] = [Math.sin(EYE_UP), Math.cos(EYE_UP), Math.sin((ELEVATION_DEGREES * Math.PI) / 180), Math.cos((ELEVATION_DEGREES * Math.PI) / 180)];
+  function seenFrom(x: number, y: number, to: Place, lowest: number): Vector3 {
+    const [dx, dz] = [(to.x - x) / size, (to.y - y) / size];
+    const across = dx * Math.cos(ROUND) - dz * Math.sin(ROUND);
+    let nearer = dx * Math.sin(ROUND) + dz * Math.cos(ROUND);
+    const seen = ((to.high - ground(x, y)) / size) * flat - nearer * steep;
+    let up = (seen + nearer * sine) / cosine;
+    if (up < lowest) [up, nearer] = [lowest, (lowest * cosine - seen) / sine];
+    return new Vector3(across * Math.cos(ROUND) + nearer * Math.sin(ROUND), up, nearer * Math.cos(ROUND) - across * Math.sin(ROUND));
   }
 
   // Where in the scene a point of her is drawn: on her picture, as its eye sees it.
@@ -425,7 +462,7 @@ export function buildLockedGirl({ model, facts, stand, walk, run }: GirlFiles, m
     before(cells = FEET_NEARER) {
       material.uniforms.nearer!.value = cells;
     },
-    hand: (out) => drawnAt(bones.middle_01_l!.getWorldPosition(out)),
+    hand: (out) => drawnAt(bones[`middle_01_${idles.hand}`]!.getWorldPosition(out)),
     hair: (out) => drawnAt(head.localToWorld(out.copy(crown))),
   };
 }

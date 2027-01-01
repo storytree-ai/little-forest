@@ -18,6 +18,15 @@ export interface Around {
   butterfly(x: number, y: number, id?: number): number | undefined;
   // The animal most worth watching from there; or, told one's id, where that one is while it can still be watched.
   animal(x: number, y: number, id?: string): Watched | undefined;
+  // Where that rabbit, flower or water on this side, or the animal of this id, is, for her to reach out to or look at.
+  where?(doing: Idle, x: number, y: number, side: Side, id: string): Place | undefined;
+}
+
+// A place in the forest: in cells, and how high, as the land's own heights are.
+export interface Place {
+  readonly x: number;
+  readonly y: number;
+  readonly high: number;
 }
 
 // An animal she watches: which it is; how far it is to the right of her on the screen, in cells (to the left, below 0); and how high
@@ -38,6 +47,8 @@ export interface Idling {
   readonly held: number;
   // Watching an animal, how high she looks, -1 to 1.
   readonly high?: number;
+  // Where the thing she does it to is, or was last.
+  readonly at?: Place;
 }
 
 export interface Idles {
@@ -74,7 +85,7 @@ export function createIdles(around: Around): Idles {
   let stood = 0;
   let turns = 0;
   let side: Side = 1;
-  let now: { doing: Idle; seconds: number; left: number; side: Side; held: number; high: number } | undefined;
+  let now: { doing: Idle; seconds: number; left: number; side: Side; held: number; high: number; at?: Place } | undefined;
   let guest: number | undefined;
   let watched = "";
   const done = new Set<Idle>();
@@ -144,6 +155,8 @@ export function createIdles(around: Around): Idles {
           now!.high += (animal.high - now!.high) * (1 - Math.exp(-seconds / FOLLOWS));
         }
       }
+      const at = around.where?.(now!.doing, x, y, now!.side, watched);
+      if (at !== undefined) now!.at = at;
       if (guest !== undefined) guest = now!.doing === "sits" && now!.left > LEAVES_OFF ? around.butterfly(x, y, guest) : undefined;
       else if (now!.doing === "sits" && now!.seconds > GUEST_AFTER && now!.left > GUEST_STAYS) guest = around.butterfly(x, y);
       now!.held = Math.min(1, Math.max(0, now!.held + ((guest === undefined ? -1 : 1) * seconds) / HOLDS_OUT));

@@ -127,6 +127,15 @@ export interface SpiritIdling {
   readonly held: number;
   // How high she looks, watching an animal: -1 down on the ground to 1 up in the air.
   readonly high?: number;
+  // Where what she reaches for, or watches, is. The flat girl goes by its side alone.
+  readonly at?: Place;
+}
+
+// A place in the forest: in meadow cells, and how high, as the land's own heights are.
+export interface Place {
+  readonly x: number;
+  readonly y: number;
+  readonly high: number;
 }
 
 // Whether she is just noticing a tap (hands' play.ts), how far through, 0 to 1, and to which side of the screen it was; and whether she

@@ -137,8 +137,9 @@ export interface Legs {
   step(seconds: number, dx: number, dz: number, facing: number): void;
   /** Turns her in the air, both feet off the ground. */
   turnTo(heading: number): void;
-  /** Puts her feet where they are to be, from her pose as recorded, she being `aheadX`, `aheadZ` further on than when last stepped; `hop` is how high they are off the ground. */
-  place(holder: Object3D, aheadX: number, aheadZ: number, hop: number, crouch: number): void;
+  /** Puts her feet where they are to be, from her pose as recorded, she being `aheadX`, `aheadZ` further on than when last stepped; `hop` is how high they are off the ground; her hips go down
+   * by `crouch` and over by `backX`, `backZ`, and her feet stay. */
+  place(holder: Object3D, aheadX: number, aheadZ: number, hop: number, crouch: number, backX?: number, backZ?: number): void;
 }
 
 const smooth = (t: number): number => {
@@ -350,7 +351,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
     turnTo(to) {
       heading = wrapped(to);
     },
-    place(holder, aheadX, aheadZ, hop, crouch) {
+    place(holder, aheadX, aheadZ, hop, crouch, backX = 0, backZ = 0) {
       const hold = smooth(held);
       // As recorded standing, which she goes from and comes back to.
       const plan = Object.fromEntries(SIDES.map((side) => {
@@ -370,7 +371,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
         ball.y += hop;
         return [side, { ankle: ball.sub(toe[side].clone().applyQuaternion(turn)), turn }];
       })) as Record<Side, { ankle: Vector3; turn: Quaternion }>;
-      if (hold === 0 && hop === 0 && crouch === 0) return;
+      if (hold === 0 && hop === 0 && Math.abs(crouch) + Math.abs(backX) + Math.abs(backZ) < 1e-5) return;
 
       const long = (side: Side): number => bones[`calf_${side}`]!.position.length() + bones[`foot_${side}`]!.position.length();
       // A leg that would not reach the ground goes up on its toes, and then her hips come down for it.
@@ -381,7 +382,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
         const hip = at(`thigh_${side}`);
         const { ankle, turn } = plan[side];
         const most = long(side) * 0.997;
-        hip.y += lift;
+        hip.add({ x: backX, y: lift, z: backZ });
         const p = part(cycle - landsAt(side));
         const q = one.down ? 0 : (p - one.lifted) / (1 - one.lifted);
         const axis = new Vector3(1, 0, 0).applyAxisAngle(UP, one.way);
@@ -404,7 +405,7 @@ export function createLegs(bones: Readonly<Record<string, Object3D>>, walk: Gait
         const weighs = one.down ? 1 : Math.max(1 - smooth(q / 0.25), smooth((q - 0.85) / 0.15));
         drop = Math.max(drop, (hip.y - ankle.y - Math.sqrt(most * most - flat * flat)) * weighs * hold);
       }
-      holder.position.y += lift - drop;
+      holder.position.add({ x: backX, y: lift - drop, z: backZ });
       holder.updateMatrixWorld(true);
 
       for (const side of SIDES) {

@@ -28,7 +28,8 @@ contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. The p
 
 A parent who opens the page with `?girl` sees the girl Mick locked where the flat one stands (`packages/look-and-sound/src/locked-girl.ts`,
 `packages/tablet/src/girl-switch.ts`, contract_81a71551c091, 2.24): the same spirit, for the same purpose. She notices a tap with a hop toward it and her arms up (`packages/look-and-sound/src/girl-legs.ts` and
-the same file, 2.29), with no light round her.
+the same file, 2.29), with no light round her. What she does left alone on her feet is in `packages/look-and-sound/src/girl-idles.ts`
+(2.31 to 2.33); nothing is drawn for it but her.
 
 Nor is her home (`packages/look-and-sound/src/home.ts`, `packages/tablet/src/home-event.ts`, contract_48a67b77a921, 2.4): the bed, roof and house she
 grows, its lit window and bellflowers, and the light that drifts up from it as she sleeps. It is the one thing standing in the forest that

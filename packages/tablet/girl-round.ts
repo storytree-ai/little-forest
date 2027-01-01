@@ -1,4 +1,4 @@
-// For seen-girl-goes.ts alone, and never in the game: the locked girl drawn by herself in her own small scene, side on as she goes, with marks
+// For seen-girl-goes.ts (and seen-girl-idles.ts, by girl-idles-round.ts) alone, and never in the game: the locked girl drawn by herself in her own small scene, side on as she goes, with marks
 // on the ground to see her feet against, and from all round at every pace, counting how much of what is seen is the tops of her legs.
 import { createSpirit, GIRL_TRIPS } from "@little-forest/hands/spirit";
 import { buildLockedGirl, gameGirl, type LockedGirl } from "@little-forest/look-and-sound/locked-girl";
@@ -8,7 +8,7 @@ const FPS = 60;
 const PACES = [1.3, 1.9, 2.2, 2.5, 3.4, 4.6];
 
 // Shaded flat; or the tops of its legs red, its hips and the very tops blue as well, and all of her green, whatever covers them covering them.
-const paint = (shade: string): ShaderMaterial => new ShaderMaterial({
+export const paint = (shade: string): ShaderMaterial => new ShaderMaterial({
   side: DoubleSide,
   blending: NoBlending,
   vertexShader: `#include <common>
@@ -26,7 +26,7 @@ void main() {
 });
 
 // Marks the corners of her limbs that her dress is to cover: her hips and the top third of her thighs, 1; and the rest down to her hem, 0.6.
-function mark({ skins, bones }: LockedGirl): void {
+export function mark({ skins, bones }: LockedGirl): void {
   const point = new Vector3();
   for (const skin of skins) {
     const { position, skinIndex, skinWeight } = skin.geometry.attributes as Record<string, BufferAttribute>;
@@ -45,7 +45,7 @@ function mark({ skins, bones }: LockedGirl): void {
   }
 }
 
-const sceneOf = (part: Object3D): Object3D => (part.parent === null ? part : sceneOf(part.parent));
+export const sceneOf = (part: Object3D): Object3D => (part.parent === null ? part : sceneOf(part.parent));
 
 export async function round(): Promise<{ strips: Record<string, string[]>; bare: { pace: number; private: number; low: number; high: number; said: string }[] }> {
   const canvas = document.querySelector("canvas")!;
