@@ -16,6 +16,26 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## The softer ground, and no clouds over the rabbits, on the card (2027-01-02)
+
+For increment_c5f65e3b5948, main at `925dbab`, drawn by the box's RTX 2060 (its driver matches its library again): **the budget holds at 4x**, standing and
+walking, with the softer desert and dry ground (increment_31055f148b16) and the rabbits' clouds gone (increment_cd16360781ec) both in.
+
+`perf.ts --counts 50:300 --throttle 4` was run once whole, as the box's load rose from 5 to 14: standing p95 33.4 ms, walking in the sun 33.3, in the rain 50.0
+and in the sunshine 49.9, the last two over. So its standing and its walks were run again one at a time by a throwaway script, same crowd, seed, taps, warm-up
+and Chrome flags. Each began when other work was using 2.5 of the 12 cores or fewer, and counts as quiet only if that work averaged at most 3 through it:
+
+| 4x, 50:300 | quiet: p95 / p99 ms | frames over 33.4 ms | work mean ms | not quiet (3.5 to 5.5 cores): p95 ms |
+|---|---|---|---|---|
+| standing | 16.7 / 16.8 | 0 of 481 | 8.3 | |
+| walking, sun | 16.8 / 33.4 | 3 of 467 | 10.2 | |
+| walking, rain | 16.8 / 33.4 | 5 of 468 | 10.6 | 33.3, 16.8 |
+| walking, sunshine | 16.8 / 33.4 | 3 of 374 | 11.0 | 16.8, 16.8, 33.3 |
+
+One quiet reading of each is all six minutes gave, but none of the nine was over. The misses are the busy box's. She walked about 20 cells in 8 s, so
+`perf.ts`'s check that she passes a whole screen of new land (22) fails, as it did before this (increment_be01c568d64e). The crowd stands in the green
+glade: a screen full of desert was not timed on the card. In software it drew faster than green ([softer ground](../seen/softer-ground/README.md)).
+
 ## Foxes and her safe space, main against its branch (2026-12-31)
 
 For increment_24fb9625cc7f. `perf.ts --counts 50:300 --throttle 1,4 --measure 4 --foxes 4`, main (`74f7583`) and the branch turn about, on a very
