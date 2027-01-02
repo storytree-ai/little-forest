@@ -16,6 +16,16 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Her walk in `perf.ts` crosses a screen of new land again (2027-01-03)
+
+For increment_be01c568d64e. She walked 19.8 cells of the 22 asked because `perf.ts` tapped every 1.6 s, a moment after she had arrived: standing, she takes 0.6 s
+to notice each tap (ADR-0051 D2), so she stood 1.8 s of the 8. Nothing was wrong in the game. Tapped every 1.4 s, before she arrives, as the walk was always meant to be,
+she walks 26.6 to 27.2 cells. So walks read from here on are 8.4 s long with fewer pauses, and a little harder than those below. With `--girl 1`, who goes at a child's pace, each
+walk is half as long again (28 cells).
+
+`perf.ts --counts 50:300 --throttle 1,4` passed every check (load 13 falling to 8): at 4x the walks' p95 read 16.8, 16.8 and 33.3 ms. The whole `perf.ts`, run
+straight after as the box grew busy again (load 8 rising to about 16), passed every distance but read p95 66.7 ms in all three walks at 4x, over the budget.
+
 ## Her work left alone, on the card (2027-01-03)
 
 For increment_678dde5b41fa, main at `b6e2598`, drawn by the box's RTX 2060: **the budget holds while she works by herself.** `?crowd` holds her work unless
