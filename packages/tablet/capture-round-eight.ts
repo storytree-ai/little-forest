@@ -1,6 +1,8 @@
 // The eighth round's capture (arc_1835cbd04480): builds the game and plays new forests as a child would, from the opening on, by
 // taps alone, at 1280x800 with a mouse (desktop) and at her tablet's size (1.5 device pixel ratio, touch). Nothing is set through
-// the game's state: the clock alone is held, so a play runs faster than life and the same every time. It asks three things of ADR-0046:
+// the game's state: the clock alone is held, so a play runs faster than life and the same land and weather every time, and it is drawn
+// only for its pictures. All but the roamer keep the sun or the rain on by the switch, at the times in weather-turns.ts. It asks three things
+// of ADR-0046:
 //
 // - Does standing still teach greening? The stander taps a new place every 12 to 25 seconds, with no rain for four minutes. For each
 //   stop it tells how soon the green began, how much came, and how much was left half a minute after she went.
@@ -13,8 +15,8 @@
 //   node packages/tablet/capture-round-eight.ts [out dir] [chrome path] [--plays stander:7:desktop,leaver:2:tablet]
 //
 // Writes <child>-<seed>-<profile>-*.jpg and .txt (its times and minute-by-minute tally), and exits non-zero if the page throws,
-// shows text, never has its opening, or a plant that is no tree stands in open water a minute and a half. The rest is told, not
-// checked: the capture's README judges it.
+// shows text or never has its opening, if the weather is ever not what the play keeps on, or if a plant that is no tree stands in open
+// water a minute and a half. The rest is told, not checked: the capture's README judges it.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -28,9 +30,12 @@ import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { FLOWER, GREEN_GROUND, LONG_GRASS, SHRUB, TREE } from "@little-forest/meadow/meadow";
 
+import { mayRunBlind } from "./blind.ts";
+import { keep } from "./weather-switch.ts";
+import { RAIN_FROM, RAIN_TO, weatherTurns } from "./weather-turns.ts";
+
 const [WIDTH, HEIGHT] = [1280, 800];
-// The leaver's long rain, in minutes from when play is hers; and how long each child plays.
-const [RAIN_FROM, RAIN_TO] = [8, 28];
+// How long each child plays, in minutes.
 const MINUTES: Record<string, number> = { stander: 8, roamer: 12, leaver: 38, switcher: 38, soaker: 20 };
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -111,6 +116,7 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
   };
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: tablet ? 1.5 : 1, hasTouch: tablet, isMobile: tablet });
   page.on("pageerror", (error) => check(false, `the page threw: ${error.message}`));
+  await mayRunBlind(page);
   await page.goto(`${url}?seed=${seed}&ticks=0&opening&fps=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   const game = <T>(body: string): Promise<T> => page.evaluate(`(() => { const g = window.littleForest; ${body} })()`) as Promise<T>;
@@ -147,9 +153,11 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
         green: green / all, sand: sand / all, under: under / all, worn: worn / all, level: m.riverLevel, riverSeen, bank: near.away - near.half, health: g.health.health };`);
   let shots = 0;
   const shoot = async (called: string): Promise<void> => {
-    // An event's bars slide in real time.
+    await game("window.blind = false;");
+    // An event's bars slide in real time; and the page's own frames draw the forest meanwhile.
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(out, `${name}-${String((shots += 1)).padStart(2, "0")}-${called}.jpg`), type: "jpeg", quality: 85 });
+    await game("window.blind = true;");
   };
   const tap = async ({ x, y }: { x: number; y: number }): Promise<void> => {
     if (tablet) await page.touchscreen.tap(x, y);
@@ -161,6 +169,7 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
   const greenBy = (x: number, y: number): Promise<number> =>
     game<number>(`const m = g.meadow; let n = 0; for (let dy = -6; dy <= 6; dy += 1) for (let dx = -6; dx <= 6; dx += 1) if (Math.hypot(dx, dy) <= 6 && m.ground[(Math.floor(${y}) + dy) * m.size + Math.floor(${x}) + dx] >= ${GREEN_GROUND}) n += 1; return n;`);
 
+  await game("window.blind = true;");
   await run(0.5);
   let now = await look();
   check(now.locked && now.sand > 0.99, "a new forest opens on its scene, all desert");
@@ -177,10 +186,31 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
 
   let [seen, looks, firstSeen, firstBy, minute, longest] = [0, 0, now.riverSeen ? 0 : -1, -1, -1, 0];
   const tally: string[] = [];
+  const turns = weatherTurns(child, MINUTES[child]!, rand);
+  const turned: string[] = [];
+  let [sheltering, caughtOut] = [0, 0];
+  let [keeping, strayed, latest]: [string | undefined, number, number] = [undefined, 0, 0];
+  const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+  // Turns her switch to what the play keeps on now, once its time has come. In an event no tap of hers is kept, so it waits for its end.
+  const turn = async (): Promise<void> => {
+    while (turns.length > 0 && at() >= turns[0]!.at && !now.locked) {
+      const { at: due, keep: weather } = turns.shift()!;
+      await keep(page, weather, () => tap(SWITCH));
+      keeping = weather;
+      latest = Math.max(latest, at() - due);
+      turned.push(`${weather === "rain" ? "rain" : "sun"} ${clock(at())}`);
+    }
+  };
   // Each second of play, looked at.
   const second = async (): Promise<void> => {
     await run(1);
     now = await look();
+    if (keeping !== undefined && now.weather !== keeping) strayed += 1;
+    // The long rain's first two minutes are theirs to get home in.
+    if (child === "leaver" && at() >= (RAIN_FROM + 2) * 60 && at() < RAIN_TO * 60) {
+      sheltering += 1;
+      if (now.out > 0) caughtOut += 1;
+    }
     looks += 1;
     longest = Math.max(longest, now.longest);
     if (now.riverSeen) seen += 1;
@@ -192,6 +222,7 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
       firstBy = at();
       await shoot("first-by-the-river");
     }
+    await turn();
     if (Math.floor(at() / 60) <= minute) return;
     minute = Math.floor(at() / 60);
     const percent = (share: number): string => `${(share * 100).toFixed(0)}%`;
@@ -204,12 +235,9 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
 
   const stops: string[] = [];
   let left: { x: number; y: number; when: number; grew: number; before: number; told: string } | undefined;
-  let flip = 20;
+  await turn();
   while (at() < MINUTES[child]! * 60 - 1) {
-    const long = child === "leaver" && at() >= RAIN_FROM * 60 && at() < RAIN_TO * 60;
     if (child === "stander") {
-      if (at() > 240 && now.weather === "clear" && at() < 270) await tap(SWITCH);
-      else if (at() > 300 && now.weather === "rain") await tap(SWITCH);
       const to = { x: rand(250, 1100), y: rand(200, 650) };
       await tap(to);
       // Till she is there, then how soon the ground greens under her.
@@ -233,22 +261,19 @@ async function plays(child: string, seed: number, tablet: boolean): Promise<void
       else await tap({ x: rand(150, 1240), y: rand(130, 700) });
       await wait(rand(4, 10));
     } else {
-      // The long rain begins and ends on its minute; else a minute's rain in every four or five.
-      const due = child === "soaker" ? now.weather === "clear" && at() >= 20 : long ? now.weather === "clear" : at() >= flip;
-      if (due) {
-        await tap(SWITCH);
-        now = await look();
-        flip = long ? RAIN_TO * 60 : at() + (now.weather === "clear" ? rand(180, 260) : rand(50, 75));
-      } else {
-        const to = await game<{ x: number; y: number }>(`return g.onScreen(${home.x + rand(-5, 5)}, ${home.y + rand(-5, 5)});`);
-        await tap({ x: Math.min(1240, Math.max(150, to.x)), y: Math.min(700, Math.max(130, to.y)) });
-      }
+      const to = await game<{ x: number; y: number }>(`return g.onScreen(${home.x + rand(-5, 5)}, ${home.y + rand(-5, 5)});`);
+      await tap({ x: Math.min(1240, Math.max(150, to.x)), y: Math.min(700, Math.max(130, to.y)) });
       await wait(rand(10, 22));
     }
   }
   await shoot("end");
   if (child === "stander") for (const stop of stops) say(stop);
   say(`the river: on screen ${firstSeen < 0 ? "never" : `first at ${firstSeen.toFixed(0)} s`}, for ${((seen / looks) * 100).toFixed(0)}% of the play; she stood by it ${firstBy < 0 ? "never" : `first at ${firstBy.toFixed(0)} s`}`);
+  if (turned.length > 0) {
+    say(`her switch kept ${turned.join(", ")}; ${latest.toFixed(0)} s after its time at the most, waiting for an event to end`);
+    check(strayed === 0 && turns.length === 0, `the weather was what the play kept on (${strayed} s it was not, ${turns.length} turns never made)`);
+  }
+  if (child === "leaver") say(`in the long rain, from its third minute on, every rabbit was under for ${sheltering - caughtOut} of ${sheltering} s`);
   check(longest < 90, `no plant but a tree stood long in open water (${longest.toFixed(0)} s at the most)`);
   check(((await page.evaluate(() => document.body.innerText)) as string).trim() === "", "no text");
   writeFileSync(path.join(out, `${name}.txt`), `${said.join("\n")}\n\n${tally.join("\n")}\n`);

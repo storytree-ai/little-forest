@@ -26,6 +26,8 @@ import { TICK_HZ } from "@little-forest/meadow/clock";
 import { timeOfDay } from "@little-forest/meadow/day";
 import { GREEN_GROUND } from "@little-forest/meadow/meadow";
 
+import { mayRunBlind } from "./blind.ts";
+
 const [WIDTH, HEIGHT] = [1280, 800];
 // How many minutes each lasts, and from when to when the switch is held.
 const PLAYS: Record<string, { minutes: number; hold?: "rain" | "clear"; from: number; to: number }> = {
@@ -94,18 +96,7 @@ async function plays(kind: string, seed: number, tablet: boolean): Promise<void>
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: tablet ? 1.5 : 1, hasTouch: tablet, isMobile: tablet });
   page.on("pageerror", (error) => check(false, `the page threw: ${error.message}`));
   // The game's own drawing is stopped once it is held, and `blind`, it runs on without drawing, to pass minutes in seconds.
-  await page.addInitScript(() => {
-    const held = window as unknown as { held?: boolean; blind?: boolean };
-    const next = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (draw) => next((now) => (held.held === true ? undefined : draw(now)));
-    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...given: unknown[]) => void>;
-    for (const call of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
-      const real = gl[call]!;
-      gl[call] = function (...given) {
-        if (held.blind !== true) real.apply(this, given);
-      };
-    }
-  });
+  await mayRunBlind(page);
   await page.goto(`${url}?seed=${seed}&ticks=0&opening&fps=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   const game = <T>(body: string): Promise<T> => page.evaluate((text) => new Function("g", text)((window as unknown as { littleForest: unknown }).littleForest), body) as Promise<T>;
