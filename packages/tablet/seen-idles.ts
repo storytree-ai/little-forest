@@ -54,7 +54,8 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     if (!ok) failures.push(`${name.slice(1) || "desktop"}: ${what}`);
   };
   await game(`window.held = true; const { meadow, rabbits, spirit, follow } = g;
-    g.stand = (x, y) => { spirit.stand(x, y); follow.jump(x, y); };
+    // Nor is a tap she was on her way to still waiting for her.
+    g.stand = (x, y) => { g.play.pause(); spirit.stand(x, y); follow.jump(x, y); };
     g.keep = () => { meadow.grass.fill(0.9); meadow.ground.fill(1); rabbits.thirst.fill(0); };
     g.keep(); g.run(0.1);`);
   // Runs on, unseen, till she is at this, this far into it.

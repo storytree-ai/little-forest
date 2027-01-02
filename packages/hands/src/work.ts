@@ -35,7 +35,7 @@ export interface Work {
 // All to tune by watching. How long she stays in one place: the first time, or after an event; then between the next two; and every
 // LONG_EVERY-th time long enough to sit down and lie in the grass. And how much longer, at most, for an animal that is with her.
 export const FIRST_STAY = 13;
-const STAY = [25, 35] as const;
+const STAY = [22, 32] as const;
 const LONG_STAY = 65;
 const LONG_EVERY = 4;
 const COMPANY_STAY = 25;
