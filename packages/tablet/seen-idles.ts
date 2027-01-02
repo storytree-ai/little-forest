@@ -67,13 +67,18 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     check(found, `she ${doing === "about" ? "looks about" : doing}`);
   };
   const clip = { x: ((WIDTH - WIDE) / 2) * nearer, y: ((HEIGHT - HIGH) / 2 - 45) * nearer, width: WIDE * nearer, height: HIGH * nearer };
-  const strip = async (what: string, frames: number, apart: number): Promise<void> => {
+  // Every picture of it is of her at this, and not at what comes next or in her dance.
+  const strip = async (what: string, doing: string, frames: number, apart: number): Promise<void> => {
     const shots: string[] = [];
+    let other = "";
     for (let frame = 0; frame < frames; frame += 1) {
       await page.evaluate(() => new Promise((done) => { const { next } = window as unknown as { next: typeof requestAnimationFrame }; next(() => next(done)); }));
+      const at = await game<string>('return g.spirit.dance === undefined ? g.idles.now?.doing ?? "nothing" : "dances";');
+      if (at !== doing && other === "") other = `, but ${at} at ${(frame * apart).toFixed(2)} s`;
       shots.push((await page.screenshot({ clip, type: "jpeg", quality: 90 })).toString("base64"));
       await game(`g.keep(); g.run(${apart}, 60);`);
     }
+    check(other === "", `the strip ${what} shows that all through${other}`);
     // At the size of the screen's own pixels; the near one at two thirds of its.
     const [width, height] = [WIDE * scale * (nearer > 1 ? 2 : 1), HIGH * scale * (nearer > 1 ? 2 : 1)];
     const sheet = await browser.newPage({ viewport: { width: ACROSS * width, height: Math.ceil(frames / ACROSS) * height } });
@@ -97,16 +102,18 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
   if (part === "alone") {
     // Nothing near.
     await game("g.stand(g.meadow.size / 2, g.meadow.size / 2); g.showBees(false); g.run(0.1);");
+    // First her reward, and then her dance (play.ts): only after it does she look about, not just for a moment before.
+    check(await game<boolean>("for (let k = 0; k < 400 && g.spirit.dance === undefined; k += 1) { g.keep(); g.run(0.05, 40); } return g.spirit.dance !== undefined;"), "she dances");
     await till("about");
-    await strip("1-looks-about", 12, 0.5);
+    await strip("1-looks-about", "about", 12, 0.5);
     await tapEnds("looking about");
     await till("plays");
-    await strip("2-plays", 12, 0.25);
+    await strip("2-plays", "plays", 12, 0.25);
     await tapEnds("playing");
     // A flower by her.
     await game("const f = g.meadow.crowdIn(g.spirit.x + 0.45, g.spirit.y - 0.45, 0); g.meadow.flowerGrowth[f] = 1; g.meadow.flowerHealth[f] = 1;");
     await till("smells");
-    await strip("3-smells-a-flower", 12, 0.5);
+    await strip("3-smells-a-flower", "smells", 12, 0.4);
     await tapEnds("smelling a flower");
   }
   if (part === "water") {
@@ -123,7 +130,7 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
       } return false;`);
     check(bank, "there is a bank to stand on");
     await till("trails");
-    await strip("4-trails-her-fingers", 12, 0.5);
+    await strip("4-trails-her-fingers", "trails", 12, 0.4);
     await tapEnds("trailing her fingers");
   }
   if (part === "rabbits") {
@@ -135,18 +142,18 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     const trusted = (step: number): Promise<void> => game(`g.rabbits.growFond(${TRUST_STEPS[step]!.from});`);
     await trusted(TRUSTING);
     await till("offers");
-    await strip("5-holds-out-a-hand", 12, 0.5);
+    await strip("5-holds-out-a-hand", "offers", 12, 0.4);
     await tapEnds("holding out a hand");
     await trusted(BONDED);
     await till("sits");
-    await strip("6-sits-down", 12, 0.25);
+    await strip("6-sits-down", "sits", 12, 0.25);
     check(await game<boolean>("for (let k = 0; k < 400 && g.idles.guest === undefined; k += 1) { g.keep(); g.run(0.05, 40); } return g.idles.guest !== undefined;"), "a butterfly comes to her hand");
-    await strip("7-a-butterfly-comes", 12, 0.4);
+    await strip("7-a-butterfly-comes", "sits", 12, 0.4);
     if (nearer === 1) await page.screenshot({ path: path.join(out, `idle-screen${name}.jpg`), type: "jpeg", quality: 85 });
     const place = (): Promise<string> => game<string>("return JSON.stringify([...g.rabbits.x.slice(0, g.rabbits.count)].map((x, k) => Math.hypot(x - g.spirit.x, g.rabbits.y[k] - g.spirit.y)));");
     check((JSON.parse(await place()) as number[]).some((away) => away < 1.6), "rabbits gather by her as she sits");
     await till("lies");
-    await strip("8-lies-down", 12, 0.3);
+    await strip("8-lies-down", "lies", 12, 0.3);
     await tapEnds("lying in the grass");
     await till("sits", 3);
     await tapEnds("sitting");

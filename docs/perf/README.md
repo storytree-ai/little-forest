@@ -16,6 +16,30 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Her work left alone, on the card (2027-01-03)
+
+For increment_678dde5b41fa, main at `b6e2598`, drawn by the box's RTX 2060: **the budget holds while she works by herself.** `?crowd` holds her work unless
+`?work` is given too, so no reading of `perf.ts`, those below among them, had her strolling by herself. `perf-alone.ts` turns it on and leaves her be:
+
+```
+node packages/tablet/perf-alone.ts                           # about a minute; --work 0 --stretches 4 to set beside it
+```
+
+50:300 at 4x, in stretches of 8 s one after another, one run of each:
+
+| her work, from | cells moved | p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | cores busy, the page's own too |
+|---|---|---|---|---|---|
+| on, 2 s | 0.0 | 16.7 / 16.8 | 0 of 479 | 10.1 / 21.3 | 5.0 |
+| on, 10 s | 7.3 | 16.7 / 16.8 | 1 of 475 | 10.0 / 21.7 | 4.1 |
+| on, 18 s | 0.0 | 16.7 / 16.8 | 0 of 480 | 9.7 / 20.6 | 4.7 |
+| on, 26 s | 0.0 | 16.7 / 16.8 | 0 of 479 | 10.1 / 21.4 | 6.1 |
+| on, 34 s | 0.6 | 16.7 / 16.8 | 0 of 480 | 8.9 / 18.9 | 4.9 |
+| on, 42 s | 5.2 | 16.8 / 16.8 | 2 of 476 | 9.2 / 19.8 | 4.5 |
+| held, 2 to 34 s, four stretches | 0.0 | 16.8 / 16.8 | 0 of 1919 | 6.8 to 8.5 / 16.0 to 20.0 | 2.6 to 3.8 |
+
+The box was busier while her work was on, so the 1 to 3 ms between them is not all hers. The meadow ticked 10.0 times a second throughout. Not measured: 100:600,
+6x, her tablet itself, or which stretch, if any, had her chasing a rabbit.
+
 ## The whole budget on the card again, at both counts (2027-01-02)
 
 For increment_fd4aaf76af98, main at `292a048`, with the smaller pictures of increment_3250ec2a193d in, drawn by the box's RTX 2060 (driver
