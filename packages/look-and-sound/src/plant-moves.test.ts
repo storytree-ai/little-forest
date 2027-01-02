@@ -2,14 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { type InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
 
 import { createMeadow, DROWNING, FLOWER, HEALTHY, LONG_GRASS, type Meadow, type PlantKind, SHRUB, TREE, WILTING } from "@little-forest/meadow/meadow";
 
 import { loadArtKinds, type ArtRecord } from "./art-kinds.ts";
+import { buildFloodLeaves, DRIFT_SECONDS, LEAVES_MOST } from "./flood-leaves.ts";
 import { buildMeadowPlants, type MeadowPlants } from "./meadow-plants.ts";
 import { buildMeadowStage } from "./meadow-stage.ts";
-import { illness, springAt, SPRING_SECONDS, unfolding, UNFOLD_SECONDS, WASHED_OFF_SECONDS } from "./plant-moves.ts";
+import { illness, springAt, SPRING_SECONDS, unfolding, UNFOLD_SECONDS } from "./plant-moves.ts";
 
 const KINDS = [["flower", FLOWER], ["shrub", SHRUB], ["tree", TREE], ["long grass", LONG_GRASS]] as const;
 
@@ -245,46 +246,131 @@ test("the plants' own measures of a move start and end at rest", () => {
   assert.deepEqual(unfolding(0).last, { broad: 1, tall: 1 });
 });
 
-test("3.2 a drowned plant floats off on the water in its own colours, so that it is seen washed away, and then is gone", async () => {
+// A plant full grown in a pool to one side of it, its last health going.
+const ROW = 12 * 24;
+function pooled(meadow: Meadow): void {
+  for (let x = 12; x < 18; x += 1) [meadow.open[ROW + x], meadow.depth[ROW + x]] = [1, 0.2];
+}
+function drowning(meadow: Meadow, spots: readonly (readonly [number, number, PlantKind])[]): void {
+  for (const [x, y, kind] of spots) meadow.flowerGrowth[meadow.plant(x, y, kind)] = 1;
+  pooled(meadow);
+  for (let tick = 0; tick < 20 && Array.from({ length: meadow.flowerCount }, (_, plant) => meadow.harm(plant)).some((harm) => harm !== DROWNING); tick += 1) {
+    meadow.tick();
+    pooled(meadow);
+  }
+}
+function clear(meadow: Meadow): void {
+  meadow.flowerHealth.fill(0, 0, meadow.flowerCount);
+  meadow.tick();
+  pooled(meadow);
+}
+
+test("3.2 a plant that a flood clears goes under where it stood, and is never drawn away from there", async () => {
   for (const kind of [FLOWER, LONG_GRASS, SHRUB] as const) {
     const meadow = glade();
-    const plant = meadow.plant(12.5, 12.5, kind);
-    meadow.flowerGrowth[plant] = 1;
-    const row = 12 * 24;
-    // A pool, to one side of it.
-    const flood = (): void => {
-      for (let x = 12; x < 18; x += 1) [meadow.open[row + x], meadow.depth[row + x]] = [1, 0.2];
-    };
-    flood();
-    meadow.tick();
-    flood();
+    drowning(meadow, [[12.5, 12.5, kind]]);
     const plants = await drawn(meadow);
-    meadow.flowerHealth[plant] = 0.01;
-    plants.update(meadow, 10);
-    const { mesh, index } = plants.drawnAt(plant);
-    const { size, position: { x: from } } = placed(mesh, index);
-    meadow.flowerHealth[plant] = 0;
-    meadow.tick();
-    flood();
-    assert.equal(meadow.flowerCount, 0);
-    plants.update(meadow, 10.05);
-    assert.equal(mesh.count, 1, "still seen");
-    assert.equal(plants.count(), 0, "though it stands no more");
-    let last = from;
-    for (const clock of [12, 13, 14, 15]) {
-      assert.ok(plants.wiggling(clock - 1), "drawn between ticks as it goes");
+    const land = meadow.heightAt(12.5, 12.5);
+    const at = (health: number, clock: number): { position: Vector3; top: number } => {
+      meadow.flowerHealth[0] = health;
       plants.update(meadow, clock);
-      const { position, size: now } = placed(mesh, 0);
-      assert.ok(position.x > last, `on along the water (${last.toFixed(2)} then ${position.x.toFixed(2)})`);
-      assert.ok(position.x < 18 - 12, "and never out of it");
-      assert.ok(position.y > meadow.heightAt(position.x + 12, 12.5) + 0.05, "upon the water");
-      assert.ok(now > 0.8 * size, "at its full size");
-      assert.ok((mesh.geometry.getAttribute("plantIll") as InstancedBufferAttribute).getY(0) < 0.3, "its colours its own");
-      last = position.x;
+      const { mesh, index } = plants.drawnAt(0);
+      const { position } = placed(mesh, index);
+      assert.ok(Math.hypot(position.x - 0.5, position.z - 0.5) < 1e-6, "where it stood");
+      return { position, top: position.y + stands(mesh, index).tall };
+    };
+    const drooping = at(0.3, 10);
+    assert.ok(Math.abs(drooping.position.y - land) < 1e-6, "it droops on its foot");
+    const last = at(0.002, 10.05);
+    assert.ok(last.top < land + 0.2, `under the water at the end (${(last.top - land).toFixed(2)})`);
+    clear(meadow);
+    assert.equal(meadow.flowerCount, 0);
+    for (const clock of [10.1, 10.5, 11, 13, 16, 20]) {
+      plants.update(meadow, clock);
+      assert.ok(plants.meshes.every(({ count }) => count === 0), `nothing of it is drawn at ${clock}`);
     }
-    assert.ok(last > from + 1.5, `well away from where it stood (${(last - from).toFixed(2)} cells)`);
-    plants.update(meadow, 10.05 + WASHED_OFF_SECONDS + 0.1);
-    assert.equal(mesh.count, 0, "then gone");
-    assert.ok(!plants.wiggling(10.05 + WASHED_OFF_SECONDS + 0.2));
   }
+});
+
+// Where each leaf and twig on the water is drawn, in meadow cells, at its size.
+function adrift(plants: MeadowPlants): { x: number; y: number; high: number; size: number }[] {
+  return plants.leaves.flatMap((mesh) =>
+    Array.from({ length: mesh.count }, (_, index) => {
+      const { position, size } = placed(mesh, index);
+      return { x: position.x + 12, y: position.z + 12, high: position.y, size };
+    }),
+  );
+}
+
+test("2.34 a few leaves come up where a flood cleared a plant, drift along the open water and are gone", async () => {
+  const meadow = glade();
+  drowning(meadow, [[12.5, 12.5, SHRUB]]);
+  const plants = await drawn(meadow);
+  meadow.flowerHealth[0] = 0.01;
+  plants.update(meadow, 10);
+  assert.equal(adrift(plants).length, 0, "none while it stands");
+  clear(meadow);
+  plants.update(meadow, 10.05);
+  const from = adrift(plants);
+  assert.ok(from.length >= 2 && from.length <= 4, `a few (${from.length})`);
+  for (const { x, y } of from) assert.ok(Math.hypot(x - 12.5, y - 12.5) < 0.6, "where it stood");
+  for (const clock of [11, 12, 14, 16]) {
+    assert.ok(plants.wiggling(clock), "drawn between ticks as they go");
+    plants.update(meadow, clock);
+    for (const { x, y, high, size } of adrift(plants)) {
+      assert.equal(meadow.open[Math.floor(y) * 24 + Math.floor(x)], 1, "never out of the water");
+      assert.ok(high > meadow.heightAt(x, y) + 0.15, "upon it");
+      assert.ok(size < 1.001 && Math.hypot(x - 12.5, y - 12.5) < 3.2);
+    }
+  }
+  assert.ok(Math.max(...adrift(plants).map(({ x }) => x)) > 13.5, "off along it");
+  plants.update(meadow, 10.05 + DRIFT_SECONDS + 0.1);
+  assert.equal(adrift(plants).length, 0, "then gone");
+  assert.ok(!plants.wiggling(10.05 + DRIFT_SECONDS + 0.2));
+});
+
+test("2.34 the leaves stay few however much a flood clears at once, and none come of a plant lost any other way or not watched", async () => {
+  const many = glade();
+  pooled(many);
+  const flood = buildFloodLeaves(24);
+  const afloat = (): number => flood.meshes.reduce((sum, mesh) => sum + mesh.count, 0);
+  for (let plant = 0; plant < 40; plant += 1) {
+    flood.cleared(many, 12.5 + (plant % 5), 12.5, SHRUB, 10);
+    flood.drift(many, 10);
+    assert.ok(afloat() <= LEAVES_MOST, `${afloat()} at ${plant}`);
+  }
+  assert.equal(afloat(), LEAVES_MOST);
+
+  const jumped = glade();
+  drowning(jumped, [[12.5, 12.5, SHRUB]]);
+  const plants = await drawn(jumped);
+  jumped.flowerHealth[0] = 0.01;
+  plants.update(jumped, 10);
+  clear(jumped);
+  plants.update(jumped, 10.05);
+  assert.ok(adrift(plants).length > 0);
+  plants.update(jumped);
+  assert.equal(adrift(plants).length, 0, "none when it is drawn without being watched");
+
+  const dry = glade();
+  dry.plant(12.5, 12.5, SHRUB);
+  const parched = await drawn(dry);
+  parched.update(dry, 10);
+  dry.cracked[ROW + 12] = 1;
+  dry.water[ROW + 12] = 0;
+  dry.flowerHealth[0] = 0;
+  dry.tick();
+  assert.equal(dry.flowerCount, 0);
+  parched.update(dry, 10.05);
+  assert.equal(adrift(parched).length, 0, "none of one lost to drought");
+
+  const eaten = glade();
+  drowning(eaten, [[12.5, 12.5, LONG_GRASS]]);
+  const nibbled = await drawn(eaten);
+  eaten.flowerHealth[0] = 0.6;
+  nibbled.update(eaten, 10);
+  clear(eaten);
+  assert.equal(eaten.flowerCount, 0);
+  nibbled.update(eaten, 10.05);
+  assert.equal(adrift(nibbled).length, 0, "none of one that went with the water only starting on it, as one eaten does");
 });
