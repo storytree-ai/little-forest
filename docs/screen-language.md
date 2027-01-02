@@ -24,7 +24,8 @@ that row is yours to remember.
 Not here, because they stand in the forest and are part of it: the emblem tree, the soft
 shadows under the animals and under her, and the passing green at her feet as she walks (`packages/look-and-sound/src/foot-green.ts`,
 contract_701cfea50f6b, 2.22). So is the light that comes up round her as she notices a tap (`packages/look-and-sound/src/spirit-puppet.ts`,
-contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).
+contract_13fe90c1bdd2, 2.2): it is her own glow, not a mark at her finger. So are the few leaves and twigs that drift on the
+water where a flood cleared plants (`packages/look-and-sound/src/flood-leaves.ts`, contract_a945751a436b, 2.34): they stand for what it washed away. The picture of the emblem tree that used to come up in the top-right corner is gone (ADR-0051 D14).
 
 A parent who opens the page with `?girl` sees the girl Mick locked where the flat one stands (`packages/look-and-sound/src/locked-girl.ts`,
 `packages/tablet/src/girl-switch.ts`, contract_81a71551c091, 2.24): the same spirit, for the same purpose. She notices a tap with a hop toward it and her arms up (`packages/look-and-sound/src/girl-legs.ts` and

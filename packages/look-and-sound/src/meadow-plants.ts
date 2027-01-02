@@ -7,9 +7,10 @@ import { islandEdge } from "./island.ts";
 import { TICK_SECONDS } from "@little-forest/meadow/clock";
 import { dirtAt } from "@little-forest/meadow/dirt";
 
+import { buildFloodLeaves, DRIFT_SECONDS } from "./flood-leaves.ts";
 import { HERON_KIND, HERON_SCALE } from "./herons.ts";
 import { AZIMUTH_DEGREES, bandedMaterial, brownness, cracksOpen, grassGreen, GROUND_PALETTE, groundDrift, sandiness } from "./meadow-stage.ts";
-import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, UNFOLD_SECONDS, WASHED_OFF_SECONDS, washedOff } from "./plant-moves.ts";
+import { illness, type MovingPlants, movingPlants, type PlantMove, sinking, SPRING_SECONDS, springAt, unfolding, under, UNFOLD_SECONDS } from "./plant-moves.ts";
 import { ofStone } from "./scenery.ts";
 import { THOUGHT_KIND, THOUGHT_SCALE } from "./thoughts.ts";
 import { CLOUD_KIND, CLOUD_SCALE } from "./weather.ts";
@@ -24,7 +25,7 @@ import { CLOUD_KIND, CLOUD_SCALE } from "./weather.ts";
 // reached, as that draws in, so it never jumps. All of them move as living things, bent softly from the foot up
 // (plant-moves.ts): a tap sets one springing; as its health falls in drought it curls in and pales to straw, and in a puddle it
 // slumps and splays, a watery blue; it gets up again as it recovers, with a glad little spring once it is well; and at the
-// very end of its health it sinks small, or in open water comes loose and floats off on it. A flower stands with its open face turned toward her, and in trouble keeps its stem
+// very end of its health it sinks small, and in open water goes under where it stood, a few leaves left drifting there (flood-leaves.ts). A flower stands with its open face turned toward her, and in trouble keeps its stem
 // standing while its neck bows and its head sinks and hangs, whichever stage it is at (ADR-0043 D5, ADR-0045 D1). One instanced mesh per
 // kind and stage, so the whole meadow is a handful of draw calls whatever grows in it. Only what grows on the meadow's
 // living cells, round where she is, is drawn (ADR-0040 D5), more than fills her screen.
@@ -102,12 +103,10 @@ const FACES_HER = (AZIMUTH_DEGREES * Math.PI) / 180 - Math.PI / 2;
 const FACES_ASIDE = 0.45;
 // How much of a tapped plant's spring one gives as it gets well again.
 const GLAD = 0.6;
-// How far off, in cells, a plant that the water washes away floats at the most, as far as the water lies open that way; and how
-// far over it one rides, so that a head on its side stays out of it.
-const FLOATS_OFF = 5;
-const RIDES = 0.12;
 // A plant not drawn for this many of the meadow's ticks is drawn next as it is, with no change still to be seen.
 const UNSEEN_TICKS = 20;
+// One gone from open water with more of its health lost than this went by the flood; with less, some other way, as eaten.
+const CLEARED_BY = 0.9;
 
 // The most of any one kind and stage drawn at once: well past what the limits on what grows near her let stand there, and
 // the performance harness's fullest crowd.
@@ -119,6 +118,8 @@ export interface MeadowPlants {
   // What grows, one instanced mesh per kind and stage, each named "<art>/<state>".
   readonly growing: Group;
   readonly meshes: readonly InstancedMesh[];
+  // The leaves and twigs on the water where a flood cleared plants.
+  readonly leaves: readonly InstancedMesh[];
   // Draws the meadow as it is, with every spring and every stage's opening as it stands at this many seconds of real time; given
   // none, with all of them over.
   update(meadow: Meadow, seconds?: number): void;
@@ -196,7 +197,8 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const drawnMesh = new Int16Array(plantsMost).fill(-1);
   const drawnIndex = new Int32Array(plantsMost);
   const group = new Group();
-  group.add(tufts, growing);
+  const afloat = buildFloodLeaves(size);
+  group.add(tufts, growing, afloat.group);
 
   // Where in its cell each tuft stands and which way it faces, fixed once so tufts never shuffle as they grow, nor as she
   // walks: the same every `across` cells over the map.
@@ -270,7 +272,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   const facing = new Quaternion();
   const bows = new Quaternion();
   const hinge = new Vector3();
-  const look: Look = { kind: FLOWER, x: 0, y: 0, height: 0, dry: 0, soaked: 0, hung: 0, over: 0 };
+  const look: Look = { kind: FLOWER, x: 0, y: 0, height: 0, dry: 0, soaked: 0, hung: 0 };
   const move: PlantMove = { tip: 0, middle: 0, foot: 0, tall: 0, dry: 0, soaked: 0, gives: 0, phase: 0 };
 
   // How high the land stands under each tuft, worked out again only when the land changes.
@@ -280,8 +282,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
   // Each plant drawn, by where it stands, which is its own for good: the stage it was last drawn in and the one before,
   // when that gave way, what last harmed it, and when it was last set swaying and by how much of a tap's.
   const known = new Map<number, Known>();
-  // The plants the water is washing away: gone from the meadow, and seen to float off.
-  const washing: Washed[] = [];
   let drawing = 0;
   let drawnTicks = -1;
   let stirredTill = -Infinity;
@@ -323,7 +323,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const side = aside < 0 ? -1 : 1;
       const { neck, head } = bending[which]!;
       facing.setFromAxisAngle(up, FACES_HER + aside * FACES_ASIDE);
-      droop.setFromAxisAngle(acrossView, STEM_LEANS * side * hung + look.over);
+      droop.setFromAxisAngle(acrossView, STEM_LEANS * side * hung);
       // A soaked seedling, all leaves, gives as the other plants do.
       const squat = neck ? soaked : 0;
       move.gives = !neck && soaked > 0 ? 1 : 0;
@@ -350,44 +350,13 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const wide = size * broad * (0.85 + 0.15 * own);
       move.tall *= 0.8 + 0.2 * own;
       move.gives = 1;
-      mesh.setMatrixAt(index, matrix.compose(at, clump.setFromAxisAngle(up, turned * Math.PI * 2).premultiply(droop.setFromAxisAngle(acrossView, look.over)), scale.set(wide, size * tall * (0.8 + 0.2 * own), wide)));
+      mesh.setMatrixAt(index, matrix.compose(at, clump.setFromAxisAngle(up, turned * Math.PI * 2), scale.set(wide, size * tall * (0.8 + 0.2 * own), wide)));
     }
     moves[which]!.set(index, move);
     return index;
   }
 
   const cellOf = (x: number, y: number): number => Math.floor(y) * size + Math.floor(x);
-
-  // Which way a plant loose in the water at (x, y) floats, and how far: the way it lies open the furthest, down the land where
-  // two are alike.
-  function wayOff(state: Meadow, x: number, y: number): { alongX: number; alongY: number } {
-    let best = { alongX: 0, alongY: 0 };
-    let furthest = 0;
-    for (let turn = 0; turn < 16; turn += 1) {
-      const [dx, dy] = [Math.cos((turn * Math.PI) / 8), Math.sin((turn * Math.PI) / 8)];
-      let far = 0;
-      while (far < FLOATS_OFF && state.open[cellOf(x + dx * (far + 0.5), y + dy * (far + 0.5))] === 1) far += 0.25;
-      if (far + 0.2 * dy <= furthest) continue;
-      furthest = far + 0.2 * dy;
-      best = { alongX: dx * far, alongY: dy * far };
-    }
-    return best;
-  }
-
-  function drawWashed(state: Meadow, plant: Washed, since: number): void {
-    const { over, along, soaked, size: share } = washedOff(since);
-    const [x, y] = [plant.x + plant.alongX * along, plant.y + plant.alongY * along];
-    // Up from the foot it stood on, as it comes loose.
-    const afloat = state.heightAt(x, y) + (state.depth[cellOf(x, y)]! + RIDES) * (1 - soaked);
-    at.set(x - size / 2, afloat, y - size / 2);
-    // Its own turn and size go by where it stood.
-    [look.kind, look.x, look.y] = [plant.kind, plant.x, plant.y];
-    look.height = plant.height * share;
-    [look.dry, look.soaked, look.hung] = [0, soaked, soaked];
-    look.over = over;
-    [move.tip, move.middle, move.foot, move.dry, move.soaked, move.phase] = [0, 0, afloat, 0, soaked, plant.x + plant.y];
-    drawPlant(plant.which, look, 1, 1);
-  }
 
   function update(state: Meadow, seconds?: number): void {
     if (state.live !== live) plantTufts(state.live);
@@ -416,7 +385,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const harm = state.harm(flower);
       const which = meshOf(flower, kind, state.stage(flower));
       let own = known.get(placeOf(x, y));
-      if (own === undefined) known.set(placeOf(x, y), (own = { which, last: -1, changedAt: -Infinity, harm, stirredAt: -Infinity, stirred: 0, drawing, kind, x, y, height: 0, afloat: false }));
+      if (own === undefined) known.set(placeOf(x, y), (own = { which, last: -1, changedAt: -Infinity, harm, stirredAt: -Infinity, stirred: 0, drawing, kind, x, y, flooded: false, lost: 0 }));
       const seen = watched && own.drawing === drawing - 1;
       own.drawing = drawing;
       if (own.which !== which) {
@@ -433,22 +402,23 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
       const spring = springAt(kind, now - own.stirredAt);
       const unfolds = unfolding(now - own.changedAt);
       const leaning = (jitter(y, x) < 0.5 ? -1 : 1) * (kind === FLOWER ? 0 : NODS[kind] * ill);
-      own.afloat = harm === DROWNING && state.open[cellOf(x, y)] === 1;
-      const sunk = own.afloat ? 1 : sinking(lost);
+      own.flooded = harm === DROWNING && state.open[cellOf(x, y)] === 1;
+      own.lost = lost;
+      const sunk = sinking(lost);
       const land = state.heightAt(x, y);
-      at.set(x - size / 2, land, y - size / 2);
       look.kind = kind;
       look.x = x;
       look.y = y;
       look.height = grownHeight(state.flowerGrowth[flower]!, heights[kind]) * sunk;
-      own.height = look.height;
+      // In open water what is left of it goes under as it sinks, so that none of it is still to be seen as it is cleared.
+      const foot = own.flooded ? land - look.height * under(lost) : land;
+      at.set(x - size / 2, foot, y - size / 2);
       look.hung = ill;
-      look.over = 0;
       look.dry = harm === WILTING ? ill : 0;
       look.soaked = harm === DROWNING ? ill : 0;
       move.tip = spring.tip * own.stirred + leaning;
       move.middle = spring.middle * own.stirred;
-      move.foot = land;
+      move.foot = foot;
       // A dried flower keeps enough of its petals' colour to tell which it was.
       move.dry = look.dry * (kind === FLOWER ? FLOWER_PALES : 1);
       move.soaked = look.soaked;
@@ -467,19 +437,14 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
         drawPlant(own.last, look, bud ? last.broad ** 2 : last.broad, last.tall);
       }
     }
-    if (!watched) washing.length = 0;
+    if (!watched) afloat.none();
     for (const [place, own] of known) {
       if (own.drawing === drawing) continue;
       known.delete(place);
-      if (watched && own.afloat && own.drawing === drawing - 1 && own.x >= minX && own.y >= minY && own.x < maxX && own.y < maxY) {
-        washing.push({ ...own, ...wayOff(state, own.x, own.y), from: now });
-        stirredTill = Math.max(stirredTill, now + WASHED_OFF_SECONDS);
-      }
+      if (!watched || !own.flooded || own.lost < CLEARED_BY || own.drawing !== drawing - 1 || own.x < minX || own.y < minY || own.x >= maxX || own.y >= maxY) continue;
+      if (afloat.cleared(state, own.x, own.y, own.kind, now)) stirredTill = Math.max(stirredTill, now + DRIFT_SECONDS);
     }
-    for (let k = washing.length - 1; k >= 0; k -= 1) {
-      if (now - washing[k]!.from >= WASHED_OFF_SECONDS) washing.splice(k, 1);
-      else drawWashed(state, washing[k]!, now - washing[k]!.from);
-    }
+    afloat.drift(state, now);
     for (const [which, mesh] of meshes.entries()) {
       mesh.visible = mesh.count > 0;
       sendOnly(mesh.instanceMatrix, mesh.count);
@@ -501,6 +466,7 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     tufts,
     growing,
     meshes,
+    leaves: afloat.meshes,
     update,
     count: () => standing,
     drawnAt: (flower) => ({ mesh: meshes[drawnMesh[flower]!]!, index: drawnIndex[flower]! }),
@@ -518,19 +484,12 @@ interface Known {
   stirredAt: number;
   stirred: number;
   drawing: number;
-  // What it is, where, and how tall it was last drawn; and whether it was drowning in open water then.
+  // What it is and where; and whether it was drowning in open water when last drawn, and how much of its health it had lost.
   kind: PlantKind;
   x: number;
   y: number;
-  height: number;
-  afloat: boolean;
-}
-
-// A plant the water is washing away: since when, and how far it floats in all, each way.
-interface Washed extends Known {
-  from: number;
-  alongX: number;
-  alongY: number;
+  flooded: boolean;
+  lost: number;
 }
 
 // How one plant looks now, whichever of its stages it is drawn in.
@@ -542,8 +501,6 @@ interface Look {
   dry: number;
   soaked: number;
   hung: number;
-  // How far over it lies across her view, in radians: washed away, it floats on its side.
-  over: number;
 }
 
 // One number for a place on the meadow.
