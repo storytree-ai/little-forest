@@ -47,7 +47,7 @@ export const STROLL = 1.3;
 // than a rabbit bolts; coming up to it and drawing up over this long; and never nearer it than this. She stops with this much
 // clear ground before her.
 const CHASE_EVERY = 35;
-const CHASE_AFTER = 12.5;
+const CHASE_AFTER = 12;
 export const CHASES_FOR = 5;
 const CHASE_SPEED = 2.5;
 const CHASE_EASE = 0.7;
