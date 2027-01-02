@@ -16,6 +16,9 @@ tablet's size (1920x1200 pixels, 1.5 device pixel ratio, touch). Every check it 
 | a later hunt has no scene: they warn, reach cover, and the fox goes without | [warning](foxes-15-later-warning.jpg), [hunt](foxes-16-later-hunt.jpg), [end](foxes-17-later-end.jpg) | [warning](foxes-15-later-warning-tablet.jpg), [hunt](foxes-16-later-hunt-tablet.jpg), [end](foxes-17-later-end-tablet.jpg) |
 | and one that ends in a catch, seen plainly | [catch](foxes-18-later-catch.jpg) | [catch](foxes-18-later-catch-tablet.jpg) |
 
+Since 2027-01-03 (increment_be01c568d64e) the check stands her 8 cells to one side of the rabbit a later hunt is for: no fox hunts within 5 cells of her
+(contract 4.10), and she used to stand among the rabbits. The pictures here are from before that.
+
 Changed on looking: the camera comes nearer (from play's distance the caught rabbit was too small to read), the rabbit put down lies
 aslant and stretched out (side-on it looked to be crouching), and the sun that comes out after rain stays out of an event's picture.
 

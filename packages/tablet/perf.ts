@@ -139,7 +139,8 @@ for (const throttle of throttles) {
   }
 }
 
-// The walk: a tap toward the screen's right every so often, each before the last is done, so she never stands still.
+// The walk: a tap toward the screen's right every so often, each before the last is done, so she never stands still: standing, she
+// would take a moment to notice each (ADR-0051 D2), and walk less land than a screen.
 interface Walk {
   throttle: number;
   weather: "sun" | "rain" | "sunshine";
@@ -147,7 +148,9 @@ interface Walk {
   reading: FrameReading;
 }
 const walks: Walk[] = [];
-const TAP_EVERY_MS = 1600;
+const TAP_EVERY_MS = 1400;
+// The girl Mick locked goes at a child's pace (ADR-0061), and is given longer to cross the same land.
+const walkFor = girl === "" ? measure : measure * 1.5;
 // How long the shafts of sunlight are drawn after the rain, in seconds.
 const SUNSHINE = 5.6;
 for (const throttle of throttles) for (const weather of ["sun", "rain", "sunshine"] as const) {
@@ -164,7 +167,7 @@ for (const throttle of throttles) for (const weather of ["sun", "rain", "sunshin
   if (weather === "sunshine") await page.mouse.click(40, 40);
   type Perf = { littleForestPerf: { reset(): void; reading(): FrameReading; at(): { x: number; y: number } } };
   const from = await page.evaluate(() => ((window as unknown as Perf).littleForestPerf.reset(), (window as unknown as Perf).littleForestPerf.at()));
-  const seconds = weather === "sunshine" ? Math.min(measure, SUNSHINE) : measure;
+  const seconds = weather === "sunshine" ? Math.min(measure, SUNSHINE) : walkFor;
   for (let tap = 0; tap < (seconds * 1000) / TAP_EVERY_MS; tap += 1) {
     await page.mouse.click(WIDTH * 0.8, HEIGHT * (tap % 2 === 0 ? 0.4 : 0.6));
     await page.waitForTimeout(TAP_EVERY_MS);

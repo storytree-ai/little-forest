@@ -16,11 +16,14 @@ import { fileURLToPath } from "node:url";
 import { Vector3 } from "three";
 import { build, preview } from "vite";
 
+import { COMING_OUT, SAFE_WITHIN } from "@little-forest/animals/foxes";
 import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { buildMeadowStage } from "@little-forest/look-and-sound/meadow-stage";
 import { slopeAt } from "@little-forest/meadow/river";
 
 const [WIDTH, HEIGHT] = [1280, 800];
+// How far she stands from the rabbit a later hunt is for, in cells.
+const WATCHES_FROM = SAFE_WITHIN + 3;
 const positional = process.argv.slice(2).filter((arg, k, all) => !arg.startsWith("--") && all[k - 1] !== "--only");
 const out = positional[0] ?? ".";
 const chrome = positional[1] ?? "/usr/bin/google-chrome";
@@ -85,6 +88,19 @@ async function seen(name: string, tablet: boolean): Promise<void> {
       at = await now();
     }
     return at;
+  };
+  // Hungry again, the fox sets out for a rabbit, and she is stood to watch it: to one side of its way, the side with fewer rabbits
+  // by, in sight of it but far enough off that it hunts (none does within SAFE_WITHIN of her, contract 4.10).
+  const setsOut = async (minutes: number): Promise<void> => {
+    await game("g.foxes.foxes[0].hunger = 1000; g.foxes.foxes[0].rests = 0;");
+    await keep(minutes, `r.within(f.foxes[0].den.x, f.foxes[0].den.y, 18) > 5 && f.foxes[0].state === ${COMING_OUT} && f.foxes[0].prey >= 0 && !f.foxes[0].tries`);
+    await game(`const r = g.rabbits, f = g.foxes.foxes[0], k = r.indexOf(f.prey);
+      if (k < 0) return;
+      const [x, y] = [r.x[k], r.y[k]], way = Math.atan2(y - f.den.y, x - f.den.x);
+      const sides = [1, -1].map((side) => ({ x: x + ${WATCHES_FROM} * Math.cos(way + side * Math.PI / 2), y: y + ${WATCHES_FROM} * Math.sin(way + side * Math.PI / 2) }));
+      const clear = (at) => Math.min(...Array.from({ length: r.count }, (_, n) => Math.hypot(r.x[n] - at.x, r.y[n] - at.y)));
+      const at = clear(sides[0]) >= clear(sides[1]) ? sides[0] : sides[1];
+      g.spirit.stand(at.x, at.y); g.follow.jump(at.x, at.y);`);
   };
   const point = (at: Seen, x: number, y: number): { x: number; y: number } => {
     stage.look(at.camera.x - size / 2, at.camera.y - size / 2, at.nearer, slopeAt(size, at.camera.y));
@@ -167,10 +183,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   check(Math.hypot(walked.spirit.x - back.spirit.x, walked.spirit.y - back.spirit.y) > 1, `and a tap walks her${name}`);
 
   // A later hunt, hungry again: no scene.
-  await game("g.foxes.foxes[0].hunger = 1000; g.foxes.foxes[0].rests = 0;");
-  await keep(16, "r.within(f.foxes[0].den.x, f.foxes[0].den.y, 18) > 5 && f.foxes[0].state === 10");
-  // She stands by the rabbits, to watch.
-  await game("let [x, y, n] = [0, 0, 0]; const r = g.rabbits; for (let k = 0; k < r.count; k += 1) { x += r.x[k]; y += r.y[k]; n += 1; } g.spirit.stand(x / n, y / n); g.follow.jump(x / n, y / n);");
+  await setsOut(16);
   const again = await runTill((at) => at.fox?.state === 2, 60);
   check(again.fox?.state === 2 && again.wary > 0, `they warn before a later hunt too (${again.wary})${name}`);
   check(again.phase === undefined && !again.locked, `which has no scene${name}`);
@@ -184,8 +197,8 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   await shoot("17-later-end");
   // And on till one of its hunts ends in a catch, seen plainly and with no scene.
   for (let hunts = 0; hunts < 8 && ended.fox?.state !== 6; hunts += 1) {
-    await game("g.foxes.foxes[0].hunger = 1000; g.foxes.foxes[0].rests = 0;");
-    await keep(6, "f.foxes[0].state === 3");
+    await setsOut(6);
+    await keep(1, "f.foxes[0].state === 3");
     ended = await runTill((at) => at.fox?.state === 6 || at.fox?.state === 7, 12);
   }
   check(ended.fox?.state === 6 && ended.phase === undefined && !ended.locked, `a later hunt ends in a catch, with no scene${name}`);
