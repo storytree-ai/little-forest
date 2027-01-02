@@ -47,7 +47,7 @@ import { createFrameStats } from "./frame-stats.ts";
 import { startGameLoop } from "./game-loop.ts";
 import { surroundHer } from "./her-work.ts";
 import { wantsGirl } from "./girl-switch.ts";
-import { createHome, type HomeEvent } from "./home-event.ts";
+import { createHome, HOUSE, type HomeEvent } from "./home-event.ts";
 import { jointedCrowd, readJoints } from "./jointed-crowd.ts";
 import { createLoading } from "./loading.ts";
 import { createOpening, type Opening } from "./opening.ts";
@@ -97,6 +97,9 @@ const goesHome = opens || query.has("home");
 const meetsRabbits = opens || query.has("trust");
 const works = opens || query.has("work");
 const perf = wantsPerf(query);
+// ?house stands her whole house by the crowd, she asleep in it once it is night, and ?house=near looks at it from as near as an event does.
+const housed = crowd !== undefined && query.has("house");
+const housedNear = housed && query.get("house") === "near";
 // The foxes: none if ?foxes=0; for a crowd, that many families stand by it; and ?swamp gives it a swamp's lilies, frogs, fish and heron.
 
 // The meadow, the bees and rabbits that come to it by themselves, and its health, read each tick.
@@ -178,7 +181,7 @@ const tellStill = (): void => meadow.standStill([...pieces.filter(({ kind, x, y 
 const standStill = (): void => {
   tellStill();
   // Its spot is settled before anything grows there, clear of all that stands; and then nothing does.
-  if (!goesHome || home.at !== undefined) return;
+  if (!(goesHome || housed) || home.at !== undefined) return;
   home.settle();
   tellStill();
 };
@@ -350,7 +353,7 @@ let toOpen = opens;
 const eventsView = mountEvents(document.body);
 // How much nearer the camera comes to what an event shows.
 const EVENT_NEARER = 0.6;
-const nearer = (): number => 1 + EVENT_NEARER * events.nearer;
+const nearer = (): number => 1 + EVENT_NEARER * (housedNear ? 1 : events.nearer);
 // The one that has her now.
 let scene: Opening | FoxEvent | HomeEvent | TrustEvent | undefined;
 // Where the camera looked as she touched the screen: her tap is meant for what was under her finger then.
@@ -506,6 +509,9 @@ let frameAt: number | undefined;
 let shownAt = 0;
 function measured(alpha: number, time: number): void {
   const start = performance.now();
+  // Counted over the whole frame, which takes more than one pass.
+  renderer.info.autoReset = false;
+  renderer.info.reset();
   draw(alpha);
   const end = performance.now();
   if (frameAt !== undefined) stats.record(time - frameAt, tickMs + end - start, ticked);
@@ -528,6 +534,9 @@ if (perf) {
       },
       counts: () => ({ bees: bees.count, rabbits: rabbits.count, plants: meadow.flowerCount, ticks: meadow.ticks }),
       at: () => ({ x: follow.x, y: follow.y }),
+      // What the last frame drew, the sun's shadow in it; and where on the screen her home stands, from -1 to 1 each way, if it is drawn.
+      drew: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+      home: () => (home.at !== undefined && homeStands.group.visible ? view(home.at.x, home.at.y) : undefined),
       lightAt,
       cap,
     },
@@ -565,7 +574,7 @@ function draw(alpha = 1): void {
   if (!events.locked) play.step(passed);
   if (works) work.step(passed, !events.locked && !play.called && !health.collapsed);
   idles.step(passed, !events.locked && !spirit.travelling && !play.called && spirit.dance === undefined, spirit.x, spirit.y, spirit.dance !== undefined && !play.called);
-  const { x: lookX, y: lookY } = events.look ?? spirit;
+  const { x: lookX, y: lookY } = events.look ?? (housedNear ? home.at : undefined) ?? spirit;
   follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
   eventsView.show(events.shown);
   eventsView.dim(home.dim);
@@ -602,7 +611,8 @@ function draw(alpha = 1): void {
   const hush = Math.max(health.dusk, 1 - dawn);
   applyMood(stage.scene, forestMood(shown, hush, weather.overcast, time, weather.sunshine * (1 - events.cue)));
   nightSky.update(now, time, shown, weather.overcast, looking, nearer(), events.cue);
-  homeStands.update(home.at === undefined ? undefined : { ...home.at, floor: ground(home.at.x, home.at.y), grown: home.grown, open: home.open, lit: Math.max(nightfall(time), home.inside), inside: home.inside, covered: home.covered, leaf: home.leaf }, now);
+  const inside = housed ? nightfall(time) : home.inside;
+  homeStands.update(home.at === undefined ? undefined : { ...home.at, floor: ground(home.at.x, home.at.y), grown: housed ? HOUSE : home.grown, open: home.open, lit: Math.max(nightfall(time), inside), inside, covered: home.covered, leaf: home.leaf }, now);
   emblem.update(shown, now);
   // The sound comes only from what is in the forest: the animals in view, one at a time, and the rain while it rains.
   sound.hear({
