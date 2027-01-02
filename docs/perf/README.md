@@ -16,6 +16,39 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## The whole budget on the card again, at both counts (2027-01-02)
+
+For increment_fd4aaf76af98, main at `292a048`, with the smaller pictures of increment_3250ec2a193d in, drawn by the box's RTX 2060 (driver
+595.112.13): **the budget holds**, at 4x and unthrottled, at the target crowd and at twice it where that was read.
+
+The box was never quiet for a whole `perf.ts` (other work used a median of 10 to 12 of its 12 cores), so its readings were taken one at a time by a
+throwaway script: the same crowd, seed, taps, warm-up and Chrome flags, 8 s each (the sunshine shorter). Each began when other work was using
+2.5 cores or fewer, and counts here only if that work averaged at most 3 through it: 13 of 23 did, one for each row.
+
+| quiet | fps | p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms |
+|---|---|---|---|---|
+| 4x, 50:300, standing | 59.8 | 16.8 / 16.8 | 0 of 477 | 7.6 / 16.6 |
+| 4x, 50:300, walking, sun | 58.8 | 16.8 / 33.3 | 1 of 471 | 9.2 / 19.9 |
+| 4x, 50:300, walking, rain | 59.0 | 16.8 / 33.3 | 1 of 474 | 8.3 / 19.0 |
+| 4x, 50:300, walking, sunshine | 58.8 | 16.8 / 33.4 | 0 of 378 | 8.2 / 18.3 |
+| 4x, 100:600, standing | 59.9 | 16.8 / 16.8 | 0 of 479 | 8.2 / 20.3 |
+| 4x, 100:600, walking, sun | 58.5 | 16.8 / 33.3 | 1 of 472 | 10.3 / 24.2 |
+| 4x, 100:600, walking, rain | 59.0 | 16.8 / 33.3 | 0 of 474 | 9.4 / 23.3 |
+| 4x, 100:600, walking, sunshine | 58.0 | 16.8 / 33.4 | 4 of 372 | 10.4 / 22.7 |
+| 1x, 50:300, standing | 60.0 | 16.7 / 16.8 | 0 of 479 | 1.8 / 4.0 |
+| 1x, 50:300, walking, sun | 60.0 | 16.7 / 16.8 | 0 of 480 | 2.8 / 5.7 |
+| 1x, 50:300, walking, rain | 60.0 | 16.8 / 16.8 | 0 of 480 | 2.6 / 5.4 |
+| 1x, 50:300, walking, sunshine | 60.0 | 16.7 / 16.8 | 0 of 383 | 2.5 / 5.5 |
+| 1x, 100:600, standing | 60.0 | 16.7 / 16.8 | 0 of 480 | 2.4 / 4.9 |
+
+Both crowds kept their full count, and the meadow ticked 9.9 to 10.0 times a second, in every quiet run. The five 4x runs that were not quiet (3.9 to 10.3
+cores) read p95 33.3 to 66.7.
+
+`perf.ts --throttle 1,4 --measure 4` was also run once whole, at a load of 15 to 28, and **failed 10 checks**: every p95 at 4x (33.4, a hair over, to 83.3),
+59.0 fps in one walk at 1x, and the four walks' distance. Its picture checks all passed: every bee, rabbit and plant is where the meadow puts it. The
+distance fails on a quiet box too: she walks just under 20 cells in 8 s, not the 22 it asks (increment_be01c568d64e). Not measured: 6x on a quiet box
+(one try, with other work on 9.6 cores, read 50.1 standing), foxes and a full swamp, or her tablet itself.
+
 ## The softer ground, and no clouds over the rabbits, on the card (2027-01-02)
 
 For increment_c5f65e3b5948, main at `925dbab`, drawn by the box's RTX 2060 (its driver matches its library again): **the budget holds at 4x**, standing and
