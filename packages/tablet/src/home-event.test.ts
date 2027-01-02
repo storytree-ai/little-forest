@@ -42,7 +42,7 @@ function told(at: Place = { x: 24, y: 24 }, stopped = false): Told {
     time: { get: () => timeAt(ticks) },
   }) as Meadow;
   const spirit = createSpirit(at.x, at.y);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const cuts: Place[] = [];
   const home = createHome(meadow, spirit, () => play.called, (x, y) => cuts.push({ x, y }));
   const events = createEvents(() => {
@@ -134,7 +134,7 @@ test("2.4 on the first day she grows a bed by where she starts, by her dancing, 
 test("2.4 by day she grows it only when she is near and not on her way somewhere; else at dusk, so there is always a bed by the first night", () => {
   const { home, spirit, play, clock, watch } = told({ x: 24, y: 24 });
   clock(GROWS_AT);
-  play.tap({ x: 30, y: 24, flower: -1 });
+  play.tap({ x: 30, y: 24 });
   assert.equal(home.due(), undefined, "a tap has her");
   play.pause();
   spirit.stand(home.at!.x + (home.at!.x > 24 ? -1 : 1) * (FAR + 2), home.at!.y);
@@ -188,7 +188,7 @@ test("2.4 a tap elsewhere, or an event, before she is there and she does not go 
   play.tap(home.tapped());
   walk(0.8);
   home.forget();
-  play.tap({ x: 30, y: 30, flower: -1 });
+  play.tap({ x: 30, y: 30 });
   walk(5);
   assert.equal(home.due(), undefined);
 });

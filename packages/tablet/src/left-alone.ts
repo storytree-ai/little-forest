@@ -37,7 +37,7 @@ export function leaveAlone(seed: number): LeftAlone {
   const random = (): number => (state = (state * 16807) % 2147483647) / 2147483647;
   const middle = meadow.size / 2;
   const spirit = createSpirit(middle, middle);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const around = aroundHer(forest);
   const watched = new Set<string>();
   const idles = createIdles({ ...around, animal: (x, y, id) => {
@@ -80,7 +80,7 @@ export function leaveAlone(seed: number): LeftAlone {
       spirit.step(STEP);
       if (!events.locked) play.step(STEP);
       work.step(STEP, !events.locked && !play.called && !forest.health.collapsed);
-      idles.step(STEP, !events.locked && !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y);
+      idles.step(STEP, !events.locked && !spirit.travelling && spirit.dance === undefined, spirit.x, spirit.y, spirit.dance !== undefined);
       const { x, y } = events.look ?? spirit;
       meadow.follow(x, y);
       forest.tick();

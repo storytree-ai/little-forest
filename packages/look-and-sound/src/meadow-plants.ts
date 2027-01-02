@@ -122,8 +122,6 @@ export interface MeadowPlants {
   // Draws the meadow as it is, with every spring and every stage's opening as it stands at this many seconds of real time; given
   // none, with all of them over.
   update(meadow: Meadow, seconds?: number): void;
-  // Starts a plant wiggling now: what a tap on something she planted does.
-  wiggle(flower: number, seconds: number): void;
   // How many plants are drawn: one still opening out of its last stage is one, though both are in the meshes.
   count(): number;
   // Whether any plant is still springing or opening, so the drawing must update between the meadow's ticks.
@@ -506,10 +504,6 @@ export function buildMeadowPlants(meadow: Meadow, kinds: ArtKinds, ramp: Texture
     update,
     count: () => standing,
     drawnAt: (flower) => ({ mesh: meshes[drawnMesh[flower]!]!, index: drawnIndex[flower]! }),
-    wiggle(flower, seconds) {
-      const own = known.get(placeOf(meadow.flowerX[flower]!, meadow.flowerY[flower]!));
-      if (own !== undefined) stir(own, seconds, 1);
-    },
     wiggling: (seconds) => seconds <= stirredTill,
   };
 }

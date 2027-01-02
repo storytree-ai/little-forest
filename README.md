@@ -103,9 +103,10 @@ It is plain three.js (MIT) under Vite and TypeScript, a pnpm workspace with one 
   version is fetched behind the game and opens the next time, once all of it has arrived; then the old copy goes. A game on this
   computer (localhost), or any address with a query, never makes a copy or runs from one. Only the game's files are kept, never her forest.
 - `packages/hands`: her hands: her touches read forgivingly (a tap is a press under about 10 mm, held up to 5 s,
-  firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed generously at
-  what she planted, and the forest spirit that runs to the tap; a tap on a
-  plant does the same, and the plant wiggles as well (ADR-0043 D5). Where she stops and stays, she twirls her greening dance
+  firing on release; extra fingers, palms, the bottom strip, mashing and holdovers do nothing), aimed at the ground
+  under them, and the forest spirit that runs to the tap; a tap on a
+  plant does just the same, and nothing to the plant (ADR-0057 D4). Left alone where she stops, she soon does something small that
+  belongs there: smells a flower, trails her fingers in water, holds out a hand to a rabbit or plays (ADR-0057 D5). Then she twirls her greening dance
   and the ground greens outward from her, wider the longer she stays; walking through greens nothing (ADR-0046 D4). A picture-only weather switch sits flush into the top-left corner (a button about
   2.5 cm). It is her only control. Its pictures cycle through held rain, held sun and natural weather, the last a little sun
   and rain cloud going round each other; turning to rain, the spirit sways for it if it has nothing else to do, and the sky

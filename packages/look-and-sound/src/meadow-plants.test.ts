@@ -252,33 +252,6 @@ test("the sun is made as big as the game draws it, so the line-up shows it true"
   for (const mesh of weather.face.children) assert.ok(Math.abs(mesh.getWorldScale(new Vector3()).y - drawnScale(SUN_KIND, "default")) < 1e-6, `drawn at ${mesh.getWorldScale(new Vector3()).y}`);
 });
 
-test("4.1 a plant she taps wiggles in place and settles back, never moved or shrunk", async () => {
-  const meadow = createMeadow({ seed: 2, size: 8 });
-  const flower = meadow.plant(3.5, 3.5);
-  const plants = await drawn(meadow);
-  plants.update(meadow, 10);
-  // Where it stands and how it bends, as its shader is told.
-  const standsAs = (): number[] => {
-    const { mesh, index } = plants.drawnAt(flower);
-    const matrix = new Matrix4();
-    mesh.getMatrixAt(index, matrix);
-    return [...matrix.elements, mesh.geometry.getAttribute("plantBend").getX(index)];
-  };
-  const still = standsAs();
-
-  plants.wiggle(flower, 10);
-  assert.ok(plants.wiggling(10.1));
-  plants.update(meadow, 10.1);
-  assert.notDeepEqual(standsAs(), still, "it wiggles");
-  const { position } = plantAt(plants, flower);
-  assert.ok(Math.abs(position.x - (3.5 - 4)) < 1e-6 && Math.abs(position.z - (3.5 - 4)) < 1e-6, "rooted where it was");
-
-  assert.equal(plants.wiggling(12), false);
-  plants.update(meadow, 12);
-  assert.deepEqual(standsAs(), still, "and settles back as it was");
-  assert.equal(meadow.flowerCount, 1);
-});
-
 function lean(plants: MeadowPlants, flower: number): number {
   const { mesh, index } = plants.drawnAt(flower);
   const matrix = new Matrix4();

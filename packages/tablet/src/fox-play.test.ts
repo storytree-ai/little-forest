@@ -42,7 +42,7 @@ function played(seed: number): Played {
   const { meadow, rabbits, foxes } = forest;
   const middle = meadow.size / 2;
   const spirit = createSpirit(middle, middle);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const events = createEvents(() => {
     spirit.stand(spirit.x, spirit.y);
     play.pause();
@@ -64,7 +64,7 @@ function played(seed: number): Played {
       if (at >= flip) {
         flip = at + (meadow.weather === "rain" ? rand(180, 260) : rand(50, 75));
         play.switchWeather();
-      } else play.tap({ x: middle + rand(-5, 5), y: middle + rand(-5, 5), flower: -1 });
+      } else play.tap({ x: middle + rand(-5, 5), y: middle + rand(-5, 5) });
     }
     events.step(1 / TICK_HZ);
     spirit.step(1 / TICK_HZ);

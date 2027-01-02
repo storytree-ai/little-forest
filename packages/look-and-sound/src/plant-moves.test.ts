@@ -23,6 +23,19 @@ async function drawn(meadow: Meadow): Promise<MeadowPlants> {
   return buildMeadowPlants(meadow, await loadArtKinds(assets), buildMeadowStage().ramp);
 }
 
+// A plant all but well again after a drought.
+function ail(meadow: Meadow, plant: number): void {
+  const cell = 12 * 24 + 12;
+  meadow.water.fill(0.55);
+  meadow.restWater.fill(0.55);
+  meadow.cracked[cell] = 1;
+  meadow.water[cell] = 0;
+  meadow.tick();
+  meadow.cracked[cell] = 0;
+  meadow.water[cell] = 0.55;
+  meadow.flowerHealth[plant] = 0.98;
+}
+
 const glade = (): Meadow => createMeadow({ seed: 2, size: 24, flowering: false, growing: false, landWater: false });
 
 // What a plant's shader is told of it: how far its tip and middle bend across her view, how dry and how soaked it is.
@@ -123,16 +136,19 @@ test("a plant seen after a long while, or as the page opens, stands as it is, wi
   assert.equal(plants.wiggling(10.03), false);
 });
 
-for (const [name, kind] of KINDS) test(`4.1 a tapped ${name} sways softly and springs back: rooted, bending from the foot up, its tip a little behind`, async () => {
+for (const [name, kind] of KINDS) test(`a ${name} got well again sways softly and springs back: rooted, bending from the foot up, its tip a little behind`, async () => {
   const meadow = glade();
   const plant = meadow.plant(12.5, 12.5, kind);
   meadow.flowerGrowth[plant] = 1;
   const plants = await drawn(meadow);
-  plants.update(meadow, 10);
+  ail(meadow, plant);
+  plants.update(meadow, 9);
+  while (meadow.harm(plant) !== HEALTHY) meadow.tick();
+  meadow.flowerGrowth[plant] = 1;
   const { mesh, index } = plants.drawnAt(plant);
+  plants.update(meadow, 10);
   const still = new Matrix4();
   mesh.getMatrixAt(index, still);
-  plants.wiggle(plant, 10);
   const tips: number[] = [];
   const leads: number[] = [];
   for (let frame = 0; frame <= SPRING_SECONDS * 60 + 1; frame += 1) {
@@ -149,7 +165,7 @@ for (const [name, kind] of KINDS) test(`4.1 a tapped ${name} sways softly and sp
   const swings = tips.filter((tip, k) => k > 0 && Math.sign(tip) !== Math.sign(tips[k - 1]!) && tips[k - 1] !== 0).length;
   assert.ok(swings >= 2, "it swings to and fro");
   const peak = (from: number, to: number): number => Math.max(...tips.slice(Math.floor(tips.length * from), Math.ceil(tips.length * to)).map(Math.abs));
-  assert.ok(peak(0, 0.5) > 0.08 && peak(0.5, 1) < 0.6 * peak(0, 0.5), "and dies away");
+  assert.ok(peak(0, 0.5) > 0.045 && peak(0.5, 1) < 0.6 * peak(0, 0.5), "and dies away");
   const most = (of: number[]): number => of.findIndex((value) => Math.abs(value) === Math.max(...of.map(Math.abs)));
   assert.ok(most(leads) < most(tips), "its tip a little behind its middle");
   assert.equal(tips.at(-1), 0);
@@ -203,15 +219,7 @@ test("a plant nearly gone sinks small, so that it goes without a pop, and only t
 test("a plant got well again gives a glad little spring, once", async () => {
   const meadow = glade();
   const plant = meadow.plant(12.5, 12.5, SHRUB);
-  const cell = 12 * 24 + 12;
-  meadow.water.fill(0.55);
-  meadow.restWater.fill(0.55);
-  meadow.cracked[cell] = 1;
-  meadow.water[cell] = 0;
-  meadow.tick();
-  meadow.cracked[cell] = 0;
-  meadow.water[cell] = 0.55;
-  meadow.flowerHealth[plant] = 0.98;
+  ail(meadow, plant);
   const plants = await drawn(meadow);
   let clock = 10;
   plants.update(meadow, clock);

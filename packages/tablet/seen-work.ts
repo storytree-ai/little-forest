@@ -122,7 +122,7 @@ async function seen(part: Part, touch: boolean): Promise<void> {
     };
     for (const as of ["standing", "dancing"] as const) {
       if (as === "dancing") {
-        await game("g.play.tap({ x: g.m, y: g.m, flower: -1 }); window.blind = true; for (let k = 0; k < 300 && g.spirit.dance === undefined; k += 1) { g.keep(); g.run(0.05, 40); } g.go(1.5, 60);");
+        await game("g.play.tap({ x: g.m, y: g.m }); window.blind = true; for (let k = 0; k < 300 && g.spirit.dance === undefined; k += 1) { g.keep(); g.run(0.05, 40); } g.go(1.5, 60);");
         await page.waitForTimeout(700);
       } else await on(1);
       await shoot(`${as}, the tap`);

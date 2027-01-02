@@ -76,7 +76,7 @@ async function seen(play: "alone" | "taps", touch: boolean): Promise<void> {
       const { rabbits, spirit } = g;
       for (let k = 0; k < tenths; k += 1) {
         // Every four seconds a tap, some way from her, round about the middle of the glade.
-        if (taps && g.tenths % 40 === 0) { const a = g.tenths * 0.7, m = g.meadow.size / 2; g.play.tap({ x: m + 6 * Math.cos(a), y: m + 6 * Math.sin(a), flower: -1 }); }
+        if (taps && g.tenths % 40 === 0) { const a = g.tenths * 0.7, m = g.meadow.size / 2; g.play.tap({ x: m + 6 * Math.cos(a), y: m + 6 * Math.sin(a) }); }
         g.run(0.1, 10); g.tenths += 1;
         const off = (j) => Math.hypot(rabbits.x[j] - spirit.x, rabbits.y[j] - spirit.y);
         const near = []; for (let j = 0; j < rabbits.count; j += 1) if (off(j) < 8) near.push(j);

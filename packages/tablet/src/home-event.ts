@@ -337,7 +337,7 @@ export function createHome(meadow: Meadow, spirit: Spirit, called: () => boolean
       const [dx, dy] = [spirit.x - home.x, spirit.y - home.y];
       const [across, down] = [(dx - dy) * DOWN, (dx + dy) * DOWN];
       const { x, y } = down < 0.5 && Math.abs(across) < PASSES + 1 ? from(home, 0.3, across < 0 ? -PASSES : PASSES) : step;
-      return { x, y, flower: -1 };
+      return { x, y };
     },
     forget() {
       visits = false;

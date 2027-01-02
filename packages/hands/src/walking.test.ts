@@ -22,8 +22,7 @@ function walking() {
   stage.resize(WIDTH, HEIGHT);
   const spirit = createSpirit(MIDDLE, MIDDLE);
   const follow = createFollow(FOREST_SIZE);
-  const reacted: number[] = [];
-  const play = createPlay(meadow, spirit, (flower) => reacted.push(flower));
+  const play = createPlay(meadow, spirit);
   const aim = createAim(stage.camera, meadow);
   const went: { x: number; y: number }[] = [];
   let pressed = { x: 0, y: 0 };
@@ -51,7 +50,7 @@ function walking() {
     const at = new Vector3(x - MIDDLE, meadow.heightAt(x, y), y - MIDDLE).project(stage.camera);
     return { x: ((at.x + 1) / 2) * WIDTH, y: ((1 - at.y) / 2) * HEIGHT };
   };
-  return { meadow, spirit, follow, play, reader, went, reacted, frames, seen };
+  return { meadow, spirit, follow, play, reader, went, frames, seen };
 }
 
 test("ADR-0040 D5 a tap lands on what was under her finger when she touched it, though the view goes on moving while she holds", () => {
@@ -68,21 +67,6 @@ test("ADR-0040 D5 a tap lands on what was under her finger when she touched it, 
   assert.ok(Math.hypot(went[0]!.x - x, went[0]!.y - y) < 0.05, `she meant (${x.toFixed(2)}, ${y.toFixed(2)}), not (${went[0]!.x.toFixed(2)}, ${went[0]!.y.toFixed(2)})`);
   frames(4);
   assert.ok(Math.hypot(spirit.x - x, spirit.y - y) < 0.5, "and it walks there");
-});
-
-test("ADR-0040 D5 a plant she touched while the view moved is the one that wiggles", () => {
-  const { meadow, spirit, follow, reader, reacted, frames, seen } = walking();
-  meadow.plant(MIDDLE + 6, MIDDLE + 3);
-  spirit.goTo(MIDDLE + 12, MIDDLE - 6, () => {});
-  frames(0.8);
-  const at = { id: 1, ...seen(MIDDLE + 6, MIDDLE + 3) };
-  const from = follow.x;
-  reader.down({ ...at, time: 1000 });
-  frames(0.5);
-  assert.ok(Math.abs(follow.x - from) > 1.5);
-  reader.up({ ...at, time: 1500 });
-  frames(4);
-  assert.deepEqual(reacted, [0]);
 });
 
 test("ADR-0040 D5 tap after tap she walks several screens, and stops short of the map's edge", () => {

@@ -285,22 +285,23 @@ let heardTick = -1;
 
 // Her hands: a tap, read forgivingly, on the weather's picture in the top-left corner holds rain, then sun, then lets
 // natural weather come and go over the whole map (ADR-0051 D9); anywhere else she notices it at once and walks there in her own time (ADR-0051 D2), and where she
-// then stays a while she dances and greens (ADR-0046 D4, ADR-0055). A tap on a plant does the same, and the plant wiggles as well.
+// then stays a while she dances and greens (ADR-0046 D4, ADR-0055). A tap on a plant does just the same (ADR-0057 D4).
 // Real time, unless a picture check has frozen it so two pictures of a held meadow differ only in what it changed.
 let frozen: number | undefined = still !== undefined && opens ? 0 : undefined;
 const seconds = (): number => frozen ?? performance.now() / 1000;
 const aim = createAim(stage.camera, meadow);
+const around = aroundHer(forest);
 const play = createPlay(
   meadow,
   spirit,
-  (flower) => plants.wiggle(flower, seconds()),
   // The next tick draws her green; a held meadow has none, so it is drawn at once.
   () => {
     if (still !== undefined) drawn = grown = -1;
   },
+  (x, y) => around.water(x, y) !== undefined,
 );
 // What she does left alone (ADR-0047 D2), and where her hand is, for a butterfly to come to, and her hair, for a bee.
-const idles = createIdles(aroundHer(forest));
+const idles = createIdles(around);
 const hand = new Vector3();
 const hair = new Vector3();
 // And where she takes herself, left alone: strolling to where the ground wants her, and chasing rabbits in play (ADR-0051 D1).
@@ -563,7 +564,7 @@ function draw(alpha = 1): void {
   spirit.step(passed);
   if (!events.locked) play.step(passed);
   if (works) work.step(passed, !events.locked && !play.called && !health.collapsed);
-  idles.step(passed, !events.locked && !spirit.travelling && !play.called && spirit.dance === undefined, spirit.x, spirit.y);
+  idles.step(passed, !events.locked && !spirit.travelling && !play.called && spirit.dance === undefined, spirit.x, spirit.y, spirit.dance !== undefined && !play.called);
   const { x: lookX, y: lookY } = events.look ?? spirit;
   follow.step(passed, lookX, lookY, events.locked ? EVENT_BEHIND : undefined);
   eventsView.show(events.shown);

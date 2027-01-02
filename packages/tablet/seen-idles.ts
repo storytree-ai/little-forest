@@ -115,7 +115,7 @@ async function seen(part: Part, name: string, { scale = 1, nearer = 1, touch = f
     const bank = await game<boolean>(`const { meadow } = g; const m = meadow.size;
       for (let y = m / 2; y < m / 2 + 24; y += 2) for (const over of [-0.6, 0.6]) {
         const x = meadow.river.courseAt(y);
-        g.stand(x, y); g.run(0.1); g.play.tap({ x: x + over, y, flower: -1 }); g.run(4);
+        g.stand(x, y); g.run(0.1); g.play.tap({ x: x + over, y }); g.run(4);
         if (meadow.open[Math.floor(g.spirit.y) * m + Math.floor(g.spirit.x)] === 1) continue;
         const s = Math.SQRT1_2; const wet = (a) => meadow.open[Math.floor(g.spirit.y - s * a) * m + Math.floor(g.spirit.x + s * a)] === 1;
         if (wet(0.45) || wet(-0.45) || wet(0.7) || wet(-0.7)) return true;

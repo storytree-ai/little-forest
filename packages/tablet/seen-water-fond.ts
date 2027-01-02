@@ -99,7 +99,7 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
       for (let k = 0; k < 6; k += 1) fish.crowdIn(by[Math.floor(k * by.length / 6)].x, by[Math.floor(k * by.length / 6)].y);
       frogs.growFond(frogStep); fish.growFond(fishStep); herons.growFond(heronStep);
     };
-    g.go = () => { play.tap({ x: bank.x, y: bank.y, flower: -1 }); };
+    g.go = () => { play.tap({ x: bank.x, y: bank.y }); };
     g.on = (seconds) => { for (let k = 0; k < seconds * 20; k += 1) g.run(0.05, 20); };
     g.run(0.1);`);
   const fond = (step: number, heron = step): Promise<void> => game(`g.set(${FROG_FOND_STEPS[step]!.from}, ${FISH_FOND_STEPS[step]!.from}, ${HERON_FOND_STEPS[heron]!.from});`);
@@ -169,7 +169,7 @@ async function seen(name: string, { scale = 1, nearer = 1, touch = false }): Pro
   // From somewhere dry a few cells off it she walks to where it stands.
   const toIt = `{ const h = g.herons.heron, m = g.meadow; let from, best = Infinity;
     for (let turn = 0; turn < 24; turn += 1) for (const far of [4, 5, 6]) { const at = m.room(h.x + far * Math.cos(turn * 0.262), h.y + far * Math.sin(turn * 0.262), 0.45); if (!at || m.open[Math.floor(at.y) * m.size + Math.floor(at.x)] === 1) continue; const off = Math.abs(Math.hypot(at.x - h.x, at.y - h.y) - 5); if (off < best) [from, best] = [at, off]; }
-    g.spirit.stand(from.x, from.y); g.follow.jump(from.x, from.y); g.on(0.2); g.play.tap({ x: h.x, y: h.y, flower: -1 }); }`;
+    g.spirit.stand(from.x, from.y); g.follow.jump(from.x, from.y); g.on(0.2); g.play.tap({ x: h.x, y: h.y }); }`;
   await heron(NEW, "back");
   await game(toIt);
   const flown = await strip<Bird>("5-heron-flies-off", 0.4, at, wide);

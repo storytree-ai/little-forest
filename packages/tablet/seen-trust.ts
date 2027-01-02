@@ -65,7 +65,7 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     rabbits.grown[2] = 0.1;`);
   // One tick and one frame on.
   const step = (): Promise<Seen> => game<Seen>("g.keep(); g.run(0.1, 10); return g.see();");
-  const walk = (x: number, y: number): Promise<void> => game(`const m = g.meadow.size / 2; g.play.tap({ x: m + ${x}, y: m + ${y}, flower: -1 });`);
+  const walk = (x: number, y: number): Promise<void> => game(`const m = g.meadow.size / 2; g.play.tap({ x: m + ${x}, y: m + ${y} });`);
   const shoot = async (): Promise<string> => {
     await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next))));
     return (await page.screenshot({ clip: CLIP, type: "jpeg", quality: 85 })).toString("base64");
