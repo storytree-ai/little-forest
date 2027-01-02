@@ -46,7 +46,7 @@ function opened(seed: number, fps = 30): { forest: Forest; spirit: Spirit; momen
   const forest = createForest(seed, { desert: true });
   const { meadow } = forest;
   const spirit = createSpirit(meadow.size / 2, meadow.size / 2);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const events = createEvents();
   const opening = createOpening(meadow, spirit);
   events.begin(opening);
@@ -152,7 +152,7 @@ for (const seed of [1, 2, 5, 7]) {
       const seconds = tick * TICK_SECONDS;
       if (seconds >= 3 + taps * (SETTLE_SECONDS + 8)) {
         const [turn, away] = [taps * 2.4, 4.3 * Math.sqrt(((taps % 9) + 0.5) / 9)];
-        play.tap({ x: meadow.size / 2 + away * Math.cos(turn), y: meadow.size / 2 + away * Math.sin(turn), flower: -1 });
+        play.tap({ x: meadow.size / 2 + away * Math.cos(turn), y: meadow.size / 2 + away * Math.sin(turn) });
         taps += 1;
       }
       if (seconds % 150 === 50) meadow.switchTo("rain");

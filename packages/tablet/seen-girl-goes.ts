@@ -66,15 +66,15 @@ async function sheet(file: string, shots: string[], columns = 8): Promise<void> 
 const READY = "g.freeze(true); g.showBees(false); g.spirit.stand(mid, mid); g.follow.jump(mid, mid); g.run(0.5, 30);";
 const PLACES: Record<string, (page: Page, name: string) => Promise<void>> = {
   async across(page, name) {
-    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid + 7, y: mid - 7, flower: -1 }); g.run(0.55, 30);`);
+    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid + 7, y: mid - 7 }); g.run(0.55, 30);`);
     await strip(page, name, 32, 1 / 15);
   },
   async near(page, name) {
-    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid - 0.4, y: mid + 2, flower: -1 }); g.run(0.55, 30);`);
+    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid - 0.4, y: mid + 2 }); g.run(0.55, 30);`);
     await strip(page, name, 32, 0.1);
   },
   async noticing(page, name) {
-    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid + 2, y: mid - 2, flower: -1 });`);
+    await game(page, `${READY} g.showRabbits(false); g.play.tap({ x: mid + 2, y: mid - 2 });`);
     await strip(page, name, 16, 1 / 15);
   },
   async chasing(page, name) {

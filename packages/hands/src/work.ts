@@ -34,9 +34,9 @@ export interface Work {
 
 // All to tune by watching. How long she stays in one place: the first time, or after an event; then between the next two; and every
 // LONG_EVERY-th time long enough to sit down and lie in the grass. And how much longer, at most, for an animal that is with her.
-export const FIRST_STAY = 10;
+export const FIRST_STAY = 13;
 const STAY = [22, 32] as const;
-const LONG_STAY = 62;
+const LONG_STAY = 65;
 const LONG_EVERY = 4;
 const COMPANY_STAY = 25;
 // With nowhere to go she looks again after this long.
@@ -47,7 +47,7 @@ export const STROLL = 1.3;
 // than a rabbit bolts; coming up to it and drawing up over this long; and never nearer it than this. She stops with this much
 // clear ground before her.
 const CHASE_EVERY = 35;
-const CHASE_AFTER = 9.5;
+const CHASE_AFTER = 12;
 export const CHASES_FOR = 5;
 const CHASE_SPEED = 2.5;
 const CHASE_EASE = 0.7;

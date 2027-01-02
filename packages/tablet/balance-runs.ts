@@ -273,7 +273,7 @@ export const RUNS: readonly Run[] = [
       let [fell, beside, visits, caught, here, holds] = [false, 0, 0, 0, false, false];
       const looks: Look[] = [];
       for (let second = 1; second <= HOUR * 60; second += 1) {
-        if (second % (BACK_EVERY * 60) === 1) alone.play.tap({ ...onTheBank(alone), flower: -1 });
+        if (second % (BACK_EVERY * 60) === 1) alone.play.tap({ ...onTheBank(alone) });
         if (second % (RAIN_EVERY * 60) === 1) keep(alone, "rain");
         if (second % (RAIN_EVERY * 60) === RAIN_FOR * 60) alone.forest.meadow.releaseWeather();
         const was = kinds.map(([, kind]) => kind.fondness);

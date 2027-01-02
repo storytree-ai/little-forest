@@ -21,7 +21,7 @@ function glade(trust: number, hour = 100, at: readonly (readonly [number, number
   const meadow = Object.create(base, { time: { get: () => timeOfDay(start + base.ticks) } }) as typeof base;
   const middle = meadow.size / 2;
   const spirit = createSpirit(middle, middle);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const events = createEvents(() => {
     spirit.stand(spirit.x, spirit.y);
     play.pause();

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { createMeadow, GREEN_GROUND } from "@little-forest/meadow/meadow";
 
-import { type Around, createIdles, type Idle, IDLE_AFTER, REST_AFTER, type Watched } from "./idles.ts";
+import { type Around, createIdles, type Idle, REST_AFTER, REWARD_AFTER, REWARD_FOR, type Watched } from "./idles.ts";
 import { createPlay, NOTICES } from "./play.ts";
 import { createSpirit } from "./spirit.ts";
 
@@ -22,22 +22,112 @@ function does(around: Partial<Around>, seconds: number): { doing: Idle; at: numb
   return seen;
 }
 
-test("ADR-0047 D2 her idles build the longer she stays: looking about, then what is near, then sitting, then lying down", () => {
-  const seen = does({ flower: () => 1 }, REST_AFTER + 60);
-  assert.deepEqual(seen.slice(0, 4).map(({ doing }) => doing), ["about", "smells", "sits", "lies"]);
-  assert.ok(seen[0]!.at >= IDLE_AFTER && seen[0]!.at < 5, `soon (${seen[0]!.at.toFixed(1)} s)`);
-  assert.ok(seen[2]!.at >= 15 && seen[2]!.at <= 40, `she sits once she has stayed a good while (${seen[2]!.at.toFixed(1)} s)`);
-  assert.equal(seen[4]!.doing, "sits", "and sits up again, so there is always something to watch");
+// Her play, her walking and her idles, wired as the game's frame has them, with this round her.
+function left(around: Partial<Around>) {
+  const meadow = createMeadow({ seed: 3 });
+  const spirit = createSpirit(20, 20);
+  const play = createPlay(meadow, spirit);
+  const idles = createIdles({ ...NOTHING, ...around });
+  const frame = (): void => {
+    spirit.step(FRAME);
+    play.step(FRAME);
+    idles.step(FRAME, !spirit.travelling && spirit.dance === undefined && !play.called, spirit.x, spirit.y, spirit.dance !== undefined && !play.called);
+  };
+  return {
+    meadow,
+    spirit,
+    play,
+    idles,
+    frame,
+    // A tap, and on till she has come to it.
+    tap(x: number, y: number): void {
+      play.tap({ x, y });
+      do frame();
+      while (spirit.travelling || play.called);
+    },
+  };
+}
+const SPOTS: readonly [string, Partial<Around>, Idle][] = [
+  ["at a flower", { flower: () => 1 }, "smells"],
+  ["at water", { water: () => -1 }, "trails"],
+  ["by a rabbit", { rabbit: () => 1 }, "offers"],
+  ["on open ground", {}, "plays"],
+];
+const FROG: Partial<Around> = { animal: () => ({ id: "frog 3", across: 3, high: 0 }) };
+
+for (const [where, around, wanted] of SPOTS) {
+  test(`2.10 ADR-0057 D5 ${where} her first reward comes soon after the last tap, belongs there, and is seen whole before she dances`, () => {
+    const h = left(around);
+    for (const [x, y] of [[22, 22], [21, 23], [21, 23]] as const) h.tap(x, y);
+    let waited = 0;
+    for (; h.idles.now === undefined && waited < 20; waited += FRAME) h.frame();
+    assert.equal(h.idles.now?.doing, wanted);
+    assert.ok(REWARD_AFTER <= 3 && waited <= REWARD_AFTER + 2 * FRAME, `a few seconds (${waited.toFixed(2)})`);
+    assert.equal(h.spirit.dance, undefined, "never her greening dance");
+    let lasted = 0;
+    for (; h.spirit.dance === undefined && lasted < 20; lasted += FRAME) {
+      assert.equal(h.idles.now?.doing, wanted);
+      h.frame();
+    }
+    assert.ok(lasted > REWARD_FOR - 0.1, `seen whole (${lasted.toFixed(2)} s)`);
+    assert.equal(h.spirit.dance, "green", "and then her greening dance, as ever");
+  });
+}
+
+test("2.10 ADR-0057 D5 a run of taps never brings a reward, whatever is there", () => {
+  for (const [where, around] of SPOTS) {
+    const h = left(around);
+    for (const gap of [0, 0.4, 1, REWARD_AFTER - 0.1]) {
+      // About her, and on the very spot she stands.
+      for (const [x, y] of [[23, 22], [20, 24], [20, 24], [22, 21]] as const) {
+        h.play.tap({ x, y });
+        for (let stood = 0; stood < gap || h.spirit.travelling || h.play.called; ) {
+          h.frame();
+          assert.equal(h.idles.now, undefined, `${where}, ${gap} s between`);
+          if (!h.spirit.travelling && !h.play.called) stood += FRAME;
+        }
+      }
+    }
+  }
 });
 
-test("ADR-0047 D2 what is near decides what she does: a rabbit, a flower, water, or nothing", () => {
-  const second = (around: Partial<Around>): Idle => does(around, REST_AFTER)[1]!.doing;
-  assert.equal(second({ rabbit: () => 1 }), "offers");
-  assert.equal(second({ flower: () => 1 }), "smells");
-  assert.equal(second({ water: () => -1 }), "trails");
-  assert.equal(second({}), "plays");
+test("2.10 what is right by her comes before an animal further off, which comes before her own play", () => {
+  for (const [where, around, wanted] of SPOTS.slice(0, 3)) assert.equal(does({ ...around, ...FROG }, REST_AFTER)[0]!.doing, wanted, where);
+  assert.equal(does(FROG, REST_AFTER)[0]!.doing, "watches");
+});
+
+test("2.10 after her greening dance she goes on to the rest, with no second reward there; a tap, and there is another", () => {
+  const h = left({ flower: () => 1 });
+  h.tap(22, 22);
+  while (h.spirit.dance === undefined) h.frame();
+  while (h.idles.now === undefined) h.frame();
+  assert.equal(h.idles.now.doing, "about");
+  h.tap(23, 22);
+  while (h.idles.now === undefined) h.frame();
+  assert.equal(h.idles.now.doing, "smells");
+});
+
+test("2.10 a reward cut short by her dance for the rain comes again after it", () => {
+  const h = left({ flower: () => 1 });
+  h.tap(22, 22);
+  while ((h.idles.now?.seconds ?? 0) < 1) h.frame();
+  h.play.switchWeather();
+  h.frame();
+  assert.deepEqual([h.spirit.dance, h.idles.now], ["rain", undefined]);
+  while (h.idles.now === undefined) h.frame();
+  assert.equal(h.idles.now.doing, "smells");
+});
+
+test("ADR-0047 D2 her idles build the longer she stays: her reward, looking about, then what is near, then sitting, then lying down", () => {
+  const seen = does({ flower: () => 1 }, REST_AFTER + 60);
+  assert.deepEqual(seen.slice(0, 5).map(({ doing }) => doing), ["smells", "about", "smells", "sits", "lies"]);
+  assert.ok(seen[3]!.at >= 15 && seen[3]!.at <= 40, `she sits once she has stayed a good while (${seen[3]!.at.toFixed(1)} s)`);
+  assert.equal(seen[5]!.doing, "sits", "and sits up again, so there is always something to watch");
+});
+
+test("ADR-0047 D2 with more than one thing near she turns from one to another", () => {
   const all = does({ rabbit: () => 1, flower: () => -1, water: () => 1 }, REST_AFTER + 1).map(({ doing }) => doing);
-  assert.ok(all.includes("offers") && all.includes("smells"), `with more than one near she turns from one to another (${all})`);
+  for (const doing of ["offers", "smells", "trails"] as const) assert.ok(all.includes(doing), `${doing} (${all})`);
 });
 
 test("ADR-0047 D2 she turns to the side the thing is on, and leaves off when a rabbit goes", () => {
@@ -103,18 +193,8 @@ test("ADR-0047 D2 a butterfly comes to her hand as she sits, the same one all th
 test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never moves, so no rabbit is startled", () => {
   const kinds: [Partial<Around>, Idle][] = [[{}, "about"], [{ rabbit: () => 1 }, "offers"], [{ flower: () => 1 }, "smells"], [{ water: () => 1 }, "trails"], [{}, "plays"], [{}, "sits"], [{}, "lies"]];
   for (const [around, wanted] of kinds) {
-    const meadow = createMeadow({ seed: 3 });
-    const spirit = createSpirit(20, 20);
-    const play = createPlay(meadow, spirit, () => {});
-    const idles = createIdles({ ...NOTHING, ...around });
-    // As the game's frame does it.
-    const frame = (): void => {
-      spirit.step(FRAME);
-      play.step(FRAME);
-      idles.step(FRAME, !spirit.travelling && spirit.dance === undefined && !play.called, spirit.x, spirit.y);
-    };
-    play.tap({ x: 22, y: 22, flower: -1 });
-    while (spirit.travelling || play.called) frame();
+    const { spirit, play, idles, frame, tap } = left(around);
+    tap(22, 22);
     const stood = { x: spirit.x, y: spirit.y };
     for (let k = 0; k < 90 / FRAME && idles.now?.doing !== wanted; k += 1) {
       frame();
@@ -122,7 +202,7 @@ test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never
       assert.deepEqual({ x: spirit.x, y: spirit.y }, stood);
     }
     assert.equal(idles.now?.doing, wanted);
-    play.tap({ x: 26, y: 22, flower: -1 });
+    play.tap({ x: 26, y: 22 });
     frame();
     assert.equal(idles.now, undefined, `${wanted}: over at once`);
     assert.ok(play.noticed !== undefined, `${wanted}: she has noticed`);
@@ -132,17 +212,12 @@ test("ADR-0047 D2 any tap ends each idle at once and she walks; idling she never
 });
 
 test("ADR-0047 D2 the ground goes on greening while she idles", () => {
-  const meadow = createMeadow({ seed: 3 });
-  const spirit = createSpirit(20, 20);
-  const play = createPlay(meadow, spirit, () => {});
-  const idles = createIdles(NOTHING);
-  play.tap({ x: 22, y: 22, flower: -1 });
+  const { meadow, play, idles, frame } = left({});
+  play.tap({ x: 22, y: 22 });
   const green = (): number => meadow.ground.filter((ground) => ground >= GREEN_GROUND).length;
   let [began, at] = [-1, -1];
   for (let k = 0; k < 60 / FRAME && idles.now?.doing !== "sits"; k += 1) {
-    spirit.step(FRAME);
-    play.step(FRAME);
-    idles.step(FRAME, !spirit.travelling && spirit.dance === undefined && !play.called, spirit.x, spirit.y);
+    frame();
     if (began < 0 && idles.now !== undefined && play.greening !== undefined) [began, at] = [play.greening, green()];
   }
   assert.ok(play.greening! > began + 10, "she is greening still");

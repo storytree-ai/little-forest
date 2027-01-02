@@ -57,7 +57,7 @@ const TRUST = (step: number): string => `g.stand(mid, mid); g.rabbits.growFond($
 const RABBIT = (across: number, nearer: number): string => `{ const at = g.meadow.room(mid + ${across} * s + ${nearer} * s, mid - ${across} * s + ${nearer} * s, 0.5); g.rabbits.crowdIn(at.x, at.y); }`;
 // At a river's bank, its water to her side on the screen.
 const BANK = `g.showBees(false); find: for (let y = mid; y < mid + 24; y += 2) for (const over of [-0.6, 0.6]) {
-  const x = m.river.courseAt(y); g.stand(x, y); g.run(0.1, 30); g.play.tap({ x: x + over, y, flower: -1 }); g.run(4, 30);
+  const x = m.river.courseAt(y); g.stand(x, y); g.run(0.1, 30); g.play.tap({ x: x + over, y }); g.run(4, 30);
   if (m.open[Math.floor(g.spirit.y) * m.size + Math.floor(g.spirit.x)] === 1) continue;
   for (const a of [0.45, -0.45, 0.7, -0.7]) if (m.open[Math.floor(g.spirit.y - s * a) * m.size + Math.floor(g.spirit.x + s * a)] === 1) break find; }`;
 const FLOWERS = `for (let k = 0; k < 14; k += 1) { const f = m.crowdIn(mid + 1.9 * Math.cos(k * 0.45), mid + 1.9 * Math.sin(k * 0.45), 0); if (f >= 0) m.flowerGrowth[f] = m.flowerHealth[f] = 1; }`;

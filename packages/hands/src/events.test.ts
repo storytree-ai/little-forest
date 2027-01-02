@@ -111,14 +111,14 @@ test("an event stops her greening, and once it is over she greens where it left 
   const meadow = createMeadow({ seed: 3 });
   const middle = meadow.size / 2;
   const spirit = createSpirit(middle, middle);
-  const play = createPlay(meadow, spirit, () => {});
+  const play = createPlay(meadow, spirit);
   const run = (seconds: number): void => {
     for (let t = 0; t < seconds; t += FRAME) {
       spirit.step(FRAME);
       play.step(FRAME);
     }
   };
-  play.tap({ x: middle + 1, y: middle, flower: -1 });
+  play.tap({ x: middle + 1, y: middle });
   run(SETTLE_SECONDS + 5);
   assert.ok(play.greening !== undefined);
   play.pause();

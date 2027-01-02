@@ -11,9 +11,12 @@ import { BLOOM, FLOWER, HEALTHY, type Meadow } from "@little-forest/meadow/meado
 // What is round her in the forest, for her idles (hands' idles.ts; ADR-0047 D2). She is a flat figure seen in profile, so a
 // thing is to one side of her on the screen, no further before or behind her than looks beside her.
 const RABBIT = { across: 2, deep: 1.1 } as const;
-const BLOOMS = { across: 0.95, deep: 0.6 } as const;
+// A finger on a bloom is over the ground this much behind it, which is where she comes to.
+const BLOOMS = { across: 0.95, deep: 0.9 } as const;
 // Water this far to her side, in cells, is in her fingers' reach.
 const WATER_AT = [0.45, 0.7] as const;
+// And no further before or behind her than this, tried straight to her side first.
+const WATER_DEEP = [0, 0.3, -0.3, 0.5, -0.5] as const;
 // And how far off a butterfly may be to come to her hand, once they are fond enough of her to settle (ADR-0052 D5); one that has set out for it may drift further.
 const BUTTERFLY_WITHIN = 6;
 const BUTTERFLY_DRIFTS = 10;
@@ -99,12 +102,14 @@ export function aroundHer({ meadow, rabbits, bees, foxes, frogs, fish, herons }:
     return found;
   }
   function waterBy(x: number, y: number, only?: Side): { side: Side; x: number; y: number } | undefined {
-    for (const away of WATER_AT) {
-      for (const side of [1, -1] as const) {
-        if (only !== undefined && side !== only) continue;
-        const [wx, wy] = [x + right.x * away * side, y + right.y * away * side];
-        const [i, j] = [Math.floor(wx), Math.floor(wy)];
-        if (i >= 0 && j >= 0 && i < meadow.size && j < meadow.size && meadow.open[j * meadow.size + i] === 1) return { side, x: wx, y: wy };
+    for (const deep of WATER_DEEP) {
+      for (const away of WATER_AT) {
+        for (const side of [1, -1] as const) {
+          if (only !== undefined && side !== only) continue;
+          const [wx, wy] = [x + right.x * away * side + near.x * deep, y + right.y * away * side + near.y * deep];
+          const [i, j] = [Math.floor(wx), Math.floor(wy)];
+          if (i >= 0 && j >= 0 && i < meadow.size && j < meadow.size && meadow.open[j * meadow.size + i] === 1) return { side, x: wx, y: wy };
+        }
       }
     }
     return undefined;
