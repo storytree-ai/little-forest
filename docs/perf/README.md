@@ -16,6 +16,36 @@ and half rabbits. It is never her play. Each run warms up for 2 s, then measures
 reading. CPU throttling is DevTools' `Emulation.setCPUThrottlingRate`: 4x stands for a Tab A9+ class CPU, 6x for a
 Tab A8. "Work" is the main thread's time per frame, the meadow's ticks plus the drawing's submission.
 
+## Her whole house in view, on the card (2027-01-03)
+
+For increment_1ebd5a014884, main at `0e139d9`, drawn by the box's RTX 2060: **the budget holds with her whole house in view, by day and at night**, so the
+roof keeps its leaves. A crowd has no home, so `?house` stands the whole house by it, she asleep in it at night with its lights on and her own light rising;
+`?house=near` looks at it from as near as an event does. ([By day](house-day.jpg), [at night](house-night.jpg).)
+
+```
+node packages/tablet/perf-alone.ts --work 0 --stretches 1 --house 1              # by day; add --at 562 for night, --house near for near
+```
+
+50:300 at 4x, her work held, 8 s each. The box was never quiet, and other work on it only makes a frame longer, so a pass on it counts and a miss does not:
+
+| | p95 / p99 ms | frames over 33.4 ms | work mean / p95 ms | cores busy, the page's own too | draw calls | triangles |
+|---|---|---|---|---|---|---|
+| house, day | 16.7 / 16.8 | 0 of 476 | 11.0 / 23.1 | 5.9 | 153 | 711,488 |
+| house, day, again | 16.8 / 33.4 | 2 of 468 | 12.6 / 24.9 | 8.3 | | |
+| house, night | 16.8 / 33.3 | 3 of 473 | 12.2 / 23.9 | 6.8 | 159 | 715,026 |
+| house, night, again | 16.8 / 33.4 | 3 of 464 | 13.8 / 26.9 | 9.1 | | |
+| house near, night | 16.8 / 33.3 | 2 of 472 | 12.2 / 23.6 | 6.8 | 158 | 714,444 |
+| no house, day | 16.8 / 33.4 | 2 of 472 | 10.9 / 23.3 | 6.6 | 139 | 698,688 |
+| no house, day, again | 33.3 / 33.4 | 9 of 444 | 13.8 / 28.1 | 9.5 | | |
+| no house, night | 16.7 / 16.8 | 0 of 479 | 11.2 / 23.1 | 6.4 | 142 | 701,840 |
+
+Counted over the whole frame, the sun's shadow in it, the house adds 14 draw calls and 12,800 triangles by day, 17 and 13,186 at night: under 2% of the
+triangles. What it costs in time is less than the box's other work moves the readings.
+
+Readings that missed, all on a full box: with 11.9 to 12.0 of its 12 cores busy, p95 was 50.1 to 83.3 ms with the house (four readings) and 50.1 and 66.6
+without it. At twice the crowd, 100:600, the house by night read p95 33.3 ms with 7.5 cores busy; by day its one reading had 11.2 busy and p95 33.4 ms
+rounded, a hair over, so that one is not settled. Not measured: 6x, her tablet itself, or the house while she walks (it soon leaves the screen).
+
 ## Her work left alone, on the card (2027-01-03)
 
 For increment_678dde5b41fa, main at `b6e2598`, drawn by the box's RTX 2060: **the budget holds while she works by herself.** `?crowd` holds her work unless
