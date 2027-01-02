@@ -3,14 +3,14 @@
 // at once. It shoots the screen at the start, with the weather's switch its only control; walks her past without stopping,
 // which greens nothing; then has her stop, holds the clock at each frame of her greening dance for close pictures, and
 // shoots the green as it spreads outward from her, up to its limit. She taps a flower, and greens where she stands by it.
-// Then the land is left to go to desert: her green stands while she does, and once she leaves it is shot every few seconds
-// as it yellows, thins and is gone; and on more desert she switches on the rain before she leaves, and her green lasts and
-// grows lush. (It took over from seen-actions.ts, whose action panel is gone.)
+// Then the sun is kept on and the land goes to desert: her green stands while she does, and once she leaves it is shot every
+// few seconds as it yellows, thins and is gone; and on more desert the rain is kept on before she leaves, and her green lasts
+// and grows lush. (It took over from seen-actions.ts, whose action panel is gone.)
 //
 //   node packages/tablet/seen-standing.ts [out dir] [chrome path]
 //
 // Writes standing-*.jpg, whole screens, and standing-*.png, strips of close ones (with -tablet for the tablet's), and exits
-// non-zero if a check fails. About a minute.
+// non-zero if a check fails. About a minute and a half.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -28,6 +28,7 @@ import { DESERT_SECONDS, FADE_SECONDS, FLOWER, GREEN_GROUND, LUSH_GROUND, PATCH_
 import { slopeAt } from "@little-forest/meadow/river";
 
 import { stood } from "./standing.ts";
+import { keep } from "./weather-switch.ts";
 
 const [WIDTH, HEIGHT] = [1280, 800];
 const out = process.argv[2] ?? ".";
@@ -78,13 +79,17 @@ async function seen(name: string, tablet: boolean): Promise<void> {
     return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
   };
   const tapAt = async (at: Point, lift = 0): Promise<void> => press(await onScreen(at, lift));
-  const weather = async (): Promise<void> => {
-    await press({ x: buttons[0]!.x + buttons[0]!.width / 2, y: buttons[0]!.y + buttons[0]!.height / 2 });
+  // Her switch tapped round till it keeps this weather on.
+  const weather = async (wanted: "rain" | "clear"): Promise<void> => {
+    await keep(page, wanted, () => press({ x: buttons[0]!.x + buttons[0]!.width / 2, y: buttons[0]!.y + buttons[0]!.height / 2 }));
     await page.waitForTimeout(300);
   };
-  // The camera come to rest on her, wherever she is.
-  const rested = (): Promise<unknown> =>
-    page.waitForFunction("!window.littleForest.spirit.travelling && Math.hypot(window.littleForest.follow.x - window.littleForest.spirit.x, window.littleForest.follow.y - window.littleForest.spirit.y) < 0.02", null, { timeout: 30_000 });
+  // Her last tap answered and the camera come to rest on her, wherever she is. A tap is given time to reach her, and she sets
+  // off only once she has noticed it (ADR-0051 D2).
+  const rested = async (): Promise<void> => {
+    await page.waitForTimeout(200);
+    await page.waitForFunction("!window.littleForest.play.called && !window.littleForest.spirit.travelling && Math.hypot(window.littleForest.follow.x - window.littleForest.spirit.x, window.littleForest.follow.y - window.littleForest.spirit.y) < 0.02", null, { timeout: 30_000 });
+  };
   const advance = async (seconds: number): Promise<void> => {
     await game(`g.advance(${Math.round(seconds * TICK_HZ)})`);
     await page.waitForTimeout(250);
@@ -100,9 +105,9 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   };
   const free = (dx: number, dy: number): Promise<Point> => game<Point>(`g.meadow.room(${middle + dx}, ${middle + dy}, 0.8)`);
 
-  // 1. Her only control is the weather's switch.
+  // 1. Her only control is the weather's switch, which opens on the weather's own.
   const controls = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("button, input, a, [data-weather], [data-action]"), (el) => el.dataset.weather ?? el.dataset.action ?? el.tagName));
-  check(controls.join(" ") === "clear", `the only control on the page is the weather's switch (${controls.join(", ")})`);
+  check(controls.join(" ") === "auto", `the only control on the page is the weather's switch (${controls.join(", ")})`);
   await whole("1-start");
 
   // 2. Walking through greens nothing: tap after tap, each before the last walk is done.
@@ -161,7 +166,9 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   check(by < 1 && (await green(flower)) > 8 && (await game<number>("g.meadow.flowerCount")) === 1, `a tap on a flower walks her to it (${by.toFixed(2)} cells), the ground greens there, and the flower stands`);
   await whole("4-by-a-flower");
 
-  // 5. Desert, by a long drought: green while she stands there, then fading behind her.
+  // 5. Desert, by a long drought, the sun kept on so no rain comes by itself: green while she stands there, then fading
+  // behind her.
+  await weather("clear");
   await advance(1.6 * DESERT_SECONDS);
   // To where it is all desert round her: the green she stands on by the flower has stood with her.
   const sand = await game<Point>(`(() => { const m = g.meadow; let [best, most] = [g.spirit, -1]; for (let k = 0; k < 16; k += 1) { const x = g.spirit.x + 8 * Math.cos(k * 0.393), y = g.spirit.y + 5.5 * Math.sin(k * 0.393); let n = 0; for (let dy = -4; dy <= 7; dy += 1) for (let dx = -4; dx <= 10; dx += 1) n += m.desert[(Math.floor(y) + dy) * m.size + Math.floor(x) + dx] === 1 ? 1 : 0; if (n > most) [best, most] = [m.room(x, y, 0.8) ?? best, n]; } return { x: best.x, y: best.y }; })()`);
@@ -190,18 +197,18 @@ async function seen(name: string, tablet: boolean): Promise<void> {
   check((await green(away)) > 5, "while it greens where she stands now");
 
   // 6. Rained on, it lasts, and grows on to lush.
-  await weather();
+  await weather("rain");
   await advance(60);
-  await weather();
+  await weather("clear");
   const kept: Frame[] = [await close(away, "a minute's rain")];
   await tapAt({ x: away.x - 6, y: away.y + 2 });
   await rested();
   await advance(FADE_SECONDS + 30);
   kept.push(await close(away, `${FADE_SECONDS + 30} s after she left`));
   check((await green(away)) > 8, "rained on, it stays green though she has left and the sun is back");
-  await weather();
+  await weather("rain");
   await advance(120);
-  await weather();
+  await weather("clear");
   await advance(30);
   kept.push(await close(away, "two minutes more rain"));
   await whole("6-rained-on");
