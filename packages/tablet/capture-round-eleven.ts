@@ -33,6 +33,8 @@ import { openChrome } from "@little-forest/look-and-sound/capture-chrome";
 import { TICK_HZ } from "@little-forest/meadow/clock";
 import { timeOfDay } from "@little-forest/meadow/day";
 
+import { mayRunBlind } from "./blind.ts";
+
 const [WIDTH, HEIGHT] = [1280, 800];
 // How many minutes each lasts, how far apart its taps are, in seconds, and the minute they stop.
 const PLAYS: Record<string, { minutes: number; apart?: [number, number]; till?: number }> = {
@@ -147,19 +149,8 @@ async function plays(kind: string, seed: number, tablet: boolean): Promise<void>
   };
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: tablet ? 1.5 : 1, hasTouch: tablet, isMobile: tablet });
   page.on("pageerror", (error) => check(false, `the page threw: ${error.message}`));
-  // The game's own drawing is stopped once it is held, and `blind`, it runs on without drawing (as capture-round-ten.ts).
-  await page.addInitScript(() => {
-    const held = window as unknown as { held?: boolean; blind?: boolean };
-    const next = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (draw) => next((now) => (held.held === true ? undefined : draw(now)));
-    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...given: unknown[]) => void>;
-    for (const call of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
-      const real = gl[call]!;
-      gl[call] = function (...given) {
-        if (held.blind !== true) real.apply(this, given);
-      };
-    }
-  });
+  // The game's own drawing is stopped once it is held, and `blind`, it runs on without drawing.
+  await mayRunBlind(page);
   await page.goto(`${url}?seed=${seed}&ticks=0&opening&fps=0`);
   await page.waitForFunction(() => "littleForest" in window, null, { timeout: 60_000 });
   const game = <T>(body: string): Promise<T> => page.evaluate((text) => new Function("g", text)((window as unknown as { littleForest: unknown }).littleForest), body) as Promise<T>;

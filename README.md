@@ -316,7 +316,8 @@ rabbits, babies and foxes come and how each hunt went; with `--leave` she then s
 
 `node packages/tablet/capture-round-eight.ts <out>` plays new forests by taps alone for the eighth round's questions: a stander, whose
 every stop is timed to its first green; a roamer, for how soon the river is found; and a leaver, who leaves the rain on for twenty minutes,
-set against a switcher who does not, and a soaker whose rain never stops. `--plays` picks them, as above.
+set against a switcher who does not, and a soaker whose rain never stops. Their rain and sun come at the times in
+`packages/tablet/weather-turns.ts`. It draws only what it pictures, so a play takes minutes. `--plays` picks them, as above.
 
 `pnpm play-forest <out>` is the play-test for how real the forest looks and grows (ADR-0053). Agents play it, and another judges it. It opens
 three forests, the first mostly watched, at both sizes, and for each a player chooses every turn from the picture before it (watch, tap or the
